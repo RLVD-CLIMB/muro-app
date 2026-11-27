@@ -12,3 +12,7 @@ playwright-report
 
 # Fotos reales del muro: solo en local, no se publican
 referencias/
+
+# Pruebas locales y configuración del editor
+dev-demo/
+.claude/

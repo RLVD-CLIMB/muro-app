@@ -6,8 +6,9 @@ const circle = (cx: number, cy: number, r: number): HoldShape => ({
 })
 
 const placements: Record<string, PanelPlacement> = {
-  p1: { offsetX: 0, offsetY: 0 },
-  p2: { offsetX: 600, offsetY: 60 },
+  p1: { offsetX: 0, offsetY: 0, scale: 1 },
+  p2: { offsetX: 600, offsetY: 60, scale: 1 },
+  p3: { offsetX: 1000, offsetY: 0, scale: 2 },
 }
 
 describe('panelToWall / wallToPanel', () => {
@@ -16,6 +17,12 @@ describe('panelToWall / wallToPanel', () => {
     const p = { x: 37, y: 120 }
     expect(panelToWall(p, pl)).toEqual({ x: 637, y: 180 })
     expect(wallToPanel(panelToWall(p, pl), pl)).toEqual(p)
+  })
+
+  test('aplican la escala del panel', () => {
+    const pl = placements.p3!
+    expect(panelToWall({ x: 10, y: 20 }, pl)).toEqual({ x: 1020, y: 40 })
+    expect(wallToPanel({ x: 1020, y: 40 }, pl)).toEqual({ x: 10, y: 20 })
   })
 })
 
@@ -55,6 +62,14 @@ describe('nearestHold', () => {
     // En coordenadas de muro la presa está en (650, 110)
     expect(nearestHold({ x: 650, y: 110 }, holds, placements, 40)?.id).toBe('a')
     expect(nearestHold({ x: 50, y: 50 }, holds, placements, 40)).toBeNull()
+  })
+
+  test('mide la distancia máxima en unidades de muro, no en px de la foto', () => {
+    // Panel a escala 2: 1 px de foto = 2 unidades de muro
+    const holds = [{ id: 'a', panelId: 'p3', shape: circle(50, 50, 10) }]
+    // Centro en muro (1100, 100); borde en muro a 20 unidades del centro
+    expect(nearestHold({ x: 1150, y: 100 }, holds, placements, 31)?.id).toBe('a') // a 30
+    expect(nearestHold({ x: 1150, y: 100 }, holds, placements, 29)).toBeNull()
   })
 
   test('ignora presas de paneles sin colocación', () => {

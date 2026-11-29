@@ -1,0 +1,167 @@
+import { useMemo, useRef, useState } from 'react'
+import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
+import { panelOutline, panelPlacement, placementsById, wallBounds, type Hold, type Panel, type WallData } from '../data/walls.ts'
+import type { Point } from '../lib/geometry/homography.ts'
+import { nearestHold } from '../lib/geometry/wall.ts'
+import type { HoldRole } from '../lib/roles.ts'
+import { HoldShapeView, ShapeGeometry } from './HoldShape.tsx'
+import { Loupe } from './Loupe.tsx'
+import { clientToWall, pxPerUnit } from './viewport.ts'
+
+/** Distancia máxima (px de pantalla) entre el dedo y el borde de una presa para elegirla. */
+export const TAP_RADIUS_PX = 40
+/** Más movimiento que esto entre pulsar y soltar es arrastrar, no tocar. */
+const TAP_SLOP_PX = 8
+const LOUPE_DELAY_MS = 300
+
+type Props = {
+  data: WallData
+  /** Presas marcadas del bloque, con su rol */
+  roles: Readonly<Record<string, HoldRole>>
+  /** Modo foco: resto del muro oscuro y en gris; las presas del bloque a todo color */
+  focus?: boolean
+  /** Edición: mostrar todas las presas (contorno neutro las no marcadas) */
+  showAllHolds?: boolean
+  /** Mostrar la lupa al mantener el dedo (para elegir presas en un muro denso) */
+  loupe?: boolean
+  imageUrl: (p: Panel) => string
+  onHoldTap?: (hold: Hold) => void
+  onWallTap?: (wallPoint: Point) => void
+}
+
+type Press = { x: number; y: number; timer?: ReturnType<typeof setTimeout> }
+
+/**
+ * Doble toque = zoom solo cuando no se eligen presas: al crear un bloque, un doble
+ * toque cambiaría dos veces el rol de la presa. Entonces se hace zoom pellizcando.
+ */
+export function zoomOptions(selectingHolds: boolean) {
+  return {
+    minScale: 1,
+    maxScale: 10,
+    doubleClick: { disabled: selectingHolds, mode: 'zoomIn' as const, step: 1 },
+    wheel: { step: 0.15 },
+  }
+}
+
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, onHoldTap, onWallTap }: Props) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const press = useRef<Press | null>(null)
+  const [lens, setLens] = useState<{ center: Point; k: number; target: Hold | null } | null>(null)
+
+  const viewBox = useMemo(() => wallBounds(data.panels), [data.panels])
+  const placements = useMemo(() => placementsById(data.panels), [data.panels])
+
+  function locate(clientX: number, clientY: number) {
+    const rect = svgRef.current!.getBoundingClientRect()
+    const k = pxPerUnit(rect, viewBox)
+    const point = clientToWall(clientX, clientY, rect, viewBox)
+    return { point, k, hold: nearestHold(point, data.holds, placements, TAP_RADIUS_PX / k) }
+  }
+
+  function onPointerDown(e: React.PointerEvent) {
+    const p: Press = { x: e.clientX, y: e.clientY }
+    if (loupe && onHoldTap) {
+      const { clientX, clientY } = e
+      p.timer = setTimeout(() => {
+        const { point, k, hold } = locate(clientX, clientY)
+        setLens({ center: point, k, target: hold })
+      }, LOUPE_DELAY_MS)
+    }
+    press.current = p
+  }
+
+  function onPointerUp(e: React.PointerEvent) {
+    const p = press.current
+    press.current = null
+    if (p?.timer) clearTimeout(p.timer)
+    setLens(null)
+    if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP_PX) return
+    const { point, hold } = locate(e.clientX, e.clientY)
+    onWallTap?.(point)
+    if (hold) onHoldTap?.(hold)
+  }
+
+  function onPointerMove(e: React.PointerEvent) {
+    const p = press.current
+    if (p?.timer && Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP_PX) {
+      clearTimeout(p.timer)
+      p.timer = undefined
+      setLens(null)
+    }
+  }
+
+  return (
+    <div className="wall-viewer">
+      <TransformWrapper {...zoomOptions(Boolean(onHoldTap))}>
+        <TransformComponent wrapperClass="wall-viewport" contentClass="wall-content">
+          <svg
+            ref={svgRef}
+            className="wall-svg"
+            viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
+            preserveAspectRatio="xMidYMid meet"
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerMove={onPointerMove}
+            onPointerCancel={() => { if (press.current?.timer) clearTimeout(press.current.timer); press.current = null; setLens(null) }}
+            role="img"
+            aria-label={`Muro ${data.version.name}`}
+          >
+            <defs>
+              {/* Modo foco: sin color y más oscuro */}
+              <filter id="muro-foco" colorInterpolationFilters="sRGB">
+                <feColorMatrix type="saturate" values="0" />
+                <feComponentTransfer>
+                  <feFuncR type="linear" slope="0.55" />
+                  <feFuncG type="linear" slope="0.55" />
+                  <feFuncB type="linear" slope="0.55" />
+                </feComponentTransfer>
+              </filter>
+              {data.panels.map((p) => (
+                <clipPath key={`c-${p.id}`} id={`contorno-${p.id}`}>
+                  <polygon points={panelOutline(p).map((q) => `${q.x},${q.y}`).join(' ')} />
+                </clipPath>
+              ))}
+              {focus && data.panels.map((p) => {
+                const marked = data.holds.filter((h) => h.panelId === p.id && roles[h.id])
+                return marked.length > 0 && (
+                  <clipPath key={`m-${p.id}`} id={`presas-${p.id}`}>
+                    {marked.map((h) => <ShapeGeometry key={h.id} shape={h.shape} />)}
+                  </clipPath>
+                )
+              })}
+            </defs>
+
+            {data.panels.map((p) => {
+              const { offsetX, offsetY, scale } = panelPlacement(p)
+              const inPanel = data.holds.filter((h) => h.panelId === p.id)
+              const marked = inPanel.filter((h) => roles[h.id])
+              const visible = showAllHolds ? inPanel : marked
+              const outline = panelOutline(p)
+              return (
+                <g key={p.id} data-panel={p.id} transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
+                  <g clipPath={outline.length >= 3 ? `url(#contorno-${p.id})` : undefined}>
+                    <image data-layer="base" href={imageUrl(p)} width={p.width_px} height={p.height_px}
+                      filter={focus ? 'url(#muro-foco)' : undefined} />
+                    {focus && marked.length > 0 && (
+                      <image data-layer="color" href={imageUrl(p)} width={p.width_px} height={p.height_px}
+                        clipPath={`url(#presas-${p.id})`} />
+                    )}
+                  </g>
+                  {visible.map((h) => (
+                    <g key={h.id} data-hold={h.id}>
+                      <HoldShapeView shape={h.shape} role={roles[h.id] ?? null} />
+                    </g>
+                  ))}
+                </g>
+              )
+            })}
+          </svg>
+        </TransformComponent>
+      </TransformWrapper>
+      {lens && (
+        <Loupe data={data} imageUrl={imageUrl} center={lens.center} pxPerUnit={lens.k} target={lens.target} />
+      )}
+    </div>
+  )
+}

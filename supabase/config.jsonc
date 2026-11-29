@@ -285,15 +285,14 @@
 
       // Email de "¿Olvidaste tu contraseña?". El enlace usa token_hash para que funcione aunque se
       // abra en un navegador distinto al de la app (p. ej. Safari en vez de la app instalada).
-      // Solo se puede aplicar con un SMTP propio configurado en el panel de Supabase (el correo
-      // por defecto del plan gratuito no admite plantillas). Cuando lo esté, quitar los comentarios
-      // y ejecutar `npx supabase config push`.
-      // "template": {
-      //   "recovery": {
-      //     "subject": "Recupera tu contraseña de Muro",
-      //     "content_path": "./supabase/templates/recuperar.html"
-      //   }
-      // },
+      // Requiere el SMTP propio configurado en el panel de Supabase (el correo por defecto del plan
+      // gratuito no admite plantillas). La configuración SMTP NO se guarda aquí: vive solo en Supabase.
+      "template": {
+        "recovery": {
+          "subject": "Recupera tu contraseña de Muro",
+          "content_path": "./supabase/templates/recuperar.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

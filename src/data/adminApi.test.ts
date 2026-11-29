@@ -1,0 +1,98 @@
+export {}
+
+const mock = vi.hoisted(() => {
+  const upload = vi.fn()
+  const remove = vi.fn()
+  const insertSingle = vi.fn()
+  const selectOrder = vi.fn()
+  const rpc = vi.fn()
+  const deleteEq = vi.fn()
+  const from = vi.fn((table: string) => ({
+    table,
+    insert: (row: unknown) => ({ select: () => ({ single: () => insertSingle(table, row) }) }),
+    select: () => ({ eq: (_c: string, v: string) => ({ order: () => selectOrder(table, v) }), order: () => selectOrder(table) }),
+    delete: () => ({ eq: (c: string, v: string) => deleteEq(table, c, v) }),
+  }))
+  const storage = { from: vi.fn(() => ({ upload, remove })) }
+  return { upload, remove, insertSingle, selectOrder, rpc, deleteEq, client: { from, storage, rpc } }
+})
+vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
+
+const { addPanel, createVersion, publishVersion, deletePanel } = await import('./adminApi.ts')
+
+const input = {
+  versionId: 'v1',
+  image: new Blob(['jpg'], { type: 'image/jpeg' }),
+  name: 'Frontal',
+  angleDeg: 30,
+  gridCols: 10,
+  gridRows: 12,
+  pxPerStep: 154.6,
+  widthPx: 3692,
+  heightPx: 2688,
+  outline: [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }],
+  position: 2,
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mock.upload.mockResolvedValue({ data: {}, error: null })
+  mock.remove.mockResolvedValue({ data: {}, error: null })
+  mock.insertSingle.mockImplementation(async (_t: string, row: unknown) => ({ data: row, error: null }))
+  mock.deleteEq.mockResolvedValue({ error: null })
+  mock.rpc.mockResolvedValue({ data: null, error: null })
+})
+
+describe('addPanel', () => {
+  test('sube la foto a wall-photos/{versión}/{panel}.jpg y da de alta el panel', async () => {
+    const panel = await addPanel(input)
+    const [path, blob, opts] = mock.upload.mock.calls[0]!
+    expect(path).toMatch(/^v1\/[0-9a-f-]{36}\.jpg$/)
+    expect(blob).toBe(input.image)
+    expect(opts).toMatchObject({ contentType: 'image/jpeg', upsert: false })
+    expect(mock.insertSingle).toHaveBeenCalledWith('panels', expect.objectContaining({
+      id: path.slice(3, -4), version_id: 'v1', position: 2, name: 'Frontal', angle_deg: 30,
+      image_path: path, width_px: 3692, height_px: 2688, grid_cols: 10, grid_rows: 12, px_per_step: 154.6,
+      outline: input.outline,
+    }))
+    expect(panel.image_path).toBe(path)
+  })
+
+  test('si falla el alta del panel, borra la foto subida', async () => {
+    mock.insertSingle.mockResolvedValue({ data: null, error: { message: 'denied' } })
+    await expect(addPanel(input)).rejects.toThrow('No se pudo guardar el panel')
+    const path = mock.upload.mock.calls[0]![0]
+    expect(mock.remove).toHaveBeenCalledWith([path])
+  })
+
+  test('si falla la subida, no da de alta nada', async () => {
+    mock.upload.mockResolvedValue({ data: null, error: { message: 'too big' } })
+    await expect(addPanel(input)).rejects.toThrow('No se pudo subir la foto')
+    expect(mock.insertSingle).not.toHaveBeenCalled()
+  })
+})
+
+describe('deletePanel', () => {
+  test('borra el panel y su foto', async () => {
+    await deletePanel({ id: 'p1', image_path: 'v1/p1.jpg' })
+    expect(mock.deleteEq).toHaveBeenCalledWith('panels', 'id', 'p1')
+    expect(mock.remove).toHaveBeenCalledWith(['v1/p1.jpg'])
+  })
+})
+
+describe('createVersion y publishVersion', () => {
+  test('crea un borrador con el nombre limpio', async () => {
+    await createVersion('  Muro de mayo ')
+    expect(mock.insertSingle).toHaveBeenCalledWith('wall_versions', { name: 'Muro de mayo' })
+  })
+
+  test('publicar llama a publish_version', async () => {
+    await publishVersion('v1')
+    expect(mock.rpc).toHaveBeenCalledWith('publish_version', { v: 'v1' })
+  })
+
+  test('si publicar falla, da el motivo', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'La versión no tiene paneles' } })
+    await expect(publishVersion('v1')).rejects.toThrow('La versión no tiene paneles')
+  })
+})

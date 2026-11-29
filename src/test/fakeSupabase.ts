@@ -15,7 +15,8 @@ export function createFakeSupabase() {
   }
 
   const maybeSingle = vi.fn(async () => ({ data: state.profile, error: null }))
-  const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle }
+  const order = vi.fn(async () => ({ data: [], error: null }))
+  const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle, order }
 
   const emitAuth = (event: string, session: unknown) => {
     state.session = session

@@ -72,3 +72,30 @@ a { color: var(--accent); }
   position: absolute; top: 12px; left: 12px; border-radius: 50%; overflow: hidden;
   border: 2px solid white; box-shadow: 0 4px 16px rgba(0,0,0,0.6); pointer-events: none; background: #000;
 }
+
+/* ── Administración ── */
+.card { background: var(--surface); border-radius: var(--radius); padding: 16px; margin: 0 0 20px; }
+.card h2, section h2 { font-size: 1.15rem; margin: 0 0 10px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+button.secondary { background: #374151; }
+button.danger, button.link.danger { color: var(--error); }
+.badge { background: var(--accent); color: white; border-radius: 999px; padding: 2px 8px; font-size: 0.75rem; margin-left: 6px; }
+.confirm { border: 1px solid #4b5563; border-radius: var(--radius); padding: 12px; margin: 8px 0; }
+.panel-list, .version-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 10px; }
+.panel-list li, .version-list li { display: flex; align-items: center; gap: 12px; }
+.panel-list img, .version-list img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #000; }
+.panel-list span { flex: 1; }
+.full { height: 100dvh; display: flex; flex-direction: column; }
+.wizard { display: flex; flex-direction: column; height: 100%; }
+.wizard-head { display: flex; align-items: center; justify-content: space-between; padding: max(12px, env(safe-area-inset-top)) 16px 8px; }
+.wizard-head h2 { margin: 0; font-size: 1.1rem; }
+.wizard-hint { margin: 0; padding: 0 16px 8px; color: var(--muted); font-size: 0.92rem; }
+.wizard-body { padding: 0 16px 16px; display: grid; gap: 14px; align-content: start; }
+.narrow-inner { max-width: 420px; width: 100%; margin: 0 auto; }
+.wizard .picker { flex: 1; min-height: 0; background: #000; }
+.wizard-actions { display: flex; gap: 10px; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); flex-wrap: wrap; }
+.wizard-actions button { flex: 1; }
+.wizard-error { padding: 0 16px; }
+.guide { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 6px; }
+.file input { padding: 10px; }
+.picker { position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; }

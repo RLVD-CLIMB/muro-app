@@ -1,4 +1,5 @@
 import { Link, Navigate, Route, Routes } from 'react-router'
+import { VersionsPage } from './admin/VersionsPage.tsx'
 import { useAuth } from './auth/AuthProvider.tsx'
 import { RequireAdmin, RequireNotMember } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
@@ -15,6 +16,7 @@ function HomePlaceholder() {
       {profile ? (
         <>
           <p>Hola, {profile.display_name}</p>
+          {profile.is_admin && <p><Link to="/admin">Administración: paredes y fotos</Link></p>}
           <button type="button" onClick={signOut}>Cerrar sesión</button>
         </>
       ) : (
@@ -22,15 +24,6 @@ function HomePlaceholder() {
           <Link to="/login">Entrar</Link> para crear bloques o apuntar tus repeticiones.
         </p>
       )}
-    </main>
-  )
-}
-
-// Provisional hasta la tarea 8 (admin de versiones)
-function AdminPlaceholder() {
-  return (
-    <main className="narrow">
-      <h1>Administración</h1>
     </main>
   )
 }
@@ -45,7 +38,7 @@ export function AppRoutes() {
       {/* Cuenta sin unirse todavía al grupo */}
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />
       {/* Solo admin */}
-      <Route path="/admin" element={<RequireAdmin><AdminPlaceholder /></RequireAdmin>} />
+      <Route path="/admin" element={<RequireAdmin><VersionsPage /></RequireAdmin>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

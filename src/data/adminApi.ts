@@ -1,0 +1,86 @@
+// Operaciones del admin sobre la pared: versiones, paneles y publicación.
+// La base de datos impide estas operaciones a quien no sea admin (RLS).
+import type { Point } from '../lib/geometry/homography.ts'
+import { supabase } from './supabase.ts'
+import type { Panel, WallVersion } from './walls.ts'
+import { WALL_PHOTOS_BUCKET } from './wallsApi.ts'
+
+export type VersionWithPanels = WallVersion & { panels: Panel[] }
+
+/** Todas las versiones (el admin ve también los borradores), la más nueva primero, con sus paneles. */
+export async function listVersions(): Promise<VersionWithPanels[]> {
+  const { data, error } = await supabase
+    .from('wall_versions')
+    .select('*, panels(*)')
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map((v) => ({
+    ...v,
+    panels: [...((v as { panels?: Panel[] }).panels ?? [])].sort((a, b) => a.position - b.position),
+  }))
+}
+
+export async function createVersion(name: string): Promise<WallVersion> {
+  const { data, error } = await supabase.from('wall_versions').insert({ name: name.trim() }).select().single()
+  if (error || !data) throw new Error('No se pudo crear la pared')
+  return data
+}
+
+export async function deleteVersion(id: string): Promise<void> {
+  const { error } = await supabase.from('wall_versions').delete().eq('id', id)
+  if (error) throw new Error('No se pudo borrar la pared')
+}
+
+export async function publishVersion(id: string): Promise<void> {
+  const { error } = await supabase.rpc('publish_version', { v: id })
+  if (error) throw new Error(error.message || 'No se pudo publicar la pared')
+}
+
+export type NewPanel = {
+  versionId: string
+  image: Blob
+  name: string
+  angleDeg: number
+  gridCols: number
+  gridRows: number
+  pxPerStep: number
+  widthPx: number
+  heightPx: number
+  outline: Point[]
+  position: number
+}
+
+/** Sube la foto enderezada y da de alta el panel. Si el alta falla, borra la foto. */
+export async function addPanel(p: NewPanel): Promise<Panel> {
+  const id = crypto.randomUUID()
+  const path = `${p.versionId}/${id}.jpg`
+  const bucket = supabase.storage.from(WALL_PHOTOS_BUCKET)
+  const { error: uploadError } = await bucket.upload(path, p.image, { contentType: 'image/jpeg', upsert: false })
+  if (uploadError) throw new Error('No se pudo subir la foto')
+
+  const { data, error } = await supabase.from('panels').insert({
+    id,
+    version_id: p.versionId,
+    position: p.position,
+    name: p.name.trim(),
+    angle_deg: p.angleDeg,
+    image_path: path,
+    width_px: p.widthPx,
+    height_px: p.heightPx,
+    grid_cols: p.gridCols,
+    grid_rows: p.gridRows,
+    px_per_step: p.pxPerStep,
+    outline: p.outline,
+  }).select().single()
+  if (error || !data) {
+    await bucket.remove([path])
+    throw new Error('No se pudo guardar el panel')
+  }
+  return data
+}
+
+export async function deletePanel(panel: Pick<Panel, 'id' | 'image_path'>): Promise<void> {
+  const { error } = await supabase.from('panels').delete().eq('id', panel.id)
+  if (error) throw new Error('No se pudo borrar el panel')
+  await supabase.storage.from(WALL_PHOTOS_BUCKET).remove([panel.image_path])
+}

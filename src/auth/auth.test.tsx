@@ -205,6 +205,7 @@ describe('crear cuenta', () => {
 
 describe('olvidé mi contraseña', () => {
   test('sin correo configurado, indica pedir ayuda al admin', async () => {
+    vi.stubEnv('VITE_PASSWORD_RESET_ENABLED', 'false')
     const user = userEvent.setup()
     renderAt('/login')
     await user.click(await screen.findByRole('button', { name: '¿Olvidaste tu contraseña?' }))

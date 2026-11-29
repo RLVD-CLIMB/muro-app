@@ -50,3 +50,18 @@ export async function loadImageForRectify(file: Blob, maxSide = MAX_PHOTO_SIDE):
   resized.close()
   return canvas.transferToImageBitmap()
 }
+
+/** URL para mostrar un bitmap (ya girado según EXIF) en pantalla. */
+export async function bitmapToUrl(bitmap: ImageBitmap, quality = 0.85): Promise<string> {
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new ImageLoadError()
+  ctx.drawImage(bitmap, 0, 0)
+  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality })
+  return URL.createObjectURL(blob)
+}
+
+/** Copia de un bitmap: enderezar en el worker consume el original. */
+export function cloneBitmap(bitmap: ImageBitmap): Promise<ImageBitmap> {
+  return createImageBitmap(bitmap)
+}

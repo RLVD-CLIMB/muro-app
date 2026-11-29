@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import {
+  createVersion, deletePanel, deleteVersion, listVersions, publishVersion, type VersionWithPanels,
+} from '../data/adminApi.ts'
+import type { Panel } from '../data/walls.ts'
+import { panelImageUrl } from '../data/wallsApi.ts'
+import { PanelWizard } from './PanelWizard.tsx'
+import { nextPosition } from './rectification.ts'
+
+function formatDate(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+}
+
+export function VersionsPage() {
+  const [versions, setVersions] = useState<VersionWithPanels[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
+  const [confirmPublish, setConfirmPublish] = useState(false)
+
+  const reload = useCallback(async () => {
+    try {
+      setVersions(await listVersions())
+    } catch {
+      setError('No se pudieron cargar las paredes')
+    }
+  }, [])
+
+  useEffect(() => {
+    // Carga inicial desde la base de datos
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    reload()
+  }, [reload])
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await action()
+      await reload()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Algo ha fallado')
+    } finally {
+      setBusy(false)
+      setConfirmPublish(false)
+    }
+  }
+
+  if (addingTo) {
+    return (
+      <main className="full">
+        <PanelWizard
+          versionId={addingTo.id}
+          position={nextPosition(addingTo.panels)}
+          onDone={() => { setAddingTo(null); reload() }}
+          onCancel={() => setAddingTo(null)}
+        />
+      </main>
+    )
+  }
+
+  const draft = versions?.find((v) => !v.published_at) ?? null
+  const published = versions?.filter((v) => v.published_at) ?? []
+
+  return (
+    <main className="narrow">
+      <p><Link to="/">← Volver al muro</Link></p>
+      <h1>Administración</h1>
+      {versions === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
+
+      {draft ? (
+        <section aria-labelledby="borrador-titulo" className="card">
+          <h2 id="borrador-titulo">Pared en preparación</h2>
+          <p><strong>{draft.name}</strong></p>
+          {draft.panels.length === 0 && <p className="muted">Aún no tiene paneles. Añade una foto por cada cara del muro.</p>}
+          <ul className="panel-list">
+            {draft.panels.map((p) => (
+              <li key={p.id}>
+                <img src={panelImageUrl(p)} alt={p.name} />
+                <span>{p.position}. {p.name}</span>
+                <button type="button" className="link danger" disabled={busy} aria-label={`Borrar panel ${p.name}`}
+                  onClick={() => { if (window.confirm(`¿Borrar el panel "${p.name}"?`)) run(() => deletePanel(p as Panel)) }}>
+                  Borrar
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="row">
+            <button type="button" disabled={busy} onClick={() => setAddingTo(draft)}>Añadir panel</button>
+            <button type="button" className="secondary" disabled={busy || draft.panels.length === 0} onClick={() => setConfirmPublish(true)}>
+              Publicar
+            </button>
+          </div>
+          {confirmPublish && (
+            <div className="confirm">
+              <p>
+                Al publicar, <strong>{draft.name}</strong> será la pared actual y la de ahora pasará a Paredes Anteriores
+                (sus bloques se podrán consultar, pero no añadir nada).
+              </p>
+              <div className="row">
+                <button type="button" disabled={busy} onClick={() => run(() => publishVersion(draft.id))}>Sí, publicar</button>
+                <button type="button" className="secondary" onClick={() => setConfirmPublish(false)}>Cancelar</button>
+              </div>
+            </div>
+          )}
+          <button type="button" className="link danger" disabled={busy}
+            onClick={() => { if (window.confirm(`¿Borrar el borrador "${draft.name}" y sus paneles?`)) run(() => deleteVersion(draft.id)) }}>
+            Borrar este borrador
+          </button>
+        </section>
+      ) : versions !== null && (
+        <section className="card" aria-labelledby="nueva-titulo">
+          <h2 id="nueva-titulo">Pared nueva</h2>
+          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala.</p>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(() => createVersion(newName)) }}>
+            <label>
+              Nombre de la pared nueva
+              <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            </label>
+            <button type="submit" disabled={busy}>Crear pared nueva</button>
+          </form>
+        </section>
+      )}
+
+      {published.length > 0 && (
+        <section aria-labelledby="publicadas-titulo">
+          <h2 id="publicadas-titulo">Paredes publicadas</h2>
+          <ul className="version-list">
+            {published.map((v) => (
+              <li key={v.id}>
+                {v.panels[0] && <img src={panelImageUrl(v.panels[0])} alt="" />}
+                <div>
+                  <strong>{v.name}</strong> {v.is_active && <span className="badge">Actual</span>}
+                  <div className="muted">Publicada el {formatDate(v.published_at)} · {v.panels.length} paneles</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {error && <p role="alert" className="error">{error}</p>}
+    </main>
+  )
+}

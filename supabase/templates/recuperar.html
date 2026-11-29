@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:24px;background:#f3f4f6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#111827">
+    <div style="max-width:420px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">
+      <h1 style="font-size:20px;margin:0 0 12px">Recupera tu contraseña de Muro</h1>
+      <p style="margin:0 0 20px">Pulsa el botón para crear una contraseña nueva. El enlace caduca en 1 hora.</p>
+      <p style="margin:0 0 24px">
+        <a href="{{ .SiteURL }}/restablecer?token_hash={{ .TokenHash }}&type=recovery"
+           style="display:inline-block;background:#3b82f6;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">
+          Crear contraseña nueva
+        </a>
+      </p>
+      <p style="margin:0;color:#6b7280;font-size:14px">Si no lo has pedido tú, ignora este email: tu contraseña no cambia.</p>
+    </div>
+  </body>
+</html>

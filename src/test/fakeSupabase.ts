@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 
 type AuthCallback = (event: string, session: unknown) => void
+type Err = null | { message: string }
 
 /**
  * Cliente Supabase falso para las pruebas de interfaz.
@@ -16,6 +17,11 @@ export function createFakeSupabase() {
   const maybeSingle = vi.fn(async () => ({ data: state.profile, error: null }))
   const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle }
 
+  const emitAuth = (event: string, session: unknown) => {
+    state.session = session
+    authCallback?.(event, session)
+  }
+
   const client = {
     auth: {
       getSession: vi.fn(async () => ({ data: { session: state.session }, error: null })),
@@ -23,23 +29,18 @@ export function createFakeSupabase() {
         authCallback = cb
         return { data: { subscription: { unsubscribe: vi.fn() } } }
       }),
-      signInWithOtp: vi.fn(async () => ({ data: {}, error: null as null | { message: string } })),
-      verifyOtp: vi.fn(async () => ({ data: {}, error: null as null | { message: string } })),
+      signInWithPassword: vi.fn(async (_creds: { email: string; password: string }) => ({ data: {}, error: null as Err })),
+      signUp: vi.fn(async (_creds: { email: string; password: string }) => ({ data: {}, error: null as Err })),
+      resetPasswordForEmail: vi.fn(async (_email: string, _opts?: unknown) => ({ data: {}, error: null as Err })),
+      verifyOtp: vi.fn(async (_args: unknown) => ({ data: {}, error: null as Err })),
+      updateUser: vi.fn(async (_attrs: unknown) => ({ data: {}, error: null as Err })),
       signOut: vi.fn(async () => ({ error: null })),
     },
     from: vi.fn(() => query),
-    rpc: vi.fn(async () => ({ data: null as unknown, error: null as null | { message: string } })),
+    rpc: vi.fn(async (_fn: string, _args?: unknown) => ({ data: null as unknown, error: null as Err })),
   }
 
-  return {
-    client,
-    state,
-    /** Simula un cambio de sesión (login o logout) como haría Supabase. */
-    emitAuth(event: string, session: unknown) {
-      state.session = session
-      authCallback?.(event, session)
-    },
-  }
+  return { client, state, emitAuth }
 }
 
 export const fakeSession = (userId = 'u1') => ({ user: { id: userId, email: 'yo@test.invalid' }, access_token: 't' })

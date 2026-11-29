@@ -1,101 +1,22 @@
--- Pruebas de esquema y permisos. Todo ocurre dentro de una transacción que termina
--- en ROLLBACK: no deja datos en la base. Ejecutar con `npm run test:db`.
-begin;
-create extension if not exists pgtap with schema extensions;
-create schema tests;
-
--- Usuarios de prueba
---   A = admin, B y C = miembros, O = usuario con sesión pero sin unirse al grupo
-create function tests.uid(who text) returns uuid language sql immutable as $$
-  select (case who
-    when 'A' then '00000000-0000-0000-0000-0000000000a1'
-    when 'B' then '00000000-0000-0000-0000-0000000000b1'
-    when 'C' then '00000000-0000-0000-0000-0000000000c1'
-    when 'O' then '00000000-0000-0000-0000-0000000000d1'
-  end)::uuid
-$$;
-
--- Ids fijos de los datos de prueba
-create function tests.id(what text) returns uuid language sql immutable as $$
-  select (case what
-    when 'V1' then '10000000-0000-0000-0000-000000000001'  -- versión activa
-    when 'V2' then '10000000-0000-0000-0000-000000000002'  -- versión en borrador
-    when 'P1' then '20000000-0000-0000-0000-000000000001'  -- panel de V1
-    when 'P2' then '20000000-0000-0000-0000-000000000002'  -- panel de V2
-    when 'H1' then '30000000-0000-0000-0000-000000000001'  -- presa de P1
-    when 'H2' then '30000000-0000-0000-0000-000000000002'  -- presa de P1
-    when 'H3' then '30000000-0000-0000-0000-000000000003'  -- presa de P2
-    when 'PR1' then '40000000-0000-0000-0000-000000000001' -- bloque de B en V1
-  end)::uuid
-$$;
-
--- Actuar como un usuario de la app (rol authenticated con su auth.uid())
-create function tests.as_user(who text) returns void language plpgsql as $$
-begin
-  perform set_config('request.jwt.claims',
-    json_build_object('sub', tests.uid(who), 'role', 'authenticated')::text, true);
-  set local role authenticated;
-end $$;
-
-create function tests.as_owner() returns void language plpgsql as $$
-begin
-  reset role;
-  perform set_config('request.jwt.claims', '', true);
-end $$;
-
--- Datos de partida, antes de cada prueba (pgTAP ejecuta setup* antes de cada test*)
-create function tests.setup_fixture() returns setof text language plpgsql as $$
-declare
-  shape jsonb := '{"type":"ellipse","cx":100,"cy":100,"rx":10,"ry":10,"rot":0}';
-  outline jsonb := '[{"x":0,"y":0},{"x":1000,"y":0},{"x":1000,"y":1200},{"x":0,"y":1200}]';
-begin
-  perform tests.as_owner();
-  insert into auth.users (id, email) values
-    (tests.uid('A'), 'a@test.invalid'), (tests.uid('B'), 'b@test.invalid'),
-    (tests.uid('C'), 'c@test.invalid'), (tests.uid('O'), 'o@test.invalid');
-  insert into public.profiles (id, display_name, is_admin) values
-    (tests.uid('A'), 'Admin', true), (tests.uid('B'), 'Bea', false), (tests.uid('C'), 'Carlos', false);
-  update public.group_settings set invite_code = 'CODIGO1';
-
-  -- Crear la versión activa directamente (solo permitido durante una publicación)
-  perform set_config('muro.publishing', 'on', true);
-  update public.wall_versions set is_active = false where is_active;
-  insert into public.wall_versions (id, name, is_active, published_at)
-    values (tests.id('V1'), 'Muro noviembre', true, now());
-  perform set_config('muro.publishing', '', true);
-  insert into public.wall_versions (id, name) values (tests.id('V2'), 'Muro mayo');
-
-  insert into public.panels (id, version_id, position, name, angle_deg, image_path, width_px, height_px,
-                             grid_cols, grid_rows, px_per_step, outline)
-  values
-    (tests.id('P1'), tests.id('V1'), 1, 'Frontal', 30, 'v1/p1.jpg', 1000, 1200, 10, 12, 100, outline),
-    (tests.id('P2'), tests.id('V2'), 1, 'Frontal', 30, 'v2/p2.jpg', 1000, 1200, 10, 12, 100, outline);
-  insert into public.holds (id, panel_id, shape) values
-    (tests.id('H1'), tests.id('P1'), shape),
-    (tests.id('H2'), tests.id('P1'), shape),
-    (tests.id('H3'), tests.id('P2'), shape);
-  insert into public.problems (id, version_id, setter_id, name, setter_grade)
-    values (tests.id('PR1'), tests.id('V1'), tests.uid('B'), 'Primero', 10);
-  insert into public.problem_holds (problem_id, hold_id, role) values
-    (tests.id('PR1'), tests.id('H1'), 'start'),
-    (tests.id('PR1'), tests.id('H2'), 'top');
-end $$;
+-- Pruebas de esquema y permisos. Los datos de partida están en fixture.sql.
+-- Ejecutar con `npm run test:db`.
 
 -- ───────────────────────── Lectura
 
-create function tests.test_01_sin_perfil_no_ve_nada() returns setof text language plpgsql as $$
+create function tests.test_01_sin_perfil_ve_lo_publico() returns setof text language plpgsql as $$
 begin
   perform tests.as_user('O');
-  return next is((select count(*)::int from public.problems), 0, 'sin perfil no ve bloques');
-  return next is((select count(*)::int from public.wall_versions), 0, 'sin perfil no ve versiones');
-  return next is((select count(*)::int from public.profiles), 0, 'sin perfil no ve perfiles');
+  return next is((select count(*)::int from public.problems), 1, 'sin perfil ve los bloques');
+  return next is((select count(*)::int from public.wall_versions), 1, 'sin perfil ve solo versiones publicadas');
+  return next is((select count(*)::int from public.profiles), 1, 'sin perfil solo ve el perfil de quien creó bloques');
+  return next is((select count(*)::int from public.group_settings), 0, 'sin perfil no ve el código');
 end $$;
 
 create function tests.test_02_miembro_ve_el_muro() returns setof text language plpgsql as $$
 begin
   perform tests.as_user('C');
   return next is((select count(*)::int from public.problems), 1, 'un miembro ve los bloques');
-  return next is((select count(*)::int from public.holds), 3, 'un miembro ve las presas');
+  return next is((select count(*)::int from public.holds), 2, 'un miembro ve las presas publicadas (no las de borradores)');
 end $$;
 
 -- ───────────────────────── Unirse al grupo
@@ -103,10 +24,10 @@ end $$;
 create function tests.test_03_unirse_con_codigo() returns setof text language plpgsql as $$
 begin
   perform tests.as_user('O');
-  return next throws_ok($q$ select public.join_group('MALO', 'Olga') $q$,
-    'P0001', 'Código de invitación no válido', 'un código erróneo se rechaza');
-  return next lives_ok($q$ select public.join_group(' codigo1 ', 'Olga') $q$,
-    'el código no distingue mayúsculas ni espacios');
+  return next ok(public.join_group('999999', 'Olga') is null, 'un código erróneo no crea perfil');
+  return next ok(not exists (select 1 from public.profiles where id = tests.uid('O')), 'y no hay perfil');
+  return next ok(public.join_group(' 123 456 ', 'Olga') is not null,
+    'el código ignora espacios y otros caracteres');
   return next is((select is_admin from public.profiles where id = tests.uid('O')), false,
     'quien se une a un grupo con gente no es admin');
   return next is((select display_name from public.profiles where id = tests.uid('O')), 'Olga',
@@ -120,7 +41,7 @@ begin
   delete from public.problems;
   delete from public.profiles;
   perform tests.as_user('O');
-  perform public.join_group('CODIGO1', 'Olga');
+  perform public.join_group('123456', 'Olga');
   return next is((select is_admin from public.profiles where id = tests.uid('O')), true,
     'el primer perfil del grupo es admin');
 end $$;
@@ -128,7 +49,7 @@ end $$;
 create function tests.test_05_unirse_dos_veces() returns setof text language plpgsql as $$
 begin
   perform tests.as_user('B');
-  return next is((public.join_group('CODIGO1', 'Otra')).display_name, 'Bea',
+  return next is((public.join_group('123456', 'Otra')).display_name, 'Bea',
     'unirse otra vez devuelve el perfil existente sin cambiarlo');
 end $$;
 
@@ -154,9 +75,9 @@ begin
   return next throws_ok($q$ select public.rotate_invite_code() $q$, '42501', null,
     'un miembro no puede cambiar el código');
   perform tests.as_user('A');
-  return next is((select invite_code from public.group_settings), 'CODIGO1', 'el admin ve el código');
+  return next is((select invite_code from public.group_settings), '123456', 'el admin ve el código');
   nuevo := public.rotate_invite_code();
-  return next isnt(nuevo, 'CODIGO1', 'el admin puede cambiar el código');
+  return next isnt(nuevo, '123456', 'el admin puede cambiar el código');
   return next is((select invite_code from public.group_settings), nuevo, 'el código nuevo queda guardado');
 end $$;
 
@@ -241,14 +162,14 @@ begin
   insert into public.problems (id, version_id, setter_id, name, setter_grade)
     values ('40000000-0000-0000-0000-000000000002', tests.id('V1'), tests.uid('C'), 'Virgen', 8);
   perform tests.as_user('C');
-  return next is((select repeats from public.problem_stats where problem_id = tests.id('PR1')), 3, 'repeticiones');
-  return next is((select avg_stars from public.problem_stats where problem_id = tests.id('PR1')), 4.00, 'media de estrellas');
-  return next is((select consensus_grade from public.problem_stats where problem_id = tests.id('PR1')), 11::smallint,
+  return next is((select repeats from public.problems where id = tests.id('PR1')), 3, 'repeticiones');
+  return next is((select avg_stars from public.problems where id = tests.id('PR1')), 4.00, 'media de estrellas');
+  return next is((select consensus_grade from public.problems where id = tests.id('PR1')), 11::smallint,
     'grado de consenso = mediana');
-  return next is((select repeats from public.problem_stats where problem_id = '40000000-0000-0000-0000-000000000002'), 0,
+  return next is((select repeats from public.problems where id = '40000000-0000-0000-0000-000000000002'), 0,
     'un bloque sin ascensiones tiene 0 repeticiones');
-  return next ok((select consensus_grade is null from public.problem_stats
-    where problem_id = '40000000-0000-0000-0000-000000000002'), 'y sin grado de consenso');
+  return next ok((select consensus_grade is null from public.problems
+    where id = '40000000-0000-0000-0000-000000000002'), 'y sin grado de consenso');
 end $$;
 
 -- ───────────────────────── Versiones
@@ -294,10 +215,3 @@ begin
   return next lives_ok(format($q$ update public.holds set kind = 'volume' where id = %L $q$, tests.id('H2')),
     'el admin puede corregir presas de la versión activa');
 end $$;
-
--- Los usuarios de prueba necesitan poder llamar a las funciones auxiliares
-grant usage on schema tests to authenticated;
-grant execute on all functions in schema tests to authenticated;
-
-select * from runtests('tests'::name);
-rollback;

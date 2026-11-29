@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { createFakeSupabase, fakeProfile, fakeSession } from '../test/fakeSupabase.ts'
 
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSupabase> | null }))
@@ -14,44 +14,53 @@ vi.mock('../data/supabase.ts', () => ({
 const { AuthProvider } = await import('./AuthProvider.tsx')
 const { AppRoutes } = await import('../routes.tsx')
 
+function Where() {
+  const loc = useLocation()
+  return <output data-testid="ruta">{loc.pathname + loc.search}</output>
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
         <AppRoutes />
+        <Where />
       </AuthProvider>
     </MemoryRouter>,
   )
 }
 
+const ruta = () => screen.getByTestId('ruta').textContent
+
 beforeEach(() => {
   fake.current = createFakeSupabase()
+  vi.unstubAllEnvs()
 })
 
 describe('qué pantalla ve cada uno', () => {
-  test('sin sesión, va a la pantalla de entrar', async () => {
+  test('sin sesión se ve la pantalla principal, sin pedir cuenta', async () => {
     renderAt('/')
+    expect(await screen.findByRole('heading', { name: 'Muro' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument()
+  })
+
+  test('miembro del grupo, ve su nombre', async () => {
+    fake.current!.state.session = fakeSession()
+    fake.current!.state.profile = fakeProfile()
+    renderAt('/')
+    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
+  })
+
+  test('una pantalla de miembros sin sesión lleva a entrar y recuerda adónde volver', async () => {
+    renderAt('/admin')
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+    expect(ruta()).toBe('/login?volver=%2Fadmin')
   })
 
-  test('con sesión pero sin unirse, va a unirse al grupo', async () => {
+  test('con sesión pero sin unirse, una pantalla de miembros lleva a unirse', async () => {
     fake.current!.state.session = fakeSession()
-    renderAt('/')
+    renderAt('/admin')
     expect(await screen.findByRole('heading', { name: 'Unirse al grupo' })).toBeInTheDocument()
-  })
-
-  test('miembro del grupo, ve la pantalla principal', async () => {
-    fake.current!.state.session = fakeSession()
-    fake.current!.state.profile = fakeProfile()
-    renderAt('/')
-    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
-  })
-
-  test('con sesión, /login lleva a la principal', async () => {
-    fake.current!.state.session = fakeSession()
-    fake.current!.state.profile = fakeProfile()
-    renderAt('/login')
-    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
   })
 
   test('la zona de admin no se abre a un miembro normal', async () => {
@@ -69,99 +78,195 @@ describe('qué pantalla ve cada uno', () => {
     expect(await screen.findByRole('heading', { name: 'Administración' })).toBeInTheDocument()
   })
 
-  test('cerrar sesión vuelve a la pantalla de entrar', async () => {
+  test('con sesión de miembro, /login lleva a la principal', async () => {
+    fake.current!.state.session = fakeSession()
+    fake.current!.state.profile = fakeProfile()
+    renderAt('/login')
+    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
+  })
+
+  test('cerrar sesión deja en la principal como visitante', async () => {
     fake.current!.state.session = fakeSession()
     fake.current!.state.profile = fakeProfile()
     renderAt('/')
     await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
     expect(fake.current!.client.auth.signOut).toHaveBeenCalled()
+    fake.current!.state.profile = null
     fake.current!.emitAuth('SIGNED_OUT', null)
-    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Entrar' })).toBeInTheDocument()
   })
 })
 
-describe('entrar con el código del email', () => {
-  test('pide el código y entra con él', async () => {
+describe('entrar con email y contraseña', () => {
+  test('entra y vuelve a la pantalla de la que venía', async () => {
     const user = userEvent.setup()
-    renderAt('/login')
-    await user.type(await screen.findByLabelText('Email'), 'ana@test.invalid')
-    await user.click(screen.getByRole('button', { name: 'Enviarme código' }))
-    expect(fake.current!.client.auth.signInWithOtp).toHaveBeenCalledWith({
-      email: 'ana@test.invalid',
-      options: { shouldCreateUser: true },
-    })
-
-    await user.type(await screen.findByLabelText('Código del email'), '123456')
-    await user.click(screen.getByRole('button', { name: 'Entrar' }))
-    expect(fake.current!.client.auth.verifyOtp).toHaveBeenCalledWith({
-      email: 'ana@test.invalid',
-      token: '123456',
-      type: 'email',
-    })
-  })
-
-  test('tras entrar, sin perfil, pasa a unirse al grupo', async () => {
-    const user = userEvent.setup()
-    fake.current!.client.auth.verifyOtp.mockImplementation(async () => {
+    fake.current!.client.auth.signInWithPassword.mockImplementation(async () => {
+      fake.current!.state.profile = fakeProfile({ is_admin: true })
       fake.current!.emitAuth('SIGNED_IN', fakeSession())
       return { data: {}, error: null }
     })
-    renderAt('/login')
+    renderAt('/login?volver=%2Fadmin')
     await user.type(await screen.findByLabelText('Email'), 'ana@test.invalid')
-    await user.click(screen.getByRole('button', { name: 'Enviarme código' }))
-    await user.type(await screen.findByLabelText('Código del email'), '123456')
+    await user.type(screen.getByLabelText('Contraseña'), 'secreta123')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
-    expect(await screen.findByRole('heading', { name: 'Unirse al grupo' })).toBeInTheDocument()
+    expect(fake.current!.client.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'ana@test.invalid',
+      password: 'secreta123',
+    })
+    expect(await screen.findByRole('heading', { name: 'Administración' })).toBeInTheDocument()
   })
 
-  test('un código incorrecto muestra un aviso', async () => {
+  test('contraseña incorrecta muestra un aviso', async () => {
     const user = userEvent.setup()
-    fake.current!.client.auth.verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Token has expired or is invalid' } })
+    fake.current!.client.auth.signInWithPassword.mockResolvedValue({ data: {}, error: { message: 'Invalid login credentials' } })
     renderAt('/login')
     await user.type(await screen.findByLabelText('Email'), 'ana@test.invalid')
-    await user.click(screen.getByRole('button', { name: 'Enviarme código' }))
-    await user.type(await screen.findByLabelText('Código del email'), '000000')
+    await user.type(screen.getByLabelText('Contraseña'), 'mala1234')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Código incorrecto o caducado')
-  })
-
-  test('si no se puede enviar el email, lo dice', async () => {
-    const user = userEvent.setup()
-    fake.current!.client.auth.signInWithOtp.mockResolvedValue({ data: {}, error: { message: 'rate limit' } })
-    renderAt('/login')
-    await user.type(await screen.findByLabelText('Email'), 'ana@test.invalid')
-    await user.click(screen.getByRole('button', { name: 'Enviarme código' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo enviar el código')
-    expect(screen.queryByLabelText('Código del email')).not.toBeInTheDocument()
-  })
-
-  test('se puede volver a cambiar el email', async () => {
-    const user = userEvent.setup()
-    renderAt('/login')
-    await user.type(await screen.findByLabelText('Email'), 'ana@test.invalid')
-    await user.click(screen.getByRole('button', { name: 'Enviarme código' }))
-    await user.click(await screen.findByRole('button', { name: 'Cambiar email' }))
-    expect(screen.getByLabelText('Email')).toHaveValue('ana@test.invalid')
-  })
-
-  test('sin email no envía nada', async () => {
-    const user = userEvent.setup()
-    renderAt('/login')
-    await user.click(await screen.findByRole('button', { name: 'Enviarme código' }))
-    expect(fake.current!.client.auth.signInWithOtp).not.toHaveBeenCalled()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email o contraseña incorrectos')
   })
 })
 
-describe('unirse al grupo', () => {
+describe('crear cuenta', () => {
+  async function fillSignup(user: ReturnType<typeof userEvent.setup>, code = '123456') {
+    await user.click(await screen.findByRole('button', { name: 'Crear cuenta' }))
+    await user.type(screen.getByLabelText('Código de invitación'), code)
+    await user.type(screen.getByLabelText('Tu nombre'), ' Ana ')
+    await user.type(screen.getByLabelText('Email'), 'ana@test.invalid')
+    await user.type(screen.getByLabelText('Contraseña'), 'secreta123')
+    await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+  }
+
+  test('con un código erróneo avisa y no crea la cuenta', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockResolvedValue({ data: false, error: null })
+    renderAt('/login')
+    await fillSignup(user, '000000')
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('check_invite_code', { code: '000000' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Código de invitación no válido')
+    expect(fake.current!.client.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  test('con demasiados intentos lo dice', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockResolvedValue({ data: null, error: { message: 'Demasiados intentos, prueba más tarde' } })
+    renderAt('/login')
+    await fillSignup(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos, prueba más tarde')
+    expect(fake.current!.client.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  test('con el código bueno crea la cuenta, se une al grupo y entra', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockImplementation(async (fn: string) => {
+      if (fn === 'check_invite_code') return { data: true, error: null }
+      fake.current!.state.profile = fakeProfile({ display_name: 'Ana' })
+      return { data: fake.current!.state.profile, error: null }
+    })
+    fake.current!.client.auth.signUp.mockImplementation(async () => {
+      fake.current!.emitAuth('SIGNED_IN', fakeSession())
+      return { data: { session: fakeSession() }, error: null }
+    })
+    renderAt('/login')
+    await fillSignup(user)
+    expect(fake.current!.client.auth.signUp).toHaveBeenCalledWith({ email: 'ana@test.invalid', password: 'secreta123' })
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('join_group', { code: '123456', name: 'Ana' })
+    await waitFor(() => expect(screen.getByText('Hola, Ana')).toBeInTheDocument())
+  })
+
+  test('si el email ya tiene cuenta, lo dice', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockResolvedValue({ data: true, error: null })
+    fake.current!.client.auth.signUp.mockResolvedValue({ data: {}, error: { message: 'User already registered' } })
+    renderAt('/login')
+    await fillSignup(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe una cuenta con ese email')
+  })
+
+  test('si el código se gasta justo antes, pasa a unirse con otro código', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockImplementation(async (fn: string) =>
+      fn === 'check_invite_code' ? { data: true, error: null } : { data: null, error: null })
+    fake.current!.client.auth.signUp.mockImplementation(async () => {
+      fake.current!.emitAuth('SIGNED_IN', fakeSession())
+      return { data: { session: fakeSession() }, error: null }
+    })
+    renderAt('/login')
+    await fillSignup(user)
+    expect(await screen.findByRole('heading', { name: 'Unirse al grupo' })).toBeInTheDocument()
+  })
+
+  test('la contraseña necesita al menos 8 caracteres', async () => {
+    renderAt('/login')
+    await userEvent.click(await screen.findByRole('button', { name: 'Crear cuenta' }))
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('minLength', '8')
+  })
+})
+
+describe('olvidé mi contraseña', () => {
+  test('sin correo configurado, indica pedir ayuda al admin', async () => {
+    const user = userEvent.setup()
+    renderAt('/login')
+    await user.click(await screen.findByRole('button', { name: '¿Olvidaste tu contraseña?' }))
+    expect(screen.getByText(/Pide al admin/)).toBeInTheDocument()
+    expect(fake.current!.client.auth.resetPasswordForEmail).not.toHaveBeenCalled()
+  })
+
+  test('con correo configurado, envía el enlace', async () => {
+    vi.stubEnv('VITE_PASSWORD_RESET_ENABLED', 'true')
+    const user = userEvent.setup()
+    renderAt('/login')
+    await user.click(await screen.findByRole('button', { name: '¿Olvidaste tu contraseña?' }))
+    await user.type(screen.getByLabelText('Email'), 'ana@test.invalid')
+    await user.click(screen.getByRole('button', { name: 'Enviarme el enlace' }))
+    expect(fake.current!.client.auth.resetPasswordForEmail).toHaveBeenCalledWith('ana@test.invalid', {
+      redirectTo: expect.stringMatching(/\/restablecer$/),
+    })
+    expect(await screen.findByText(/te hemos enviado un enlace/)).toBeInTheDocument()
+  })
+})
+
+describe('crear contraseña nueva desde el enlace', () => {
+  test('con un enlace válido cambia la contraseña', async () => {
+    const user = userEvent.setup()
+    renderAt('/restablecer?token_hash=abc&type=recovery')
+    await waitFor(() =>
+      expect(fake.current!.client.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'abc', type: 'recovery' }))
+    expect(fake.current!.client.auth.verifyOtp).toHaveBeenCalledTimes(1)
+    await user.type(await screen.findByLabelText('Contraseña nueva'), 'nueva12345')
+    await user.type(screen.getByLabelText('Repite la contraseña'), 'nueva12345')
+    await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+    expect(fake.current!.client.auth.updateUser).toHaveBeenCalledWith({ password: 'nueva12345' })
+    expect(await screen.findByText('Contraseña cambiada')).toBeInTheDocument()
+  })
+
+  test('si las contraseñas no coinciden, avisa', async () => {
+    const user = userEvent.setup()
+    renderAt('/restablecer?token_hash=abc&type=recovery')
+    await user.type(await screen.findByLabelText('Contraseña nueva'), 'nueva12345')
+    await user.type(screen.getByLabelText('Repite la contraseña'), 'otra123456')
+    await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Las contraseñas no coinciden')
+    expect(fake.current!.client.auth.updateUser).not.toHaveBeenCalled()
+  })
+
+  test('un enlace caducado lo dice', async () => {
+    fake.current!.client.auth.verifyOtp.mockResolvedValue({ data: {}, error: { message: 'expired' } })
+    renderAt('/restablecer?token_hash=viejo&type=recovery')
+    expect(await screen.findByRole('alert')).toHaveTextContent('El enlace no es válido o ha caducado')
+  })
+})
+
+describe('unirse al grupo (cuenta sin perfil)', () => {
   beforeEach(() => {
     fake.current!.state.session = fakeSession()
   })
 
   test('un código erróneo muestra un aviso', async () => {
     const user = userEvent.setup()
-    fake.current!.client.rpc.mockResolvedValue({ data: null, error: { message: 'Código de invitación no válido' } })
+    fake.current!.client.rpc.mockResolvedValue({ data: null, error: null })
     renderAt('/unirse')
-    await user.type(await screen.findByLabelText('Código de invitación'), 'MALO')
+    await user.type(await screen.findByLabelText('Código de invitación'), '000000')
     await user.type(screen.getByLabelText('Tu nombre'), 'Ana')
     await user.click(screen.getByRole('button', { name: 'Unirme' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Código de invitación no válido')
@@ -174,10 +279,10 @@ describe('unirse al grupo', () => {
       return { data: fake.current!.state.profile, error: null }
     })
     renderAt('/unirse')
-    await user.type(await screen.findByLabelText('Código de invitación'), 'abc123')
+    await user.type(await screen.findByLabelText('Código de invitación'), '123456')
     await user.type(screen.getByLabelText('Tu nombre'), ' Ana ')
     await user.click(screen.getByRole('button', { name: 'Unirme' }))
-    expect(fake.current!.client.rpc).toHaveBeenCalledWith('join_group', { code: 'abc123', name: 'Ana' })
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('join_group', { code: '123456', name: 'Ana' })
     await waitFor(() => expect(screen.getByText('Hola, Ana')).toBeInTheDocument())
   })
 

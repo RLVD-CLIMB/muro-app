@@ -28,7 +28,8 @@ export function JoinPage() {
       <form onSubmit={submit}>
         <label>
           Código de invitación
-          <input autoCapitalize="characters" required value={code} onChange={(e) => setCode(e.target.value)} />
+          <input inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} required value={code}
+            onChange={(e) => setCode(e.target.value)} />
         </label>
         <label>
           Tu nombre
@@ -36,7 +37,7 @@ export function JoinPage() {
         </label>
         <button type="submit" disabled={busy}>Unirme</button>
       </form>
-      <p className="muted">Pide el código a quien administra el muro.</p>
+      <p className="muted">Ya tienes cuenta, pero falta unirte al grupo. Pide un código (6 cifras) a quien administra el muro.</p>
       {error && <p role="alert" className="error">{error}</p>}
       <button type="button" className="link" onClick={signOut}>Usar otro email</button>
     </main>

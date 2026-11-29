@@ -75,13 +75,6 @@ export type Database = {
             foreignKeyName: "ascents_problem_id_fkey"
             columns: ["problem_id"]
             isOneToOne: false
-            referencedRelation: "problem_stats"
-            referencedColumns: ["problem_id"]
-          },
-          {
-            foreignKeyName: "ascents_problem_id_fkey"
-            columns: ["problem_id"]
-            isOneToOne: false
             referencedRelation: "problems"
             referencedColumns: ["id"]
           },
@@ -96,14 +89,20 @@ export type Database = {
       }
       group_settings: {
         Row: {
+          attempts_window_start: string | null
+          failed_attempts: number
           id: number
           invite_code: string
         }
         Insert: {
+          attempts_window_start?: string | null
+          failed_attempts?: number
           id?: number
           invite_code: string
         }
         Update: {
+          attempts_window_start?: string | null
+          failed_attempts?: number
           id?: number
           invite_code?: string
         }
@@ -225,13 +224,6 @@ export type Database = {
             foreignKeyName: "problem_holds_problem_id_fkey"
             columns: ["problem_id"]
             isOneToOne: false
-            referencedRelation: "problem_stats"
-            referencedColumns: ["problem_id"]
-          },
-          {
-            foreignKeyName: "problem_holds_problem_id_fkey"
-            columns: ["problem_id"]
-            isOneToOne: false
             referencedRelation: "problems"
             referencedColumns: ["id"]
           },
@@ -239,33 +231,42 @@ export type Database = {
       }
       problems: {
         Row: {
+          avg_stars: number | null
+          consensus_grade: number | null
           created_at: string
           description: string
           feet_rule: string
           id: string
           name: string
+          repeats: number
           setter_grade: number
           setter_id: string
           updated_at: string
           version_id: string
         }
         Insert: {
+          avg_stars?: number | null
+          consensus_grade?: number | null
           created_at?: string
           description?: string
           feet_rule?: string
           id?: string
           name: string
+          repeats?: number
           setter_grade: number
           setter_id?: string
           updated_at?: string
           version_id: string
         }
         Update: {
+          avg_stars?: number | null
+          consensus_grade?: number | null
           created_at?: string
           description?: string
           feet_rule?: string
           id?: string
           name?: string
+          repeats?: number
           setter_grade?: number
           setter_id?: string
           updated_at?: string
@@ -335,17 +336,10 @@ export type Database = {
       }
     }
     Views: {
-      problem_stats: {
-        Row: {
-          avg_stars: number | null
-          consensus_grade: number | null
-          problem_id: string | null
-          repeats: number | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
+      check_invite_code: { Args: { code: string }; Returns: boolean }
       join_group: {
         Args: { code: string; name: string }
         Returns: {

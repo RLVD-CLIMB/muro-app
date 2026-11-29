@@ -5,16 +5,30 @@ import { loadProblem, saveProblem, ProblemSaveError, type FeetRule } from '../da
 import type { Hold, WallData } from '../data/walls.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { HOLD_ROLES, nextRole, ROLE_LABEL, ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
+import { HOLD_ROLES, ROLE_LABEL, ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
+import { Sheet } from '../ui/Sheet.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 
 const DEFAULT_GRADE = 4 // 6A
+const PICK_ROLE_FIRST = 'Elige primero Salida, Mano, Pie o Top'
 
 type Loaded =
   | { state: 'cargando' }
   | { state: 'sin-pared' }
+  | { state: 'sin-presas' }
   | { state: 'no-editable'; message: string }
   | { state: 'listo'; wall: WallData }
+
+/**
+ * Regla de la paleta: con un tipo elegido, tocar una presa sin rol se lo asigna,
+ * tocarla con ese mismo rol la desmarca y con otro rol la cambia al elegido.
+ */
+export function applyRole(roles: Readonly<Record<string, HoldRole>>, holdId: string, active: HoldRole): Record<string, HoldRole> {
+  const copy = { ...roles }
+  if (copy[holdId] === active) delete copy[holdId]
+  else copy[holdId] = active
+  return copy
+}
 
 /** Crear un bloque nuevo (/bloques/nuevo) o editar uno (/bloques/:id/editar). */
 export function ProblemEditorPage() {
@@ -24,7 +38,11 @@ export function ProblemEditorPage() {
 
   const [loaded, setLoaded] = useState<Loaded>({ state: 'cargando' })
   const [roles, setRoles] = useState<Record<string, HoldRole>>({})
-  const [step, setStep] = useState<'presas' | 'datos'>('presas')
+  const [active, setActive] = useState<HoldRole | null>(null)
+  const [hint, setHint] = useState<string | null>(null)
+  const [wasDraft, setWasDraft] = useState(false)
+  const [saving, setSaving] = useState(false)
+
   const [name, setName] = useState('')
   const [grade, setGrade] = useState(DEFAULT_GRADE)
   const [feetRule, setFeetRule] = useState<FeetRule>('marked')
@@ -38,7 +56,10 @@ export function ProblemEditorPage() {
       try {
         if (!id) {
           const wall = await loadVersion()
-          if (alive) setLoaded(wall ? { state: 'listo', wall } : { state: 'sin-pared' })
+          if (!alive) return
+          if (!wall) setLoaded({ state: 'sin-pared' })
+          else if (wall.holds.length === 0) setLoaded({ state: 'sin-presas' })
+          else setLoaded({ state: 'listo', wall })
           return
         }
         const problem = await loadProblem(id)
@@ -61,6 +82,7 @@ export function ProblemEditorPage() {
         setGrade(problem.setter_grade)
         setFeetRule(problem.feet_rule === 'free' ? 'free' : 'marked')
         setDescription(problem.description)
+        setWasDraft(problem.is_draft)
         setLoaded({ state: 'listo', wall })
       } catch {
         if (alive) setLoaded({ state: 'no-editable', message: 'No se pudo cargar el muro' })
@@ -69,28 +91,23 @@ export function ProblemEditorPage() {
     return () => { alive = false }
   }, [id, profile])
 
-  function toggle(h: Hold) {
-    setError(null)
-    setRoles((r) => {
-      const next = nextRole(r[h.id] ?? null)
-      const copy = { ...r }
-      if (next) copy[h.id] = next
-      else delete copy[h.id]
-      return copy
-    })
+  function onHoldTap(h: Hold) {
+    if (!active) {
+      setHint(PICK_ROLE_FIRST)
+      return
+    }
+    setHint(null)
+    setRoles((r) => applyRole(r, h.id, active))
   }
 
-  const counts = Object.fromEntries(HOLD_ROLES.map((role) => [role, Object.values(roles).filter((r) => r === role).length]))
+  const counts = Object.fromEntries(HOLD_ROLES.map((r) => [r, Object.values(roles).filter((x) => x === r).length]))
 
-  function toDetails() {
-    if (counts.start === 0) return setError('Marca al menos una presa de salida')
-    if (counts.top === 0) return setError('Marca al menos una presa de top')
-    setError(null)
-    setStep('datos')
-  }
-
-  async function save() {
-    if (!name.trim()) return setError('Ponle nombre')
+  async function save(draft: boolean) {
+    if (!draft) {
+      if (!name.trim()) return setError('Ponle nombre')
+      if (counts.start === 0) return setError('Marca al menos una presa de salida')
+      if (counts.top === 0) return setError('Marca al menos una presa de top')
+    }
     setBusy(true)
     setError(null)
     try {
@@ -100,6 +117,7 @@ export function ProblemEditorPage() {
         setterGrade: grade,
         description,
         feetRule,
+        draft,
         holds: Object.entries(roles).map(([holdId, role]) => ({ holdId, role })),
       })
       navigate('/', { replace: true })
@@ -110,11 +128,18 @@ export function ProblemEditorPage() {
   }
 
   if (loaded.state === 'cargando') return <p className="center muted" aria-busy="true">Cargando el muro…</p>
-  if (loaded.state === 'sin-pared' || loaded.state === 'no-editable') {
+  if (loaded.state !== 'listo') {
     return (
       <main className="narrow">
         <h1>{id ? 'Editar bloque' : 'Nuevo bloque'}</h1>
-        <p>{loaded.state === 'sin-pared' ? 'Aún no hay ninguna pared publicada. Cuando el admin publique una, podrás crear bloques.' : loaded.message}</p>
+        {loaded.state === 'sin-pared' && <p>Aún no hay ninguna pared publicada. Cuando el admin publique una, podrás crear bloques.</p>}
+        {loaded.state === 'sin-presas' && (
+          <>
+            <p>El admin aún no ha marcado las presas de esta pared, así que todavía no se pueden crear bloques.</p>
+            {profile?.is_admin && <p><Link to="/admin">Ir a Administración para marcar las presas</Link></p>}
+          </>
+        )}
+        {loaded.state === 'no-editable' && <p>{loaded.message}</p>}
         <Link to="/">Volver al muro</Link>
       </main>
     )
@@ -127,28 +152,41 @@ export function ProblemEditorPage() {
           <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>
           <button type="button" className="link" onClick={() => navigate(-1)}>Cancelar</button>
         </header>
+        <p className="wizard-hint" role="status">
+          {hint ?? (active ? `Toca las presas de ${ROLE_LABEL[active].toLowerCase()}. Tocar otra vez la desmarca.` : PICK_ROLE_FIRST)}
+        </p>
 
-        {step === 'presas' && (
-          <>
-            <p className="wizard-hint">Toca las presas: cada toque cambia mano → pie → salida → top → nada. Mantén el dedo para la lupa.</p>
-            <div className="picker">
-              <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={toggle} />
-            </div>
-            <ul className="role-counts" aria-label="Presas marcadas">
-              {HOLD_ROLES.map((role) => (
-                <li key={role} style={{ borderColor: ROLE_STYLE[role].color }}>
-                  {ROLE_LABEL[role]} <strong data-testid={`cuenta-${role}`}>{counts[role]}</strong>
-                </li>
-              ))}
-            </ul>
-            <div className="wizard-actions">
-              <button type="button" onClick={toDetails}>Siguiente</button>
-            </div>
-          </>
-        )}
+        <div className="editor-stage">
+          <div className="picker">
+            <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={onHoldTap} />
+          </div>
+          <div className="role-palette" role="group" aria-label="Tipo de presa">
+            {HOLD_ROLES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={active === r}
+                className={active === r ? 'active' : ''}
+                style={{ '--role': ROLE_STYLE[r].color } as React.CSSProperties}
+                onClick={() => { setActive(r); setHint(null) }}
+              >
+                <span className={`role-swatch role-${r}`} aria-hidden="true" />
+                {ROLE_LABEL[r]}
+                <strong data-testid={`cuenta-${r}`}>{counts[r]}</strong>
+              </button>
+            ))}
+          </div>
+        </div>
 
-        {step === 'datos' && (
-          <div className="wizard-body narrow-inner">
+        <div className="wizard-actions">
+          <button type="button" onClick={() => { setError(null); setSaving(true) }}>Guardar Bloque</button>
+        </div>
+      </section>
+
+      {saving && (
+        <Sheet title="Guardar bloque" onClose={() => setSaving(false)}>
+          {wasDraft && <p className="muted">Ahora es un borrador: solo lo ves tú.</p>}
+          <div className="sheet-form">
             <label>
               Nombre
               <input maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
@@ -166,16 +204,18 @@ export function ProblemEditorPage() {
             </fieldset>
             <label>
               Descripción (opcional)
-              <textarea maxLength={500} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <textarea maxLength={500} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
             </label>
-            <div className="wizard-actions">
-              <button type="button" className="secondary" onClick={() => setStep('presas')}>Atrás</button>
-              <button type="button" disabled={busy} onClick={save}>Guardar bloque</button>
-            </div>
           </div>
-        )}
-        {error && <p role="alert" className="error wizard-error">{error}</p>}
-      </section>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="sheet-actions">
+            <button type="button" disabled={busy} onClick={() => save(false)}>Publicar bloque</button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => save(true)}>Guardar como borrador</button>
+            <button type="button" className="link" onClick={() => setSaving(false)}>Seguir editando</button>
+          </div>
+          <p className="muted small">Publicado lo ve todo el mundo. Un borrador solo lo ves tú, puede estar a medias y lo publicas cuando quieras.</p>
+        </Sheet>
+      )}
     </main>
   )
 }

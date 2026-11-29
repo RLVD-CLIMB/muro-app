@@ -70,7 +70,7 @@ export function VersionsPage() {
       <main className="full">
         <PanelWizard
           versionId={addingTo.id}
-          position={nextPosition(addingTo.panels)}
+          startPosition={nextPosition(addingTo.panels)}
           existingPanels={addingTo.panels}
           onDone={() => { setAddingTo(null); reload() }}
           onCancel={() => setAddingTo(null)}
@@ -130,7 +130,7 @@ export function VersionsPage() {
             ))}
           </ul>
           <div className="row">
-            <button type="button" disabled={busy} onClick={() => setAddingTo(draft)}>Añadir panel</button>
+            <button type="button" disabled={busy} onClick={() => setAddingTo(draft)}>Añadir paneles</button>
             {draft.panels.length >= 1 && (
               <button type="button" className="secondary" disabled={busy} onClick={() => openHoldEditor(draft.id)}>Marcar presas</button>
             )}

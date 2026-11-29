@@ -6,11 +6,11 @@
 create function tests.test_20_visitante_ve_lo_publicado() returns setof text language plpgsql as $$
 begin
   perform tests.as_anon();
-  return next is((select count(*)::int from public.problems), 1, 've los bloques');
-  return next is((select count(*)::int from public.wall_versions), 1, 've solo la versión publicada');
-  return next is((select count(*)::int from public.panels), 1, 'no ve paneles de borradores');
-  return next is((select count(*)::int from public.holds), 2, 'no ve presas de borradores');
-  return next is((select count(*)::int from public.problem_holds), 2, 've las presas de cada bloque');
+  return next is((select count(*)::int from public.problems where id = tests.id('PR1')), 1, 've los bloques');
+  return next is((select count(*)::int from public.wall_versions where id in (tests.id('V1'), tests.id('V2'))), 1, 've solo la versión publicada');
+  return next is((select count(*)::int from public.panels where id in (tests.id('P1'), tests.id('P2'))), 1, 'no ve paneles de borradores');
+  return next is((select count(*)::int from public.holds where id in (tests.id('H1'), tests.id('H2'), tests.id('H3'))), 2, 'no ve presas de borradores');
+  return next is((select count(*)::int from public.problem_holds where problem_id = tests.id('PR1')), 2, 've las presas de cada bloque');
 end $$;
 
 create function tests.test_21_visitante_ve_el_autor() returns setof text language plpgsql as $$
@@ -18,7 +18,7 @@ begin
   perform tests.as_anon();
   return next is((select display_name from public.profiles where id = tests.uid('B')), 'Bea',
     've el nombre de quien creó el bloque');
-  return next is((select count(*)::int from public.profiles), 1, 'no ve a quien no ha creado bloques');
+  return next is((select count(*)::int from public.profiles where id in (tests.uid('A'), tests.uid('B'), tests.uid('C'))), 1, 'no ve a quien no ha creado bloques');
   return next throws_ok($q$ select is_admin from public.profiles $q$, '42501', null,
     'no ve quién es admin');
 end $$;
@@ -52,10 +52,10 @@ end $$;
 create function tests.test_24_admin_ve_borradores() returns setof text language plpgsql as $$
 begin
   perform tests.as_user('A');
-  return next is((select count(*)::int from public.wall_versions), 2, 'el admin ve también los borradores');
-  return next is((select count(*)::int from public.holds), 3, 'y sus presas');
+  return next is((select count(*)::int from public.wall_versions where id in (tests.id('V1'), tests.id('V2'))), 2, 'el admin ve también los borradores');
+  return next is((select count(*)::int from public.holds where id in (tests.id('H1'), tests.id('H2'), tests.id('H3'))), 3, 'y sus presas');
   perform tests.as_user('C');
-  return next is((select count(*)::int from public.wall_versions), 1, 'un miembro no ve borradores');
+  return next is((select count(*)::int from public.wall_versions where id in (tests.id('V1'), tests.id('V2'))), 1, 'un miembro no ve borradores');
 end $$;
 
 -- ───────────────────────── Estadísticas

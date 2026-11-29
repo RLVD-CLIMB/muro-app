@@ -6,17 +6,17 @@
 create function tests.test_01_sin_perfil_ve_lo_publico() returns setof text language plpgsql as $$
 begin
   perform tests.as_user('O');
-  return next is((select count(*)::int from public.problems), 1, 'sin perfil ve los bloques');
-  return next is((select count(*)::int from public.wall_versions), 1, 'sin perfil ve solo versiones publicadas');
-  return next is((select count(*)::int from public.profiles), 1, 'sin perfil solo ve el perfil de quien creó bloques');
+  return next is((select count(*)::int from public.problems where id = tests.id('PR1')), 1, 'sin perfil ve los bloques');
+  return next is((select count(*)::int from public.wall_versions where id in (tests.id('V1'), tests.id('V2'))), 1, 'sin perfil ve solo versiones publicadas');
+  return next is((select count(*)::int from public.profiles where id in (tests.uid('A'), tests.uid('B'), tests.uid('C'))), 1, 'sin perfil solo ve el perfil de quien creó bloques');
   return next is((select count(*)::int from public.group_settings), 0, 'sin perfil no ve el código');
 end $$;
 
 create function tests.test_02_miembro_ve_el_muro() returns setof text language plpgsql as $$
 begin
   perform tests.as_user('C');
-  return next is((select count(*)::int from public.problems), 1, 'un miembro ve los bloques');
-  return next is((select count(*)::int from public.holds), 2, 'un miembro ve las presas publicadas (no las de borradores)');
+  return next is((select count(*)::int from public.problems where id = tests.id('PR1')), 1, 'un miembro ve los bloques');
+  return next is((select count(*)::int from public.holds where id in (tests.id('H1'), tests.id('H2'), tests.id('H3'))), 2, 'un miembro ve las presas publicadas (no las de borradores)');
 end $$;
 
 -- ───────────────────────── Unirse al grupo

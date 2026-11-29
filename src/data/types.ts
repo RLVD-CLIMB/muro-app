@@ -237,6 +237,7 @@ export type Database = {
           description: string
           feet_rule: string
           id: string
+          is_draft: boolean
           name: string
           repeats: number
           setter_grade: number
@@ -251,6 +252,7 @@ export type Database = {
           description?: string
           feet_rule?: string
           id?: string
+          is_draft?: boolean
           name: string
           repeats?: number
           setter_grade: number
@@ -265,6 +267,7 @@ export type Database = {
           description?: string
           feet_rule?: string
           id?: string
+          is_draft?: boolean
           name?: string
           repeats?: number
           setter_grade?: number
@@ -360,6 +363,7 @@ export type Database = {
       save_problem: {
         Args: {
           p_description: string
+          p_draft?: boolean
           p_feet_rule: string
           p_holds: Json
           p_id: string

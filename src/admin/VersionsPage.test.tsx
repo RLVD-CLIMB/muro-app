@@ -34,9 +34,9 @@ vi.mock('./LayoutEditor.tsx', () => ({
   ),
 }))
 vi.mock('./PanelWizard.tsx', () => ({
-  PanelWizard: (p: { versionId: string; position: number; onDone: () => void }) => (
+  PanelWizard: (p: { versionId: string; startPosition: number; onDone: () => void }) => (
     <div>
-      Asistente para {p.versionId} en posición {p.position}
+      Asistente para {p.versionId} en posición {p.startPosition}
       <button type="button" onClick={p.onDone}>Terminar asistente</button>
     </div>
   ),
@@ -68,7 +68,7 @@ describe('VersionsPage', () => {
     const publicadas = screen.getByRole('region', { name: 'Paredes publicadas' })
     expect(within(publicadas).getByText('Muro de noviembre')).toBeInTheDocument()
     expect(within(publicadas).getByText('Actual')).toBeInTheDocument()
-    expect(within(publicadas).queryByRole('button', { name: 'Añadir panel' })).not.toBeInTheDocument()
+    expect(within(publicadas).queryByRole('button', { name: 'Añadir paneles' })).not.toBeInTheDocument()
   })
 
   test('con un borrador en marcha no se ofrece crear otra pared', async () => {
@@ -90,7 +90,7 @@ describe('VersionsPage', () => {
   test('añadir panel abre el asistente detrás del último panel y vuelve al terminar', async () => {
     const user = userEvent.setup()
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Añadir panel' }))
+    await user.click(await screen.findByRole('button', { name: 'Añadir paneles' }))
     expect(screen.getByText('Asistente para v3 en posición 3')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Terminar asistente' }))
     await waitFor(() => expect(api.listVersions).toHaveBeenCalledTimes(2))

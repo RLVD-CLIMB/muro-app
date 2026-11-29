@@ -16,3 +16,8 @@ npm run dev     # abre en http://localhost:5173 y en la red local para probar de
 npm test
 npm run build
 ```
+
+## Detección automática de presas
+La app usa el modelo [yolov8n-freeclimbs-detect-2](https://huggingface.co/jwlarocque/yolov8n-freeclimbs-detect-2)
+de John LaRocque, entrenado con muros de presas libres y publicado con licencia **AGPL-3.0**. El navegador del admin
+lo descarga de Hugging Face al crear una pared. Por esa licencia, el código de esta app es público.

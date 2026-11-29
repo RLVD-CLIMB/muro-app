@@ -1,11 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Panel, WallData } from '../data/walls.ts'
 
 const m = vi.hoisted(() => ({
   loadVersion: vi.fn(),
-  saveProblem: vi.fn(async () => 'nuevo'),
+  saveProblem: vi.fn(async (_p: unknown) => 'nuevo'),
   loadProblem: vi.fn(),
   profile: { id: 'u1', display_name: 'Yo', is_admin: false } as { id: string; display_name: string; is_admin: boolean },
 }))
@@ -29,11 +29,12 @@ const holdAt = (id: string, cx: number, cy: number) => ({ id, panelId: 'p1', kin
 const wall: WallData = {
   version: { id: 'v1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true },
   panels: [panel],
-  holds: [holdAt('h1', 100, 100), holdAt('h2', 500, 500), holdAt('h3', 900, 900)],
+  holds: [holdAt('h1', 100, 100), holdAt('h2', 300, 300), holdAt('h3', 500, 500), holdAt('h4', 900, 900)],
 }
+const P = { h1: [100, 100], h2: [300, 300], h3: [500, 500], h4: [900, 900] } as const
 
 function renderAt(path: string) {
-  const utils = render(
+  return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/" element={<p>Pantalla principal</p>} />
@@ -42,7 +43,6 @@ function renderAt(path: string) {
       </Routes>
     </MemoryRouter>,
   )
-  return utils
 }
 
 async function wallSvg() {
@@ -50,13 +50,14 @@ async function wallSvg() {
   svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000, x: 0, y: 0, toJSON: () => ({}) })
   return svg
 }
-function tap(svg: SVGSVGElement, x: number, y: number, times = 1) {
-  for (let i = 0; i < times; i++) {
-    fireEvent.pointerDown(svg, { clientX: x, clientY: y })
-    fireEvent.pointerUp(svg, { clientX: x, clientY: y })
-  }
+function tap(svg: SVGSVGElement, hold: keyof typeof P) {
+  const [x, y] = P[hold]
+  fireEvent.pointerDown(svg, { clientX: x, clientY: y })
+  fireEvent.pointerUp(svg, { clientX: x, clientY: y })
 }
-const count = (role: string) => screen.getByTestId(`cuenta-${role}`).textContent
+const palette = () => screen.getByRole('group', { name: 'Tipo de presa' })
+const role = (name: string) => within(palette()).getByRole('button', { name: new RegExp(`^${name}`) })
+const count = (r: string) => screen.getByTestId(`cuenta-${r}`).textContent
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -64,105 +65,178 @@ beforeEach(() => {
   m.loadVersion.mockResolvedValue(wall)
 })
 
-describe('crear bloque', () => {
-  test('tocar la misma presa recorre mano → pie → salida → top → nada', async () => {
+describe('marcar presas con la paleta', () => {
+  test('sin elegir tipo, tocar no marca nada y lo explica', async () => {
     renderAt('/bloques/nuevo')
     const svg = await wallSvg()
-    tap(svg, 100, 100)
+    tap(svg, 'h1')
+    expect(count('start')).toBe('0')
+    expect(count('hand')).toBe('0')
+    expect(screen.getByRole('status')).toHaveTextContent('Elige primero Salida, Mano, Pie o Top')
+  })
+
+  test('eliges un tipo y marcas todas las presas de ese tipo; luego otro', async () => {
+    const user = userEvent.setup()
+    renderAt('/bloques/nuevo')
+    const svg = await wallSvg()
+    await user.click(role('Salida'))
+    expect(role('Salida')).toHaveAttribute('aria-pressed', 'true')
+    tap(svg, 'h1')
+    tap(svg, 'h2')
+    await user.click(role('Mano'))
+    tap(svg, 'h3')
+    await user.click(role('Top'))
+    tap(svg, 'h4')
+    expect(count('start')).toBe('2')
     expect(count('hand')).toBe('1')
-    tap(svg, 100, 100)
+    expect(count('top')).toBe('1')
+  })
+
+  test('tocar otra vez con el mismo tipo desmarca; con otro tipo, lo cambia', async () => {
+    const user = userEvent.setup()
+    renderAt('/bloques/nuevo')
+    const svg = await wallSvg()
+    await user.click(role('Mano'))
+    tap(svg, 'h1')
+    tap(svg, 'h1')
+    expect(count('hand')).toBe('0')
+    tap(svg, 'h1')
+    await user.click(role('Pie'))
+    tap(svg, 'h1')
     expect(count('hand')).toBe('0')
     expect(count('foot')).toBe('1')
-    tap(svg, 100, 100)
-    expect(count('start')).toBe('1')
-    tap(svg, 100, 100)
-    expect(count('top')).toBe('1')
-    tap(svg, 100, 100)
-    expect(count('top')).toBe('0')
   })
+})
 
-  test('no deja seguir sin salida o sin top', async () => {
+describe('Guardar Bloque', () => {
+  async function markValid(user: ReturnType<typeof userEvent.setup>) {
+    const svg = await wallSvg()
+    await user.click(role('Salida'))
+    tap(svg, 'h1')
+    await user.click(role('Mano'))
+    tap(svg, 'h3')
+    await user.click(role('Top'))
+    tap(svg, 'h4')
+  }
+
+  test('abre una ventana para publicar o guardar como borrador', async () => {
     const user = userEvent.setup()
     renderAt('/bloques/nuevo')
-    const svg = await wallSvg()
-    tap(svg, 100, 100, 3) // salida
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Marca al menos una presa de top')
-    expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument()
+    await wallSvg()
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    const dialog = screen.getByRole('dialog', { name: 'Guardar bloque' })
+    expect(within(dialog).getByRole('button', { name: 'Publicar bloque' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Guardar como borrador' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Seguir editando' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('un bloque válido se guarda con sus roles, nombre, grado y regla de pies', async () => {
+  test('publicar guarda el bloque completo y vuelve a la principal', async () => {
     const user = userEvent.setup()
     renderAt('/bloques/nuevo')
-    const svg = await wallSvg()
-    tap(svg, 100, 100, 3) // salida
-    tap(svg, 500, 500, 1) // mano
-    tap(svg, 900, 900, 4) // top
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await user.type(screen.getByLabelText('Nombre'), '  Travesía  ')
-    await user.selectOptions(screen.getByLabelText('Grado'), '7A')
-    await user.click(screen.getByLabelText('Pies libres'))
-    await user.click(screen.getByRole('button', { name: 'Guardar bloque' }))
+    await markValid(user)
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Travesía')
+    await user.selectOptions(within(dialog).getByLabelText('Grado'), '7A')
+    await user.click(within(dialog).getByLabelText('Pies libres'))
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
     expect(m.saveProblem).toHaveBeenCalledWith({
-      id: undefined, name: '  Travesía  ', setterGrade: 10, description: '', feetRule: 'free',
-      holds: expect.arrayContaining([
-        { holdId: 'h1', role: 'start' }, { holdId: 'h2', role: 'hand' }, { holdId: 'h3', role: 'top' },
-      ]),
+      id: undefined, name: 'Travesía', setterGrade: 10, description: '', feetRule: 'free', draft: false,
+      holds: expect.arrayContaining([{ holdId: 'h1', role: 'start' }, { holdId: 'h3', role: 'hand' }, { holdId: 'h4', role: 'top' }]),
     })
     expect(await screen.findByText('Pantalla principal')).toBeInTheDocument()
   })
 
-  test('sin nombre avisa', async () => {
+  test('publicar sin top avisa y no guarda', async () => {
     const user = userEvent.setup()
     renderAt('/bloques/nuevo')
     const svg = await wallSvg()
-    tap(svg, 100, 100, 3)
-    tap(svg, 900, 900, 4)
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await user.click(screen.getByRole('button', { name: 'Guardar bloque' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Ponle nombre')
+    await user.click(role('Salida'))
+    tap(svg, 'h1')
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'X')
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Marca al menos una presa de top')
     expect(m.saveProblem).not.toHaveBeenCalled()
   })
 
-  test('si la base rechaza el bloque, muestra el motivo', async () => {
+  test('publicar sin nombre avisa', async () => {
+    const user = userEvent.setup()
+    renderAt('/bloques/nuevo')
+    await markValid(user)
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publicar bloque' }))
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Ponle nombre')
+    expect(m.saveProblem).not.toHaveBeenCalled()
+  })
+
+  test('guardar como borrador funciona aunque esté a medias', async () => {
+    const user = userEvent.setup()
+    renderAt('/bloques/nuevo')
+    const svg = await wallSvg()
+    await user.click(role('Salida'))
+    tap(svg, 'h1')
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar como borrador' }))
+    expect(m.saveProblem).toHaveBeenCalledWith(expect.objectContaining({
+      draft: true, holds: [{ holdId: 'h1', role: 'start' }],
+    }))
+    expect(await screen.findByText('Pantalla principal')).toBeInTheDocument()
+  })
+
+  test('si la base rechaza el bloque, muestra el motivo en la ventana', async () => {
     const user = userEvent.setup()
     m.saveProblem.mockRejectedValueOnce(new ProblemSaveError('Aún no hay ninguna pared publicada'))
     renderAt('/bloques/nuevo')
-    const svg = await wallSvg()
-    tap(svg, 100, 100, 3)
-    tap(svg, 900, 900, 4)
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await user.type(screen.getByLabelText('Nombre'), 'X')
-    await user.click(screen.getByRole('button', { name: 'Guardar bloque' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Aún no hay ninguna pared publicada')
+    await markValid(user)
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'X')
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Aún no hay ninguna pared publicada')
   })
+})
 
+describe('estados de la pared', () => {
   test('sin pared publicada lo dice', async () => {
     m.loadVersion.mockResolvedValue(null)
     renderAt('/bloques/nuevo')
     expect(await screen.findByText(/Aún no hay ninguna pared publicada/)).toBeInTheDocument()
   })
+
+  test('si la pared no tiene presas marcadas, lo dice (y al admin le ofrece Administración)', async () => {
+    m.loadVersion.mockResolvedValue({ ...wall, holds: [] })
+    const { unmount } = renderAt('/bloques/nuevo')
+    expect(await screen.findByText(/El admin aún no ha marcado las presas/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Administración/ })).not.toBeInTheDocument()
+    unmount()
+    m.profile = { ...m.profile, is_admin: true }
+    renderAt('/bloques/nuevo')
+    expect(await screen.findByRole('link', { name: /Administración/ })).toBeInTheDocument()
+  })
 })
 
-describe('editar bloque', () => {
+describe('editar', () => {
   const existing = {
     id: 'pr1', version_id: 'v1', setter_id: 'u1', name: 'Primero', setter_grade: 12, description: 'Sin talón',
-    feet_rule: 'marked', roles: { h1: 'start', h3: 'top' },
+    feet_rule: 'marked', is_draft: true, roles: { h1: 'start', h4: 'top' },
   }
 
-  test('carga sus presas y datos, y guarda con su id', async () => {
+  test('un borrador propio se carga y se puede publicar', async () => {
     const user = userEvent.setup()
     m.loadProblem.mockResolvedValue(existing)
     renderAt('/bloques/pr1/editar')
     await wallSvg()
     expect(count('start')).toBe('1')
     expect(count('top')).toBe('1')
-    expect(m.loadVersion).toHaveBeenCalledWith('v1')
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    expect(screen.getByLabelText('Nombre')).toHaveValue('Primero')
-    expect(screen.getByLabelText('Grado')).toHaveValue('12')
-    await user.click(screen.getByRole('button', { name: 'Guardar bloque' }))
-    expect(m.saveProblem).toHaveBeenCalledWith(expect.objectContaining({ id: 'pr1', name: 'Primero', setterGrade: 12, description: 'Sin talón' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Nombre')).toHaveValue('Primero')
+    expect(within(dialog).getByText(/Ahora es un borrador/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
+    expect(m.saveProblem).toHaveBeenCalledWith(expect.objectContaining({ id: 'pr1', draft: false, setterGrade: 12 }))
   })
 
   test('quien no es autor ni admin no puede editarlo', async () => {

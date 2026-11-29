@@ -17,26 +17,32 @@ describe('saveProblem', () => {
     mock.rpc.mockResolvedValue({ data: 'nuevo-id', error: null })
     const id = await saveProblem({
       name: 'Travesía', setterGrade: 11, description: '', feetRule: 'free',
-      holds: [{ holdId: 'h1', role: 'start' }, { holdId: 'h2', role: 'top' }],
+      holds: [{ holdId: 'h1', role: 'start' }, { holdId: 'h2', role: 'top' }], draft: false,
     })
     expect(id).toBe('nuevo-id')
     expect(mock.rpc).toHaveBeenCalledWith('save_problem', {
       p_id: null, p_name: 'Travesía', p_setter_grade: 11, p_description: '', p_feet_rule: 'free',
-      p_holds: [{ hold_id: 'h1', role: 'start' }, { hold_id: 'h2', role: 'top' }],
+      p_holds: [{ hold_id: 'h1', role: 'start' }, { hold_id: 'h2', role: 'top' }], p_draft: false,
     })
   })
 
   test('los motivos conocidos de la base se muestran tal cual', async () => {
     mock.rpc.mockResolvedValue({ data: null, error: { message: 'Aún no hay ninguna pared publicada' } })
-    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [] }))
+    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [], draft: false }))
       .rejects.toThrow('Aún no hay ninguna pared publicada')
   })
 
   test('un error desconocido da un mensaje genérico', async () => {
     mock.rpc.mockResolvedValue({ data: null, error: { message: 'connection reset' } })
-    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [] }))
+    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [], draft: false }))
       .rejects.toBeInstanceOf(ProblemSaveError)
   })
+})
+
+test('un borrador se envía con p_draft', async () => {
+  mock.rpc.mockResolvedValue({ data: 'b', error: null })
+  await saveProblem({ name: '', setterGrade: 4, description: '', feetRule: 'marked', holds: [], draft: true })
+  expect(mock.rpc).toHaveBeenCalledWith('save_problem', expect.objectContaining({ p_draft: true }))
 })
 
 describe('loadProblem', () => {

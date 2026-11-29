@@ -12,6 +12,8 @@ export type ProblemInput = {
   description: string
   feetRule: FeetRule
   holds: { holdId: string; role: HoldRole }[]
+  /** true = borrador: solo lo ve su autor y puede estar a medias */
+  draft: boolean
 }
 
 export type ProblemWithHolds = ProblemRow & { roles: Record<string, HoldRole> }
@@ -33,7 +35,7 @@ const KNOWN_MESSAGES = [
   'La versión está archivada y es de solo lectura',
 ]
 
-/** Guarda el bloque y sus presas de una vez (todo o nada). Devuelve su id. */
+/** Guarda el bloque y sus presas de una vez (todo o nada), publicado o como borrador. Devuelve su id. */
 export async function saveProblem(p: ProblemInput): Promise<string> {
   const { data, error } = await supabase.rpc('save_problem', {
     p_id: p.id ?? null,
@@ -42,6 +44,7 @@ export async function saveProblem(p: ProblemInput): Promise<string> {
     p_description: p.description.trim(),
     p_feet_rule: p.feetRule,
     p_holds: p.holds.map((h) => ({ hold_id: h.holdId, role: h.role })),
+    p_draft: p.draft,
   } as never)
   if (error) {
     const known = KNOWN_MESSAGES.find((m) => error.message.includes(m))

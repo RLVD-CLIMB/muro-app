@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
-  createVersion, deletePanel, deleteVersion, listVersions, publishVersion, updatePanelOffsets, type VersionWithPanels,
+  createVersion, deletePanel, deleteVersion, listVersions, publishVersion, saveHolds, updatePanelOffsets, type VersionWithPanels,
 } from '../data/adminApi.ts'
-import type { Panel } from '../data/walls.ts'
-import { panelImageUrl } from '../data/wallsApi.ts'
+import type { Panel, WallData } from '../data/walls.ts'
+import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
+import { HoldEditor } from './HoldEditor.tsx'
 import { LayoutEditor } from './LayoutEditor.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
 import { nextPosition } from './rectification.ts'
@@ -20,6 +21,20 @@ export function VersionsPage() {
   const [newName, setNewName] = useState('')
   const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
   const [arranging, setArranging] = useState<VersionWithPanels | null>(null)
+  const [editingHolds, setEditingHolds] = useState<WallData | null>(null)
+
+  async function openHoldEditor(versionId: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      const data = await loadVersion(versionId)
+      if (data) setEditingHolds(data)
+    } catch {
+      setError('No se pudieron cargar las presas')
+    } finally {
+      setBusy(false)
+    }
+  }
   const [confirmPublish, setConfirmPublish] = useState(false)
 
   const reload = useCallback(async () => {
@@ -60,6 +75,15 @@ export function VersionsPage() {
           onDone={() => { setAddingTo(null); reload() }}
           onCancel={() => setAddingTo(null)}
         />
+      </main>
+    )
+  }
+
+  if (editingHolds) {
+    return (
+      <main className="full">
+        <HoldEditor data={editingHolds} imageUrl={panelImageUrl} onSave={saveHolds}
+          onClose={() => { setEditingHolds(null); reload() }} />
       </main>
     )
   }
@@ -107,6 +131,9 @@ export function VersionsPage() {
           </ul>
           <div className="row">
             <button type="button" disabled={busy} onClick={() => setAddingTo(draft)}>Añadir panel</button>
+            {draft.panels.length >= 1 && (
+              <button type="button" className="secondary" disabled={busy} onClick={() => openHoldEditor(draft.id)}>Marcar presas</button>
+            )}
             {draft.panels.length >= 2 && (
               <button type="button" className="secondary" disabled={busy} onClick={() => setArranging(draft)}>Colocar paneles</button>
             )}
@@ -155,6 +182,9 @@ export function VersionsPage() {
                 <div>
                   <strong>{v.name}</strong> {v.is_active && <span className="badge">Actual</span>}
                   <div className="muted">Publicada el {formatDate(v.published_at)} · {v.panels.length} paneles</div>
+                  {v.is_active && (
+                    <button type="button" className="link" disabled={busy} onClick={() => openHoldEditor(v.id)}>Corregir presas</button>
+                  )}
                 </div>
               </li>
             ))}

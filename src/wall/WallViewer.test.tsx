@@ -82,6 +82,19 @@ describe('WallViewer', () => {
     expect(onHoldTap).not.toHaveBeenCalled()
   })
 
+  test('onTap recibe el punto y la presa (o null)', () => {
+    const onTap = vi.fn()
+    const { container } = render(<WallViewer data={data} roles={{}} imageUrl={imageUrl} onTap={onTap} />)
+    const svg = container.querySelector('svg')!
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 2000, height: 1200, right: 2000, bottom: 1200, x: 0, y: 0, toJSON: () => ({}) })
+    fireEvent.pointerDown(svg, { clientX: 205, clientY: 300 })
+    fireEvent.pointerUp(svg, { clientX: 205, clientY: 300 })
+    expect(onTap).toHaveBeenLastCalledWith({ x: 205, y: 300 }, data.holds[0])
+    fireEvent.pointerDown(svg, { clientX: 400, clientY: 600 })
+    fireEvent.pointerUp(svg, { clientX: 400, clientY: 600 })
+    expect(onTap).toHaveBeenLastCalledWith({ x: 400, y: 600 }, null)
+  })
+
   test('tocar una presa del segundo panel usa su escala', () => {
     const onHoldTap = vi.fn()
     const { container } = render(<WallViewer data={data} roles={{}} imageUrl={imageUrl} onHoldTap={onHoldTap} />)

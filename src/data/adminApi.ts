@@ -2,7 +2,7 @@
 // La base de datos impide estas operaciones a quien no sea admin (RLS).
 import type { Point } from '../lib/geometry/homography.ts'
 import { supabase } from './supabase.ts'
-import type { Panel, WallVersion } from './walls.ts'
+import type { Hold, Panel, WallVersion } from './walls.ts'
 import { WALL_PHOTOS_BUCKET } from './wallsApi.ts'
 
 export type VersionWithPanels = WallVersion & { panels: Panel[] }
@@ -95,4 +95,43 @@ export async function updatePanelOffsets(offsets: Record<string, { offsetX: numb
   const results = await Promise.all(Object.entries(offsets).map(([id, o]) =>
     supabase.from('panels').update({ offset_x: o.offsetX, offset_y: o.offsetY }).eq('id', id)))
   if (results.some((r) => r.error)) throw new Error('No se pudo guardar la posición de los paneles')
+}
+
+export class HoldInUseError extends Error {
+  constructor(count: number) {
+    super(count === 1
+      ? 'Una de las presas que quieres borrar se usa en 1 bloque; no se puede borrar'
+      : `Una de las presas que quieres borrar se usa en ${count} bloques; no se puede borrar`)
+    this.name = 'HoldInUseError'
+  }
+}
+
+export type HoldChanges = { created: Hold[]; updated: Hold[]; deleted: string[] }
+
+const holdRow = (h: Hold) => ({ id: h.id, panel_id: h.panelId, kind: h.kind, shape: h.shape })
+
+/**
+ * Guarda los cambios del editor de presas: altas en bloque, cambios y bajas.
+ * Las bajas van primero; si alguna presa está en un bloque, no se borra ninguna y se avisa.
+ */
+export async function saveHolds({ created, updated, deleted }: HoldChanges): Promise<void> {
+  if (deleted.length) {
+    const { error } = await supabase.from('holds').delete().in('id', deleted)
+    if (error) {
+      if (error.code === '23503') {
+        const { count } = await supabase.from('problem_holds').select('*', { count: 'exact', head: true }).in('hold_id', deleted)
+        throw new HoldInUseError(count ?? 1)
+      }
+      throw new Error('No se pudieron borrar las presas')
+    }
+  }
+  if (created.length) {
+    const { error } = await supabase.from('holds').insert(created.map(holdRow))
+    if (error) throw new Error('No se pudieron guardar las presas nuevas')
+  }
+  if (updated.length) {
+    const results = await Promise.all(updated.map((h) =>
+      supabase.from('holds').update({ kind: h.kind, shape: h.shape }).eq('id', h.id)))
+    if (results.some((r) => r.error)) throw new Error('No se pudieron guardar los cambios de las presas')
+  }
 }

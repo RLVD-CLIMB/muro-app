@@ -27,6 +27,8 @@ type Props = {
   imageUrl: (p: Panel) => string
   onHoldTap?: (hold: Hold) => void
   onWallTap?: (wallPoint: Point) => void
+  /** Cada toque, con la presa elegida o null si no hay ninguna cerca */
+  onTap?: (wallPoint: Point, hold: Hold | null) => void
 }
 
 type Press = { x: number; y: number; timer?: ReturnType<typeof setTimeout> }
@@ -44,7 +46,7 @@ export function zoomOptions(selectingHolds: boolean) {
   }
 }
 
-export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, onHoldTap, onWallTap }: Props) {
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, onHoldTap, onWallTap, onTap }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const press = useRef<Press | null>(null)
   const [lens, setLens] = useState<{ center: Point; k: number; target: Hold | null } | null>(null)
@@ -61,7 +63,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
 
   function onPointerDown(e: React.PointerEvent) {
     const p: Press = { x: e.clientX, y: e.clientY }
-    if (loupe && onHoldTap) {
+    if (loupe && (onHoldTap || onTap)) {
       const { clientX, clientY } = e
       p.timer = setTimeout(() => {
         const { point, k, hold } = locate(clientX, clientY)
@@ -80,6 +82,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
     const { point, hold } = locate(e.clientX, e.clientY)
     onWallTap?.(point)
     if (hold) onHoldTap?.(hold)
+    onTap?.(point, hold)
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -93,7 +96,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
 
   return (
     <div className="wall-viewer">
-      <TransformWrapper {...zoomOptions(Boolean(onHoldTap))}>
+      <TransformWrapper {...zoomOptions(Boolean(onHoldTap || onTap))}>
         <TransformComponent wrapperClass="wall-viewport" contentClass="wall-content">
           <svg
             ref={svgRef}

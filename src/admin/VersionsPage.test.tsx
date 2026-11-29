@@ -8,9 +8,23 @@ const api = vi.hoisted(() => ({
   publishVersion: vi.fn(async () => {}),
   deletePanel: vi.fn(async () => {}),
   updatePanelOffsets: vi.fn(async () => {}),
+  saveHolds: vi.fn(async () => {}),
 }))
+const walls = vi.hoisted(() => ({ loadVersion: vi.fn() }))
 vi.mock('../data/adminApi.ts', () => api)
-vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: (p: { image_path: string }) => `https://fotos.test/${p.image_path}` }))
+vi.mock('../data/wallsApi.ts', () => ({
+  panelImageUrl: (p: { image_path: string }) => `https://fotos.test/${p.image_path}`,
+  loadVersion: walls.loadVersion,
+}))
+vi.mock('./HoldEditor.tsx', () => ({
+  HoldEditor: (p: { data: { version: { id: string }; holds: unknown[] }; onSave: (c: unknown) => void; onClose: () => void }) => (
+    <div>
+      Editor de presas de {p.data.version.id} con {p.data.holds.length} presas
+      <button type="button" onClick={() => p.onSave({ created: [], updated: [], deleted: [] })}>Guardar presas</button>
+      <button type="button" onClick={p.onClose}>Cerrar editor de presas</button>
+    </div>
+  ),
+}))
 vi.mock('./LayoutEditor.tsx', () => ({
   LayoutEditor: (p: { panels: unknown[]; onSave: (o: unknown) => void }) => (
     <div>
@@ -108,6 +122,29 @@ describe('VersionsPage', () => {
     render(<VersionsPage />)
     await screen.findByText('Muro de mayo')
     expect(screen.queryByRole('button', { name: 'Colocar paneles' })).not.toBeInTheDocument()
+  })
+
+  test('marcar presas del borrador abre el editor con sus presas y guarda', async () => {
+    const user = userEvent.setup()
+    walls.loadVersion.mockResolvedValue({ version: { id: 'v3' }, panels: draft.panels, holds: [{}, {}] })
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Marcar presas' }))
+    expect(walls.loadVersion).toHaveBeenCalledWith('v3')
+    expect(await screen.findByText('Editor de presas de v3 con 2 presas')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar presas' }))
+    expect(api.saveHolds).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cerrar editor de presas' }))
+    expect(await screen.findByText('Muro de mayo')).toBeInTheDocument()
+  })
+
+  test('la pared actual permite corregir presas; las antiguas no', async () => {
+    const user = userEvent.setup()
+    walls.loadVersion.mockResolvedValue({ version: { id: 'v2' }, panels: active.panels, holds: [] })
+    render(<VersionsPage />)
+    const buttons = await screen.findAllByRole('button', { name: 'Corregir presas' })
+    expect(buttons).toHaveLength(1)
+    await user.click(buttons[0]!)
+    expect(walls.loadVersion).toHaveBeenCalledWith('v2')
   })
 
   test('un borrador sin paneles no se puede publicar', async () => {

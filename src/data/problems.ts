@@ -1,0 +1,63 @@
+import type { HoldRole } from '../lib/roles.ts'
+import { supabase } from './supabase.ts'
+import type { Database } from './types.ts'
+
+export type ProblemRow = Database['public']['Tables']['problems']['Row']
+export type FeetRule = 'marked' | 'free'
+
+export type ProblemInput = {
+  id?: string
+  name: string
+  setterGrade: number
+  description: string
+  feetRule: FeetRule
+  holds: { holdId: string; role: HoldRole }[]
+}
+
+export type ProblemWithHolds = ProblemRow & { roles: Record<string, HoldRole> }
+
+export class ProblemSaveError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ProblemSaveError'
+  }
+}
+
+/** Motivos que da la base de datos y que se pueden enseñar tal cual */
+const KNOWN_MESSAGES = [
+  'Ponle nombre',
+  'Marca al menos una presa de salida',
+  'Marca al menos una presa de top',
+  'Aún no hay ninguna pared publicada',
+  'Solo el autor o el admin pueden editar este bloque',
+  'La versión está archivada y es de solo lectura',
+]
+
+/** Guarda el bloque y sus presas de una vez (todo o nada). Devuelve su id. */
+export async function saveProblem(p: ProblemInput): Promise<string> {
+  const { data, error } = await supabase.rpc('save_problem', {
+    p_id: p.id ?? null,
+    p_name: p.name.trim(),
+    p_setter_grade: p.setterGrade,
+    p_description: p.description.trim(),
+    p_feet_rule: p.feetRule,
+    p_holds: p.holds.map((h) => ({ hold_id: h.holdId, role: h.role })),
+  } as never)
+  if (error) {
+    const known = KNOWN_MESSAGES.find((m) => error.message.includes(m))
+    throw new ProblemSaveError(known ?? 'No se pudo guardar el bloque')
+  }
+  return data as string
+}
+
+export async function loadProblem(id: string): Promise<ProblemWithHolds | null> {
+  const { data, error } = await supabase
+    .from('problems')
+    .select('*, problem_holds(hold_id, role)')
+    .eq('id', id)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  const { problem_holds: holds, ...row } = data as ProblemRow & { problem_holds: { hold_id: string; role: HoldRole }[] }
+  return { ...row, roles: Object.fromEntries((holds ?? []).map((h) => [h.hold_id, h.role])) }
+}

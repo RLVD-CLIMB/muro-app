@@ -1,0 +1,58 @@
+export {}
+
+const mock = vi.hoisted(() => {
+  const rpc = vi.fn()
+  const single = vi.fn()
+  const from = vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle: single }) }) }))
+  return { rpc, single, client: { rpc, from } }
+})
+vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
+
+const { saveProblem, loadProblem, ProblemSaveError } = await import('./problems.ts')
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('saveProblem', () => {
+  test('envía el bloque y sus presas a save_problem', async () => {
+    mock.rpc.mockResolvedValue({ data: 'nuevo-id', error: null })
+    const id = await saveProblem({
+      name: 'Travesía', setterGrade: 11, description: '', feetRule: 'free',
+      holds: [{ holdId: 'h1', role: 'start' }, { holdId: 'h2', role: 'top' }],
+    })
+    expect(id).toBe('nuevo-id')
+    expect(mock.rpc).toHaveBeenCalledWith('save_problem', {
+      p_id: null, p_name: 'Travesía', p_setter_grade: 11, p_description: '', p_feet_rule: 'free',
+      p_holds: [{ hold_id: 'h1', role: 'start' }, { hold_id: 'h2', role: 'top' }],
+    })
+  })
+
+  test('los motivos conocidos de la base se muestran tal cual', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'Aún no hay ninguna pared publicada' } })
+    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [] }))
+      .rejects.toThrow('Aún no hay ninguna pared publicada')
+  })
+
+  test('un error desconocido da un mensaje genérico', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'connection reset' } })
+    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [] }))
+      .rejects.toBeInstanceOf(ProblemSaveError)
+  })
+})
+
+describe('loadProblem', () => {
+  test('devuelve el bloque con sus roles por presa', async () => {
+    mock.single.mockResolvedValue({
+      data: { id: 'p', name: 'Uno', version_id: 'v1', setter_id: 'u', setter_grade: 10, description: '', feet_rule: 'marked',
+        problem_holds: [{ hold_id: 'h1', role: 'start' }, { hold_id: 'h2', role: 'top' }] },
+      error: null,
+    })
+    const p = await loadProblem('p')
+    expect(p?.roles).toEqual({ h1: 'start', h2: 'top' })
+    expect(p?.name).toBe('Uno')
+  })
+
+  test('si no existe, null', async () => {
+    mock.single.mockResolvedValue({ data: null, error: null })
+    expect(await loadProblem('x')).toBeNull()
+  })
+})

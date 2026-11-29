@@ -51,6 +51,14 @@ describe('qué pantalla ve cada uno', () => {
     expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
   })
 
+  test('Nuevo Bloque sin sesión lleva a entrar y recuerda volver a crear el bloque', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    await user.click(await screen.findByRole('link', { name: 'Nuevo Bloque' }))
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+    expect(ruta()).toBe('/login?volver=%2Fbloques%2Fnuevo')
+  })
+
   test('una pantalla de miembros sin sesión lleva a entrar y recuerda adónde volver', async () => {
     renderAt('/admin')
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()

@@ -357,6 +357,17 @@ export type Database = {
       }
       publish_version: { Args: { v: string }; Returns: undefined }
       rotate_invite_code: { Args: never; Returns: string }
+      save_problem: {
+        Args: {
+          p_description: string
+          p_feet_rule: string
+          p_holds: Json
+          p_id: string
+          p_name: string
+          p_setter_grade: number
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

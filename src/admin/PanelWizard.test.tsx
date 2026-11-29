@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { applyHomography, type Mat3 } from '../lib/geometry/homography.ts'
 import { buildRectification } from './rectification.ts'
+import { nextPanelOffset } from './layout.ts'
 
 const mocks = vi.hoisted(() => ({
   loadImageForRectify: vi.fn(),
@@ -121,8 +122,35 @@ describe('PanelWizard', () => {
       versionId: 'v1', position: 2, name: 'Frontal', angleDeg: 30, gridCols: 10, gridRows: 12,
       pxPerStep: expected.pxPerStep, widthPx: expected.out.w, heightPx: expected.out.h,
       outline: expected.cornersOut,
+      // Primer panel: su parte visible empieza en el origen del muro
+      ...(() => {
+        const o = nextPanelOffset([], { width_px: expected.out.w, height_px: expected.out.h,
+          px_per_step: expected.pxPerStep, outline: expected.cornersOut as never })
+        return { offsetX: o.offsetX, offsetY: o.offsetY }
+      })(),
     }))
     expect(onDone).toHaveBeenCalled()
+  })
+
+  test('un panel nuevo se coloca a la derecha de los que ya hay', async () => {
+    const user = userEvent.setup()
+    const existing = [{
+      id: 'a', version_id: 'v1', position: 1, name: 'Frontal', angle_deg: 0, image_path: 'v1/a.jpg',
+      width_px: 1000, height_px: 1200, grid_cols: 10, grid_rows: 12, px_per_step: 100, outline: [], offset_x: 0, offset_y: 0,
+    }]
+    render(<PanelWizard versionId="v1" position={2} existingPanels={existing} onDone={vi.fn()} onCancel={vi.fn()} />)
+    await user.upload(screen.getByLabelText('Foto del panel'), new File(['x'], 'muro.jpg', { type: 'image/jpeg' }))
+    await screen.findByText(/Toca 4 insertos/)
+    tapPoints(CORNERS)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Enderezar' }))
+    await user.click(await screen.findByRole('button', { name: 'Usar las 4 esquinas' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
+    const call = mocks.addPanel.mock.calls[0]![0] as unknown as { offsetX: number; offsetY: number; outline: { x: number }[]; pxPerStep: number }
+    // Lo visible del nuevo empieza donde acaba el primero (1000 unidades)
+    const minX = Math.min(...call.outline.map((q) => q.x))
+    expect(call.offsetX + minX * (100 / call.pxPerStep)).toBeCloseTo(1000, 6)
   })
 
   test('el contorno también se puede dibujar a mano', async () => {

@@ -7,9 +7,18 @@ const api = vi.hoisted(() => ({
   deleteVersion: vi.fn(async () => {}),
   publishVersion: vi.fn(async () => {}),
   deletePanel: vi.fn(async () => {}),
+  updatePanelOffsets: vi.fn(async () => {}),
 }))
 vi.mock('../data/adminApi.ts', () => api)
 vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: (p: { image_path: string }) => `https://fotos.test/${p.image_path}` }))
+vi.mock('./LayoutEditor.tsx', () => ({
+  LayoutEditor: (p: { panels: unknown[]; onSave: (o: unknown) => void }) => (
+    <div>
+      Editor con {p.panels.length} paneles
+      <button type="button" onClick={() => p.onSave({ a: { offsetX: 0, offsetY: 0 } })}>Guardar editor</button>
+    </div>
+  ),
+}))
 vi.mock('./PanelWizard.tsx', () => ({
   PanelWizard: (p: { versionId: string; position: number; onDone: () => void }) => (
     <div>
@@ -82,6 +91,23 @@ describe('VersionsPage', () => {
     expect(screen.getByText(/pasará a Paredes Anteriores/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sí, publicar' }))
     expect(api.publishVersion).toHaveBeenCalledWith('v3')
+  })
+
+  test('con 2 o más paneles se pueden colocar, y se guardan las posiciones', async () => {
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Colocar paneles' }))
+    expect(screen.getByText('Editor con 2 paneles')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar editor' }))
+    expect(api.updatePanelOffsets).toHaveBeenCalledWith({ a: { offsetX: 0, offsetY: 0 } })
+    expect(await screen.findByText('Muro de mayo')).toBeInTheDocument()
+  })
+
+  test('con un solo panel no hay nada que colocar', async () => {
+    api.listVersions.mockResolvedValue([{ ...draft, panels: [draft.panels[0]] }])
+    render(<VersionsPage />)
+    await screen.findByText('Muro de mayo')
+    expect(screen.queryByRole('button', { name: 'Colocar paneles' })).not.toBeInTheDocument()
   })
 
   test('un borrador sin paneles no se puede publicar', async () => {

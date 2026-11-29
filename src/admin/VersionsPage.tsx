@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
-  createVersion, deletePanel, deleteVersion, listVersions, publishVersion, type VersionWithPanels,
+  createVersion, deletePanel, deleteVersion, listVersions, publishVersion, updatePanelOffsets, type VersionWithPanels,
 } from '../data/adminApi.ts'
 import type { Panel } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
+import { LayoutEditor } from './LayoutEditor.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
 import { nextPosition } from './rectification.ts'
 
@@ -18,6 +19,7 @@ export function VersionsPage() {
   const [busy, setBusy] = useState(false)
   const [newName, setNewName] = useState('')
   const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
+  const [arranging, setArranging] = useState<VersionWithPanels | null>(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
 
   const reload = useCallback(async () => {
@@ -54,9 +56,25 @@ export function VersionsPage() {
         <PanelWizard
           versionId={addingTo.id}
           position={nextPosition(addingTo.panels)}
+          existingPanels={addingTo.panels}
           onDone={() => { setAddingTo(null); reload() }}
           onCancel={() => setAddingTo(null)}
         />
+      </main>
+    )
+  }
+
+  if (arranging) {
+    return (
+      <main className="full">
+        <LayoutEditor
+          panels={arranging.panels}
+          imageUrl={panelImageUrl}
+          busy={busy}
+          onCancel={() => setArranging(null)}
+          onSave={(offsets) => run(() => updatePanelOffsets(offsets)).then(() => setArranging(null))}
+        />
+        {error && <p role="alert" className="error">{error}</p>}
       </main>
     )
   }
@@ -89,6 +107,9 @@ export function VersionsPage() {
           </ul>
           <div className="row">
             <button type="button" disabled={busy} onClick={() => setAddingTo(draft)}>Añadir panel</button>
+            {draft.panels.length >= 2 && (
+              <button type="button" className="secondary" disabled={busy} onClick={() => setArranging(draft)}>Colocar paneles</button>
+            )}
             <button type="button" className="secondary" disabled={busy || draft.panels.length === 0} onClick={() => setConfirmPublish(true)}>
               Publicar
             </button>

@@ -5,6 +5,7 @@ import type { Point, Quad } from '../lib/geometry/homography.ts'
 import { bitmapToUrl, cloneBitmap, ImageLoadError, loadImageForRectify } from '../lib/image/load.ts'
 import { rectifyInWorker } from '../lib/image/rectify.ts'
 import { ImagePointPicker } from './ImagePointPicker.tsx'
+import { nextPanelOffset } from './layout.ts'
 import { buildRectification, type Rectification } from './rectification.ts'
 
 type Step = 'foto' | 'esquinas' | 'huecos' | 'contorno' | 'datos'
@@ -12,6 +13,8 @@ type Step = 'foto' | 'esquinas' | 'huecos' | 'contorno' | 'datos'
 type Props = {
   versionId: string
   position: number
+  /** Paneles que ya tiene la pared: el nuevo se coloca a su derecha */
+  existingPanels?: Panel[]
   onDone: (panel: Panel) => void
   onCancel: () => void
 }
@@ -34,7 +37,7 @@ export function PhotoGuide() {
   )
 }
 
-export function PanelWizard({ versionId, position, onDone, onCancel }: Props) {
+export function PanelWizard({ versionId, position, existingPanels = [], onDone, onCancel }: Props) {
   const [step, setStep] = useState<Step>('foto')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -99,6 +102,9 @@ export function PanelWizard({ versionId, position, onDone, onCancel }: Props) {
     setBusy(true)
     setError(null)
     try {
+      const offset = nextPanelOffset(existingPanels, {
+        width_px: rect.out.w, height_px: rect.out.h, px_per_step: rect.pxPerStep, outline: outline as unknown as Panel['outline'],
+      })
       const panel = await addPanel({
         versionId,
         image: rectified.blob,
@@ -111,6 +117,8 @@ export function PanelWizard({ versionId, position, onDone, onCancel }: Props) {
         heightPx: rect.out.h,
         outline,
         position,
+        offsetX: offset.offsetX,
+        offsetY: offset.offsetY,
       })
       onDone(panel)
     } catch (err) {

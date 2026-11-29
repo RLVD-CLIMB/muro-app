@@ -7,18 +7,20 @@ const mock = vi.hoisted(() => {
   const selectOrder = vi.fn()
   const rpc = vi.fn()
   const deleteEq = vi.fn()
+  const updateEq = vi.fn()
   const from = vi.fn((table: string) => ({
     table,
     insert: (row: unknown) => ({ select: () => ({ single: () => insertSingle(table, row) }) }),
     select: () => ({ eq: (_c: string, v: string) => ({ order: () => selectOrder(table, v) }), order: () => selectOrder(table) }),
     delete: () => ({ eq: (c: string, v: string) => deleteEq(table, c, v) }),
+    update: (row: unknown) => ({ eq: (c: string, v: string) => updateEq(table, row, c, v) }),
   }))
   const storage = { from: vi.fn(() => ({ upload, remove })) }
-  return { upload, remove, insertSingle, selectOrder, rpc, deleteEq, client: { from, storage, rpc } }
+  return { upload, remove, insertSingle, selectOrder, rpc, deleteEq, updateEq, client: { from, storage, rpc } }
 })
 vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
 
-const { addPanel, createVersion, publishVersion, deletePanel } = await import('./adminApi.ts')
+const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets } = await import('./adminApi.ts')
 
 const input = {
   versionId: 'v1',
@@ -32,6 +34,8 @@ const input = {
   heightPx: 2688,
   outline: [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }],
   position: 2,
+  offsetX: 1000,
+  offsetY: 40,
 }
 
 beforeEach(() => {
@@ -41,6 +45,7 @@ beforeEach(() => {
   mock.insertSingle.mockImplementation(async (_t: string, row: unknown) => ({ data: row, error: null }))
   mock.deleteEq.mockResolvedValue({ error: null })
   mock.rpc.mockResolvedValue({ data: null, error: null })
+  mock.updateEq.mockResolvedValue({ error: null })
 })
 
 describe('addPanel', () => {
@@ -53,7 +58,7 @@ describe('addPanel', () => {
     expect(mock.insertSingle).toHaveBeenCalledWith('panels', expect.objectContaining({
       id: path.slice(3, -4), version_id: 'v1', position: 2, name: 'Frontal', angle_deg: 30,
       image_path: path, width_px: 3692, height_px: 2688, grid_cols: 10, grid_rows: 12, px_per_step: 154.6,
-      outline: input.outline,
+      outline: input.outline, offset_x: 1000, offset_y: 40,
     }))
     expect(panel.image_path).toBe(path)
   })
@@ -94,5 +99,18 @@ describe('createVersion y publishVersion', () => {
   test('si publicar falla, da el motivo', async () => {
     mock.rpc.mockResolvedValue({ data: null, error: { message: 'La versión no tiene paneles' } })
     await expect(publishVersion('v1')).rejects.toThrow('La versión no tiene paneles')
+  })
+})
+
+describe('updatePanelOffsets', () => {
+  test('guarda la posición de cada panel', async () => {
+    await updatePanelOffsets({ a: { offsetX: 0, offsetY: 0 }, b: { offsetX: 600, offsetY: 60 } })
+    expect(mock.updateEq).toHaveBeenCalledWith('panels', { offset_x: 600, offset_y: 60 }, 'id', 'b')
+    expect(mock.updateEq).toHaveBeenCalledTimes(2)
+  })
+
+  test('si alguno falla, lo dice', async () => {
+    mock.updateEq.mockResolvedValueOnce({ error: { message: 'x' } })
+    await expect(updatePanelOffsets({ a: { offsetX: 1, offsetY: 1 } })).rejects.toThrow('No se pudo guardar la posición')
   })
 })

@@ -48,6 +48,9 @@ export type NewPanel = {
   heightPx: number
   outline: Point[]
   position: number
+  /** Colocación inicial en el muro desplegado (unidades de muro) */
+  offsetX: number
+  offsetY: number
 }
 
 /** Sube la foto enderezada y da de alta el panel. Si el alta falla, borra la foto. */
@@ -71,6 +74,8 @@ export async function addPanel(p: NewPanel): Promise<Panel> {
     grid_rows: p.gridRows,
     px_per_step: p.pxPerStep,
     outline: p.outline,
+    offset_x: p.offsetX,
+    offset_y: p.offsetY,
   }).select().single()
   if (error || !data) {
     await bucket.remove([path])
@@ -83,4 +88,11 @@ export async function deletePanel(panel: Pick<Panel, 'id' | 'image_path'>): Prom
   const { error } = await supabase.from('panels').delete().eq('id', panel.id)
   if (error) throw new Error('No se pudo borrar el panel')
   await supabase.storage.from(WALL_PHOTOS_BUCKET).remove([panel.image_path])
+}
+
+/** Guarda la colocación de los paneles en el muro desplegado. */
+export async function updatePanelOffsets(offsets: Record<string, { offsetX: number; offsetY: number }>): Promise<void> {
+  const results = await Promise.all(Object.entries(offsets).map(([id, o]) =>
+    supabase.from('panels').update({ offset_x: o.offsetX, offset_y: o.offsetY }).eq('id', id)))
+  if (results.some((r) => r.error)) throw new Error('No se pudo guardar la posición de los paneles')
 }

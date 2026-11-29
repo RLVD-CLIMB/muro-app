@@ -1,0 +1,77 @@
+import {
+  acceptBoxContour, cropFor, maskToPolygon, MAX_POINTS, type Box,
+} from './contour.ts'
+
+function mask(w: number, h: number, fill: (x: number, y: number) => boolean): Uint8Array {
+  const m = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (fill(x, y)) m[y * w + x] = 1
+  return m
+}
+
+describe('cropFor', () => {
+  test('caja normal: recorte de rejilla, sin salirse de la imagen', () => {
+    expect(cropFor({ x0: 100, y0: 100, x1: 200, y1: 200 }, 4096, 3000)).toEqual({ x: 0, y: 0, side: 1024 })
+  })
+
+  test('caja normal junto al borde: se sujeta al tamaño de la imagen', () => {
+    // centro (4045, 2945): x = clamp(round(3533/700)*700) = clamp(3500) = 3072; y = clamp(2100) = 1976
+    expect(cropFor({ x0: 4000, y0: 2900, x1: 4090, y1: 2990 }, 4096, 3000)).toEqual({ x: 3072, y: 1976, side: 1024 })
+  })
+
+  test('caja grande: recorte propio centrado, 1,5 veces su lado mayor', () => {
+    expect(cropFor({ x0: 1000, y0: 1000, x1: 1800, y1: 1400 }, 4096, 3000)).toEqual({ x: 800, y: 600, side: 1200 })
+  })
+})
+
+describe('maskToPolygon', () => {
+  test('cuadrado 20×20 con una mota de 3 px: área 400 y puntos dentro del cuadrado', () => {
+    const m = mask(64, 64, (x, y) => (x >= 10 && x < 30 && y >= 10 && y < 30) || (x === 50 && y >= 50 && y < 53))
+    const r = maskToPolygon(m, 64, 64)!
+    expect(r.area).toBe(400)
+    expect(r.points.length).toBeGreaterThanOrEqual(4)
+    expect(r.points.length).toBeLessThanOrEqual(8)
+    for (const p of r.points) {
+      expect(p.x).toBeGreaterThanOrEqual(10)
+      expect(p.x).toBeLessThanOrEqual(29)
+      expect(p.y).toBeGreaterThanOrEqual(10)
+      expect(p.y).toBeLessThanOrEqual(29)
+    }
+  })
+
+  test('máscara vacía: null', () => {
+    expect(maskToPolygon(new Uint8Array(64 * 64), 64, 64)).toBeNull()
+  })
+
+  test('mancha de 8 px o menos: null', () => {
+    const m = mask(64, 64, (x, y) => x < 2 && y < 4)
+    expect(maskToPolygon(m, 64, 64)).toBeNull()
+  })
+
+  test('círculo de radio 200: como mucho MAX_POINTS puntos', () => {
+    const R = 200
+    const m = mask(512, 512, (x, y) => (x - 256) ** 2 + (y - 256) ** 2 <= R * R)
+    const r = maskToPolygon(m, 512, 512)!
+    expect(r.points.length).toBeLessThanOrEqual(MAX_POINTS)
+    expect(r.points.length).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('acceptBoxContour', () => {
+  const box: Box = { x0: 0, y0: 0, x1: 100, y1: 100 }
+
+  test('puntuación y área dentro de rango: aceptado', () => {
+    expect(acceptBoxContour(0.9, 6000, box)).toBe(true)
+  })
+
+  test('puntuación baja: rechazado', () => {
+    expect(acceptBoxContour(0.7, 6000, box)).toBe(false)
+  })
+
+  test('área por debajo de 0,3 veces la elipse: rechazado', () => {
+    expect(acceptBoxContour(0.9, 2000, box)).toBe(false)
+  })
+
+  test('área por encima de 1,3 veces la elipse: rechazado', () => {
+    expect(acceptBoxContour(0.9, 11000, box)).toBe(false)
+  })
+})

@@ -94,6 +94,6 @@ test('con una sola pareja no cambia la escala: solo se ajusta la altura', () => 
 test('tres agujeros dan la medida real del rectángulo de los insertos', () => {
   const rect: Quad = [{ x: 0, y: 0 }, { x: 800, y: 0 }, { x: 800, y: 2000 }, { x: 0, y: 2000 }]
   // Rejilla de 100 px: el rectángulo mide 8 × 20 huecos
-  expect(gridFromHoles(rect, [{ x: 100, y: 100 }, { x: 600, y: 100 }, { x: 100, y: 600 }])).toEqual({ cols: 8, rows: 20 })
+  expect(gridFromHoles(rect, [{ x: 100, y: 100 }, { x: 300, y: 100 }, { x: 100, y: 300 }])).toEqual({ cols: 8, rows: 20 })
   expect(gridFromHoles(rect, [{ x: 600, y: 100 }, { x: 100, y: 100 }, { x: 100, y: 600 }])).toBeNull()
 })

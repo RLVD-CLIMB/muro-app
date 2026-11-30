@@ -59,11 +59,11 @@ export function buildRectification(
 }
 
 /** Saltos de rejilla entre los agujeros que se marcan */
-export const HOLE_SPAN = 5
+export const HOLE_SPAN = 2
 
 /**
  * Cuántos huecos de rejilla mide el rectángulo de `corners`, a partir de tres agujeros de la foto:
- * uno, el 5.º a su derecha y el 5.º por debajo. `null` si los puntos no sirven. No tiene por qué dar entero.
+ * uno, el 2.º a su derecha y el 2.º por debajo. `null` si los puntos no sirven. No tiene por qué dar entero.
  */
 export function gridFromHoles(corners: Quad, [origin, right, below]: readonly [Point, Point, Point]): { cols: number; rows: number } | null {
   const h = computeHomography(corners, [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }])

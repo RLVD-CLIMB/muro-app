@@ -96,7 +96,7 @@ function pendingContours() {
 /** Tres agujeros de la foto que hacen que los insertos midan cols × rows huecos (redondeados como un toque) */
 function holesFor(cols: number, rows: number) {
   const h = computeHomography([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }], CORNERS as never)
-  return [[0.1, 0.1], [0.1 + 5 / cols, 0.1], [0.1, 0.1 + 5 / rows]].map(([x, y]) => {
+  return [[0.1, 0.1], [0.1 + 2 / cols, 0.1], [0.1, 0.1 + 2 / rows]].map(([x, y]) => {
     const p = applyHomography(h, { x: x!, y: y! })
     return { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }
   }) as [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }]

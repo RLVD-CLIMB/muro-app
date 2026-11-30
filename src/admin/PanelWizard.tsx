@@ -63,7 +63,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
   const [bitmap, setBitmap] = useState<ImageBitmap | null>(null)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [corners, setCorners] = useState<Point[]>([])
-  /** Tres agujeros de la rejilla: uno, el 5.º a su derecha y el 5.º por debajo */
+  /** Tres agujeros de la rejilla: uno, el 2.º a su derecha y el 2.º por debajo */
   const [holes, setHoles] = useState<Point[]>([])
   const [rect, setRect] = useState<Rectification | null>(null)
   const [rectified, setRectified] = useState<{ blob: Blob; url: string } | null>(null)
@@ -377,8 +377,8 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       {step === 'huecos' && bitmap && photoUrl && (
         <>
           <p className="wizard-hint">
-            Toca 3 agujeros de la rejilla de tornillos: <strong>1</strong>, uno cualquiera; <strong>2</strong>, el 5.º a
-            su derecha; <strong>3</strong>, el 5.º por debajo del 1 (cuenta 5 saltos, sin contar el de partida). Así la
+            Toca 3 agujeros de la rejilla de tornillos: <strong>1</strong>, uno cualquiera; <strong>2</strong>, el 2.º a
+            su derecha; <strong>3</strong>, el 2.º por debajo del 1 (cuenta 2 saltos: se salta uno, que puede estar tapado). Así la
             app sabe las medidas reales de la cara.
           </p>
           <ImagePointPicker key="huecos" imageUrl={photoUrl} width={bitmap.width} height={bitmap.height} points={holes}

@@ -9,11 +9,11 @@ const mock = vi.hoisted(() => {
     select: () => ({ eq: () => ({ maybeSingle: single }) }),
     delete: () => ({ eq: deleteEq }),
   }))
-  return { rpc, single, deleteSelect, deleteEq, client: { rpc, from } }
+  return { rpc, single, deleteSelect, deleteEq, from, client: { rpc, from } }
 })
 vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
 
-const { saveProblem, loadProblem, deleteProblem, deleteDraft, ProblemSaveError } = await import('./problems.ts')
+const { saveProblem, loadProblem, deleteProblem, deleteDraft, listProblems, myAscentIds, ProblemSaveError } = await import('./problems.ts')
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -102,5 +102,58 @@ describe('deleteDraft', () => {
   test('si la base da error, lanza el aviso', async () => {
     mock.deleteSelect.mockResolvedValue({ data: null, error: { message: 'x' } })
     await expect(deleteDraft('d1')).rejects.toThrow('No se pudo borrar el bloque')
+  })
+})
+
+describe('listProblems', () => {
+  const SELECT = '*, problem_holds(hold_id, role), profiles!problems_setter_id_fkey(display_name)'
+
+  test('pide el select con el nombre del autor y devuelve roles y setterName', async () => {
+    const eq = vi.fn().mockResolvedValue({
+      data: [
+        { id: 'p1', name: 'Uno', version_id: 'v1', setter_id: 'u1', setter_grade: 10, problem_holds: [{ hold_id: 'h1', role: 'start' }], profiles: { display_name: 'Ana' } },
+        { id: 'p2', name: 'Dos', version_id: 'v1', setter_id: 'u2', setter_grade: 12, problem_holds: null, profiles: null },
+      ],
+      error: null,
+    })
+    const select = vi.fn(() => ({ eq }))
+    mock.from.mockReturnValueOnce({ select } as never)
+    const rows = await listProblems('v1')
+    expect(mock.from).toHaveBeenCalledWith('problems')
+    expect(select).toHaveBeenCalledWith(SELECT)
+    expect(eq).toHaveBeenCalledWith('version_id', 'v1')
+    expect(rows[0]).toMatchObject({ id: 'p1', roles: { h1: 'start' }, setterName: 'Ana' })
+    expect(rows[0]).not.toHaveProperty('problem_holds')
+    expect(rows[0]).not.toHaveProperty('profiles')
+    expect(rows[1]).toMatchObject({ id: 'p2', roles: {}, setterName: '' })
+  })
+
+  test('si el autor oculta su nombre, setterName es cadena vacía', async () => {
+    const eq = vi.fn().mockResolvedValue({
+      data: [{ id: 'p3', setter_id: 'u3', problem_holds: [], profiles: { display_name: '' } }],
+      error: null,
+    })
+    mock.from.mockReturnValueOnce({ select: () => ({ eq }) } as never)
+    const [row] = await listProblems('v1')
+    expect(row?.setterName).toBe('')
+  })
+
+  test('si la base da error, lo lanza', async () => {
+    const eq = vi.fn().mockResolvedValue({ data: null, error: { message: 'x' } })
+    mock.from.mockReturnValueOnce({ select: () => ({ eq }) } as never)
+    await expect(listProblems('v1')).rejects.toBeDefined()
+  })
+})
+
+describe('myAscentIds', () => {
+  test('devuelve el conjunto de bloques que el usuario ha subido', async () => {
+    const eq = vi.fn().mockResolvedValue({ data: [{ problem_id: 'p1' }, { problem_id: 'p4' }], error: null })
+    const select = vi.fn(() => ({ eq }))
+    mock.from.mockReturnValueOnce({ select } as never)
+    const ids = await myAscentIds('u1')
+    expect(mock.from).toHaveBeenCalledWith('ascents')
+    expect(select).toHaveBeenCalledWith('problem_id')
+    expect(eq).toHaveBeenCalledWith('user_id', 'u1')
+    expect([...ids].sort()).toEqual(['p1', 'p4'])
   })
 })

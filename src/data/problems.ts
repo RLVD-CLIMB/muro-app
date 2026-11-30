@@ -17,6 +17,13 @@ export type ProblemInput = {
 }
 
 export type ProblemWithHolds = ProblemRow & { roles: Record<string, HoldRole> }
+/** Bloque de la lista: con el nombre de su autor ('' si lo tiene oculto) */
+export type ProblemListItem = ProblemWithHolds & { setterName: string }
+
+type ListRow = ProblemRow & {
+  problem_holds: { hold_id: string; role: HoldRole }[] | null
+  profiles: { display_name: string } | null
+}
 
 export class ProblemSaveError extends Error {
   constructor(message: string) {
@@ -76,4 +83,25 @@ export async function loadProblem(id: string): Promise<ProblemWithHolds | null> 
   if (!data) return null
   const { problem_holds: holds, ...row } = data as ProblemRow & { problem_holds: { hold_id: string; role: HoldRole }[] }
   return { ...row, roles: Object.fromEntries((holds ?? []).map((h) => [h.hold_id, h.role])) }
+}
+
+/** Bloques de una versión. La base solo deja ver los borradores a su autor. */
+export async function listProblems(versionId: string): Promise<ProblemListItem[]> {
+  const { data, error } = await supabase
+    .from('problems')
+    .select('*, problem_holds(hold_id, role), profiles!problems_setter_id_fkey(display_name)')
+    .eq('version_id', versionId)
+  if (error) throw error
+  return ((data ?? []) as unknown as ListRow[]).map(({ problem_holds: holds, profiles, ...row }) => ({
+    ...row,
+    roles: Object.fromEntries((holds ?? []).map((h) => [h.hold_id, h.role])),
+    setterName: profiles?.display_name ?? '',
+  }))
+}
+
+/** Ids de los bloques que el usuario ya ha subido */
+export async function myAscentIds(userId: string): Promise<Set<string>> {
+  const { data, error } = await supabase.from('ascents').select('problem_id').eq('user_id', userId)
+  if (error) throw error
+  return new Set((data ?? []).map((a) => a.problem_id))
 }

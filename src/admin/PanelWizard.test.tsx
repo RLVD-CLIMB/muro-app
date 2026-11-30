@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { applyHomography, type Mat3 } from '../lib/geometry/homography.ts'
 import type { NewPanel } from '../data/adminApi.ts'
+import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { buildRectification } from './rectification.ts'
 import { nextPanelOffset } from './layout.ts'
 
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   addPanel: vi.fn(),
   saveHolds: vi.fn(async () => {}),
   detectHolds: vi.fn(),
+  contourHolds: vi.fn(),
 }))
 vi.mock('../lib/image/load.ts', async (orig) => ({
   ...(await orig<typeof import('../lib/image/load.ts')>()),
@@ -26,6 +28,7 @@ vi.mock('../lib/image/rectify.ts', async (orig) => ({
 }))
 vi.mock('../data/adminApi.ts', () => ({ addPanel: mocks.addPanel, saveHolds: mocks.saveHolds }))
 vi.mock('../lib/detect/detectHolds.ts', () => ({ detectHolds: mocks.detectHolds }))
+vi.mock('../lib/detect/segmentHolds.ts', () => ({ contourHolds: mocks.contourHolds }))
 
 const { PanelWizard } = await import('./PanelWizard.tsx')
 
@@ -50,6 +53,8 @@ beforeEach(() => {
   mocks.loadImageForRectify.mockResolvedValue(BITMAP)
   mocks.addPanel.mockImplementation(async (p: NewPanel) => asPanel(p))
   mocks.detectHolds.mockResolvedValue({ shapes: [], ms: 1, provider: 'wasm', inputSize: 2560 })
+  // Por defecto, los contornos devuelven las formas tal cual
+  mocks.contourHolds.mockImplementation(async (_image: Blob, shapes: HoldShape[]) => shapes)
 })
 
 function tapPoints(points: { x: number; y: number }[]) {
@@ -66,6 +71,29 @@ function setup(props: Partial<React.ComponentProps<typeof PanelWizard>> = {}) {
   const onDone = vi.fn()
   render(<PanelWizard versionId="v1" startPosition={1} onDone={onDone} onCancel={vi.fn()} {...props} />)
   return { onDone }
+}
+
+const ELLIPSE: HoldShape = { type: 'ellipse', cx: 100, cy: 100, rx: 10, ry: 8, rot: 0 }
+const POLYGON: HoldShape = { type: 'polygon', points: [{ x: 90, y: 92 }, { x: 112, y: 95 }, { x: 101, y: 110 }] }
+
+type Progress = (done: number, total: number) => void
+
+/** contourHolds que no termina hasta que el test lo decide */
+function pendingContours() {
+  const control = {} as { progress: Progress; resolve: (s: HoldShape[]) => void; reject: (e: Error) => void }
+  mocks.contourHolds.mockImplementationOnce((_image: Blob, _shapes: HoldShape[], onProgress: Progress) =>
+    new Promise<HoldShape[]>((resolve, reject) => Object.assign(control, { progress: onProgress, resolve, reject })))
+  return control
+}
+
+/** Insertos, huecos y contorno (4 esquinas) del panel actual, hasta lanzar la detección. */
+async function reachDetection(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByText(/Toca 4 insertos/)
+  tapPoints(CORNERS)
+  await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await user.click(screen.getByRole('button', { name: 'Enderezar' }))
+  await user.click(await screen.findByRole('button', { name: 'Usar las 4 esquinas' }))
+  await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 }
 
 /** Recorre el panel actual entero: insertos, huecos, contorno (4 esquinas) y guardar. */
@@ -253,6 +281,121 @@ describe('PanelWizard', () => {
     await completePanel(user)
     expect(await screen.findByText(/el panel se guardó, pero no sus presas/)).toBeInTheDocument()
     expect(screen.getByText(/Panel 2 de 2/)).toBeInTheDocument()
+  })
+
+  describe('contornos de las presas', () => {
+    const detection = { shapes: [ELLIPSE], ms: 1, provider: 'wasm', inputSize: 2560 }
+
+    async function start(files: File[] = [photo('a.jpg')]) {
+      mocks.detectHolds.mockResolvedValue(detection)
+      const user = userEvent.setup()
+      const onDone = vi.fn()
+      const onCancel = vi.fn()
+      const view = render(<PanelWizard versionId="v1" startPosition={1} onDone={onDone} onCancel={onCancel} />)
+      await user.upload(screen.getByLabelText('Fotos de los paneles'), files)
+      await reachDetection(user)
+      return { user, onDone, onCancel, ...view }
+    }
+
+    async function saveCurrent(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: 'Seguir' }))
+      await user.click(screen.getByRole('button', { name: /^Guardar/ }))
+    }
+
+    const savedShapes = () =>
+      (mocks.saveHolds.mock.calls as unknown as [{ created: { shape: HoldShape }[] }][]).map((c) => c[0].created.map((h) => h.shape))
+
+    test('guarda las formas que devuelve el cálculo de contornos', async () => {
+      mocks.contourHolds.mockResolvedValue([POLYGON])
+      const { user } = await start()
+      await saveCurrent(user)
+      expect(mocks.contourHolds).toHaveBeenCalledWith(expect.any(Blob), [ELLIPSE], expect.any(Function))
+      expect(savedShapes()).toEqual([[POLYGON]])
+    })
+
+    test('mientras calcula muestra el progreso y no deja guardar', async () => {
+      const contours = pendingContours()
+      await start()
+      expect(await screen.findByText(/Calculando contornos/)).toBeInTheDocument()
+      act(() => contours.progress(3, 14))
+      expect(screen.getByText('Contornos: 3 de 14')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Seguir' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Atrás' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Repetir detección' })).toBeDisabled()
+      await act(async () => contours.resolve([POLYGON]))
+      expect(screen.queryByText(/Contornos: /)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Seguir' })).toBeEnabled()
+    })
+
+    test('si el cálculo falla, guarda las elipses y lo dice', async () => {
+      mocks.contourHolds.mockRejectedValue(new Error('sin memoria'))
+      const { user } = await start()
+      expect(await screen.findByRole('alert'))
+        .toHaveTextContent('No se pudieron calcular los contornos; las presas quedan como elipses.')
+      expect(screen.getByText(/Se han encontrado 1 presas/)).toBeInTheDocument()
+      await saveCurrent(user)
+      expect(savedShapes()).toEqual([[ELLIPSE]])
+    })
+
+    test('sin presas detectadas no calcula contornos', async () => {
+      const user = userEvent.setup()
+      setup()
+      await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
+      await reachDetection(user)
+      expect(await screen.findByText(/No se ha encontrado ninguna presa/)).toBeInTheDocument()
+      expect(mocks.contourHolds).not.toHaveBeenCalled()
+    })
+
+    test('cancelar a mitad del cálculo no guarda nada aunque termine después', async () => {
+      const contours = pendingContours()
+      const { user, onDone, onCancel, unmount } = await start()
+      await screen.findByText(/Calculando contornos/)
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(onCancel).toHaveBeenCalled()
+      unmount()
+      await act(async () => {
+        contours.progress(1, 2)
+        contours.resolve([POLYGON])
+      })
+      expect(mocks.addPanel).not.toHaveBeenCalled()
+      expect(mocks.saveHolds).not.toHaveBeenCalled()
+      expect(onDone).not.toHaveBeenCalled()
+    })
+
+    test('si se sale mientras detecta, no llega a calcular contornos', async () => {
+      let finish!: (r: typeof detection) => void
+      const user = userEvent.setup()
+      const view = render(<PanelWizard versionId="v1" startPosition={1} onDone={vi.fn()} onCancel={vi.fn()} />)
+      mocks.detectHolds.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+      await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
+      await reachDetection(user)
+      view.unmount()
+      await act(async () => finish(detection))
+      expect(mocks.contourHolds).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['termina', (c: ReturnType<typeof pendingContours>) => c.resolve([POLYGON])],
+      ['falla', (c: ReturnType<typeof pendingContours>) => c.reject(new Error('x'))],
+    ])('al saltar la foto, el cálculo anterior que %s no afecta a la siguiente', async (_, settle) => {
+      const first = pendingContours()
+      const second = pendingContours()
+      const { user } = await start([photo('a.jpg'), photo('b.jpg')])
+      await screen.findByText(/Calculando contornos/)
+      await user.click(screen.getByRole('button', { name: 'Saltar esta foto' }))
+      await reachDetection(user)
+      await screen.findByText(/Calculando contornos/)
+      await act(async () => {
+        first.progress(9, 9)
+        settle(first)
+      })
+      expect(screen.queryByText('Contornos: 9 de 9')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Seguir' })).toBeDisabled()
+      await act(async () => second.resolve([ELLIPSE]))
+      await saveCurrent(user)
+      expect(savedShapes()).toEqual([[ELLIPSE]])
+    })
   })
 
   test('el contorno admite muchos puntos y se puede borrar', async () => {

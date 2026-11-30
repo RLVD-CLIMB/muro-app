@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { addPanel, saveHolds } from '../data/adminApi.ts'
 import type { Panel, WallData } from '../data/walls.ts'
 import type { Point, Quad } from '../lib/geometry/homography.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { detectHolds } from '../lib/detect/detectHolds.ts'
+import { contourHolds } from '../lib/detect/segmentHolds.ts'
 import { bitmapToUrl, cloneBitmap, ImageLoadError, loadImageForRectify } from '../lib/image/load.ts'
 import { rectifyInWorker } from '../lib/image/rectify.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
@@ -67,6 +68,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
   const [detected, setDetected] = useState<HoldShape[] | null>(null)
   const [detecting, setDetecting] = useState(false)
   const [detectError, setDetectError] = useState<string | null>(null)
+  const [contourStatus, setContourStatus] = useState<string | null>(null)
   const [warnings, setWarnings] = useState<string[]>([])
 
   const thumbs = useMemo(() => queue.map((f) => URL.createObjectURL(f)), [queue])
@@ -74,7 +76,14 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
 
   const position = startPosition + saved.length
 
+  // Cálculo en curso: al cambiar de foto o salir del asistente, lo que llegue tarde se ignora
+  const detectionRun = useRef(0)
+  useEffect(() => () => { detectionRun.current++ }, [])
+
   async function openPhoto(files: File[], i: number, savedCount: number) {
+    detectionRun.current++
+    setDetecting(false)
+    setContourStatus(null)
     setBusy(true)
     setError(null)
     setCorners([])
@@ -146,21 +155,42 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     }
   }
 
-  /** Detección automática de las presas dentro del contorno */
+  /** Detección automática de las presas dentro del contorno, y después el contorno de cada una */
   async function detect() {
     if (!rectified) return
+    const run = ++detectionRun.current
+    const stale = () => detectionRun.current !== run
     setStep('presas')
     setDetecting(true)
+    setContourStatus(null)
     setDetectError(null)
     setDetected(null)
+    let shapes: HoldShape[]
     try {
-      const result = await detectHolds(rectified.blob, outline)
-      setDetected(result.shapes)
+      shapes = (await detectHolds(rectified.blob, outline)).shapes
     } catch {
+      if (stale()) return
       setDetectError('No se pudieron detectar las presas automáticamente. Puedes seguir y marcarlas después a mano en "Marcar presas".')
-    } finally {
       setDetecting(false)
+      return
     }
+    if (stale()) return
+    setDetected(shapes)
+    if (shapes.length > 0) {
+      setContourStatus('Calculando contornos… (la primera vez descarga el modelo, unos segundos)')
+      try {
+        const contoured = await contourHolds(rectified.blob, shapes, (done, total) => {
+          if (!stale()) setContourStatus(`Contornos: ${done} de ${total}`)
+        })
+        if (stale()) return
+        setDetected(contoured)
+      } catch {
+        if (stale()) return
+        setDetectError('No se pudieron calcular los contornos; las presas quedan como elipses.')
+      }
+      setContourStatus(null)
+    }
+    setDetecting(false)
   }
 
   async function save() {
@@ -298,7 +328,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       {step === 'presas' && rect && rectified && (
         <>
           <p className="wizard-hint" role="status">
-            {detecting && 'Detectando presas… (la primera vez descarga el detector, unos segundos)'}
+            {detecting && (contourStatus ?? 'Detectando presas… (la primera vez descarga el detector, unos segundos)')}
             {!detecting && detected && detected.length > 0 &&
               `Se han encontrado ${detected.length} presas. Si falta alguna o sobra, podrás corregirlo en "Corregir presas".`}
             {!detecting && detected && detected.length === 0 && 'No se ha encontrado ninguna presa. Podrás marcarlas a mano después.'}

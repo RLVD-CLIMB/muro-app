@@ -1,8 +1,32 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
 import { DEFAULT_HOLD_RADIUS } from './holdEdits.ts'
+import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { HoldEditor } from './HoldEditor.tsx'
+
+const mocks = vi.hoisted(() => ({ contourAt: vi.fn(), contourHolds: vi.fn() }))
+vi.mock('../lib/detect/segmentHolds.ts', () => ({ contourAt: mocks.contourAt, contourHolds: mocks.contourHolds }))
+
+const POLYGON: HoldShape = { type: 'polygon', points: [{ x: 580, y: 580 }, { x: 620, y: 580 }, { x: 600, y: 620 }] }
+/** Triángulo alrededor del centro de una elipse */
+const triangle = (s: HoldShape): HoldShape => {
+  if (s.type !== 'ellipse') return s
+  return { type: 'polygon', points: [{ x: s.cx - 10, y: s.cy - 10 }, { x: s.cx + 10, y: s.cy - 10 }, { x: s.cx, y: s.cy + 10 }] }
+}
+
+beforeEach(() => {
+  mocks.contourAt.mockReset().mockResolvedValue(null)
+  mocks.contourHolds.mockReset().mockImplementation(async (_image: Blob, shapes: HoldShape[]) => shapes.map(triangle))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('foto')))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+function deferred<T>() {
+  let resolve!: (v: T) => void
+  const promise = new Promise<T>((r) => { resolve = r })
+  return { promise, resolve }
+}
 
 const panel = (over: Partial<Panel>): Panel => ({
   id: 'p1', version_id: 'v', position: 1, name: 'Frontal', angle_deg: 0, image_path: 'x',
@@ -19,8 +43,9 @@ const data: WallData = {
   holds: [hold],
 }
 
-function setup(onSave = vi.fn(async (_changes: unknown) => {})) {
-  const utils = render(<HoldEditor data={data} imageUrl={() => 'blob:x'} onSave={onSave} onClose={vi.fn()} />)
+function setup(onSave = vi.fn(async (_changes: unknown) => {}), wall: WallData = data) {
+  const onClose = vi.fn()
+  const utils = render(<HoldEditor data={wall} imageUrl={(p) => `blob:${p.id}`} onSave={onSave} onClose={onClose} />)
   const svg = utils.container.querySelector('svg.wall-svg') as SVGSVGElement
   // Muro de 2000×1000 unidades dibujado a 1 px por unidad
   svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 2000, height: 1000, right: 2000, bottom: 1000, x: 0, y: 0, toJSON: () => ({}) })
@@ -28,8 +53,15 @@ function setup(onSave = vi.fn(async (_changes: unknown) => {})) {
     fireEvent.pointerDown(svg, { clientX: x, clientY: y })
     fireEvent.pointerUp(svg, { clientX: x, clientY: y })
   }
-  return { ...utils, onSave, tap }
+  /** Toca un hueco y espera a que se añada la presa */
+  const add = async (x: number, y: number, total: string) => {
+    tap(x, y)
+    await screen.findByText(total)
+  }
+  return { ...utils, onSave, onClose, tap, add }
 }
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
 describe('HoldEditor', () => {
   test('cuenta las presas', () => {
@@ -39,9 +71,8 @@ describe('HoldEditor', () => {
 
   test('en modo añadir, tocar en un panel crea una presa ahí y la selecciona', async () => {
     const user = userEvent.setup()
-    const { tap, onSave } = setup()
-    tap(1300, 400) // panel p2, escala 2 → (150, 200) en su foto
-    expect(screen.getByText('2 presas')).toBeInTheDocument()
+    const { add, onSave } = setup()
+    await add(1300, 400, '2 presas') // panel p2, escala 2 → (150, 200) en su foto
     expect(screen.getByText(/Presa seleccionada/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Guardar/ }))
     const changes = onSave.mock.calls[0]![0] as unknown as { created: Hold[] }
@@ -97,9 +128,9 @@ describe('HoldEditor', () => {
   })
 
   test('el botón de guardar dice cuántos cambios hay y se desactiva sin cambios', async () => {
-    const { tap } = setup()
+    const { add } = setup()
     expect(screen.getByRole('button', { name: /Guardar/ })).toBeDisabled()
-    tap(600, 600)
+    await add(600, 600, '2 presas')
     expect(screen.getByRole('button', { name: 'Guardar (1 cambio)' })).toBeEnabled()
   })
 
@@ -111,5 +142,240 @@ describe('HoldEditor', () => {
     await user.click(screen.getByRole('button', { name: /Guardar/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('se usa en 2 bloques')
     expect(screen.getByRole('button', { name: /Guardar/ })).toBeEnabled()
+  })
+
+  describe('añadir con un toque', () => {
+    test('añade el contorno calculado en el punto de la foto del panel', async () => {
+      const user = userEvent.setup()
+      mocks.contourAt.mockResolvedValue(POLYGON)
+      const { add, onSave } = setup()
+      await add(1300, 400, '2 presas')
+      expect(fetch).toHaveBeenCalledWith('blob:p2')
+      expect(mocks.contourAt).toHaveBeenCalledWith(expect.anything(), { x: 150, y: 200 })
+      expect(screen.getByText(/Presa seleccionada · Derecha/)).toBeInTheDocument()
+      await user.click(button(/Guardar/))
+      const changes = onSave.mock.calls[0]![0] as unknown as { created: Hold[] }
+      expect(changes.created).toEqual([{ id: expect.any(String), panelId: 'p2', kind: 'hold', shape: POLYGON }])
+    })
+
+    test('sin contorno reconocible añade un círculo y avisa', async () => {
+      const { add } = setup()
+      await add(600, 600, '2 presas')
+      expect(screen.getByRole('status')).toHaveTextContent('se ha añadido un círculo')
+      expect(screen.getByLabelText('Ancho')).toBeInTheDocument()
+    })
+
+    test('si el cálculo falla añade un círculo y avisa', async () => {
+      mocks.contourAt.mockRejectedValue(new Error('sin memoria'))
+      const { add } = setup()
+      await add(600, 600, '2 presas')
+      expect(screen.getByRole('status')).toHaveTextContent('se ha añadido un círculo')
+      expect(screen.getByLabelText('Ancho')).toBeInTheDocument()
+    })
+
+    test('si la foto no se puede descargar añade un círculo', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 404 })))
+      const { add } = setup()
+      await add(600, 600, '2 presas')
+      expect(mocks.contourAt).not.toHaveBeenCalled()
+      expect(screen.getByRole('status')).toHaveTextContent('se ha añadido un círculo')
+    })
+
+    test('mientras calcula lo dice e ignora otros toques para añadir', async () => {
+      const pending = deferred<HoldShape | null>()
+      mocks.contourAt.mockReturnValue(pending.promise)
+      const { tap } = setup()
+      tap(600, 600)
+      tap(800, 800)
+      expect(screen.getByText('Calculando contorno…')).toBeInTheDocument()
+      await act(async () => pending.resolve(POLYGON))
+      expect(mocks.contourAt).toHaveBeenCalledTimes(1)
+      expect(screen.getByText('2 presas')).toBeInTheDocument()
+      expect(screen.queryByText('Calculando contorno…')).not.toBeInTheDocument()
+    })
+
+    test('cerrar antes de que termine no da errores ni guarda nada', async () => {
+      const user = userEvent.setup()
+      const errors = vi.spyOn(console, 'error')
+      const pending = deferred<HoldShape | null>()
+      mocks.contourAt.mockReturnValue(pending.promise)
+      const { tap, onSave, onClose, unmount } = setup()
+      tap(600, 600)
+      await user.click(button('Cerrar'))
+      expect(onClose).toHaveBeenCalled()
+      unmount()
+      await act(async () => pending.resolve(POLYGON))
+      expect(onSave).not.toHaveBeenCalled()
+      expect(errors).not.toHaveBeenCalled()
+      errors.mockRestore()
+    })
+  })
+
+  describe('Deshacer', () => {
+    test('está desactivado sin historial', () => {
+      setup()
+      expect(button('Deshacer')).toBeDisabled()
+    })
+
+    test('revierte añadir, mover, cambiar y borrar, de una en una', async () => {
+      const user = userEvent.setup()
+      const { add, tap } = setup()
+      tap(205, 200)
+      await user.click(button('Mover a la derecha'))
+      await user.click(screen.getByRole('checkbox', { name: 'Es un volumen' }))
+      await user.click(button('Borrar presa'))
+      await add(600, 600, '1 presa')
+
+      await user.click(button('Deshacer')) // añadir
+      expect(screen.getByText('0 presas')).toBeInTheDocument()
+      await user.click(button('Deshacer')) // borrar
+      expect(screen.getByText('1 presa')).toBeInTheDocument()
+      expect(button('Guardar (1 cambio)')).toBeEnabled()
+      await user.click(button('Deshacer')) // volumen
+      await user.click(button('Deshacer')) // mover
+      expect(button('Guardar')).toBeDisabled()
+      expect(button('Deshacer')).toBeDisabled()
+    })
+
+    test('un arrastre del control deslizante se deshace de una vez', async () => {
+      const user = userEvent.setup()
+      const { tap } = setup()
+      tap(205, 200)
+      const width = screen.getByLabelText('Ancho')
+      fireEvent.pointerDown(width)
+      fireEvent.change(width, { target: { value: '60' } })
+      fireEvent.change(width, { target: { value: '80' } })
+      fireEvent.pointerDown(width)
+      fireEvent.change(width, { target: { value: '100' } })
+      await user.click(button('Deshacer'))
+      expect(screen.getByLabelText('Ancho')).toHaveValue('80')
+      await user.click(button('Deshacer'))
+      expect(screen.getByLabelText('Ancho')).toHaveValue('40')
+      expect(button('Deshacer')).toBeDisabled()
+    })
+
+    test('después de guardar, deshacer un alta la deja como baja pendiente', async () => {
+      const user = userEvent.setup()
+      const { add, onSave } = setup()
+      await add(600, 600, '2 presas')
+      await user.click(button(/Guardar/))
+      const id = (onSave.mock.calls[0]![0] as unknown as { created: Hold[] }).created[0]!.id
+      await user.click(button('Deshacer'))
+      await user.click(button('Guardar (1 cambio)'))
+      expect(onSave).toHaveBeenLastCalledWith({ created: [], updated: [], deleted: [id] })
+      expect(button('Guardar')).toBeDisabled()
+    })
+
+    test('después de guardar, deshacer un borrado vuelve a crear la presa con su id', async () => {
+      const user = userEvent.setup()
+      const { tap, onSave } = setup()
+      tap(205, 200)
+      await user.click(button('Borrar presa'))
+      await user.click(button(/Guardar/))
+      await user.click(button('Deshacer'))
+      await user.click(button('Guardar (1 cambio)'))
+      expect(onSave).toHaveBeenLastCalledWith({ created: [hold], updated: [], deleted: [] })
+    })
+  })
+
+  describe('Ajustar contornos', () => {
+    const wall: WallData = {
+      ...data,
+      holds: [
+        hold,
+        { id: 'h2', panelId: 'p2', kind: 'volume', shape: { type: 'ellipse', cx: 100, cy: 100, rx: 30, ry: 20, rot: 15 } },
+        { id: 'h3', panelId: 'p1', kind: 'hold', shape: POLYGON },
+      ],
+    }
+    type Changes = { created: Hold[]; updated: Hold[]; deleted: string[] }
+
+    test('cambia solo la forma de las elipses, panel a panel, y no guarda solo', async () => {
+      const user = userEvent.setup()
+      const { onSave } = setup(undefined, wall)
+      await user.click(button('Ajustar contornos'))
+      expect(await screen.findByRole('button', { name: 'Guardar (2 cambios)' })).toBeEnabled()
+      expect(onSave).not.toHaveBeenCalled()
+      expect(vi.mocked(fetch).mock.calls).toEqual([['blob:p1'], ['blob:p2']])
+      expect(mocks.contourHolds.mock.calls.map((c) => c[1])).toEqual([[hold.shape], [wall.holds[1]!.shape]])
+
+      await user.click(button(/Guardar/))
+      const changes = onSave.mock.calls[0]![0] as unknown as Changes
+      expect(changes.created).toEqual([])
+      expect(changes.deleted).toEqual([])
+      expect(changes.updated).toEqual([
+        { ...hold, shape: triangle(hold.shape) },
+        { ...wall.holds[1], shape: triangle(wall.holds[1]!.shape) },
+      ])
+      // Ya no quedan elipses
+      expect(button('Ajustar contornos')).toBeDisabled()
+    })
+
+    test('repetirlo con presas que siguen en elipse no genera cambios', async () => {
+      const user = userEvent.setup()
+      mocks.contourHolds.mockImplementation(async (_image: Blob, shapes: HoldShape[]) => structuredClone(shapes))
+      setup(undefined, wall)
+      await user.click(button('Ajustar contornos'))
+      await user.click(button('Ajustar contornos'))
+      expect(mocks.contourHolds).toHaveBeenCalledTimes(4)
+      expect(button('Guardar')).toBeDisabled()
+      expect(button('Deshacer')).toBeDisabled()
+      expect(screen.getByRole('status')).toHaveTextContent('No hay contornos nuevos')
+    })
+
+    test('muestra el progreso, ignora toques para añadir y se deshace de una vez', async () => {
+      const user = userEvent.setup()
+      const first = deferred<HoldShape[]>()
+      mocks.contourHolds.mockImplementationOnce((_image: Blob, _shapes: HoldShape[], onProgress: (d: number, t: number) => void) => {
+        onProgress(3, 14)
+        return first.promise
+      })
+      const { tap } = setup(undefined, wall)
+      await user.click(button('Ajustar contornos'))
+      expect(screen.getByText('Contornos: panel 1 de 2 · 3 de 14')).toBeInTheDocument()
+      expect(button('Ajustar contornos')).toBeDisabled()
+      tap(600, 600)
+      expect(mocks.contourAt).not.toHaveBeenCalled()
+      await act(async () => first.resolve([triangle(hold.shape)]))
+      expect(button('Guardar (2 cambios)')).toBeEnabled()
+      await user.click(button('Deshacer'))
+      expect(button('Guardar')).toBeDisabled()
+    })
+
+    test('no pisa una presa movida mientras calculaba', async () => {
+      const user = userEvent.setup()
+      const first = deferred<HoldShape[]>()
+      mocks.contourHolds.mockReturnValueOnce(first.promise)
+      const { tap, onSave } = setup(undefined, wall)
+      await user.click(button('Ajustar contornos'))
+      tap(205, 200)
+      await user.click(button('Mover a la derecha'))
+      await act(async () => first.resolve([triangle(hold.shape)]))
+      await user.click(button(/Guardar/))
+      const changes = onSave.mock.calls[0]![0] as unknown as Changes
+      expect(changes.updated[0]).toMatchObject({ id: 'h1', shape: { type: 'ellipse', cx: 205 } })
+    })
+
+    test('si falla un panel conserva lo ya calculado y avisa', async () => {
+      const user = userEvent.setup()
+      mocks.contourHolds
+        .mockImplementationOnce(async (_image: Blob, shapes: HoldShape[]) => shapes.map(triangle))
+        .mockRejectedValueOnce(new Error('sin memoria'))
+      setup(undefined, wall)
+      await user.click(button('Ajustar contornos'))
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido ajustar todos los contornos')
+      expect(button('Guardar (1 cambio)')).toBeEnabled()
+    })
+
+    test('al cerrar no sigue con los demás paneles', async () => {
+      const user = userEvent.setup()
+      const first = deferred<HoldShape[]>()
+      mocks.contourHolds.mockReturnValueOnce(first.promise)
+      const { unmount, onSave } = setup(undefined, wall)
+      await user.click(button('Ajustar contornos'))
+      unmount()
+      await act(async () => first.resolve([triangle(hold.shape)]))
+      expect(mocks.contourHolds).toHaveBeenCalledTimes(1)
+      expect(onSave).not.toHaveBeenCalled()
+    })
   })
 })

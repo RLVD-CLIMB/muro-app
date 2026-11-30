@@ -22,6 +22,8 @@ const MASK_MARGIN = 0.08
 const POINT_SIDES = [700, 1400]
 /** Área máxima del contorno de un toque respecto al recorte */
 const MAX_POINT_AREA = 0.5
+/** Área mínima (px² de la imagen) del contorno de un toque: por debajo es ruido, como un tornillo */
+const MIN_POINT_AREA = 400
 
 function boxOf(s: Ellipse): Box {
   const rad = (s.rot * Math.PI) / 180
@@ -134,6 +136,7 @@ export async function segmentPoint(
     const ok = score >= MIN_SCORE
       && polygon.points.length >= 3
       && polygon.area <= TILE_SIZE * TILE_SIZE * MAX_POINT_AREA
+      && polygon.area / (k * k) >= MIN_POINT_AREA
       && distanceToShape(point, shape) === 0
     return ok ? shape : null
   }

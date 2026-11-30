@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { HoldChanges } from '../data/adminApi.ts'
 import { panelPlacement, type Hold, type Panel, type WallData } from '../data/walls.ts'
+import { contourAt, contourHolds } from '../lib/detect/segmentHolds.ts'
 import type { Point } from '../lib/geometry/homography.ts'
+import { wallToPanel } from '../lib/geometry/wall.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { NUDGE_UNITS } from './LayoutEditor.tsx'
 import { diffHolds, moveHold, newHoldAt, panelAt, setHoldSize } from './holdEdits.ts'
@@ -15,19 +17,32 @@ type Props = {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
+/** Presas actuales y estados anteriores, para "Deshacer". `merge` identifica la última acción continua. */
+type Edit = { holds: Hold[]; past: Hold[][]; merge: string | null }
+
 /**
  * Editor de presas: tocar un hueco del panel crea una presa; tocar una presa la selecciona
  * para moverla, cambiar su tamaño y giro, marcarla como volumen o borrarla.
  * Los cambios se guardan juntos con "Guardar".
+ * "Deshacer" no toca lo guardado: tras guardar, lo deshecho vuelve a quedar como cambio pendiente.
  */
 export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const [saved, setSaved] = useState<Hold[]>(data.holds)
-  const [holds, setHolds] = useState<Hold[]>(data.holds)
+  const [{ holds, past }, setEdit] = useState<Edit>({ holds: data.holds, past: [], merge: null })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [adding, setAdding] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** Texto mientras se calculan contornos, o null */
+  const [computing, setComputing] = useState<string | null>(null)
+  const computingRef = useRef(false)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   const changes = useMemo(() => diffHolds(saved, holds), [saved, holds])
   const pending = changes.created.length + changes.updated.length + changes.deleted.length
@@ -35,9 +50,116 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const selectedPanel = selected ? data.panels.find((p) => p.id === selected.panelId) ?? null : null
   const scale = selectedPanel ? panelPlacement(selectedPanel).scale : 1
 
-  function update(h: Hold) {
-    setHolds((all) => all.map((x) => (x.id === h.id ? h : x)))
+  /** Aplica una acción deshacible. Las seguidas con la misma clave `merge` cuentan como una sola. */
+  function act(change: (all: Hold[]) => Hold[], merge: string | null = null) {
+    setEdit((e) => ({
+      holds: change(e.holds),
+      past: merge !== null && merge === e.merge ? e.past : [...e.past, e.holds],
+      merge,
+    }))
     setNotice(null)
+  }
+
+  /** El siguiente cambio de un control deslizante empieza una acción nueva */
+  function endMerge() {
+    setEdit((e) => ({ ...e, merge: null }))
+  }
+
+  function undo() {
+    setEdit((e) => {
+      const previous = e.past.at(-1)
+      return previous ? { holds: previous, past: e.past.slice(0, -1), merge: null } : e
+    })
+    setNotice(null)
+    setError(null)
+  }
+
+  function update(h: Hold, merge: string | null = null) {
+    act((all) => all.map((x) => (x.id === h.id ? h : x)), merge)
+  }
+
+  function resize(h: Hold, field: 'widthUnits' | 'heightUnits' | 'rot', value: number) {
+    if (h.shape.type !== 'ellipse') return
+    const size = { widthUnits: h.shape.rx * 2 * scale, heightUnits: h.shape.ry * 2 * scale, rot: h.shape.rot }
+    update(setHoldSize(h, { ...size, [field]: value }, scale), `${h.id}:${field}`)
+  }
+
+  function startComputing(text: string) {
+    computingRef.current = true
+    setComputing(text)
+  }
+
+  function stopComputing() {
+    computingRef.current = false
+    setComputing(null)
+  }
+
+  async function panelImage(panel: Panel): Promise<Blob> {
+    const response = await fetch(imageUrl(panel))
+    if (!response.ok) throw new Error('No se pudo descargar la foto')
+    return response.blob()
+  }
+
+  /** Añade la presa que haya en el punto; si no se reconoce, un círculo para ajustar a mano. */
+  async function addAt(point: Point, panel: Panel) {
+    startComputing('Calculando contorno…')
+    setSelectedId(null)
+    setNotice(null)
+    let shape: Hold['shape'] | null = null
+    try {
+      shape = await contourAt(await panelImage(panel), wallToPanel(point, panelPlacement(panel)))
+    } catch {
+      // Sin modelo, sin memoria o sin foto: se añade el círculo
+    }
+    if (!mounted.current) return
+    const circle = newHoldAt(point, panel)
+    const h: Hold = shape ? { ...circle, shape } : circle
+    act((all) => [...all, h])
+    setSelectedId(h.id)
+    if (!shape) setNotice('No se ha podido reconocer la presa; se ha añadido un círculo.')
+    stopComputing()
+  }
+
+  /** Cambia las elipses por contornos, panel a panel, sin guardar. */
+  async function adjustContours() {
+    if (computingRef.current) return
+    const panels = data.panels
+      .map((panel) => ({ panel, ellipses: holds.filter((h) => h.panelId === panel.id && h.shape.type === 'ellipse') }))
+      .filter((p) => p.ellipses.length > 0)
+    startComputing('Calculando contornos…')
+    setError(null)
+    setNotice(null)
+    const found = new Map<string, { from: Hold['shape']; to: Hold['shape'] }>()
+    let failed = false
+    try {
+      for (const [i, { panel, ellipses }] of panels.entries()) {
+        const label = `Contornos: panel ${i + 1} de ${panels.length}`
+        setComputing(label)
+        const image = await panelImage(panel)
+        if (!mounted.current) return
+        const shapes = await contourHolds(image, ellipses.map((h) => h.shape), (done, total) => {
+          if (mounted.current) setComputing(`${label} · ${done} de ${total}`)
+        })
+        if (!mounted.current) return
+        ellipses.forEach((h, j) => {
+          const to = shapes[j]
+          if (to?.type === 'polygon') found.set(h.id, { from: h.shape, to })
+        })
+      }
+    } catch {
+      failed = true
+    }
+    if (!mounted.current) return
+    if (found.size > 0) {
+      // Una presa movida o cambiada mientras se calculaba se deja como está
+      act((all) => all.map((h) => {
+        const contour = found.get(h.id)
+        return contour && contour.from === h.shape ? { ...h, shape: contour.to } : h
+      }))
+    }
+    if (failed) setError('No se han podido ajustar todos los contornos')
+    else setNotice(found.size > 0 ? 'Contornos ajustados. Revísalos y pulsa "Guardar".' : 'No hay contornos nuevos')
+    stopComputing()
   }
 
   function onTap(point: Point, hit: Hold | null) {
@@ -50,15 +172,13 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       setSelectedId(null)
       return
     }
+    if (computingRef.current) return
     const panel = panelAt(point, data.panels)
     if (!panel) {
       setSelectedId(null)
       return
     }
-    const h = newHoldAt(point, panel)
-    setHolds((all) => [...all, h])
-    setSelectedId(h.id)
-    setNotice(null)
+    void addAt(point, panel)
   }
 
   async function save() {
@@ -89,12 +209,17 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       </header>
       <div className="hold-toolbar">
         <span className="muted">{plural(holds.length, 'presa', 'presas')}</span>
+        <button type="button" className="secondary" disabled={past.length === 0} onClick={undo}>Deshacer</button>
+        <button type="button" className="secondary" onClick={adjustContours}
+          disabled={computing !== null || !holds.some((h) => h.shape.type === 'ellipse')}>
+          Ajustar contornos
+        </button>
         <button type="button" className={adding ? '' : 'secondary'} aria-pressed={adding} onClick={() => setAdding((a) => !a)}>
           Añadir presas
         </button>
       </div>
-      <p className="wizard-hint">
-        {adding ? 'Toca una presa sin contorno para añadirla. ' : ''}Toca un contorno para ajustarlo. Mantén el dedo para ver la lupa.
+      <p className="wizard-hint" aria-live="polite">
+        {computing ?? `${adding ? 'Toca una presa sin contorno para añadirla. ' : ''}Toca un contorno para ajustarlo. Mantén el dedo para ver la lupa.`}
       </p>
 
       <div className="picker">
@@ -124,17 +249,17 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
               <label>
                 Ancho
                 <input type="range" min={10} max={600} step={2} value={Math.round(shape.rx * 2 * scale)}
-                  onChange={(e) => update(setHoldSize(selected, { widthUnits: Number(e.target.value), heightUnits: shape.ry * 2 * scale, rot: shape.rot }, scale))} />
+                  onPointerDown={endMerge} onChange={(e) => resize(selected, 'widthUnits', Number(e.target.value))} />
               </label>
               <label>
                 Alto
                 <input type="range" min={10} max={600} step={2} value={Math.round(shape.ry * 2 * scale)}
-                  onChange={(e) => update(setHoldSize(selected, { widthUnits: shape.rx * 2 * scale, heightUnits: Number(e.target.value), rot: shape.rot }, scale))} />
+                  onPointerDown={endMerge} onChange={(e) => resize(selected, 'heightUnits', Number(e.target.value))} />
               </label>
               <label>
                 Giro
                 <input type="range" min={-90} max={90} step={5} value={shape.rot}
-                  onChange={(e) => update(setHoldSize(selected, { widthUnits: shape.rx * 2 * scale, heightUnits: shape.ry * 2 * scale, rot: Number(e.target.value) }, scale))} />
+                  onPointerDown={endMerge} onChange={(e) => resize(selected, 'rot', Number(e.target.value))} />
               </label>
             </div>
           )}
@@ -145,7 +270,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
               Es un volumen
             </label>
             <button type="button" className="link danger" onClick={() => {
-              setHolds((all) => all.filter((h) => h.id !== selected.id))
+              act((all) => all.filter((h) => h.id !== selected.id))
               setSelectedId(null)
             }}>Borrar presa</button>
           </div>

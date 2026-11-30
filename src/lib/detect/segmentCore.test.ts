@@ -149,6 +149,17 @@ describe('segmentPoint', () => {
     expect(await segmentPoint(point, SIZE, fakeEncode(), decode)).toBeNull()
   })
 
+  // Con un recorte de 700, 20×20 px de máscara son unos 187 px² de la foto y 40×40 unos 747
+  test('una mancha de menos de 400 px² de la foto es ruido (un tornillo)', async () => {
+    const decode = fixed(rect(502, 502, 522, 522))
+    expect(await segmentPoint(point, SIZE, fakeEncode(), decode)).toBeNull()
+  })
+
+  test('una presa pequeña por encima de 400 px² se acepta', async () => {
+    const decode = fixed(rect(492, 492, 532, 532))
+    expect((await segmentPoint(point, SIZE, fakeEncode(), decode))?.type).toBe('polygon')
+  })
+
   test('si toca el borde hace un segundo intento con un recorte de 1400', async () => {
     const encode = fakeEncode()
     const decode = vi.fn<Decode>()

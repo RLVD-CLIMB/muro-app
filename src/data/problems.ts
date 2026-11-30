@@ -30,7 +30,7 @@ const KNOWN_MESSAGES = [
   'Ponle nombre',
   'Marca al menos una presa de salida',
   'Marca al menos una presa de top',
-  'Aún no hay ninguna pared publicada',
+  'No hay ninguna pared activa',
   'Solo el autor o el admin pueden editar este bloque',
   'La versión está archivada y es de solo lectura',
   'Este bloque ya tiene ascensiones',
@@ -52,6 +52,18 @@ export async function saveProblem(p: ProblemInput): Promise<string> {
     throw new ProblemSaveError(known ?? 'No se pudo guardar el bloque')
   }
   return data as string
+}
+
+/** Borra cualquier bloque (solo admin). La base registra el borrado aunque tenga ascensiones. */
+export async function deleteProblem(id: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_problem', { p: id })
+  if (error) throw new Error('No se pudo borrar el bloque')
+}
+
+/** Borra un borrador propio. Si no se borra ninguna fila (no es suyo o ya no existe), avisa. */
+export async function deleteDraft(id: string): Promise<void> {
+  const { data, error } = await supabase.from('problems').delete().eq('id', id).select('id')
+  if (error || !data || data.length === 0) throw new Error('No se pudo borrar el bloque')
 }
 
 export async function loadProblem(id: string): Promise<ProblemWithHolds | null> {

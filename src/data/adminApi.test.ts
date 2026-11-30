@@ -20,7 +20,7 @@ const mock = vi.hoisted(() => {
 })
 vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
 
-const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets } = await import('./adminApi.ts')
+const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets, setVersionActive, wallDeletionSummary, deleteWall } = await import('./adminApi.ts')
 
 const input = {
   versionId: 'v1',
@@ -112,5 +112,67 @@ describe('updatePanelOffsets', () => {
   test('si alguno falla, lo dice', async () => {
     mock.updateEq.mockResolvedValueOnce({ error: { message: 'x' } })
     await expect(updatePanelOffsets({ a: { offsetX: 1, offsetY: 1 } })).rejects.toThrow('No se pudo guardar la posición')
+  })
+})
+
+describe('setVersionActive', () => {
+  test('llama a set_version_active con la versión y el estado', async () => {
+    await setVersionActive('v1', true)
+    expect(mock.rpc).toHaveBeenCalledWith('set_version_active', { v: 'v1', active: true })
+  })
+
+  test('si falla, lo dice', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'x' } })
+    await expect(setVersionActive('v1', false)).rejects.toThrow('No se pudo cambiar la pared activa')
+  })
+})
+
+describe('wallDeletionSummary', () => {
+  test('devuelve bloques, borradores y ascensiones de la pared', async () => {
+    mock.rpc.mockResolvedValue({ data: { problems: 5, drafts: 2, ascents: 9 }, error: null })
+    expect(await wallDeletionSummary('v1')).toEqual({ problems: 5, drafts: 2, ascents: 9 })
+    expect(mock.rpc).toHaveBeenCalledWith('wall_deletion_summary', { v: 'v1' })
+  })
+})
+
+describe('deleteWall', () => {
+  test('borra el muro en la base y después sus fotos de Storage', async () => {
+    mock.rpc.mockResolvedValue({ data: ['v1/a.jpg', 'v1/b.jpg'], error: null })
+    const result = await deleteWall('v1')
+    expect(mock.rpc).toHaveBeenCalledWith('delete_wall', { v: 'v1' })
+    expect(mock.remove).toHaveBeenCalledWith(['v1/a.jpg', 'v1/b.jpg'])
+    expect(result).toEqual({ photosLeft: 0 })
+  })
+
+  test('si la función falla, lanza el aviso', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'x' } })
+    await expect(deleteWall('v1')).rejects.toThrow('No se pudo borrar el muro')
+    expect(mock.remove).not.toHaveBeenCalled()
+  })
+
+  test('sin fotos no toca Storage', async () => {
+    mock.rpc.mockResolvedValue({ data: [], error: null })
+    expect(await deleteWall('v1')).toEqual({ photosLeft: 0 })
+    expect(mock.remove).not.toHaveBeenCalled()
+  })
+
+  test('si Storage falla una vez y luego va bien, reintenta y no deja fotos', async () => {
+    mock.rpc.mockResolvedValue({ data: ['v1/a.jpg'], error: null })
+    mock.remove.mockResolvedValueOnce({ data: null, error: { message: 'timeout' } })
+    expect(await deleteWall('v1')).toEqual({ photosLeft: 0 })
+    expect(mock.remove).toHaveBeenCalledTimes(2)
+  })
+
+  test('si Storage falla dos veces, no lanza: devuelve las fotos que quedan', async () => {
+    mock.rpc.mockResolvedValue({ data: ['v1/a.jpg', 'v1/b.jpg'], error: null })
+    mock.remove.mockResolvedValue({ data: null, error: { message: 'timeout' } })
+    expect(await deleteWall('v1')).toEqual({ photosLeft: 2 })
+    expect(mock.remove).toHaveBeenCalledTimes(2)
+  })
+
+  test('si Storage lanza una excepción dos veces, tampoco lanza', async () => {
+    mock.rpc.mockResolvedValue({ data: ['v1/a.jpg'], error: null })
+    mock.remove.mockRejectedValue(new Error('red caída'))
+    expect(await deleteWall('v1')).toEqual({ photosLeft: 1 })
   })
 })

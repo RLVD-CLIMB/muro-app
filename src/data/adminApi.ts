@@ -36,6 +36,43 @@ export async function publishVersion(id: string): Promise<void> {
   if (error) throw new Error(error.message || 'No se pudo publicar la pared')
 }
 
+/** Activa o desactiva una pared publicada. Activar apaga la anterior activa (lo hace la base). */
+export async function setVersionActive(id: string, active: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_version_active', { v: id, active })
+  if (error) throw new Error('No se pudo cambiar la pared activa')
+}
+
+export type WallDeletionSummary = { problems: number; drafts: number; ascents: number }
+
+/** Cuántos bloques, borradores y ascensiones se perderían al borrar la pared. */
+export async function wallDeletionSummary(id: string): Promise<WallDeletionSummary> {
+  const { data, error } = await supabase.rpc('wall_deletion_summary', { v: id })
+  if (error || !data) throw new Error('No se pudo calcular lo que se borra')
+  const s = data as unknown as WallDeletionSummary
+  return { problems: Number(s.problems), drafts: Number(s.drafts), ascents: Number(s.ascents) }
+}
+
+/**
+ * Borra el muro en la base (bloques, paneles, presas) y después sus fotos de Storage.
+ * Si Storage falla dos veces, no lanza: devuelve cuántas fotos quedan para avisar.
+ */
+export async function deleteWall(id: string): Promise<{ photosLeft: number }> {
+  const { data, error } = await supabase.rpc('delete_wall', { v: id })
+  if (error || !data) throw new Error('No se pudo borrar el muro')
+  const paths = data as unknown as string[]
+  if (paths.length === 0) return { photosLeft: 0 }
+  const bucket = supabase.storage.from(WALL_PHOTOS_BUCKET)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { error: removeError } = await bucket.remove(paths)
+      if (!removeError) return { photosLeft: 0 }
+    } catch {
+      // Se reintenta una vez; si vuelve a fallar, se cuentan las fotos que quedan
+    }
+  }
+  return { photosLeft: paths.length }
+}
+
 export type NewPanel = {
   versionId: string
   image: Blob

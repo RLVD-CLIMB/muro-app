@@ -3,12 +3,17 @@ export {}
 const mock = vi.hoisted(() => {
   const rpc = vi.fn()
   const single = vi.fn()
-  const from = vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle: single }) }) }))
-  return { rpc, single, client: { rpc, from } }
+  const deleteSelect = vi.fn()
+  const deleteEq = vi.fn((_c: string, _v: string) => ({ select: () => deleteSelect() }))
+  const from = vi.fn(() => ({
+    select: () => ({ eq: () => ({ maybeSingle: single }) }),
+    delete: () => ({ eq: deleteEq }),
+  }))
+  return { rpc, single, deleteSelect, deleteEq, client: { rpc, from } }
 })
 vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
 
-const { saveProblem, loadProblem, ProblemSaveError } = await import('./problems.ts')
+const { saveProblem, loadProblem, deleteProblem, deleteDraft, ProblemSaveError } = await import('./problems.ts')
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -27,9 +32,9 @@ describe('saveProblem', () => {
   })
 
   test('los motivos conocidos de la base se muestran tal cual', async () => {
-    mock.rpc.mockResolvedValue({ data: null, error: { message: 'Aún no hay ninguna pared publicada' } })
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'No hay ninguna pared activa' } })
     await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [], draft: false }))
-      .rejects.toThrow('Aún no hay ninguna pared publicada')
+      .rejects.toThrow('No hay ninguna pared activa')
   })
 
   test('un error desconocido da un mensaje genérico', async () => {
@@ -67,4 +72,35 @@ test('un bloque con ascensiones dice por qué no se puede guardar como borrador'
   mock.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Este bloque ya tiene ascensiones' } } as never)
   await expect(saveProblem({ id: 'pr1', name: 'X', setterGrade: 5, description: '', feetRule: 'marked', holds: [], draft: true }))
     .rejects.toThrow('Este bloque ya tiene ascensiones')
+})
+
+describe('deleteProblem', () => {
+  test('borra el bloque con delete_problem (admin)', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: null })
+    await deleteProblem('p1')
+    expect(mock.rpc).toHaveBeenCalledWith('delete_problem', { p: 'p1' })
+  })
+
+  test('si falla, lo dice', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'x' } })
+    await expect(deleteProblem('p1')).rejects.toThrow('No se pudo borrar el bloque')
+  })
+})
+
+describe('deleteDraft', () => {
+  test('borra la fila del borrador con delete directo', async () => {
+    mock.deleteSelect.mockResolvedValue({ data: [{ id: 'd1' }], error: null })
+    await deleteDraft('d1')
+    expect(mock.deleteEq).toHaveBeenCalledWith('id', 'd1')
+  })
+
+  test('si no borra ninguna fila (no es suyo o no existe), lanza el aviso', async () => {
+    mock.deleteSelect.mockResolvedValue({ data: [], error: null })
+    await expect(deleteDraft('d1')).rejects.toThrow('No se pudo borrar el bloque')
+  })
+
+  test('si la base da error, lanza el aviso', async () => {
+    mock.deleteSelect.mockResolvedValue({ data: null, error: { message: 'x' } })
+    await expect(deleteDraft('d1')).rejects.toThrow('No se pudo borrar el bloque')
+  })
 })

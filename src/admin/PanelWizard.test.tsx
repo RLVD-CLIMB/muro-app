@@ -29,6 +29,7 @@ vi.mock('../lib/image/rectify.ts', async (orig) => ({
 vi.mock('../data/adminApi.ts', () => ({ addPanel: mocks.addPanel, saveHolds: mocks.saveHolds }))
 vi.mock('../lib/detect/detectHolds.ts', () => ({ detectHolds: mocks.detectHolds }))
 vi.mock('../lib/detect/segmentHolds.ts', () => ({ contourHolds: mocks.contourHolds }))
+vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: () => 'blob:anterior' }))
 
 const { PanelWizard } = await import('./PanelWizard.tsx')
 
@@ -86,21 +87,26 @@ function pendingContours() {
   return control
 }
 
-/** Insertos, huecos y contorno (4 esquinas) del panel actual, hasta lanzar la detección. */
-async function reachDetection(user: ReturnType<typeof userEvent.setup>) {
-  await screen.findByText(/Toca 4 insertos/)
+/** Contorno de la cara (los mismos 4 puntos), insertos y huecos del panel actual. */
+async function reachHoles(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByText(/Dibuja el contorno/)
   tapPoints(CORNERS)
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-  await user.click(screen.getByRole('button', { name: 'Enderezar' }))
-  await user.click(await screen.findByRole('button', { name: 'Usar las 4 esquinas' }))
+  tapPoints(CORNERS)
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 }
 
-/** Recorre el panel actual entero: insertos, huecos, contorno (4 esquinas) y guardar. */
+/** Hasta lanzar la detección; si ya hay un panel antes, sin unirlos. */
+async function reachDetection(user: ReturnType<typeof userEvent.setup>) {
+  await reachHoles(user)
+  await user.click(screen.getByRole('button', { name: 'Enderezar' }))
+  const skipJoin = screen.queryByRole('button', { name: 'No unir' })
+  if (skipJoin) await user.click(skipJoin)
+}
+
+/** Recorre el panel actual entero y lo guarda. */
 async function completePanel(user: ReturnType<typeof userEvent.setup>, opts: { name?: string; cols?: string; rows?: string } = {}) {
-  await screen.findByText(/Toca 4 insertos/)
-  tapPoints(CORNERS)
-  await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await reachHoles(user)
   if (opts.cols) {
     await user.clear(screen.getByLabelText('Huecos en horizontal'))
     await user.type(screen.getByLabelText('Huecos en horizontal'), opts.cols)
@@ -110,8 +116,8 @@ async function completePanel(user: ReturnType<typeof userEvent.setup>, opts: { n
     await user.type(screen.getByLabelText('Huecos en vertical'), opts.rows)
   }
   await user.click(screen.getByRole('button', { name: 'Enderezar' }))
-  await user.click(await screen.findByRole('button', { name: 'Usar las 4 esquinas' }))
-  await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+  const skipJoin = screen.queryByRole('button', { name: 'No unir' })
+  if (skipJoin) await user.click(skipJoin)
   // Paso de detección automática
   await user.click(await screen.findByRole('button', { name: 'Seguir' }))
   if (opts.name) {
@@ -143,7 +149,9 @@ describe('PanelWizard', () => {
     const user = userEvent.setup()
     setup()
     await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
-    await screen.findByText(/Toca 4 insertos/)
+    await screen.findByText(/Dibuja el contorno/)
+    tapPoints(CORNERS)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     tapPoints(CORNERS.slice(0, 3))
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
     tapPoints([CORNERS[3]!])
@@ -158,7 +166,7 @@ describe('PanelWizard', () => {
     await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
     await completePanel(user, { cols: '10', rows: '12', name: 'Frontal' })
 
-    const expected = buildRectification(CORNERS as never, 10, 12, 1000, 1400)
+    const expected = buildRectification(CORNERS as never, 10, 12, 1000, 1400, CORNERS)
     const [, h, out] = mocks.rectifyInWorker.mock.calls[0]! as unknown as [unknown, Mat3, unknown]
     const third = applyHomography(h, CORNERS[2]!)
     expect(third.x).toBeCloseTo(10 * expected.pxPerStep, 4)
@@ -166,11 +174,11 @@ describe('PanelWizard', () => {
     expect(out).toEqual(expected.out)
     expect(mocks.cloneBitmap).toHaveBeenCalledWith(BITMAP)
 
-    const o = nextPanelOffset([], { width_px: expected.out.w, height_px: expected.out.h, px_per_step: expected.pxPerStep, outline: expected.cornersOut as never })
+    const o = nextPanelOffset([], { width_px: expected.out.w, height_px: expected.out.h, px_per_step: expected.pxPerStep, outline: expected.outlineOut as never })
     expect(mocks.addPanel).toHaveBeenCalledWith(expect.objectContaining({
       versionId: 'v1', position: 1, name: 'Frontal', gridCols: 10, gridRows: 12,
       pxPerStep: expected.pxPerStep, widthPx: expected.out.w, heightPx: expected.out.h,
-      outline: expected.cornersOut, offsetX: o.offsetX, offsetY: o.offsetY,
+      outline: expected.outlineOut, offsetX: o.offsetX, offsetY: o.offsetY,
     }))
     expect(onDone).toHaveBeenCalledWith([expect.objectContaining({ name: 'Frontal' })])
   })
@@ -232,16 +240,11 @@ describe('PanelWizard', () => {
     mocks.detectHolds.mockResolvedValue({ shapes, ms: 5, provider: 'webgpu', inputSize: 2560 })
     setup()
     await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
-    await screen.findByText(/Toca 4 insertos/)
-    tapPoints(CORNERS)
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await user.click(screen.getByRole('button', { name: 'Enderezar' }))
-    await user.click(await screen.findByRole('button', { name: 'Usar las 4 esquinas' }))
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await reachDetection(user)
     expect(await screen.findByText(/Se han encontrado 2 presas/)).toBeInTheDocument()
     // Se detecta dentro del contorno del panel
-    const expected = buildRectification(CORNERS as never, 10, 10, 1000, 1400)
-    expect(mocks.detectHolds).toHaveBeenCalledWith(expect.any(Blob), expected.cornersOut)
+    const expected = buildRectification(CORNERS as never, 10, 10, 1000, 1400, CORNERS)
+    expect(mocks.detectHolds).toHaveBeenCalledWith(expect.any(Blob), expected.outlineOut)
     await user.click(screen.getByRole('button', { name: 'Seguir' }))
     await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
     expect(mocks.saveHolds).toHaveBeenCalledWith({
@@ -259,12 +262,7 @@ describe('PanelWizard', () => {
     mocks.detectHolds.mockRejectedValue(new Error('sin webgpu'))
     const { onDone } = setup()
     await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
-    await screen.findByText(/Toca 4 insertos/)
-    tapPoints(CORNERS)
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await user.click(screen.getByRole('button', { name: 'Enderezar' }))
-    await user.click(await screen.findByRole('button', { name: 'Usar las 4 esquinas' }))
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await reachDetection(user)
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron detectar las presas')
     await user.click(screen.getByRole('button', { name: 'Seguir' }))
     await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
@@ -402,10 +400,6 @@ describe('PanelWizard', () => {
     const user = userEvent.setup()
     setup()
     await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
-    await screen.findByText(/Toca 4 insertos/)
-    tapPoints(CORNERS)
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await user.click(screen.getByRole('button', { name: 'Enderezar' }))
     await screen.findByText(/Dibuja el contorno/)
     tapPoints([{ x: 10, y: 10 }, { x: 300, y: 10 }, { x: 320, y: 200 }, { x: 250, y: 400 }, { x: 100, y: 380 }, { x: 20, y: 200 }])
     expect(screen.getByText(/\(6 puntos\)/)).toBeInTheDocument()
@@ -413,5 +407,34 @@ describe('PanelWizard', () => {
     await user.click(screen.getByRole('button', { name: 'Borrar contorno' }))
     expect(screen.getByText(/\(0 puntos\)/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
+  })
+
+  test('el segundo panel se une al primero por los dos puntos de la arista', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.upload(screen.getByLabelText('Fotos de los paneles'), [photo('a.jpg'), photo('b.jpg')])
+    await completePanel(user)
+    await reachHoles(user)
+    await user.click(screen.getByRole('button', { name: 'Enderezar' }))
+    expect(await screen.findByText(/Panel anterior: toca dos puntos/)).toBeInTheDocument()
+    const first = mocks.addPanel.mock.calls[0]![0] as NewPanel
+    const seam = [first.outline[1]!, first.outline[2]!]
+    tapPoints(seam)
+    expect(screen.getByRole('button', { name: 'Unir' })).toBeDisabled()
+    const base = buildRectification(CORNERS as never, 10, 10, 1000, 1400, CORNERS)
+    tapPoints([base.outlineOut[0]!, base.outlineOut[3]!])
+    await user.click(screen.getByRole('button', { name: 'Unir' }))
+    await user.click(await screen.findByRole('button', { name: 'Seguir' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
+
+    // La arista del segundo (de su vértice 0 al 3) mide en el muro lo mismo que la del primero
+    const second = mocks.addPanel.mock.calls[1]![0] as NewPanel
+    const wall = (p: NewPanel, q: { x: number; y: number }) => ({ x: p.offsetX + (q.x * 100) / p.pxPerStep, y: p.offsetY + (q.y * 100) / p.pxPerStep })
+    const [A, B] = seam.map((q) => wall(first, q))
+    const near = (target: { x: number; y: number }) =>
+      Math.min(...second.outline.map((q) => Math.hypot(wall(second, q).x - target.x, wall(second, q).y - target.y)))
+    // El contorno nuevo llega a la arista, solapando solo unas unidades
+    expect(near(A!)).toBeLessThan(10)
+    expect(near(B!)).toBeLessThan(10)
   })
 })

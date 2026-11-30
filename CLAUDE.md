@@ -36,6 +36,8 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
 
 - **Hand/feet rule symbols** (branch `feat/diseno-apple`): `problems.no_sharing`, icons in `src/ui/RuleIcons.tsx`, filters on the list. Third pending migration `20261203100000_prohibido_compartir.sql`: apply all three, in order, before merging.
 
+- **Wall wizard** (branch `feat/diseno-apple`): face outline is drawn first on the original photo (`buildRectification` frames it, never crops), then 4 reference inserts, then optionally two points on the shared edge to join with the previous panel (`src/admin/seam.ts`).
+
 ## Rules
 - **Ask before each step.** The user approves plans before code is written. Work test-first, and verify in the built-in browser with the real photos in `referencias/` before claiming something works.
 - **Public identity:** the repo is public at `RLVD-CLIMB/muro-app`. Commits use the repo-local identity `RLVD <rlvd@muro-app.invalid>`. Never commit personal names, emails, keys or SMTP settings.

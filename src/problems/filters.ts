@@ -1,4 +1,5 @@
 import type { ProblemListItem } from '../data/problems.ts'
+import { gradeLabel } from '../lib/grades.ts'
 
 export type ProblemFilter = {
   gradeMin?: number
@@ -47,15 +48,34 @@ export function filterToParams(f: ProblemFilter): URLSearchParams {
   return p
 }
 
-/** Filtra y ordena la lista. El grado es el consenso si lo hay, o el del marcador. */
-export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents: Set<string>): ProblemListItem[] {
-  const grade = (r: ProblemListItem) => r.consensus_grade ?? r.setter_grade
+/** El grado que se muestra, filtra y ordena: el consenso si lo hay, o el del marcador. */
+export const problemGrade = (r: Pick<ProblemListItem, 'consensus_grade' | 'setter_grade'>) => r.consensus_grade ?? r.setter_grade
+
+/** «7A · ★4.2 · 12 rep.» (sin valoraciones, «★–») */
+export function problemSummary(r: ProblemListItem): string {
+  const stars = r.avg_stars === null ? '–' : Number(r.avg_stars).toFixed(1)
+  return `${gradeLabel(problemGrade(r))} · ★${stars} · ${r.repeats} rep.`
+}
+
+const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'hechos', 'orden']
+
+/** Cambia los filtros de una URL sin tocar el resto de sus parámetros. */
+export function withFilter(current: URLSearchParams, f: ProblemFilter): URLSearchParams {
+  const p = new URLSearchParams(current)
+  for (const k of FILTER_KEYS) p.delete(k)
+  for (const [k, v] of filterToParams(f)) p.set(k, v)
+  return p
+}
+
+/** Filtra y ordena la lista. Los borradores nunca entran: la lista pinta los propios aparte. */
+export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents: ReadonlySet<string>): ProblemListItem[] {
   const time = (r: ProblemListItem) => Date.parse(r.created_at)
   const newestFirst = (a: ProblemListItem, b: ProblemListItem) => time(b) - time(a)
 
   const kept = rows.filter((r) => {
-    if (f.gradeMin !== undefined && grade(r) < f.gradeMin) return false
-    if (f.gradeMax !== undefined && grade(r) > f.gradeMax) return false
+    if (r.is_draft) return false
+    if (f.gradeMin !== undefined && problemGrade(r) < f.gradeMin) return false
+    if (f.gradeMax !== undefined && problemGrade(r) > f.gradeMax) return false
     if (f.minStars !== undefined && (r.avg_stars ?? 0) < f.minStars) return false
     if (f.setterId !== undefined && r.setter_id !== f.setterId) return false
     if (f.done === 'mine' && !myAscents.has(r.id)) return false
@@ -65,7 +85,7 @@ export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents
 
   const compare: (a: ProblemListItem, b: ProblemListItem) => number =
     f.sort === 'popular' ? (a, b) => b.repeats - a.repeats || newestFirst(a, b)
-    : f.sort === 'grade' ? (a, b) => grade(a) - grade(b) || newestFirst(a, b)
+    : f.sort === 'grade' ? (a, b) => problemGrade(a) - problemGrade(b) || newestFirst(a, b)
     : newestFirst
   return kept.sort(compare)
 }

@@ -132,7 +132,7 @@ export function ProblemEditorPage() {
     return (
       <main className="narrow">
         <h1>{id ? 'Editar bloque' : 'Nuevo bloque'}</h1>
-        {loaded.state === 'sin-pared' && <p>Aún no hay ninguna pared publicada. Cuando el admin publique una, podrás crear bloques.</p>}
+        {loaded.state === 'sin-pared' && <p>No hay ninguna pared activa. Cuando el admin active una, podrás crear bloques.</p>}
         {loaded.state === 'sin-presas' && (
           <>
             <p>El admin aún no ha marcado las presas de esta pared, así que todavía no se pueden crear bloques.</p>

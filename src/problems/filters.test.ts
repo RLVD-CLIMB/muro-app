@@ -72,6 +72,12 @@ describe('applyFilter', () => {
     expect(ids(applyFilter(r, { sort: 'newest' }, none))).toEqual(['new', 'old'])
   })
 
+  test('los borradores nunca salen, con o sin filtros', () => {
+    const r = [row({ id: 'a' }), row({ id: 'd', is_draft: true, setter_id: 'u' })]
+    expect(ids(applyFilter(r, { sort: 'newest' }, none))).toEqual(['a'])
+    expect(ids(applyFilter(r, { sort: 'popular', setterId: 'u' }, none))).toEqual(['a'])
+  })
+
   test('no modifica el array de entrada', () => {
     const r = [row({ id: 'a', repeats: 1 }), row({ id: 'b', repeats: 5 })]
     applyFilter(r, { sort: 'popular' }, none)

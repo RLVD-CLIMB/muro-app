@@ -1,0 +1,113 @@
+import { useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { deleteProblem, type ProblemListItem } from '../data/problems.ts'
+import type { WallData } from '../data/walls.ts'
+import { panelImageUrl } from '../data/wallsApi.ts'
+import { WallViewer } from '../wall/WallViewer.tsx'
+import { problemSummary } from './filters.ts'
+import { useFilteredProblems } from './useFilteredProblems.ts'
+
+/** Deslizamiento horizontal mínimo (px) sobre la cabecera para cambiar de bloque. */
+const SWIPE_PX = 50
+
+type Props = {
+  wall: WallData
+  problems: ProblemListItem[]
+  isAdmin: boolean
+  /** Ruta de la lista de esta pared; se le añaden los filtros actuales */
+  listPath: string
+  onDeleted: (id: string) => void
+  /** Barra inferior: recibe el botón «Ver Bloques» para colocarlo entre otros */
+  renderActions?: (listLink: ReactNode) => ReactNode
+}
+
+function withParams(path: string, extra: URLSearchParams): string {
+  const [base, query = ''] = path.split('?')
+  const params = new URLSearchParams(query)
+  for (const [k, v] of extra) params.set(k, v)
+  const s = params.toString()
+  return s ? `${base}?${s}` : base!
+}
+
+/** El muro con un bloque en modo foco, y los controles para pasar al anterior o al siguiente. */
+export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, renderActions = (link) => link }: Props) {
+  const [params, setParams] = useSearchParams()
+  const { filtered } = useFilteredProblems(problems)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+
+  const list = filtered ?? []
+  const index = Math.max(0, list.findIndex((p) => p.id === params.get('bloque')))
+  const current = list[index]
+
+  function show(problem: ProblemListItem | undefined) {
+    if (!problem) return
+    setError(null)
+    setParams((p) => {
+      const next = new URLSearchParams(p)
+      next.set('bloque', problem.id)
+      return next
+    }, { replace: true })
+  }
+
+  function onPointerUp(e: React.PointerEvent) {
+    const from = swipe.current
+    swipe.current = null
+    if (!from) return
+    const dx = e.clientX - from.x
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(e.clientY - from.y)) return
+    // Como pasar página: hacia la izquierda, el siguiente
+    show(list[dx < 0 ? index + 1 : index - 1])
+  }
+
+  async function remove(problem: ProblemListItem) {
+    const lost = problem.repeats === 1 ? 'Se perderá 1 repetición' : `Se perderán ${problem.repeats} repeticiones`
+    if (!window.confirm(`¿Borrar «${problem.name}»? ${lost}.`)) return
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteProblem(problem.id)
+      show(list[index + 1] ?? list[index - 1])
+      onDeleted(problem.id)
+    } catch {
+      setError('No se pudo borrar el bloque')
+    }
+    setBusy(false)
+  }
+
+  const emptyText = !filtered ? 'Cargando…'
+    : problems.some((p) => !p.is_draft) ? 'Ningún bloque con esos filtros'
+    : 'Aún no hay bloques en esta pared'
+
+  return (
+    <>
+      <div
+        className="problem-head"
+        onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY } }}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => { swipe.current = null }}
+      >
+        <button type="button" className="secondary" aria-label="Bloque anterior"
+          disabled={!current || index === 0} onClick={() => show(list[index - 1])}>‹</button>
+        <div className="problem-title" aria-live="polite">
+          {current ? <h2>{current.name} · {problemSummary(current)}</h2> : <p className="muted">{emptyText}</p>}
+          {current && isAdmin && (
+            <button type="button" className="link danger inline" disabled={busy} onClick={() => remove(current)}>Borrar bloque</button>
+          )}
+        </div>
+        <button type="button" className="secondary" aria-label="Bloque siguiente"
+          disabled={!current || index === list.length - 1} onClick={() => show(list[index + 1])}>›</button>
+      </div>
+      {error && <p role="alert" className="error browser-error">{error}</p>}
+
+      <div className="browser-wall">
+        <WallViewer data={wall} roles={current?.roles ?? {}} focus={Boolean(current)} imageUrl={panelImageUrl} />
+      </div>
+
+      <nav className="action-bar">
+        {renderActions(<Link className="button secondary" to={withParams(listPath, params)}>Ver Bloques</Link>)}
+      </nav>
+    </>
+  )
+}

@@ -188,22 +188,22 @@ describe('Guardar Bloque', () => {
 
   test('si la base rechaza el bloque, muestra el motivo en la ventana', async () => {
     const user = userEvent.setup()
-    m.saveProblem.mockRejectedValueOnce(new ProblemSaveError('Aún no hay ninguna pared publicada'))
+    m.saveProblem.mockRejectedValueOnce(new ProblemSaveError('No hay ninguna pared activa'))
     renderAt('/bloques/nuevo')
     await markValid(user)
     await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Nombre'), 'X')
     await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Aún no hay ninguna pared publicada')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No hay ninguna pared activa')
   })
 })
 
 describe('estados de la pared', () => {
-  test('sin pared publicada lo dice', async () => {
+  test('sin pared activa lo dice', async () => {
     m.loadVersion.mockResolvedValue(null)
     renderAt('/bloques/nuevo')
-    expect(await screen.findByText(/Aún no hay ninguna pared publicada/)).toBeInTheDocument()
+    expect(await screen.findByText(/No hay ninguna pared activa/)).toBeInTheDocument()
   })
 
   test('si la pared no tiene presas marcadas, lo dice (y al admin le ofrece Administración)', async () => {

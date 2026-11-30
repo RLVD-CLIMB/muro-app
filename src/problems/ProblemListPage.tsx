@@ -21,14 +21,14 @@ function wallPath(params: URLSearchParams, extra: Record<string, string> = {}): 
 }
 
 /**
- * Un botón por regla. Cada toque pasa al siguiente estado: sin filtrar → primera opción → segunda → sin filtrar.
+ * Un botón por regla con dos estados. Al abrir está apagado (no filtra) y enseña la primera opción;
+ * el primer toque la aplica y los siguientes alternan. Se quita con «Quitar filtros».
  * El icono es decorativo: el estado va en el texto.
  */
 const RULE_FILTERS = [
   {
     key: 'feet',
     states: [
-      { value: undefined, label: 'Pies: todos', icon: <FeetIcon free decorative /> },
       { value: 'free', label: 'Pies libres', icon: <FeetIcon free decorative /> },
       { value: 'marked', label: 'Pies marcados', icon: <FeetIcon free={false} decorative /> },
     ],
@@ -36,7 +36,6 @@ const RULE_FILTERS = [
   {
     key: 'sharing',
     states: [
-      { value: undefined, label: 'Manos: todas', icon: <HandsIcon noSharing={false} decorative /> },
       { value: 'allowed', label: 'Se comparte', icon: <HandsIcon noSharing={false} decorative /> },
       { value: 'forbidden', label: 'Prohibido compartir', icon: <HandsIcon noSharing decorative /> },
     ],
@@ -165,10 +164,10 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
 
       <div className="rule-filters" role="group" aria-label="Reglas">
         {RULE_FILTERS.map(({ key, states }) => {
-          const index = Math.max(0, states.findIndex((st) => st.value === filter[key]))
-          const { label, icon } = states[index]!
+          const index = states.findIndex((st) => st.value === filter[key])
+          const { label, icon } = states[Math.max(0, index)]!
           return (
-            <button key={key} type="button" data-active={index > 0 || undefined}
+            <button key={key} type="button" aria-pressed={index >= 0}
               onClick={() => change({ [key]: states[(index + 1) % states.length]!.value })}>
               {icon}
               <span>{label}</span>
@@ -176,6 +175,10 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
           )
         })}
       </div>
+
+      {(filter.feet || filter.sharing) && (
+        <button type="button" className="link" onClick={() => change({ feet: undefined, sharing: undefined })}>Quitar filtros</button>
+      )}
 
       {!filtered && <p className="muted" aria-busy="true">Cargando…</p>}
       {filtered?.length === 0 && (

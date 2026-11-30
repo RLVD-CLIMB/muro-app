@@ -3,6 +3,18 @@ import { ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
 
 const NEUTRAL = 'rgba(255,255,255,0.55)'
 
+/** Cada punto se aleja `grow` px del centroide (media de los vértices). */
+function growPoints(points: { x: number; y: number }[], grow: number) {
+  const cx = points.reduce((s, p) => s + p.x, 0) / points.length
+  const cy = points.reduce((s, p) => s + p.y, 0) / points.length
+  return points.map((p) => {
+    const dx = p.x - cx
+    const dy = p.y - cy
+    const d = Math.hypot(dx, dy)
+    return d === 0 ? p : { x: p.x + (dx / d) * grow, y: p.y + (dy / d) * grow }
+  })
+}
+
 /** Solo la geometría (para recortes y máscaras). */
 export function ShapeGeometry({ shape, grow = 0, ...rest }: { shape: HoldShape; grow?: number } & React.SVGProps<SVGElement>) {
   if (shape.type === 'ellipse') {
@@ -14,7 +26,8 @@ export function ShapeGeometry({ shape, grow = 0, ...rest }: { shape: HoldShape; 
       />
     )
   }
-  return <polygon points={shape.points.map((p) => `${p.x},${p.y}`).join(' ')} {...(rest as React.SVGProps<SVGPolygonElement>)} />
+  const points = grow ? growPoints(shape.points, grow) : shape.points
+  return <polygon points={points.map((p) => `${p.x},${p.y}`).join(' ')} {...(rest as React.SVGProps<SVGPolygonElement>)} />
 }
 
 /**

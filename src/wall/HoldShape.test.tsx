@@ -42,6 +42,27 @@ describe('HoldShapeView', () => {
     expect(el.getAttribute('points')).toBe('0,0 10,0 5,8')
   })
 
+  test('top con polígono: doble contorno, el exterior envuelve al interior', () => {
+    const square = {
+      type: 'polygon' as const,
+      points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }],
+    }
+    const c = svg(<HoldShapeView shape={square} role="top" />)
+    const rings = c.querySelectorAll('[data-role="top"] polygon:not([data-halo])')
+    expect(rings).toHaveLength(2)
+    rings.forEach((r) => expect(r.getAttribute('stroke')).toBe('#ef4444'))
+
+    const toPoints = (r: Element) =>
+      (r.getAttribute('points') ?? '').split(' ').map((s) => { const [x = 0, y = 0] = s.split(',').map(Number); return { x, y } })
+    const [innerEl, outerEl] = Array.from(rings)
+    const inner = toPoints(innerEl!)
+    const outer = toPoints(outerEl!)
+    expect(outer[0]).not.toEqual(inner[0])
+    // Cada punto exterior queda más lejos del centroide (5, 5) que el interior correspondiente.
+    const dist = (p: { x: number; y: number }) => Math.hypot(p.x - 5, p.y - 5)
+    inner.forEach((p, i) => expect(dist(outer[i]!)).toBeGreaterThan(dist(p)))
+  })
+
   test('las presas marcadas llevan un halo oscuro debajo para leerse sobre cualquier color', () => {
     const c = svg(<HoldShapeView shape={ellipse} role="hand" />)
     expect(c.querySelector('[data-halo]')).not.toBeNull()

@@ -58,6 +58,22 @@ export function buildRectification(
   return { pxPerStep: s, h, out, cornersOut: corners.map(toOut) as Quad, outlineOut: outline.map(toOut) }
 }
 
+/** Saltos de rejilla entre los agujeros que se marcan */
+export const HOLE_SPAN = 5
+
+/**
+ * Cuántos huecos de rejilla mide el rectángulo de `corners`, a partir de tres agujeros de la foto:
+ * uno, el 5.º a su derecha y el 5.º por debajo. `null` si los puntos no sirven. No tiene por qué dar entero.
+ */
+export function gridFromHoles(corners: Quad, [origin, right, below]: readonly [Point, Point, Point]): { cols: number; rows: number } | null {
+  const h = computeHomography(corners, [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }])
+  const o = applyHomography(h, origin)
+  const cols = HOLE_SPAN / (applyHomography(h, right).x - o.x)
+  const rows = HOLE_SPAN / (applyHomography(h, below).y - o.y)
+  const sensible = (n: number) => Number.isFinite(n) && n > 0.5 && n < 500
+  return sensible(cols) && sensible(rows) ? { cols, rows } : null
+}
+
 export function scalePoints(points: readonly Point[], factor: number): Point[] {
   return points.map((p) => ({ x: p.x * factor, y: p.y * factor }))
 }

@@ -12,7 +12,7 @@ import { WallViewer } from '../wall/WallViewer.tsx'
 import { ImagePointPicker } from './ImagePointPicker.tsx'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { nextPanelOffset } from './layout.ts'
-import { buildRectification, type Rectification } from './rectification.ts'
+import { buildRectification, gridFromHoles, type Rectification } from './rectification.ts'
 import { SEPARATE_GAP } from './seam.ts'
 import { snapToInsert } from './snapInsert.ts'
 
@@ -31,7 +31,7 @@ type Props = {
 
 const STEP_TITLES: Record<Exclude<Step, 'fotos'>, string> = {
   esquinas: 'Insertos de referencia',
-  huecos: 'Huecos de rejilla',
+  huecos: 'Agujeros de referencia',
   contorno: 'Contorno del panel',
   union: 'Unir con el panel anterior',
   presas: 'Presas',
@@ -63,8 +63,8 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
   const [bitmap, setBitmap] = useState<ImageBitmap | null>(null)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [corners, setCorners] = useState<Point[]>([])
-  const [cols, setCols] = useState('10')
-  const [rows, setRows] = useState('10')
+  /** Tres agujeros de la rejilla: uno, el 5.º a su derecha y el 5.º por debajo */
+  const [holes, setHoles] = useState<Point[]>([])
   const [rect, setRect] = useState<Rectification | null>(null)
   const [rectified, setRectified] = useState<{ blob: Blob; url: string } | null>(null)
   /** Contorno de la cara, en px de la foto original */
@@ -101,6 +101,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     setBusy(true)
     setError(null)
     setCorners([])
+    setHoles([])
     setOutline([])
     setRect(null)
     setRectified(null)
@@ -147,9 +148,10 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     await openPhoto(queue, next, savedNow.length)
   }
 
-  const source = () => ({
-    corners: corners as Quad, cols: Number(cols), rows: Number(rows), srcW: bitmap!.width, srcH: bitmap!.height, outline,
-  })
+  /** Medida del rectángulo de los insertos, en huecos de rejilla */
+  const grid = corners.length === 4 && holes.length === 3
+    ? gridFromHoles(corners as Quad, holes as [Point, Point, Point])
+    : null
 
   // El worker consume el bitmap: se le pasa una copia para poder volver atrás
   async function render(r: Rectification) {
@@ -168,17 +170,14 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
 
   async function straighten() {
     if (!bitmap) return
-    const c = Number(cols)
-    const r = Number(rows)
-    if (!Number.isInteger(c) || !Number.isInteger(r) || c < 1 || r < 1) {
-      setError('Los huecos tienen que ser números enteros, 1 o más')
+    if (!grid) {
+      setError('Los puntos no cuadran: el 2 va a la derecha del 1 y el 3, por debajo')
       return
     }
     setBusy(true)
     setError(null)
     try {
-      const { corners: q, srcW, srcH } = source()
-      const result = buildRectification(q, c, r, srcW, srcH, outline)
+      const result = buildRectification(corners as Quad, grid.cols, grid.rows, bitmap.width, bitmap.height, outline)
       const image = await render(result)
       setBase({ rect: result, ...image })
       if (previous) {
@@ -201,7 +200,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     const probe = { px_per_step: base.rect.pxPerStep, outline: base.rect.outlineOut as unknown as Panel['outline'] } as Panel
     const solved = solveJoint(previous, probe, marked)
     if (!solved) {
-      setError('El punto 1 va arriba y el 2 bastante más abajo, en las dos fotos')
+      setError('No se pueden unir: revisa el contorno de las dos caras en el lado que comparten')
       return
     }
     setError(null)
@@ -271,8 +270,9 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
         image: rectified.blob,
         name: name.trim() || `Panel ${position}`,
         angleDeg: Number(angle) || 0,
-        gridCols: Number(cols),
-        gridRows: Number(rows),
+        // Orientativo: la escala exacta va en px_per_step
+        gridCols: Math.max(1, Math.round(grid!.cols)),
+        gridRows: Math.max(1, Math.round(grid!.rows)),
         pxPerStep: rect.pxPerStep,
         widthPx: rect.out.w,
         heightPx: rect.out.h,
@@ -374,46 +374,45 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
         </>
       )}
 
-      {step === 'huecos' && (
-        <div className="wizard-body narrow-inner">
-          <p>¿Cuántos huecos de rejilla (de inserto a inserto) hay entre los puntos que has tocado?</p>
-          <label>
-            Huecos en horizontal
-            <input inputMode="numeric" value={cols} onChange={(e) => setCols(e.target.value.replace(/\D/g, ''))} />
-          </label>
-          <label>
-            Huecos en vertical
-            <input inputMode="numeric" value={rows} onChange={(e) => setRows(e.target.value.replace(/\D/g, ''))} />
-          </label>
-          <p className="muted">Cuéntalos haciendo zoom en la foto o en el muro. Sirven para que todos los paneles tengan la misma escala.</p>
+      {step === 'huecos' && bitmap && photoUrl && (
+        <>
+          <p className="wizard-hint">
+            Toca 3 agujeros de la rejilla de tornillos: <strong>1</strong>, uno cualquiera; <strong>2</strong>, el 5.º a
+            su derecha; <strong>3</strong>, el 5.º por debajo del 1 (cuenta 5 saltos, sin contar el de partida). Así la
+            app sabe las medidas reales de la cara.
+          </p>
+          <ImagePointPicker key="huecos" imageUrl={photoUrl} width={bitmap.width} height={bitmap.height} points={holes}
+            maxPoints={3} onAddPoint={(p) => setHoles((v) => [...v, snapToInsert(bitmap, p)])}
+            onMovePoint={(i, p) => setHoles((v) => v.map((q, j) => (j === i ? p : q)))}
+            onDropPoint={(i) => setHoles((v) => v.map((q, j) => (j === i ? snapToInsert(bitmap, q) : q)))} />
           <div className="wizard-actions">
             <button type="button" className="secondary" onClick={() => setStep('esquinas')}>Atrás</button>
-            <button type="button" onClick={straighten} disabled={busy}>Enderezar</button>
+            <button type="button" className="secondary" onClick={() => setHoles((v) => v.slice(0, -1))} disabled={holes.length === 0}>Deshacer</button>
+            <button type="button" onClick={straighten} disabled={busy || holes.length < 3}>Enderezar</button>
           </div>
           {busy && <p className="muted" aria-busy="true">Enderezando la foto…</p>}
-        </div>
+        </>
       )}
 
       {step === 'union' && base && previous && (
         <>
           <p className="wizard-hint">
             Izquierda, el panel anterior; derecha, el nuevo. Busca algo cerca de la arista en cada cara que en la pared
-            esté a la misma altura: tócalo en las dos fotos (punto 1, arriba). Repite bastante más abajo (punto 2).
-            Cuanto más separados, mejor. Si las caras no deben verse pegadas, elige «Separadas».
+            esté a la misma altura y tócalo en las dos fotos. Si las caras no deben verse pegadas, elige «Separadas».
           </p>
           <div className="seam-pickers">
             <ImagePointPicker imageUrl={panelImageUrl(previous)} width={previous.width_px} height={previous.height_px}
-              points={seamPrev} maxPoints={2} onAddPoint={(p) => setSeamPrev((v) => [...v, p])}
+              points={seamPrev} maxPoints={1} onAddPoint={(p) => setSeamPrev((v) => [...v, p])}
               onMovePoint={(i, p) => setSeamPrev((v) => v.map((q, j) => (j === i ? p : q)))} />
             <ImagePointPicker imageUrl={base.url} width={base.rect.out.w} height={base.rect.out.h}
-              points={seamNext} maxPoints={2} onAddPoint={(p) => setSeamNext((v) => [...v, p])}
+              points={seamNext} maxPoints={1} onAddPoint={(p) => setSeamNext((v) => [...v, p])}
               onMovePoint={(i, p) => setSeamNext((v) => v.map((q, j) => (j === i ? p : q)))} />
           </div>
           <div className="wizard-actions">
             <button type="button" className="secondary" onClick={() => setStep('huecos')}>Atrás</button>
             <button type="button" className="secondary" onClick={() => { setSeamPrev([]); setSeamNext([]) }}>Borrar puntos</button>
             <button type="button" className="secondary" onClick={() => accept(base.rect, base, base.rect.outlineOut, null)}>Separadas</button>
-            <button type="button" onClick={join} disabled={seamPrev.length < 2 || seamNext.length < 2}>Unidas</button>
+            <button type="button" onClick={join} disabled={seamPrev.length < 1 || seamNext.length < 1}>Unidas</button>
           </div>
         </>
       )}

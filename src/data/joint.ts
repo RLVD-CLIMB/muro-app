@@ -8,18 +8,19 @@ import { panelPlacement, type Panel } from './walls.ts'
 
 export type Seam = [top: Point, bottom: Point]
 /**
- * Dos alturas de referencia: cada punto de `prev` (px de la foto anterior) está a la misma altura real
+ * Alturas de referencia: cada punto de `prev` (px de la foto anterior) está a la misma altura real
  * que su pareja de `next` (px de la de este). No hace falta que sean la misma presa ni que estén en la arista.
+ * Con una pareja basta, porque la escala sale de la rejilla; las uniones antiguas guardan dos.
  */
-export type Joint = { prev: Seam; next: Seam }
+export type Joint = { prev: Point[]; next: Point[] }
 
 const isPoint = (p: unknown): p is Point =>
   typeof (p as Point | null)?.x === 'number' && typeof (p as Point).y === 'number'
-const isSeam = (s: unknown): s is Seam => Array.isArray(s) && s.length === 2 && s.every(isPoint)
+const isPoints = (s: unknown): s is Point[] => Array.isArray(s) && (s.length === 1 || s.length === 2) && s.every(isPoint)
 
 export function parseJoint(value: unknown): Joint | null {
   const j = value as Partial<Joint> | null | undefined
-  return j && isSeam(j.prev) && isSeam(j.next) ? { prev: j.prev, next: j.next } : null
+  return j && isPoints(j.prev) && isPoints(j.next) && j.prev.length === j.next.length ? { prev: j.prev, next: j.next } : null
 }
 
 const outlineOf = (p: Panel): Point[] => {
@@ -29,7 +30,7 @@ const outlineOf = (p: Panel): Point[] => {
 }
 
 /** La arista común según los contornos: lado derecho del anterior e izquierdo de este */
-export const edgesOf = (previous: Panel, panel: Panel): Joint => proposeSeam(outlineOf(previous), outlineOf(panel))
+export const edgesOf = (previous: Panel, panel: Panel): { prev: Seam; next: Seam } => proposeSeam(outlineOf(previous), outlineOf(panel))
 
 /** La recta x = p + q·y que pasa por dos puntos, o null si está tumbada */
 function line([a, b]: Seam): { p: number; q: number } | null {
@@ -48,12 +49,15 @@ export function solveJoint(previous: Panel, panel: Panel, joint: Joint): { offse
   const k = WALL_UNITS_PER_STEP / panel.px_per_step
   const before = panelPlacement(previous)
   const edges = edgesOf(previous, panel)
-  const [Y1, Y2] = joint.prev.map((p) => panelToWall(p, before).y) as [number, number]
-  const [y1, y2] = joint.next.map((p) => p.y * k) as [number, number]
+  const [Y1, Y2] = joint.prev.map((p) => panelToWall(p, before).y) as [number, number | undefined]
+  const [y1, y2] = joint.next.map((p) => p.y * k) as [number, number | undefined]
   const theirs = line(edges.prev.map((p) => panelToWall(p, before)) as Seam)
   const mine = line(edges.next.map((p) => ({ x: p.x * k, y: p.y * k })) as Seam)
-  if (!theirs || !mine || y2 - y1 <= 1e-6 || Y2 - Y1 <= 1e-6) return null
-  const s = (Y2 - Y1) / (y2 - y1)
+  if (!theirs || !mine) return null
+  const two = y2 !== undefined && Y2 !== undefined
+  if (two && (y2 - y1 <= 1e-6 || Y2 - Y1 <= 1e-6)) return null
+  // Una pareja: las dos caras ya están a la misma escala. Dos: la escala sale de ellas
+  const s = two ? (Y2 - Y1) / (y2 - y1) : 1
   const offsetY = Y1 - s * y1
   // La arista de este (escalada e inclinada) cae sobre la del anterior a cualquier altura
   const m: Matrix = [s, s * (theirs.q - mine.q), 0, s]
@@ -88,7 +92,7 @@ export function resolvePanels<T extends Panel>(panels: readonly T[]): T[] {
 }
 
 /** Arista propuesta: el lado derecho del contorno anterior y el izquierdo del nuevo (arriba y abajo). */
-export function proposeSeam(previousOutline: readonly Point[], outline: readonly Point[]): Joint {
+export function proposeSeam(previousOutline: readonly Point[], outline: readonly Point[]): { prev: Seam; next: Seam } {
   const best = (pts: readonly Point[], score: (p: Point) => number) =>
     pts.reduce((a, b) => (score(b) > score(a) ? b : a))
   return {

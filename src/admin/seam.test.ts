@@ -4,7 +4,7 @@ import { panelPlacement } from '../data/walls.ts'
 import type { Point, Quad } from '../lib/geometry/homography.ts'
 import { panelToWall, wallToPanel } from '../lib/geometry/wall.ts'
 import { MAX_RECTIFIED_SIDE } from '../lib/image/rectify.ts'
-import { buildRectification } from './rectification.ts'
+import { buildRectification, gridFromHoles } from './rectification.ts'
 import { snapToSeam } from './seam.ts'
 
 const corners: Quad = [{ x: 400, y: 600 }, { x: 600, y: 610 }, { x: 590, y: 800 }, { x: 405, y: 790 }]
@@ -78,4 +78,22 @@ test('el ajuste a la arista es solo para dibujar: al separar, vuelve el contorno
   const separated = resolvePanels([joined[0]!, { ...joined[1]!, joint: null }])
   expect(separated[0]!.outline).toEqual(outline)
   expect(separated[1]!.outline).toEqual(outline)
+})
+
+test('con una sola pareja no cambia la escala: solo se ajusta la altura', () => {
+  const square = [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 2000 }, { x: 0, y: 2000 }]
+  const a = { id: 'a', position: 1, px_per_step: 100, offset_x: 0, offset_y: 0, outline: square } as unknown as Panel
+  const joint = { prev: [{ x: 900, y: 1500 }], next: [{ x: 100, y: 1200 }] }
+  const b = { id: 'b', position: 2, px_per_step: 100, offset_x: 0, offset_y: 0, outline: square, joint } as unknown as Panel
+  const [, joined] = resolvePanels([a, b])
+  expect(joined!.matrix).toEqual([1, 0, 0, 1])
+  expect(joined!.offset_y).toBeCloseTo(300, 6)
+  expect(joined!.offset_x).toBeCloseTo(1000, 6)
+})
+
+test('tres agujeros dan la medida real del rectángulo de los insertos', () => {
+  const rect: Quad = [{ x: 0, y: 0 }, { x: 800, y: 0 }, { x: 800, y: 2000 }, { x: 0, y: 2000 }]
+  // Rejilla de 100 px: el rectángulo mide 8 × 20 huecos
+  expect(gridFromHoles(rect, [{ x: 100, y: 100 }, { x: 600, y: 100 }, { x: 100, y: 600 }])).toEqual({ cols: 8, rows: 20 })
+  expect(gridFromHoles(rect, [{ x: 600, y: 100 }, { x: 100, y: 100 }, { x: 100, y: 600 }])).toBeNull()
 })

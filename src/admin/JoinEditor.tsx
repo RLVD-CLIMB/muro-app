@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { parseJoint, resolvePanels, type Joint, type Seam } from '../data/joint.ts'
+import { parseJoint, resolvePanels, type Joint } from '../data/joint.ts'
 import { type Panel } from '../data/walls.ts'
 import type { Point } from '../lib/geometry/homography.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
@@ -61,9 +61,9 @@ export function JoinEditor({ panels, imageUrl, busy = false, onSave, onCancel }:
   const points = draft ?? { prev: joint?.prev ?? [], next: joint?.next ?? [] }
 
   function edit(next: { prev: Point[]; next: Point[] }) {
-    if (next.prev.length === 2 && next.next.length === 2) {
+    if (next.prev.length === 1 && next.next.length === 1) {
       setDraft(null)
-      set(panel!.id, { prev: next.prev as Seam, next: next.next as Seam })
+      set(panel!.id, next)
     } else setDraft(next)
   }
 
@@ -99,18 +99,18 @@ export function JoinEditor({ panels, imageUrl, busy = false, onSave, onCancel }:
           </div>
           {(joint || draft) && (
             <>
-              <p className="wizard-hint">Marca en las dos fotos algo que en la pared esté a la misma altura: 1 arriba y 2 bastante más abajo. Se pueden arrastrar.</p>
+              <p className="wizard-hint">Toca en cada foto algo que en la pared esté a la misma altura. Se puede arrastrar.</p>
               <div className="seam-pickers">
                 <ImagePointPicker imageUrl={imageUrl(previous)} width={previous.width_px} height={previous.height_px}
-                  points={points.prev} maxPoints={2} onAddPoint={(q) => edit({ ...points, prev: [...points.prev, q] })}
+                  points={points.prev} maxPoints={1} onAddPoint={(q) => edit({ ...points, prev: [...points.prev, q] })}
                   onMovePoint={(i, q) => edit({ ...points, prev: points.prev.map((v, j) => (j === i ? q : v)) })} />
                 <ImagePointPicker imageUrl={imageUrl(panel)} width={panel.width_px} height={panel.height_px}
-                  points={points.next} maxPoints={2} onAddPoint={(q) => edit({ ...points, next: [...points.next, q] })}
+                  points={points.next} maxPoints={1} onAddPoint={(q) => edit({ ...points, next: [...points.next, q] })}
                   onMovePoint={(i, q) => edit({ ...points, next: points.next.map((v, j) => (j === i ? q : v)) })} />
               </div>
             </>
           )}
-          {invalid && <p role="alert" className="error wizard-error">El punto 1 va arriba y el 2 bastante más abajo, en las dos fotos.</p>}
+          {invalid && <p role="alert" className="error wizard-error">No se pueden unir: revisa el contorno de las dos caras en el lado que comparten.</p>}
           <div className="picker">
             <WallViewer data={{ version: { id: '', name: 'Vista previa', created_at: '', published_at: null, is_active: false }, panels: arranged, holds: [] }}
               roles={{}} imageUrl={imageUrl} />

@@ -13,7 +13,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
  */
 export function pxPerStep(corners: Quad, cols: number, rows: number, maxSide = MAX_RECTIFIED_SIDE): number {
   for (const n of [cols, rows]) {
-    if (!Number.isInteger(n) || n < 1) throw new RangeError(`Número de huecos no válido: ${n}`)
+    if (!Number.isFinite(n) || n <= 0) throw new RangeError(`Número de huecos no válido: ${n}`)
   }
   const [tl, tr, br, bl] = corners
   const horizontal = (dist(tl, tr) + dist(bl, br)) / 2 / cols

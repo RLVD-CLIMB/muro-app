@@ -21,7 +21,9 @@ describe('pxPerStep', () => {
   test('huecos no válidos lanzan error', () => {
     const q: Quad = [{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 600, y: 720 }, { x: 0, y: 720 }]
     expect(() => pxPerStep(q, 0, 12)).toThrow(RangeError)
-    expect(() => pxPerStep(q, 10, 1.5)).toThrow(RangeError)
+    expect(() => pxPerStep(q, 10, Infinity)).toThrow(RangeError)
+    // La medida sale de la foto: no tiene por qué ser entera
+    expect(pxPerStep(q, 6, 7.5)).toBeCloseTo(100, 6)
   })
 
   test('la unidad común del muro es 100 por hueco', () => {

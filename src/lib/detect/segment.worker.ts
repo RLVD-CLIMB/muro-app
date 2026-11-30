@@ -10,7 +10,7 @@ import { segmentPoint, segmentShapes, type Decode, type Encode } from './segment
 // Los ficheros .wasm de onnxruntime se cargan desde el CDN (no se empaquetan en la app)
 ort.env.wasm.wasmPaths = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`
 
-type Request = { bitmap: ImageBitmap } & ({ shapes: HoldShape[] } | { point: Point })
+type Request = { bitmap: ImageBitmap } & ({ shapes: HoldShape[]; cpuOnly?: boolean } | { point: Point })
 
 async function createSession(url: string, cpuOnly: boolean): Promise<ort.InferenceSession> {
   const response = await fetch(url)
@@ -90,7 +90,10 @@ ctx.onmessage = async (ev) => {
   const request = ev.data
   const { bitmap } = request
   try {
-    const reply = await withCpuFallback(async (cpuOnly) => {
+    const forceCpu = 'shapes' in request && request.cpuOnly === true
+    if (forceCpu) sessionsPromise = null
+    const reply = await withCpuFallback(async (fallback) => {
+      const cpuOnly = fallback || forceCpu
       const { encoder, decoder } = await getSessions(cpuOnly)
       const size = { width: bitmap.width, height: bitmap.height }
       const encode = encoderFor(bitmap, encoder)

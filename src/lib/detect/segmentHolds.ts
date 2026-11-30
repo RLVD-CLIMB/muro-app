@@ -22,7 +22,7 @@ let queue: Promise<unknown> = Promise.resolve()
 
 async function send(
   image: Blob,
-  request: { shapes: HoldShape[] } | { point: Point },
+  request: { shapes: HoldShape[]; cpuOnly?: boolean } | { point: Point },
   onProgress?: (done: number, total: number) => void,
 ): Promise<Reply> {
   const bitmap = await createImageBitmap(image)
@@ -79,8 +79,10 @@ export function contourHolds(
   image: Blob,
   shapes: HoldShape[],
   onProgress?: (done: number, total: number) => void,
+  /** Solo para diagnóstico: sin tarjeta gráfica */
+  cpuOnly?: boolean,
 ): Promise<HoldShape[]> {
-  return enqueue(async () => (await send(image, { shapes }, onProgress)).shapes!)
+  return enqueue(async () => (await send(image, { shapes, ...(cpuOnly ? { cpuOnly } : {}) }, onProgress)).shapes!)
 }
 
 /** Contorno de la presa que hay en un punto (px de la foto), o `null` si no se reconoce ninguna. */

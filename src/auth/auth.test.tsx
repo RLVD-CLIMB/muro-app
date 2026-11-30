@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('qué pantalla ve cada uno', () => {
   test('sin sesión se ve la pantalla principal, sin pedir cuenta', async () => {
     renderAt('/')
-    expect(await screen.findByRole('heading', { name: 'Muro' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Spraywall' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument()
   })
 

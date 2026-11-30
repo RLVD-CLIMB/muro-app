@@ -22,7 +22,7 @@ export function HomePage() {
   return (
     <main className="full home">
       <header className="home-head">
-        <h1>Muro</h1>
+        <h1>Spraywall</h1>
         {profile ? (
           <div className="home-account">
             <Link to="/perfil">Hola, {profile.display_name}</Link>

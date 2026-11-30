@@ -15,8 +15,8 @@ describe('manifest de la PWA', () => {
   const manifest = JSON.parse(read('public/manifest.webmanifest'))
 
   test('nombre provisional, modo standalone y rutas relativas para el subdirectorio de Pages', () => {
-    expect(manifest.name).toBe('Muro')
-    expect(manifest.short_name).toBe('Muro')
+    expect(manifest.name).toBe('Spraywall')
+    expect(manifest.short_name).toBe('Spraywall')
     expect(manifest.display).toBe('standalone')
     expect(manifest.start_url).toBe('./')
     expect(manifest.scope).toBe('./')

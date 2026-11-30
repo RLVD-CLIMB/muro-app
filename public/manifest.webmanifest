@@ -1,6 +1,6 @@
 {
-  "name": "Muro",
-  "short_name": "Muro",
+  "name": "Spraywall",
+  "short_name": "Spraywall",
   "description": "Bloques sobre el muro de presas: crear, repetir y valorar.",
   "lang": "es",
   "start_url": "./",

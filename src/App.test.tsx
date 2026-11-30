@@ -13,6 +13,6 @@ const { default: App } = await import('./App.tsx')
 test('sin sesión, la app arranca en el muro público con opción de entrar', async () => {
   fake.current = createFakeSupabase()
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Muro' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Spraywall' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument()
 })

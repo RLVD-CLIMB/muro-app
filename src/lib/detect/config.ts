@@ -13,3 +13,11 @@ export const ORT_VERSION = '1.31.1'
 export const DEFAULT_INPUT_SIZE = 2560
 export const SCORE_THRESHOLD = 0.25
 export const IOU_THRESHOLD = 0.45
+
+/**
+ * Segmentador de contornos: MobileSAM (codificador y decodificador de una máscara), licencia MIT.
+ * https://huggingface.co/Acly/MobileSAM — revisión fijada.
+ */
+const SAM_BASE_URL = 'https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/'
+export const SAM_ENCODER_URL = `${SAM_BASE_URL}mobile_sam_image_encoder.onnx`
+export const SAM_DECODER_URL = `${SAM_BASE_URL}sam_mask_decoder_single.onnx`

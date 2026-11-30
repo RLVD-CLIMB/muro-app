@@ -188,3 +188,18 @@ test('un autor o unos valores desconocidos en la URL se ignoran y los selectores
   expect(screen.getByLabelText('Grado mínimo')).toHaveValue('')
   expect(screen.getByLabelText('Estrellas')).toHaveValue('')
 })
+
+test('cada botón de regla recorre sus estados al tocarlo', async () => {
+  const user = userEvent.setup()
+  renderAt()
+  await ready()
+  await user.click(screen.getByRole('button', { name: 'Pies: todos' }))
+  expect(ruta()).toBe('/bloques?pies=libres')
+  await user.click(screen.getByRole('button', { name: 'Pies libres' }))
+  expect(ruta()).toBe('/bloques?pies=marcados')
+  await user.click(screen.getByRole('button', { name: 'Pies marcados' }))
+  expect(ruta()).toBe('/bloques')
+  await user.click(screen.getByRole('button', { name: 'Manos: todas' }))
+  await user.click(screen.getByRole('button', { name: 'Se comparte' }))
+  expect(ruta()).toBe('/bloques?compartir=no')
+})

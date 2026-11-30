@@ -20,12 +20,27 @@ function wallPath(params: URLSearchParams, extra: Record<string, string> = {}): 
   return query ? `${base}?${query}` : base
 }
 
-/** Filtros de reglas: volver a tocar el elegido lo quita. El icono es decorativo: ya va el texto */
+/**
+ * Un botón por regla. Cada toque pasa al siguiente estado: sin filtrar → primera opción → segunda → sin filtrar.
+ * El icono es decorativo: el estado va en el texto.
+ */
 const RULE_FILTERS = [
-  { key: 'feet', value: 'free', label: 'Pies libres', icon: <FeetIcon free decorative /> },
-  { key: 'feet', value: 'marked', label: 'Pies marcados', icon: <FeetIcon free={false} decorative /> },
-  { key: 'sharing', value: 'allowed', label: 'Se comparte', icon: <HandsIcon noSharing={false} decorative /> },
-  { key: 'sharing', value: 'forbidden', label: 'Prohibido compartir', icon: <HandsIcon noSharing decorative /> },
+  {
+    key: 'feet',
+    states: [
+      { value: undefined, label: 'Pies: todos', icon: <FeetIcon free decorative /> },
+      { value: 'free', label: 'Pies libres', icon: <FeetIcon free decorative /> },
+      { value: 'marked', label: 'Pies marcados', icon: <FeetIcon free={false} decorative /> },
+    ],
+  },
+  {
+    key: 'sharing',
+    states: [
+      { value: undefined, label: 'Manos: todas', icon: <HandsIcon noSharing={false} decorative /> },
+      { value: 'allowed', label: 'Se comparte', icon: <HandsIcon noSharing={false} decorative /> },
+      { value: 'forbidden', label: 'Prohibido compartir', icon: <HandsIcon noSharing decorative /> },
+    ],
+  },
 ] as const
 
 /** Lista de bloques de la pared activa (o la de `?pared=`), con filtros y orden guardados en la URL. */
@@ -149,13 +164,17 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
       </div>
 
       <div className="rule-filters" role="group" aria-label="Reglas">
-        {RULE_FILTERS.map(({ key, value, label, icon }) => (
-          <button key={label} type="button" aria-pressed={filter[key] === value}
-            onClick={() => change({ [key]: filter[key] === value ? undefined : value })}>
-            {icon}
-            <span>{label}</span>
-          </button>
-        ))}
+        {RULE_FILTERS.map(({ key, states }) => {
+          const index = Math.max(0, states.findIndex((st) => st.value === filter[key]))
+          const { label, icon } = states[index]!
+          return (
+            <button key={key} type="button" data-active={index > 0 || undefined}
+              onClick={() => change({ [key]: states[(index + 1) % states.length]!.value })}>
+              {icon}
+              <span>{label}</span>
+            </button>
+          )
+        })}
       </div>
 
       {!filtered && <p className="muted" aria-busy="true">Cargando…</p>}

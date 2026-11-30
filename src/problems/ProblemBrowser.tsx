@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
@@ -53,8 +54,10 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
   const filters = new URLSearchParams(params)
   filters.delete('bloque')
   const detailPath = current ? withParams(`/bloques/${current.id}`, filters) : ''
-  const donePath = !session ? `/login?volver=${encodeURIComponent(detailPath)}`
-    : !profile ? '/unirse'
+  // Si antes hay que entrar o unirse, ?hecho=1 hace que al volver se abra el formulario
+  const returnPath = detailPath && withParams(detailPath, new URLSearchParams({ hecho: '1' }))
+  const donePath = !session ? withReturn('/login', returnPath)
+    : !profile ? withReturn('/unirse', returnPath)
     : detailPath
 
   function show(problem: ProblemListItem | undefined) {

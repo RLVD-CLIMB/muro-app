@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { useLoginPath } from '../auth/guards.tsx'
+import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteAscent, listAscents, logAscent, type Ascent } from '../data/ascents.ts'
 import { loadProblem, type ProblemListItem } from '../data/problems.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
@@ -13,11 +13,13 @@ import { problemGrade } from './filters.ts'
 /** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
 const shortDate = (iso: string) => iso.split('-').reverse().join('/')
 
-type Loaded<T> = { key: string; value: T } | { key: string; failed: true }
+/** `stale`: se ve el último valor bueno porque la recarga falló */
+type Loaded<T> = { key: string; value: T; stale?: boolean } | { key: string; failed: true }
 
 /**
  * Pide algo y lo recuerda junto a la clave con la que se pidió. Al subir `version` se
- * vuelve a pedir sin vaciar lo que ya se ve. Con `key` null no pide nada.
+ * vuelve a pedir sin vaciar lo que ya se ve, y si eso falla se conserva. Con `key` null
+ * no pide nada.
  */
 function useLoaded<T>(key: string | null, load: () => Promise<T>, version = 0): Loaded<T> | null {
   const [state, setState] = useState<Loaded<T> | null>(null)
@@ -26,7 +28,10 @@ function useLoaded<T>(key: string | null, load: () => Promise<T>, version = 0): 
     let alive = true
     load()
       .then((value) => { if (alive) setState({ key, value }) })
-      .catch(() => { if (alive) setState({ key, failed: true }) })
+      .catch(() => {
+        if (!alive) return
+        setState((prev) => prev && prev.key === key && 'value' in prev ? { ...prev, stale: true } : { key, failed: true })
+      })
     return () => { alive = false }
     // `load` cambia en cada pintado: lo que decide cuándo pedir son la clave y la versión
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -40,14 +45,22 @@ export function ProblemDetailPage() {
   const { session, profile, loading } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const loginPath = useLoginPath()
   const [params] = useSearchParams()
   const userId = profile?.id
   const [version, setVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
-  // «¡Hecho!» de la principal llega aquí con el formulario ya pedido
-  const [logging, setLogging] = useState(Boolean((location.state as { hecho?: boolean } | null)?.hecho))
+  // «¡Hecho!» de la principal llega aquí con el formulario ya pedido: en el estado, o en
+  // ?hecho=1 si antes ha habido que entrar o unirse
+  const [logging, setLogging] = useState(
+    Boolean((location.state as { hecho?: boolean } | null)?.hecho) || params.get('hecho') === '1')
+  // Lo último que se ha guardado, para decirlo si luego no se puede recargar
+  const [saved, setSaved] = useState<'apuntada' | 'borrada' | null>(null)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   // userId en la clave: al entrar o salir cambian los borradores que se pueden ver
   const problemResult = useLoaded(loading ? null : `${id} ${userId}`, () => loadProblem(id), version)
@@ -68,18 +81,36 @@ export function ProblemDetailPage() {
     )
   }
 
-  const back = new URLSearchParams(params)
+  const own = new URLSearchParams(params)
+  own.delete('hecho')
+  const back = new URLSearchParams(own)
   back.set('bloque', problem.id)
+  const returnParams = new URLSearchParams(own)
+  returnParams.set('hecho', '1')
+  const returnPath = `${location.pathname}?${returnParams}`
   const wallPath = wall && !wall.version.is_active ? `/paredes/${wall.version.id}` : '/'
   // En una pared que no está activa todo es consulta; un borrador no se apunta
   const active = Boolean(wall?.version.is_active)
   const canLog = active && !problem.is_draft
   const canEdit = active && profile !== null && (problem.setter_id === profile.id || profile.is_admin)
+  const outdated = (problemResult && 'stale' in problemResult && problemResult.stale)
+    || (ascentsResult && ('failed' in ascentsResult || ascentsResult.stale))
 
   function closeForm() {
     setLogging(false)
     // Que al recargar no vuelva a salir el formulario
-    if (location.state) navigate(location, { replace: true, state: null })
+    if (location.state || params.has('hecho')) {
+      navigate({ pathname: location.pathname, search: own.toString() }, { replace: true, state: null })
+    }
+  }
+
+  function logged() {
+    // Si ya se ha salido mientras guardaba, navegar devolvería a esta pantalla
+    if (!mounted.current) return
+    closeForm()
+    setError(null)
+    setSaved('apuntada')
+    setVersion((v) => v + 1)
   }
 
   async function remove(ascent: Ascent) {
@@ -88,6 +119,7 @@ export function ProblemDetailPage() {
     setError(null)
     try {
       await deleteAscent(ascent.id)
+      setSaved('borrada')
       setVersion((v) => v + 1)
     } catch {
       setError('No se pudo borrar la ascensión')
@@ -109,7 +141,7 @@ export function ProblemDetailPage() {
       <div className="row">
         {canLog && (profile
           ? <button type="button" onClick={() => setLogging(true)}>¡Hecho!</button>
-          : <Link className="button" to={session ? '/unirse' : loginPath}>¡Hecho!</Link>)}
+          : <Link className="button" to={withReturn(session ? '/unirse' : '/login', returnPath)}>¡Hecho!</Link>)}
         {canEdit && <Link className="button secondary" to={`/bloques/${problem.id}/editar`}>Editar bloque</Link>}
       </div>
 
@@ -124,6 +156,9 @@ export function ProblemDetailPage() {
       {problem.description && <p className="detail-description">{problem.description}</p>}
 
       {error && <p role="alert" className="error">{error}</p>}
+      {saved && outdated && (
+        <p role="status">Ascensión {saved}, pero no se ha podido actualizar la página. Recárgala para ver los datos.</p>
+      )}
 
       {withAscents && (
         <section>
@@ -151,8 +186,7 @@ export function ProblemDetailPage() {
       )}
 
       {logging && canLog && profile && (
-        <AscentSheet problem={problem} onClose={closeForm}
-          onSaved={() => { closeForm(); setError(null); setVersion((v) => v + 1) }} />
+        <AscentSheet problem={problem} onClose={closeForm} onSaved={logged} />
       )}
     </main>
   )
@@ -180,8 +214,11 @@ function AscentSheet({ problem, onClose, onSaved }: AscentSheetProps) {
     }
   }
 
+  // Mientras guarda no se cierra: reabrirla permitiría apuntar lo mismo dos veces
+  const close = () => { if (!busy) onClose() }
+
   return (
-    <Sheet title="¡Hecho!" onClose={onClose}>
+    <Sheet title="¡Hecho!" onClose={close}>
       <form onSubmit={submit}>
         <div className="stars" role="group" aria-label="Estrellas">
           {[1, 2, 3, 4, 5].map((n) => (
@@ -201,7 +238,7 @@ function AscentSheet({ problem, onClose, onSaved }: AscentSheetProps) {
         {error && <p role="alert" className="error">{error}</p>}
         <div className="sheet-actions">
           <button type="submit" disabled={busy}>Apuntar</button>
-          <button type="button" className="link" onClick={onClose}>Cancelar</button>
+          <button type="button" className="link" disabled={busy} onClick={close}>Cancelar</button>
         </div>
       </form>
     </Sheet>

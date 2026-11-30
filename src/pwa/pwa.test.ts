@@ -83,3 +83,9 @@ describe('despliegue', () => {
     expect(yml).toContain('/rest/v1/wall_versions?select=id&limit=1')
   })
 })
+
+// El despliegue pasa las pruebas sin .env.local: no pueden depender de él (ni hablar con un Supabase real)
+test('las pruebas usan sus propios valores de Supabase, no los de .env.local', () => {
+  expect(import.meta.env.VITE_SUPABASE_URL).toBe('http://supabase.test.invalid')
+  expect(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY).toBe('clave-de-pruebas')
+})

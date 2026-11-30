@@ -9,8 +9,13 @@ type Mode = 'entrar' | 'crear' | 'olvido'
 export const MIN_PASSWORD = 8
 
 /** Solo se permite volver a rutas internas de la app (evita redirecciones a otras webs). */
-function safeReturnPath(value: string | null): string {
+export function safeReturnPath(value: string | null): string {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : '/'
+}
+
+/** Añade a `path` la ruta a la que volver después; la principal no hace falta decirla. */
+export function withReturn(path: string, volver: string): string {
+  return volver === '/' ? path : `${path}?volver=${encodeURIComponent(volver)}`
 }
 
 export function resetRedirectUrl(): string {
@@ -35,7 +40,7 @@ export function LoginPage() {
   // Con sesión: a la pantalla de origen si ya es miembro, o a unirse si no
   useEffect(() => {
     if (loading || busy || !session) return
-    navigate(profile ? volver : '/unirse', { replace: true })
+    navigate(profile ? volver : withReturn('/unirse', volver), { replace: true })
   }, [loading, busy, session, profile, volver, navigate])
 
   function switchMode(m: Mode) {

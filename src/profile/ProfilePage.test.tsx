@@ -194,3 +194,16 @@ test('cerrar sesión cierra la sesión y lleva a la principal', async () => {
   expect(m.auth.signOut).toHaveBeenCalled()
   expect(await screen.findByText('Pantalla principal')).toBeInTheDocument()
 })
+
+test('en «Mis ascensiones» el nombre del bloque y la fecha van en líneas separadas', async () => {
+  asMember()
+  m.listMyAscents.mockResolvedValue([
+    { id: 'x1', problemId: 'a', problemName: 'Techo azul', climbedOn: '2026-11-30', stars: 2, grade: 6 },
+  ])
+  renderPage()
+  const link = await screen.findByRole('link', { name: /Techo azul/ })
+  // .problem-item es una rejilla: solo sus hijos directos ocupan una línea cada uno
+  expect(link).toHaveClass('problem-item')
+  expect(within(link).getByText('Techo azul').parentElement).toBe(link)
+  expect(within(link).getByText(/30\/11\/2026/).parentElement).toBe(link)
+})

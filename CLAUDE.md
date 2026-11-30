@@ -17,11 +17,18 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
 - **On branch `feat/contornos-y-gestion`, not merged and not deployed:**
   - hold contours from MobileSAM, with ellipses as the fallback; "Ajustar contornos" for existing walls, and tap-to-add holds in the hold editor;
   - task 12: the home opens on the active wall, with "Nuevo Bloque" and "Paredes Anteriores", and a filtered problem list at `/bloques`;
-  - part of task 14: "Paredes Anteriores" at `/paredes`, read-only. The profile is still pending;
+  - part of task 14: "Paredes Anteriores" at `/paredes`, read-only;
   - admin: an "Activa" switch per published wall (at most one active; turning off the active one leaves none), and deleting walls and problems.
   - **Pending:** migration `supabase/migrations/20261201100000_activar_y_borrar.sql` is NOT applied to `muro-dev`. It waits for the admin's OK for `npm run db:push`. Until then `npm run test:db` fails for the new tests.
   - **Not tested:** on a real phone, and with real accounts against Supabase (RLS, triggers, Storage). Checks so far used the local demo (see "Local demo") and the built-in browser.
-- **Next:** task 13 (problem detail and ascents), then 14 (profile; Paredes Anteriores is already done), then 15 (publish and deploy).
+- **On branch `feat/tareas-13-15` (starts from `feat/contornos-y-gestion`), not merged and not deployed:**
+  - task 13: problem detail at `/bloques/:id` and logging ascents;
+  - task 14: profile at `/perfil` (Paredes Anteriores was already done);
+  - task 15, partial: installable app (manifest and icons) and a manual deploy workflow (`docs/despliegue.md`).
+  - **Pending:** migration `supabase/migrations/20261202100000_guardar_ascensiones.sql` is NOT applied to `muro-dev` either. It goes after `20261201100000`; both wait for the admin's OK.
+  - **Not tested:** on a real phone, with real accounts, and the GitHub workflows.
+  - **To check on a phone:** the wall in the problem detail has `touch-action: none`, so a swipe that starts on it may not scroll the page. Left unchanged.
+- **Next:** the rest of task 15: service worker, end-to-end smoke test and publishing.
 - **Last:** task 16, the Apple-style redesign. Do not restyle anything before it.
 
 ## Rules

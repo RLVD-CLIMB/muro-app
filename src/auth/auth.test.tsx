@@ -301,3 +301,43 @@ describe('unirse al grupo (cuenta sin perfil)', () => {
     expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
   })
 })
+
+describe('volver adonde se iba tras entrar o unirse', () => {
+  const destino = '/bloques/nuevo'
+  const volver = encodeURIComponent('/restablecer?x=1')
+
+  test('con cuenta sin unirse, una pantalla con volver lo conserva al ir a unirse', async () => {
+    fake.current!.state.session = fakeSession()
+    renderAt(`/login?volver=${volver}`)
+    expect(await screen.findByRole('heading', { name: 'Unirse al grupo' })).toBeInTheDocument()
+    expect(ruta()).toBe(`/unirse?volver=${volver}`)
+  })
+
+  test('al unirse se vuelve a la ruta pedida', async () => {
+    const user = userEvent.setup()
+    fake.current!.state.session = fakeSession()
+    fake.current!.client.rpc.mockImplementation(async () => {
+      fake.current!.state.profile = fakeProfile({ display_name: 'Ana' })
+      return { data: fake.current!.state.profile, error: null }
+    })
+    renderAt(`/unirse?volver=${volver}`)
+    await user.type(await screen.findByLabelText('Código de invitación'), '123456')
+    await user.type(screen.getByLabelText('Tu nombre'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Unirme' }))
+    await waitFor(() => expect(ruta()).toBe('/restablecer?x=1'))
+  })
+
+  test('unirse no redirige a otra web', async () => {
+    fake.current!.state.session = fakeSession()
+    fake.current!.state.profile = fakeProfile()
+    renderAt(`/unirse?volver=${encodeURIComponent('//otra.invalid')}`)
+    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
+    expect(ruta()).toBe('/')
+  })
+
+  test('sin sesión, unirse lleva a entrar sin perder el destino', async () => {
+    renderAt(`/unirse?volver=${encodeURIComponent(destino)}`)
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+    expect(ruta()).toBe(`/login?volver=${encodeURIComponent(destino)}`)
+  })
+})

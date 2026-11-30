@@ -130,11 +130,9 @@ function MyAscents({ userId }: { userId: string }) {
           {rows.map((a) => (
             <li key={a.id}>
               <Link className="problem-item" to={`/bloques/${a.problemId}`}>
-                <span>
-                  <strong>{a.problemName}</strong>
-                  <span className="muted">
-                    {shortDate(a.climbedOn)} · ★ {a.stars} · {gradeLabel(a.grade)}
-                  </span>
+                <strong>{a.problemName}</strong>
+                <span className="muted">
+                  {shortDate(a.climbedOn)} · ★ {a.stars} · {gradeLabel(a.grade)}
                 </span>
               </Link>
             </li>

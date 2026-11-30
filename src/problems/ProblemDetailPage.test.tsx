@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import type { Ascent } from '../data/ascents.ts'
 import type { ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
@@ -56,15 +56,21 @@ function Where() {
   const loc = useLocation()
   return <output data-testid="ruta">{loc.pathname + loc.search}</output>
 }
+// El «atrás» del navegador
+function Back() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate(-1)}>atrás</button>
+}
 type Entry = string | { pathname: string; state: unknown }
-function renderAt(entry: Entry = '/bloques/a') {
+function renderAt(entry: Entry = '/bloques/a', before: Entry[] = []) {
   return render(
-    <MemoryRouter initialEntries={[entry]}>
+    <MemoryRouter initialEntries={[...before, entry]} initialIndex={before.length}>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/bloques/:id" element={<ProblemDetailPage />} />
       </Routes>
       <Where />
+      <Back />
     </MemoryRouter>,
   )
 }
@@ -119,7 +125,7 @@ test('un visitante no ve quién lo ha hecho; ¡Hecho! le lleva a entrar y volver
   expect(screen.queryByText('Quién lo ha hecho')).not.toBeInTheDocument()
   expect(m.listAscents).not.toHaveBeenCalled()
   expect(screen.getByRole('link', { name: '¡Hecho!' }))
-    .toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a')}`)
+    .toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
   expect(edit()).not.toBeInTheDocument()
 })
 
@@ -127,7 +133,8 @@ test('con cuenta sin unirse, ¡Hecho! lleva a unirse', async () => {
   m.auth.session = {}
   renderAt()
   await ready()
-  expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', '/unirse')
+  expect(screen.getByRole('link', { name: '¡Hecho!' }))
+    .toHaveAttribute('href', `/unirse?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
 })
 
 test('un miembro ve quién lo ha hecho, con fecha, estrellas y grado propuesto', async () => {
@@ -279,4 +286,103 @@ test('al volver al muro se conservan los filtros y «hechos» cuenta la ascensi�
   await user.click(screen.getByRole('link', { name: 'Volver al muro' }))
   expect(screen.getByTestId('ruta').textContent).toBe('/?hechos=notMine&bloque=a')
   expect(await screen.findByText('Ningún bloque con esos filtros')).toBeInTheDocument()
+})
+
+function deferred() {
+  let resolve!: () => void
+  let reject!: (e: Error) => void
+  const promise = new Promise<void>((ok, ko) => { resolve = ok; reject = ko })
+  return { promise, resolve, reject }
+}
+
+async function logWithStars(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '4 estrellas' }))
+  await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+}
+
+test('si se sale mientras guarda, al terminar no vuelve al detalle', async () => {
+  const user = userEvent.setup()
+  signIn()
+  const saving = deferred()
+  m.logAscent.mockReturnValue(saving.promise)
+  renderAt({ pathname: '/bloques/a', state: { hecho: true } }, ['/'])
+  await ready()
+  await logWithStars(user)
+  await user.click(screen.getByRole('button', { name: 'atrás' }))
+  expect(screen.getByTestId('ruta').textContent).toBe('/')
+  await act(async () => saving.resolve())
+  expect(screen.getByTestId('ruta').textContent).toBe('/')
+})
+
+test('mientras guarda, la hoja no se puede cerrar: ni Cancelar, ni Escape, ni tocando fuera', async () => {
+  const user = userEvent.setup()
+  signIn()
+  const saving = deferred()
+  m.logAscent.mockReturnValue(saving.promise)
+  const { container } = renderAt()
+  await ready()
+  await user.click(done()!)
+  await logWithStars(user)
+  expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Apuntar' })).toBeDisabled()
+  await user.keyboard('{Escape}')
+  await user.click(container.querySelector('.sheet-backdrop')!)
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  await act(async () => saving.resolve())
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(m.logAscent).toHaveBeenCalledTimes(1)
+})
+
+test('si falla al guardar, la hoja se puede volver a cerrar', async () => {
+  const user = userEvent.setup()
+  signIn()
+  m.logAscent.mockRejectedValue(new Error('No se pudo apuntar la ascensión'))
+  renderAt()
+  await ready()
+  await user.click(done()!)
+  await logWithStars(user)
+  await user.click(await screen.findByRole('button', { name: 'Cancelar' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test.each([
+  ['el bloque', () => m.loadProblem.mockRejectedValue(new Error('x'))],
+  ['quién lo ha hecho', () => m.listAscents.mockRejectedValue(new Error('x'))],
+])('si tras apuntar no se puede recargar %s, la página sigue y dice que se apuntó', async (_what, break_) => {
+  const user = userEvent.setup()
+  signIn()
+  renderAt()
+  await screen.findByRole('list', { name: 'Quién lo ha hecho' })
+  await ready()
+  await user.click(done()!)
+  break_()
+  await logWithStars(user)
+  expect(await screen.findByText(
+    'Ascensión apuntada, pero no se ha podido actualizar la página. Recárgala para ver los datos.')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Travesía' })).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'Quién lo ha hecho' })).toBeInTheDocument()
+  expect(screen.queryByText('No se pudo cargar el bloque')).not.toBeInTheDocument()
+})
+
+test('si tras borrar no se puede recargar, la página sigue y dice que se borró', async () => {
+  const user = userEvent.setup()
+  signIn()
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAt()
+  const borrar = await screen.findByRole('button', { name: 'Borrar' })
+  m.loadProblem.mockRejectedValue(new Error('x'))
+  await user.click(borrar)
+  expect(await screen.findByText(/Ascensión borrada, pero no se ha podido actualizar/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Travesía' })).toBeInTheDocument()
+})
+
+test('al volver de entrar con ?hecho=1 el formulario está abierto; al cerrarlo se limpia la ruta', async () => {
+  const user = userEvent.setup()
+  signIn()
+  renderAt('/bloques/a?hechos=notMine&hecho=1')
+  expect(await screen.findByRole('dialog', { name: '¡Hecho!' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/?hechos=notMine&bloque=a')
+  await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByTestId('ruta').textContent).toBe('/bloques/a?hechos=notMine')
 })

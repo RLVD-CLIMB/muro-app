@@ -12,6 +12,8 @@ const m = vi.hoisted(() => ({
   problemRepeats: vi.fn(async (_id: string) => 12),
   signOut: vi.fn(),
   profile: null as null | { id: string; display_name: string; is_admin: boolean },
+  /** Con cuenta pero sin haberse unido al grupo */
+  unjoined: false,
 }))
 vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', () => ({
@@ -19,7 +21,7 @@ vi.mock('../data/problems.ts', () => ({
   problemRepeats: m.problemRepeats,
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({
-  useAuth: () => ({ profile: m.profile, session: m.profile && {}, loading: false, signOut: m.signOut }),
+  useAuth: () => ({ profile: m.profile, session: m.profile ? {} : m.unjoined ? {} : null, loading: false, signOut: m.signOut }),
 }))
 
 const { HomePage } = await import('./HomePage.tsx')
@@ -163,7 +165,16 @@ test('sin cuenta, ¡Hecho! lleva a entrar y vuelve al detalle', async () => {
   renderAt()
   await found(/Travesía/)
   expect(screen.getByRole('link', { name: '¡Hecho!' }))
-    .toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a')}`)
+    .toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
+})
+
+test('con cuenta sin unirse, ¡Hecho! lleva a unirse y vuelve al detalle', async () => {
+  m.unjoined = true
+  renderAt()
+  await found(/Travesía/)
+  expect(screen.getByRole('link', { name: '¡Hecho!' }))
+    .toHaveAttribute('href', `/unirse?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
+  m.unjoined = false
 })
 
 test('en una pared que no está activa no hay ¡Hecho!, pero sí Ver detalle', async () => {

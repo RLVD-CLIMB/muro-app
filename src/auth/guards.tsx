@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from './AuthProvider.tsx'
+import { safeReturnPath, withReturn } from './LoginPage.tsx'
 
 export function Loading() {
   return <p className="center muted" aria-busy="true">Cargando…</p>
@@ -32,8 +33,11 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
 /** Pantalla de unirse: requiere sesión y no ser miembro todavía. */
 export function RequireNotMember({ children }: { children: ReactNode }) {
   const { session, profile, loading } = useAuth()
+  const [params] = useSearchParams()
+  const volver = safeReturnPath(params.get('volver'))
   if (loading) return <Loading />
-  if (!session) return <Navigate to="/login" replace />
-  if (profile) return <Navigate to="/" replace />
+  if (!session) return <Navigate to={withReturn('/login', volver)} replace />
+  // También al terminar de unirse: se vuelve adonde se iba
+  if (profile) return <Navigate to={volver} replace />
   return children
 }

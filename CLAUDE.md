@@ -5,6 +5,7 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
 ## Read first
 - Design: `docs/2026-11-26-diseno.md`
 - Phase 1 plan, with the status of each task: `docs/superpowers/plans/2026-11-27-fase-1.md`
+- Contours, list and wall management plan: `docs/superpowers/plans/2026-11-30-contornos-lista-gestion.md` (spec: `docs/superpowers/specs/2026-11-29-contornos-lista-y-gestion-design.md`)
 - Photo guide: `docs/guia-fotos.md`
 
 ## Status (2026-11-30)
@@ -13,7 +14,14 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
   - multi-photo wall wizard;
   - Salida/Mano/Pie/Top palette with a "Guardar Bloque" sheet;
   - draft problems.
-- **Next:** task 12 (home opens on the current wall with "Nuevo Bloque" and "Paredes Anteriores", plus the filtered problem list), then 13 (problem detail and ascents), 14 (profile and archive), 15 (publish and deploy).
+- **On branch `feat/contornos-y-gestion`, not merged and not deployed:**
+  - hold contours from MobileSAM, with ellipses as the fallback; "Ajustar contornos" for existing walls, and tap-to-add holds in the hold editor;
+  - task 12: the home opens on the active wall, with "Nuevo Bloque" and "Paredes Anteriores", and a filtered problem list at `/bloques`;
+  - part of task 14: "Paredes Anteriores" at `/paredes`, read-only. The profile is still pending;
+  - admin: an "Activa" switch per published wall (at most one active; turning off the active one leaves none), and deleting walls and problems.
+  - **Pending:** migration `supabase/migrations/20261201100000_activar_y_borrar.sql` is NOT applied to `muro-dev`. It waits for the admin's OK for `npm run db:push`. Until then `npm run test:db` fails for the new tests.
+  - **Not tested:** on a real phone, and with real accounts against Supabase (RLS, triggers, Storage). Checks so far used the local demo (see "Local demo") and the built-in browser.
+- **Next:** task 13 (problem detail and ascents), then 14 (profile; Paredes Anteriores is already done), then 15 (publish and deploy).
 - **Last:** task 16, the Apple-style redesign. Do not restyle anything before it.
 
 ## Rules
@@ -25,6 +33,8 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
   - `.env.local`.
 - **Never run `supabase config pull` without reviewing it first:** the remote holds SMTP settings that must stay out of the repo.
 - **Never type the user's password.** Anything that needs their admin login, the user tests themselves.
+- **No `npm run db:push` without the admin's OK:** `muro-dev` holds real data.
+- **Keep the repo free of personal data and LAN addresses.** Docs and code must not contain personal names, emails, or local network addresses (for example `192.168.x.x`). The public repo is read by anyone.
 
 ## Tooling
 Node 22 is at `~/.local/node/bin`, on PATH via `~/.zprofile`. In tool shells, run `export PATH="$HOME/.local/node/bin:$PATH"` first. There is no Docker.
@@ -40,6 +50,13 @@ Node 22 is at `~/.local/node/bin`, on PATH via `~/.zprofile`. In tool shells, ru
 
 Before pushing a new migration, test it in a rolled-back transaction: concatenate the migration, the fixture and the tests, then run them with `supabase db query`.
 
+## Local demo (`muro-demo`)
+- `dev-demo/` (gitignored) is a local copy of the app that runs without Supabase. Its Vite config `dev-demo/vite.demo.config.ts` swaps `src/data/supabase.ts` for `dev-demo/fakeSupabase.ts`, blocks `@supabase/*` imports and reads no `.env` file. Its CSP `connect-src` blocks other hosts, so it cannot reach Supabase. It only loads the detection and segmentation models from Hugging Face and jsDelivr, from the workers.
+- Start it with the preview configuration `muro-demo` in `.claude/launch.json` (gitignored). It serves on port 5180, not 5173.
+- Roles come from the query string: `?rol=admin`, `?rol=miembro` or `?rol=visitante`. A role selector and a "Reiniciar demo" button are in the purple tab on the left. Each browser keeps its own demo data.
+- The seed is `dev-demo/seed.html` (or `/dev-demo/seed.html`). It regenerates the detection and contour cache in `dev-demo/cache/`.
+- The demo copies some database rules in JavaScript. It is for checking the interface only; it does not replace tests against the real database.
+
 ## Architecture
 - **Front end:** Vite, React 19, TypeScript and React Router 7.
 - **Back end:** Supabase (Postgres, RLS, Storage bucket `wall-photos`, Auth with email and password).
@@ -49,7 +66,7 @@ Before pushing a new migration, test it in a rolled-back transaction: concatenat
   |---|---|
   | `src/lib/geometry` | Homography, shapes, wall coordinates |
   | `src/lib/image` | Rectification worker |
-  | `src/lib/detect` | Hold detector: YOLOv8n "freeclimbs" ONNX (AGPL) loaded from Hugging Face; `onnxruntime-web` pinned at 1.31.1, with its `.wasm` files served from the CDN at that version |
+  | `src/lib/detect` | Hold detector: YOLOv8n "freeclimbs" ONNX (AGPL) loaded from Hugging Face; `onnxruntime-web` pinned at 1.31.1, with its `.wasm` files served from the CDN at that version. Contours: MobileSAM (`Acly/MobileSAM` ONNX, MIT, from Hugging Face at a pinned revision; image encoder and single-mask decoder) in `segment.worker.ts`, with the pure logic in `segmentCore.ts` and `contour.ts` |
   | `src/wall/WallViewer.tsx` | Zoomable wall with focus mode and loupe |
   | `src/admin/*` | Walls, panel wizard, layout editor, hold editor |
   | `src/problems/*` | Problem editor |
@@ -57,3 +74,5 @@ Before pushing a new migration, test it in a rolled-back transaction: concatenat
 
 - **Scale:** each panel stores `px_per_step`. Wall units are 100 per grid step.
 - **Permissions** are enforced in the database, through RLS, triggers and the RPCs `join_group`, `check_invite_code`, `publish_version`, `rotate_invite_code` and `save_problem`.
+- **New RPCs** (admin only, SECURITY DEFINER, in the pending migration `20261201100000_activar_y_borrar.sql`): `set_version_active(v, active)`, `wall_deletion_summary(v)`, `delete_wall(v)` (returns the photo paths for Storage) and `delete_problem(p)`. The same migration adds a Storage SELECT policy so the admin can read wall photos.
+- **Activation rule:** at most one active wall. Turning off the active wall leaves none; this replaces the old "never zero active walls" rule.

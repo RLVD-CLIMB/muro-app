@@ -13,7 +13,7 @@ const mock = vi.hoisted(() => {
 })
 vi.mock('./supabase.ts', () => ({ supabase: { from: mock.from } }))
 
-const { logAscent, deleteAscent, listAscents } = await import('./ascents.ts')
+const { logAscent, deleteAscent, listAscents, listMyAscents } = await import('./ascents.ts')
 
 beforeEach(() => vi.clearAllMocks())
 afterEach(() => vi.useRealTimers())
@@ -74,5 +74,25 @@ describe('listAscents', () => {
   test('si la base da error, lo lanza', async () => {
     mock.order2.mockResolvedValue({ data: null, error: { message: 'x' } })
     await expect(listAscents('p1')).rejects.toBeDefined()
+  })
+})
+
+describe('listMyAscents', () => {
+  test('mis ascensiones, las más recientes primero, con el nombre del bloque', async () => {
+    mock.order2.mockResolvedValue({
+      data: [{ id: 'a1', problem_id: 'p1', climbed_on: '2026-11-30', stars: 4, grade: 10, problems: { name: 'Travesía' } }],
+      error: null,
+    })
+    const rows = await listMyAscents('u1')
+    expect(mock.select).toHaveBeenCalledWith('id, problem_id, climbed_on, stars, grade, problems!ascents_problem_id_fkey(name)')
+    expect(mock.eq).toHaveBeenCalledWith('user_id', 'u1')
+    expect(mock.order1).toHaveBeenCalledWith('climbed_on', { ascending: false })
+    expect(mock.order2).toHaveBeenCalledWith('created_at', { ascending: false })
+    expect(rows).toEqual([{ id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10 }])
+  })
+
+  test('si la base da error, lo lanza', async () => {
+    mock.order2.mockResolvedValue({ data: null, error: { message: 'x' } })
+    await expect(listMyAscents('u1')).rejects.toBeDefined()
   })
 })

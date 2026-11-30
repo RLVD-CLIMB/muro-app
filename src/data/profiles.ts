@@ -35,3 +35,23 @@ export async function joinGroup(code: string, name: string): Promise<Profile> {
   if (!data || !(data as Profile).id) throw new JoinError(INVALID_CODE_MESSAGE)
   return data as Profile
 }
+
+/** Cambia el nombre (la base solo deja escribir display_name). Lanza si no se guarda. */
+export async function updateDisplayName(userId: string, name: string): Promise<void> {
+  const { data, error } = await supabase.from('profiles').update({ display_name: name }).eq('id', userId).select('id')
+  if (error || !data || data.length === 0) throw new Error('No se pudo guardar el nombre')
+}
+
+/** Código de invitación. Solo lo puede leer el admin. */
+export async function loadInviteCode(): Promise<string> {
+  const { data, error } = await supabase.from('group_settings').select('invite_code').eq('id', 1).maybeSingle()
+  if (error || !data) throw new Error('No se pudo leer el código')
+  return data.invite_code
+}
+
+/** Pone un código nuevo (el anterior deja de valer) y devuelve el nuevo. Solo admin. */
+export async function rotateInviteCode(): Promise<string> {
+  const { data, error } = await supabase.rpc('rotate_invite_code')
+  if (error || !data) throw new Error('No se pudo cambiar el código')
+  return data
+}

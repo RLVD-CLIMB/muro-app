@@ -16,7 +16,7 @@ function actions(listLink: ReactNode) {
 
 /** La principal: la pared activa, pública. La cuenta solo hace falta para crear. */
 export function HomePage() {
-  const { profile, signOut } = useAuth()
+  const { profile } = useAuth()
   const { data, remove } = useWallProblems()
 
   return (
@@ -25,9 +25,8 @@ export function HomePage() {
         <h1>Muro</h1>
         {profile ? (
           <div className="home-account">
-            <span>Hola, {profile.display_name}</span>
+            <Link to="/perfil">Hola, {profile.display_name}</Link>
             {profile.is_admin && <Link to="/admin">Administración</Link>}
-            <button type="button" className="link" onClick={signOut}>Cerrar sesión</button>
           </div>
         ) : (
           <div className="home-account"><Link to="/login">Entrar</Link></div>

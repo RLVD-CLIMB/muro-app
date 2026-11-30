@@ -214,3 +214,7 @@ a.button { text-align: center; }
 .stars { display: flex; justify-content: center; gap: 4px; }
 .stars button { background: none; color: var(--muted); font-size: 2rem; line-height: 1; min-width: 48px; min-height: 48px; padding: 0; }
 .stars button.on { color: #facc15; }
+
+.profile { display: grid; gap: 28px; }
+.profile-form { display: grid; gap: 12px; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; }

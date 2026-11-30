@@ -10,6 +10,7 @@ import { ProblemEditorPage } from './problems/ProblemEditorPage.tsx'
 import { ProblemListPage } from './problems/ProblemListPage.tsx'
 import { ArchivedWallPage } from './profile/ArchivedWallPage.tsx'
 import { ArchivePage } from './profile/ArchivePage.tsx'
+import { ProfilePage } from './profile/ProfilePage.tsx'
 
 export function AppRoutes() {
   return (
@@ -25,6 +26,7 @@ export function AppRoutes() {
       {/* Cuenta sin unirse todavía al grupo */}
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
+      <Route path="/perfil" element={<RequireMember><ProfilePage /></RequireMember>} />
       <Route path="/bloques/nuevo" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       <Route path="/bloques/:id/editar" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       {/* Solo admin */}

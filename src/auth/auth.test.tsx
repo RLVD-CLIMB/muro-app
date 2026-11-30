@@ -93,10 +93,10 @@ describe('qué pantalla ve cada uno', () => {
     expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
   })
 
-  test('cerrar sesión deja en la principal como visitante', async () => {
+  test('cerrar sesión (desde el perfil) deja en la principal como visitante', async () => {
     fake.current!.state.session = fakeSession()
     fake.current!.state.profile = fakeProfile()
-    renderAt('/')
+    renderAt('/perfil')
     await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
     expect(fake.current!.client.auth.signOut).toHaveBeenCalled()
     fake.current!.state.profile = null

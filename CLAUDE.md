@@ -19,13 +19,11 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
   - task 12: the home opens on the active wall, with "Nuevo Bloque" and "Paredes Anteriores", and a filtered problem list at `/bloques`;
   - part of task 14: "Paredes Anteriores" at `/paredes`, read-only;
   - admin: an "Activa" switch per published wall (at most one active; turning off the active one leaves none), and deleting walls and problems.
-  - **Pending:** migration `supabase/migrations/20261201100000_activar_y_borrar.sql` is NOT applied to `muro-dev`. It waits for the admin's OK for `npm run db:push`. Until then `npm run test:db` fails for the new tests.
   - **Not tested:** on a real phone, and with real accounts against Supabase (RLS, triggers, Storage). Checks so far used the local demo (see "Local demo") and the built-in browser.
 - **On branch `feat/tareas-13-15` (starts from `feat/contornos-y-gestion`), not merged and not deployed:**
   - task 13: problem detail at `/bloques/:id` and logging ascents;
   - task 14: profile at `/perfil` (Paredes Anteriores was already done);
   - task 15, partial: installable app (manifest and icons) and a manual deploy workflow (`docs/despliegue.md`).
-  - **Pending:** migration `supabase/migrations/20261202100000_guardar_ascensiones.sql` is NOT applied to `muro-dev` either. It goes after `20261201100000`; both wait for the admin's OK.
   - **Not tested:** on a real phone, with real accounts, and the GitHub workflows.
   - **To check on a phone:** the wall in the problem detail has `touch-action: none`, so a swipe that starts on it may not scroll the page. Left unchanged.
 - **Next:** the rest of task 15: service worker, end-to-end smoke test and publishing.
@@ -34,11 +32,13 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
 - **Redesign (task 16):** iOS-style light/dark, mostly `src/styles.css`, on branch `feat/diseno-apple` (unmerged, awaiting the user's review; icons not done).
 - **Token budget:** the user wants low token use without losing quality: work inline, spawn subagents only when clearly worth it.
 
-- **Hand/feet rule symbols** (branch `feat/diseno-apple`): `problems.no_sharing`, icons in `src/ui/RuleIcons.tsx`, filters on the list. Third pending migration `20261203100000_prohibido_compartir.sql`: apply all three, in order, before merging.
+- **Hand/feet rule symbols** (branch `feat/diseno-apple`): `problems.no_sharing`, icons in `src/ui/RuleIcons.tsx`, filters on the list. Migration `20261203100000_prohibido_compartir.sql`.
 
 - **Wall wizard** (branch `feat/diseno-apple`): face outline is drawn first on the original photo (`buildRectification` frames it, never crops), then 4 reference inserts, then optionally two points on the shared edge to join with the previous panel (`src/admin/seam.ts`).
 
-- **Joined faces:** `panels.joint` (migration `20261204100000`, pending like the other three) stores the shared edge points; placement and the straightened outline are derived in `src/data/joint.ts`. Admin edits it with «Corregir unión» (`src/admin/JoinEditor.tsx`). Photos and holds never change.
+- **Joined faces:** `panels.joint` (migration `20261204100000`, applied) stores the shared edge points; placement and the straightened outline are derived in `src/data/joint.ts`. Admin edits it with «Corregir unión» (`src/admin/JoinEditor.tsx`). Photos and holds never change.
+
+- **Database:** migrations `20261201`–`20261204` were applied to `muro-dev` on 2026-11-30 (run by the owner). The app is now named Spraywall. Branch `feat/diseno-apple` has everything and is still unmerged and unpublished. Preview config `muro-real` (port 5182) runs it against the real project.
 
 ## Rules
 - **Ask before each step.** The user approves plans before code is written. Work test-first, and verify in the built-in browser with the real photos in `referencias/` before claiming something works.
@@ -90,5 +90,5 @@ Before pushing a new migration, test it in a rolled-back transaction: concatenat
 
 - **Scale:** each panel stores `px_per_step`. Wall units are 100 per grid step.
 - **Permissions** are enforced in the database, through RLS, triggers and the RPCs `join_group`, `check_invite_code`, `publish_version`, `rotate_invite_code` and `save_problem`.
-- **New RPCs** (admin only, SECURITY DEFINER, in the pending migration `20261201100000_activar_y_borrar.sql`): `set_version_active(v, active)`, `wall_deletion_summary(v)`, `delete_wall(v)` (returns the photo paths for Storage) and `delete_problem(p)`. The same migration adds a Storage SELECT policy so the admin can read wall photos.
+- **New RPCs** (admin only, SECURITY DEFINER, in migration `20261201100000_activar_y_borrar.sql`): `set_version_active(v, active)`, `wall_deletion_summary(v)`, `delete_wall(v)` (returns the photo paths for Storage) and `delete_problem(p)`. The same migration adds a Storage SELECT policy so the admin can read wall photos.
 - **Activation rule:** at most one active wall. Turning off the active wall leaves none; this replaces the old "never zero active walls" rule.

@@ -290,3 +290,8 @@ button.switch:active:not(:disabled) { transform: none; }
 .seam-pickers { flex: 1; min-height: 0; display: flex; gap: 8px; }
 .seam-pickers > .picker { flex: 1; min-width: 0; }
 .join-pairs { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 16px 8px; }
+
+/* ── Enderezar a ojo y tamaño de la cara ── */
+.straighten-preview { position: relative; flex: 0 0 auto; margin: 8px auto 0; max-width: 100%; overflow: hidden; background: #000; border-radius: 8px; }
+.straighten-preview img { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; }
+.wall-preview { position: relative; height: 240px; }

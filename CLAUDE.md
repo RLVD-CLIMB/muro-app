@@ -34,11 +34,9 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
 
 - **Hand/feet rule symbols** (branch `feat/diseno-apple`): `problems.no_sharing`, icons in `src/ui/RuleIcons.tsx`, filters on the list. Migration `20261203100000_prohibido_compartir.sql`.
 
-- **Wall wizard** (branch `feat/diseno-apple`): face outline is drawn first on the original photo (`buildRectification` frames it, never crops), then 4 reference inserts, then optionally two points on the shared edge to join with the previous panel (`src/admin/seam.ts`).
-
-- **Joined faces:** `panels.joint` (migration `20261204100000`, applied) stores the shared edge points; placement and the straightened outline are derived in `src/data/joint.ts`. Admin edits it with «Corregir unión» (`src/admin/JoinEditor.tsx`). Photos and holds never change.
-
 - **Database:** migrations `20261201`–`20261204` were applied to `muro-dev` on 2026-11-30 (run by the owner). The app is now named Spraywall. Branch `feat/diseno-apple` has everything and is still unmerged and unpublished. Preview config `muro-real` (port 5182) runs it against the real project.
+
+- **Wall wizard (current):** face outline on the photo, optional by-eye straightening (4 draggable corners, live preview; untouched = photo as is), holds, then size slider. Faces are always shown separate, bottom-aligned. Face joining and grid measuring were removed (column `panels.joint` stays unused).
 
 ## Rules
 - **Ask before each step.** The user approves plans before code is written. Work test-first, and verify in the built-in browser with the real photos in `referencias/` before claiming something works.

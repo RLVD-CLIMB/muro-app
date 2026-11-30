@@ -1,5 +1,4 @@
 import { supabase } from './supabase.ts'
-import { resolvePanels } from './joint.ts'
 import { toHold, type Panel, type WallData } from './walls.ts'
 
 export const WALL_PHOTOS_BUCKET = 'wall-photos'
@@ -30,7 +29,7 @@ export async function loadVersion(versionId?: string): Promise<WallData | null> 
     : { data: [], error: null }
   if (holdsError) throw holdsError
 
-  return { version, panels: resolvePanels(panels ?? []), holds: (holds ?? []).map(toHold) }
+  return { version, panels: panels ?? [], holds: (holds ?? []).map(toHold) }
 }
 
 export type ArchivedWall = {

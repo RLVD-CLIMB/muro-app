@@ -2,12 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
   createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive,
-  updatePanelOffsets, updatePanelJoints, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
+  updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
 import type { Panel, WallData } from '../data/walls.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { HoldEditor } from './HoldEditor.tsx'
-import { JoinEditor } from './JoinEditor.tsx'
 import { LayoutEditor } from './LayoutEditor.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -45,7 +44,6 @@ export function VersionsPage() {
   const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
   const [arranging, setArranging] = useState<VersionWithPanels | null>(null)
   const [editingHolds, setEditingHolds] = useState<WallData | null>(null)
-  const [joining, setJoining] = useState<VersionWithPanels | null>(null)
 
   async function openHoldEditor(versionId: string) {
     setBusy(true)
@@ -164,16 +162,6 @@ export function VersionsPage() {
     )
   }
 
-  if (joining) {
-    return (
-      <main className="full">
-        <JoinEditor panels={joining.panels} imageUrl={panelImageUrl} busy={busy} onCancel={() => setJoining(null)}
-          onSave={(changes) => run(() => updatePanelJoints(changes)).then(() => setJoining(null))} />
-        {error && <p role="alert" className="error">{error}</p>}
-      </main>
-    )
-  }
-
   if (arranging) {
     return (
       <main className="full">
@@ -221,10 +209,6 @@ export function VersionsPage() {
               <button type="button" className="secondary" disabled={busy} onClick={() => openHoldEditor(draft.id)}>Marcar presas</button>
             )}
             {draft.panels.length >= 2 && (
-              <button type="button" className="secondary" disabled={busy} onClick={() => setJoining(draft)}>Corregir unión</button>
-            )}
-            {/* Las caras unidas se colocan solas: arrastrarlas no tendría efecto */}
-            {draft.panels.length >= 2 && !draft.panels.some((p) => p.joint) && (
               <button type="button" className="secondary" disabled={busy} onClick={() => setArranging(draft)}>Colocar paneles</button>
             )}
             <button type="button" className="secondary" disabled={busy || draft.panels.length === 0} onClick={() => setConfirmPublish(true)}>
@@ -275,9 +259,6 @@ export function VersionsPage() {
                   <div className="version-actions">
                     {v.is_active && (
                       <button type="button" className="link" disabled={busy} onClick={() => openHoldEditor(v.id)}>Corregir presas</button>
-                    )}
-                    {v.is_active && v.panels.length >= 2 && (
-                      <button type="button" className="link" disabled={busy} onClick={() => setJoining(v)}>Corregir unión</button>
                     )}
                     <button type="button" className="link danger" disabled={busy} onClick={() => askDeleteWall(v)}>Borrar muro</button>
                   </div>

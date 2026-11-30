@@ -1,48 +1,34 @@
-import { applyHomography, type Quad } from '../lib/geometry/homography.ts'
-import { buildRectification, nextPosition, scalePoints } from './rectification.ts'
+import { applyHomography, type Point, type Quad } from '../lib/geometry/homography.ts'
+import { MAX_RECTIFIED_SIDE } from '../lib/image/rectify.ts'
+import { boundingQuad, buildRectification, FACE_STEPS, nextPosition } from './rectification.ts'
 
-// Esquinas tocadas en la foto (en px de la foto ya cargada)
-const corners: Quad = [{ x: 100, y: 80 }, { x: 900, y: 120 }, { x: 950, y: 1300 }, { x: 60, y: 1250 }]
+const face: Point[] = [{ x: 100, y: 100 }, { x: 900, y: 200 }, { x: 800, y: 1300 }, { x: 150, y: 1200 }]
 
-describe('buildRectification', () => {
-  test('lleva las 4 esquinas a un rectángulo de cols×rows huecos a la resolución calculada', () => {
-    const r = buildRectification(corners, 10, 12, 1000, 1400)
-    const third = applyHomography(r.h, corners[2])
-    expect(third.x).toBeCloseTo(10 * r.pxPerStep, 6)
-    expect(third.y).toBeCloseTo(12 * r.pxPerStep, 6)
-  })
-
-  test('las esquinas en la foto enderezada quedan relativas al recorte', () => {
-    const r = buildRectification(corners, 10, 12, 1000, 1400)
-    expect(r.cornersOut[0].x).toBeCloseTo(-r.out.x, 6)
-    expect(r.cornersOut[0].y).toBeCloseTo(-r.out.y, 6)
-    expect(r.cornersOut[2].x).toBeCloseTo(10 * r.pxPerStep - r.out.x, 6)
-  })
-
-  test('el recorte cubre al menos las 4 esquinas tocadas', () => {
-    const r = buildRectification(corners, 10, 12, 1000, 1400)
-    for (const c of r.cornersOut) {
-      expect(c.x).toBeGreaterThanOrEqual(-1)
-      expect(c.y).toBeGreaterThanOrEqual(-1)
-      expect(c.x).toBeLessThanOrEqual(r.out.w + 1)
-      expect(c.y).toBeLessThanOrEqual(r.out.h + 1)
-    }
-  })
-
-  test('huecos no válidos lanzan error', () => {
-    expect(() => buildRectification(corners, 0, 12, 1000, 1400)).toThrow(RangeError)
-  })
+test('sin tocar las esquinas la foto queda tal cual, recortada a la cara', () => {
+  const r = buildRectification(boundingQuad(face), face)
+  expect(r.out).toEqual({ x: 100, y: 100, w: 800, h: 1200 })
+  expect(r.outlineOut[1]!.x).toBeCloseTo(800, 6)
+  expect(r.outlineOut[1]!.y).toBeCloseTo(100, 6)
+  expect(r.pxPerStep).toBe(1200 / FACE_STEPS)
 })
 
-describe('scalePoints', () => {
-  test('pasa puntos de la imagen mostrada a la foto cargada', () => {
-    expect(scalePoints([{ x: 10, y: 20 }], 0.5)).toEqual([{ x: 5, y: 10 }])
-  })
+test('al mover una esquina, las 4 pasan a formar un rectángulo', () => {
+  const quad: Quad = [{ x: 120, y: 120 }, { x: 880, y: 220 }, { x: 800, y: 1300 }, { x: 150, y: 1200 }]
+  const r = buildRectification(quad, face)
+  const [tl, tr, br, bl] = quad.map((p) => applyHomography(r.h, p))
+  expect(tr!.y).toBeCloseTo(tl!.y, 6)
+  expect(bl!.x).toBeCloseTo(tl!.x, 6)
+  expect(br!.x).toBeCloseTo(tr!.x, 6)
 })
 
-describe('nextPosition', () => {
-  test('el siguiente panel va detrás del último', () => {
-    expect(nextPosition([])).toBe(1)
-    expect(nextPosition([{ position: 1 }, { position: 3 }])).toBe(4)
-  })
+test('una cara enorme se reduce sin recortarla', () => {
+  const big = face.map((p) => ({ x: p.x * 8, y: p.y * 8 }))
+  const r = buildRectification(boundingQuad(big), big)
+  expect(Math.max(r.out.w, r.out.h)).toBeLessThanOrEqual(MAX_RECTIFIED_SIDE)
+  expect(r.outlineOut).toHaveLength(4)
+})
+
+test('la posición siguiente va detrás de la mayor', () => {
+  expect(nextPosition([])).toBe(1)
+  expect(nextPosition([{ position: 3 }, { position: 1 }])).toBe(4)
 })

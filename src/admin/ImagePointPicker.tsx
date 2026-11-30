@@ -14,8 +14,6 @@ type Props = {
   onAddPoint: (p: Point) => void
   /** Si se da, los puntos se pueden arrastrar (con lupa) para afinarlos */
   onMovePoint?: (index: number, p: Point) => void
-  /** Al soltar un punto arrastrado */
-  onDropPoint?: (index: number) => void
   maxPoints?: number
   /** Unir el último punto con el primero (contorno) */
   closed?: boolean
@@ -25,7 +23,7 @@ type Props = {
  * Imagen con zoom (pellizco o rueda) en la que cada toque añade un punto, en px de la imagen.
  * Para tocar los 4 insertos y para dibujar el contorno del panel.
  */
-export function ImagePointPicker({ imageUrl, width, height, points, onAddPoint, maxPoints, closed = false, onMovePoint, onDropPoint }: Props) {
+export function ImagePointPicker({ imageUrl, width, height, points, onAddPoint, maxPoints, closed = false, onMovePoint }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const down = useRef<{ x: number; y: number } | null>(null)
   const viewBox = { x: 0, y: 0, w: width, h: height }
@@ -39,7 +37,6 @@ export function ImagePointPicker({ imageUrl, width, height, points, onAddPoint, 
   }
 
   function release() {
-    if (held !== null) onDropPoint?.(held)
     setHeld(null)
   }
 

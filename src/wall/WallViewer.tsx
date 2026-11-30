@@ -1,4 +1,3 @@
-import { placementTransform } from '../lib/geometry/wall.ts'
 import { useMemo, useRef, useState } from 'react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { panelOutline, panelPlacement, placementsById, wallBounds, type Hold, type Panel, type WallData } from '../data/walls.ts'
@@ -165,13 +164,13 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
             </defs>
 
             {data.panels.map((p) => {
-              const placement = panelPlacement(p)
+              const { offsetX, offsetY, scale } = panelPlacement(p)
               const inPanel = data.holds.filter((h) => h.panelId === p.id)
               const marked = inPanel.filter((h) => roles[h.id])
               const visible = showAllHolds ? inPanel : marked
               const outline = panelOutline(p)
               return (
-                <g key={p.id} data-panel={p.id} transform={placementTransform(placement)}>
+                <g key={p.id} data-panel={p.id} transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
                   <g clipPath={outline.length >= 3 ? `url(#contorno-${p.id})` : undefined}>
                     <image data-layer="base" href={imageUrl(p)} width={p.width_px} height={p.height_px}
                       filter={focus ? 'url(#muro-foco)' : undefined} />

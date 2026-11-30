@@ -27,3 +27,6 @@ Los contornos de cada presa se calculan con [MobileSAM](https://github.com/Chaon
 y otros (arXiv:2306.14289; código con licencia Apache-2.0). Los pesos que usa la app son la conversión a ONNX
 de [Acly/MobileSAM](https://huggingface.co/Acly/MobileSAM), con licencia **MIT**, descargada de Hugging Face con una
 revisión fijada. Si no se pueden cargar, las presas se marcan con elipses.
+
+## Fotos HEIC
+Para abrir fotos HEIC en navegadores que no saben, se usa [heic-to](https://github.com/hoppergee/heic-to) (LGPL-3.0, con libheif), cargada solo cuando hace falta.

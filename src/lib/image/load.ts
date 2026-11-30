@@ -7,18 +7,41 @@ export class ImageLoadError extends Error {
 
 export const MAX_PHOTO_SIDE = 4096
 
+/** Marcas de los ficheros HEIC/HEIF (fotos del iPhone), en su cabecera «ftyp» */
+const HEIC_BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1']
+
+async function isHeic(file: Blob): Promise<boolean> {
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const text = String.fromCharCode(...head)
+  return text.slice(4, 8) === 'ftyp' && HEIC_BRANDS.includes(text.slice(8, 12))
+}
+
+/**
+ * El fichero tal cual si el navegador sabe abrirlo; si es HEIC y no sabe (Chrome), convertido a JPG
+ * en el propio navegador. La librería solo se descarga cuando hace falta.
+ */
+async function readable(file: Blob): Promise<{ blob: Blob; bitmap: ImageBitmap }> {
+  const open = async (blob: Blob) => ({ blob, bitmap: await createImageBitmap(blob, { imageOrientation: 'from-image' }) })
+  try {
+    return await open(file)
+  } catch (err) {
+    try {
+      if (!(await isHeic(file))) throw err
+      const { heicTo } = await import('heic-to')
+      return await open(await heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 }))
+    } catch (cause) {
+      throw new ImageLoadError(cause)
+    }
+  }
+}
+
 /**
  * Lee la foto con la orientación EXIF aplicada y la reduce para que su lado
- * largo no pase de `maxSide`. Si el navegador no sabe leerla (p. ej. HEIC en
- * un navegador de escritorio), lanza ImageLoadError.
+ * largo no pase de `maxSide`. Admite HEIC aunque el navegador no lo abra.
+ * Si no se puede leer, lanza ImageLoadError.
  */
 export async function loadImageForRectify(file: Blob, maxSide = MAX_PHOTO_SIDE): Promise<ImageBitmap> {
-  let bitmap: ImageBitmap
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  } catch (err) {
-    throw new ImageLoadError(err)
-  }
+  const { blob, bitmap } = await readable(file)
 
   const longSide = Math.max(bitmap.width, bitmap.height)
   if (longSide <= maxSide) return bitmap
@@ -30,7 +53,7 @@ export async function loadImageForRectify(file: Blob, maxSide = MAX_PHOTO_SIDE):
 
   let resized: ImageBitmap
   try {
-    resized = await createImageBitmap(file, {
+    resized = await createImageBitmap(blob, {
       imageOrientation: 'from-image',
       resizeWidth,
       resizeHeight,

@@ -3,7 +3,7 @@
 La app se publica en GitHub Pages, en `https://rlvd-climb.github.io/muro-app/`. Los workflows están en `.github/workflows/`.
 
 - `deploy.yml`: solo se lanza a mano. Pasa `npm test`, construye con `VITE_BASE=/muro-app/` y publica `dist/` en Pages.
-- `keepalive.yml`: cada lunes a las 06:00 UTC (y a mano) consulta `wall_versions` en Supabase. Si la respuesta no es 200, el workflow falla y GitHub manda un email. Así el proyecto gratuito de Supabase no se pausa por inactividad.
+- `keepalive.yml`: cada día a las 06:00 UTC (y a mano) consulta varias veces `wall_versions` en Supabase. Si la respuesta no es 200, el workflow falla y GitHub manda un email. Así el proyecto gratuito de Supabase no se pausa por inactividad. GitHub puede desactivar las tareas programadas si el repositorio pasa unos 60 días sin cambios; se reactivan en la pestaña Actions.
 
 Los pasos siguientes los hace el dueño del repositorio. Ninguno necesita tocar código.
 

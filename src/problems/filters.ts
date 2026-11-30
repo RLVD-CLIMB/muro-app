@@ -7,6 +7,8 @@ export type ProblemFilter = {
   minStars?: number
   setterId?: string
   done?: 'mine' | 'notMine'
+  feet?: 'free' | 'marked'
+  sharing?: 'allowed' | 'forbidden'
   sort: 'newest' | 'popular' | 'grade'
 }
 
@@ -29,10 +31,16 @@ export function filterFromParams(p: URLSearchParams): ProblemFilter {
   const setterId = p.get('autor')
   const done = p.get('hechos')
   const sort = p.get('orden')
+  const feet = p.get('pies')
+  const sharing = p.get('compartir')
   if (gradeMin !== undefined) f.gradeMin = gradeMin
   if (gradeMax !== undefined) f.gradeMax = gradeMax
   if (minStars !== undefined) f.minStars = minStars
   if (setterId) f.setterId = setterId
+  if (feet === 'libres') f.feet = 'free'
+  if (feet === 'marcados') f.feet = 'marked'
+  if (sharing === 'si') f.sharing = 'allowed'
+  if (sharing === 'no') f.sharing = 'forbidden'
   if (done === 'mine' || done === 'notMine') f.done = done
   if (sort && (SORTS as readonly string[]).includes(sort)) f.sort = sort as ProblemFilter['sort']
   return f
@@ -46,6 +54,8 @@ export function filterToParams(f: ProblemFilter): URLSearchParams {
   if (f.minStars !== undefined) p.set('stars', String(f.minStars))
   if (f.setterId) p.set('autor', f.setterId)
   if (f.done) p.set('hechos', f.done)
+  if (f.feet) p.set('pies', f.feet === 'free' ? 'libres' : 'marcados')
+  if (f.sharing) p.set('compartir', f.sharing === 'allowed' ? 'si' : 'no')
   if (f.sort !== 'newest') p.set('orden', f.sort)
   return p
 }
@@ -59,7 +69,7 @@ export function problemSummary(r: ProblemListItem): string {
   return `${gradeLabel(problemGrade(r))} · ★${stars} · ${r.repeats} rep.`
 }
 
-const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'hechos', 'orden']
+const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'hechos', 'orden', 'pies', 'compartir']
 
 /** Cambia los filtros de una URL sin tocar el resto de sus parámetros. */
 export function withFilter(current: URLSearchParams, f: ProblemFilter): URLSearchParams {
@@ -82,6 +92,8 @@ export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents
     if (f.setterId !== undefined && r.setter_id !== f.setterId) return false
     if (f.done === 'mine' && !myAscents.has(r.id)) return false
     if (f.done === 'notMine' && myAscents.has(r.id)) return false
+    if (f.feet && (r.feet_rule === 'free') !== (f.feet === 'free')) return false
+    if (f.sharing && Boolean(r.no_sharing) !== (f.sharing === 'forbidden')) return false
     return true
   })
 

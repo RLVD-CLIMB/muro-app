@@ -238,6 +238,7 @@ export type Database = {
           feet_rule: string
           id: string
           is_draft: boolean
+          no_sharing: boolean
           name: string
           repeats: number
           setter_grade: number
@@ -253,6 +254,7 @@ export type Database = {
           feet_rule?: string
           id?: string
           is_draft?: boolean
+          no_sharing?: boolean
           name: string
           repeats?: number
           setter_grade: number
@@ -268,6 +270,7 @@ export type Database = {
           feet_rule?: string
           id?: string
           is_draft?: boolean
+          no_sharing?: boolean
           name?: string
           repeats?: number
           setter_grade?: number
@@ -370,6 +373,7 @@ export type Database = {
           p_holds: Json
           p_id: string
           p_name: string
+          p_no_sharing?: boolean
           p_setter_grade: number
         }
         Returns: string

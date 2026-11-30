@@ -11,6 +11,8 @@ export type ProblemInput = {
   setterGrade: number
   description: string
   feetRule: FeetRule
+  /** true = prohibido compartir presa */
+  noSharing: boolean
   holds: { holdId: string; role: HoldRole }[]
   /** true = borrador: solo lo ve su autor y puede estar a medias */
   draft: boolean
@@ -53,6 +55,8 @@ export async function saveProblem(p: ProblemInput): Promise<string> {
     p_feet_rule: p.feetRule,
     p_holds: p.holds.map((h) => ({ hold_id: h.holdId, role: h.role })),
     p_draft: p.draft,
+    // Solo se envía si se prohíbe: por defecto se puede compartir
+    ...(p.noSharing ? { p_no_sharing: true } : {}),
   } as never)
   if (error) {
     const known = KNOWN_MESSAGES.find((m) => error.message.includes(m))

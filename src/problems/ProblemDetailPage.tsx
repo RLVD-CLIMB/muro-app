@@ -1,3 +1,4 @@
+import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -145,6 +146,7 @@ export function ProblemDetailPage() {
         {canEdit && <Link className="button secondary" to={`/bloques/${problem.id}/editar`}>Editar bloque</Link>}
       </div>
 
+      <RuleIcons problem={problem} />
       <dl className="detail-data">
         {problem.setterName && <><dt>Autor</dt><dd>{problem.setterName}</dd></>}
         <dt>Grado del autor</dt><dd>{gradeLabel(problem.setter_grade)}</dd>
@@ -152,6 +154,7 @@ export function ProblemDetailPage() {
         <dt>Estrellas</dt><dd>★{problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1)}</dd>
         <dt>Repeticiones</dt><dd>{problem.repeats}</dd>
         <dt>Pies</dt><dd>{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</dd>
+        <dt>Manos</dt><dd>{problem.no_sharing ? 'Prohibido compartir' : 'Se puede compartir'}</dd>
       </dl>
       {problem.description && <p className="detail-description">{problem.description}</p>}
 

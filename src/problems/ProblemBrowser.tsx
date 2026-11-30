@@ -5,6 +5,7 @@ import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
+import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { problemSummary } from './filters.ts'
 import { useFilteredProblems } from './useFilteredProblems.ts'
@@ -117,6 +118,7 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
           disabled={busy || !current || index === 0} onClick={() => show(list[index - 1])}>‹</button>
         <div className="problem-title" aria-live="polite">
           {current ? <h2>{current.name} · {problemSummary(current)}</h2> : <p className="muted">{emptyText}</p>}
+          {current && <RuleIcons problem={current} />}
           {current && (
             <div className="problem-actions">
               <Link to={detailPath}>Ver detalle</Link>

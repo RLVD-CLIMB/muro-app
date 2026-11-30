@@ -6,6 +6,7 @@ import type { Hold, WallData } from '../data/walls.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
 import { HOLD_ROLES, ROLE_LABEL, ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
+import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 
@@ -49,6 +50,7 @@ export function ProblemEditorPage() {
   const [grade, setGrade] = useState(DEFAULT_GRADE)
   const [feetRule, setFeetRule] = useState<FeetRule>('marked')
   const [description, setDescription] = useState('')
+  const [noSharing, setNoSharing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -85,6 +87,7 @@ export function ProblemEditorPage() {
         setGrade(problem.setter_grade)
         setFeetRule(problem.feet_rule === 'free' ? 'free' : 'marked')
         setDescription(problem.description)
+        setNoSharing(Boolean(problem.no_sharing))
         setWasDraft(problem.is_draft)
         setLoaded({ state: 'listo', wall })
       } catch {
@@ -120,6 +123,7 @@ export function ProblemEditorPage() {
         setterGrade: grade,
         description,
         feetRule,
+        noSharing,
         draft,
         holds: Object.entries(roles).map(([holdId, role]) => ({ holdId, role })),
       })
@@ -201,9 +205,13 @@ export function ProblemEditorPage() {
               </select>
             </label>
             <fieldset className="radios">
-              <legend>Pies</legend>
+              <legend>Pies <FeetIcon free={feetRule === 'free'} /></legend>
               <label><input type="radio" name="pies" checked={feetRule === 'marked'} onChange={() => setFeetRule('marked')} /> Solo pies marcados</label>
               <label><input type="radio" name="pies" checked={feetRule === 'free'} onChange={() => setFeetRule('free')} /> Pies libres</label>
+            </fieldset>
+            <fieldset className="radios">
+              <legend>Manos <HandsIcon noSharing={noSharing} /></legend>
+              <label><input type="checkbox" checked={noSharing} onChange={(e) => setNoSharing(e.target.checked)} /> Prohibido compartir</label>
             </fieldset>
             <label>
               Descripción (opcional)

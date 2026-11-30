@@ -21,7 +21,7 @@ describe('saveProblem', () => {
   test('envía el bloque y sus presas a save_problem', async () => {
     mock.rpc.mockResolvedValue({ data: 'nuevo-id', error: null })
     const id = await saveProblem({
-      name: 'Travesía', setterGrade: 11, description: '', feetRule: 'free',
+      name: 'Travesía', setterGrade: 11, description: '', feetRule: 'free', noSharing: false,
       holds: [{ holdId: 'h1', role: 'start' }, { holdId: 'h2', role: 'top' }], draft: false,
     })
     expect(id).toBe('nuevo-id')
@@ -33,20 +33,20 @@ describe('saveProblem', () => {
 
   test('los motivos conocidos de la base se muestran tal cual', async () => {
     mock.rpc.mockResolvedValue({ data: null, error: { message: 'No hay ninguna pared activa' } })
-    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [], draft: false }))
+    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', noSharing: false, holds: [], draft: false }))
       .rejects.toThrow('No hay ninguna pared activa')
   })
 
   test('un error desconocido da un mensaje genérico', async () => {
     mock.rpc.mockResolvedValue({ data: null, error: { message: 'connection reset' } })
-    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', holds: [], draft: false }))
+    await expect(saveProblem({ name: 'X', setterGrade: 1, description: '', feetRule: 'marked', noSharing: false, holds: [], draft: false }))
       .rejects.toBeInstanceOf(ProblemSaveError)
   })
 })
 
 test('un borrador se envía con p_draft', async () => {
   mock.rpc.mockResolvedValue({ data: 'b', error: null })
-  await saveProblem({ name: '', setterGrade: 4, description: '', feetRule: 'marked', holds: [], draft: true })
+  await saveProblem({ name: '', setterGrade: 4, description: '', feetRule: 'marked', noSharing: false, holds: [], draft: true })
   expect(mock.rpc).toHaveBeenCalledWith('save_problem', expect.objectContaining({ p_draft: true }))
 })
 
@@ -72,7 +72,7 @@ describe('loadProblem', () => {
 
 test('un bloque con ascensiones dice por qué no se puede guardar como borrador', async () => {
   mock.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Este bloque ya tiene ascensiones' } } as never)
-  await expect(saveProblem({ id: 'pr1', name: 'X', setterGrade: 5, description: '', feetRule: 'marked', holds: [], draft: true }))
+  await expect(saveProblem({ id: 'pr1', name: 'X', setterGrade: 5, description: '', feetRule: 'marked', noSharing: false, holds: [], draft: true }))
     .rejects.toThrow('Este bloque ya tiene ascensiones')
 })
 

@@ -142,7 +142,7 @@ describe('Guardar Bloque', () => {
     await user.click(within(dialog).getByLabelText('Pies libres'))
     await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
     expect(m.saveProblem).toHaveBeenCalledWith({
-      id: undefined, name: 'Travesía', setterGrade: 10, description: '', feetRule: 'free', draft: false,
+      id: undefined, name: 'Travesía', setterGrade: 10, description: '', feetRule: 'free', noSharing: false, draft: false,
       holds: expect.arrayContaining([{ holdId: 'h1', role: 'start' }, { holdId: 'h3', role: 'hand' }, { holdId: 'h4', role: 'top' }]),
     })
     expect(await screen.findByText('Pantalla principal')).toBeInTheDocument()

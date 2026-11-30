@@ -39,7 +39,7 @@ const wall: WallData = {
 const oldWall = { ...wall, version: { ...wall.version, is_active: false } }
 const problem: ProblemListItem = {
   id: 'a', name: 'Travesía', version_id: 'v1', setter_id: 'u9', setter_grade: 8, consensus_grade: 10,
-  avg_stars: 4.2, repeats: 12, description: 'Sin la arista', feet_rule: 'free', is_draft: false,
+  avg_stars: 4.2, repeats: 12, description: 'Sin la arista', feet_rule: 'free', no_sharing: false, is_draft: false,
   created_at: '2026-03-01T00:00:00Z', updated_at: '2026-03-01T00:00:00Z', roles: { h1: 'start' }, setterName: 'Ana',
 }
 const ascents: Ascent[] = [

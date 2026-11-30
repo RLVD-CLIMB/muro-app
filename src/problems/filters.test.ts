@@ -3,7 +3,7 @@ import { applyFilter, filterFromParams, filterToParams } from './filters.ts'
 
 const row = (over: Partial<ProblemListItem>): ProblemListItem => ({
   id: 'x', name: '', version_id: 'v', setter_id: 'u', setter_grade: 10, consensus_grade: null,
-  avg_stars: null, repeats: 0, description: '', feet_rule: 'marked', is_draft: false,
+  avg_stars: null, repeats: 0, description: '', feet_rule: 'marked', no_sharing: false, is_draft: false,
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', roles: {}, setterName: '',
   ...over,
 })

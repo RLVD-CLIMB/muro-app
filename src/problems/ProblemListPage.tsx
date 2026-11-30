@@ -1,3 +1,4 @@
+import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -18,6 +19,14 @@ function wallPath(params: URLSearchParams, extra: Record<string, string> = {}): 
   const query = rest.toString()
   return query ? `${base}?${query}` : base
 }
+
+/** Filtros de reglas: volver a tocar el elegido lo quita. El icono es decorativo: ya va el texto */
+const RULE_FILTERS = [
+  { key: 'feet', value: 'free', label: 'Pies libres', icon: <FeetIcon free decorative /> },
+  { key: 'feet', value: 'marked', label: 'Pies marcados', icon: <FeetIcon free={false} decorative /> },
+  { key: 'sharing', value: 'allowed', label: 'Se comparte', icon: <HandsIcon noSharing={false} decorative /> },
+  { key: 'sharing', value: 'forbidden', label: 'Prohibido compartir', icon: <HandsIcon noSharing decorative /> },
+] as const
 
 /** Lista de bloques de la pared activa (o la de `?pared=`), con filtros y orden guardados en la URL. */
 export function ProblemListPage() {
@@ -137,6 +146,16 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
             <option value="grade">Grado</option>
           </select>
         </label>
+      </div>
+
+      <div className="rule-filters" role="group" aria-label="Reglas">
+        {RULE_FILTERS.map(({ key, value, label, icon }) => (
+          <button key={label} type="button" aria-pressed={filter[key] === value}
+            onClick={() => change({ [key]: filter[key] === value ? undefined : value })}>
+            {icon}
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
       {!filtered && <p className="muted" aria-busy="true">Cargando…</p>}

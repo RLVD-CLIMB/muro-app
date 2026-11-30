@@ -276,3 +276,10 @@ button.switch:active:not(:disabled) { transform: none; }
 /* La paleta de roles ya no tapa el borde del muro */
 .editor-stage .picker { margin-right: 84px; }
 .role-palette { right: 6px; }
+
+/* ── Reglas de pies y manos ── */
+.rule-icons { display: flex; justify-content: center; gap: 14px; margin: 4px 0; }
+.rule-icon { width: 34px; height: 34px; flex: 0 0 auto; vertical-align: middle; }
+.rule-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+.rule-filters button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 2px; background: var(--surface); color: var(--text); border: 2px solid transparent; font-size: 0.75rem; font-weight: 500; line-height: 1.2; }
+.rule-filters button[aria-pressed='true'] { border-color: var(--accent); }

@@ -38,7 +38,7 @@ const wall: WallData = {
 }
 const problem = (over: Partial<ProblemListItem>): ProblemListItem => ({
   id: 'x', name: 'X', version_id: 'v1', setter_id: 'u9', setter_grade: 10, consensus_grade: null,
-  avg_stars: null, repeats: 0, description: '', feet_rule: 'marked', is_draft: false,
+  avg_stars: null, repeats: 0, description: '', feet_rule: 'marked', no_sharing: false, is_draft: false,
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', roles: { h1: 'start' }, setterName: 'Ana',
   ...over,
 })

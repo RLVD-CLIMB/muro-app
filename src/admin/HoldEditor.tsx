@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { HoldChanges } from '../data/adminApi.ts'
-import { panelPlacement, type Hold, type Panel, type WallData } from '../data/walls.ts'
+import { rotate } from '../lib/geometry/wall.ts'
+import { panelPlacement, panelRotation, type Hold, type Panel, type WallData } from '../data/walls.ts'
 import { contourAt, contourHolds } from '../lib/detect/segmentHolds.ts'
 import type { Point } from '../lib/geometry/homography.ts'
 import { wallToPanel } from '../lib/geometry/wall.ts'
@@ -88,6 +89,12 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     if (h.shape.type !== 'ellipse') return
     const size = { widthUnits: h.shape.rx * 2 * scale, heightUnits: h.shape.ry * 2 * scale, rot: h.shape.rot }
     update(setHoldSize(h, { ...size, [field]: value }, scale), `${h.id}:${field}`)
+  }
+
+  /** Mueve una presa según la pantalla, aunque su panel esté girado */
+  function shift(h: Hold, dx: number, dy: number) {
+    const d = rotate({ x: dx, y: dy }, -(selectedPanel ? panelRotation(selectedPanel) : 0))
+    return moveHold(h, d.x, d.y, scale)
   }
 
   function startComputing(text: string) {
@@ -243,7 +250,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           drag={selected ? {
             holdId: selected.id,
             // Todo un arrastre cuenta como una sola acción para "Deshacer"
-            onDrag: (dx, dy) => act((all) => all.map((h) => (h.id === selected.id ? moveHold(h, dx, dy, scale) : h)), `${selected.id}:drag`),
+            onDrag: (dx, dy) => act((all) => all.map((h) => (h.id === selected.id ? shift(h, dx, dy) : h)), `${selected.id}:drag`),
             onDragEnd: endMerge,
           } : undefined}
           imageUrl={imageUrl}
@@ -258,10 +265,10 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         {selected && (<>
           <p className="muted">Presa seleccionada{selectedPanel ? ` · ${selectedPanel.name}` : ''}</p>
           <div className="nudge" role="group" aria-label="Mover">
-            <button type="button" className="secondary" aria-label="Mover a la izquierda" onClick={() => update(moveHold(selected, -NUDGE_UNITS, 0, scale))}>←</button>
-            <button type="button" className="secondary" aria-label="Mover arriba" onClick={() => update(moveHold(selected, 0, -NUDGE_UNITS, scale))}>↑</button>
-            <button type="button" className="secondary" aria-label="Mover abajo" onClick={() => update(moveHold(selected, 0, NUDGE_UNITS, scale))}>↓</button>
-            <button type="button" className="secondary" aria-label="Mover a la derecha" onClick={() => update(moveHold(selected, NUDGE_UNITS, 0, scale))}>→</button>
+            <button type="button" className="secondary" aria-label="Mover a la izquierda" onClick={() => update(shift(selected, -NUDGE_UNITS, 0))}>←</button>
+            <button type="button" className="secondary" aria-label="Mover arriba" onClick={() => update(shift(selected, 0, -NUDGE_UNITS))}>↑</button>
+            <button type="button" className="secondary" aria-label="Mover abajo" onClick={() => update(shift(selected, 0, NUDGE_UNITS))}>↓</button>
+            <button type="button" className="secondary" aria-label="Mover a la derecha" onClick={() => update(shift(selected, NUDGE_UNITS, 0))}>→</button>
           </div>
           {shape?.type === 'ellipse' && (
             <div className="sliders">

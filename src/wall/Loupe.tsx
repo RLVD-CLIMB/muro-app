@@ -1,3 +1,4 @@
+import { placementTransform } from '../lib/geometry/wall.ts'
 import type { Point } from '../lib/geometry/homography.ts'
 import { HoldShapeView } from './HoldShape.tsx'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
@@ -27,10 +28,10 @@ export function Loupe({ data, imageUrl, center, pxPerUnit, target, size = 120, z
     <div className="loupe" style={{ width: size, height: size }} data-testid="lupa" aria-hidden="true">
       <svg viewBox={viewBox} width={size} height={size}>
         {data.panels.map((p) => {
-          const { offsetX, offsetY, scale } = panelPlacement(p)
+          const placement = panelPlacement(p)
           const t = data.holds.find((h) => h.id === target?.id && h.panelId === p.id)
           return (
-            <g key={p.id} transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
+            <g key={p.id} transform={placementTransform(placement)}>
               <image href={imageUrl(p)} width={p.width_px} height={p.height_px} />
               {t && <HoldShapeView shape={t.shape} role="hand" />}
             </g>

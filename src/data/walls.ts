@@ -2,7 +2,7 @@
 import type { Point } from '../lib/geometry/homography.ts'
 import { WALL_UNITS_PER_STEP } from '../lib/geometry/scale.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
-import type { PanelPlacement } from '../lib/geometry/wall.ts'
+import { panelToWall, type PanelPlacement } from '../lib/geometry/wall.ts'
 import type { Rect } from '../lib/image/rectify.ts'
 import type { Database } from './types.ts'
 
@@ -16,8 +16,15 @@ export type Hold = { id: string; panelId: string; kind: HoldKind; shape: HoldSha
 export type WallData = { version: WallVersion; panels: Panel[]; holds: Hold[] }
 
 /** Colocación del panel en el muro desplegado: la escala lleva px de su foto a la unidad común. */
+// shortcut: el giro se guarda en `joint` (columna sin uso) para no migrar la base; darle columna propia si crece
+export function panelRotation(p: Panel): number {
+  const r = (p.joint as { rotation?: unknown } | null | undefined)?.rotation
+  return typeof r === 'number' ? r : 0
+}
+
 export function panelPlacement(p: Panel): PanelPlacement {
-  return { offsetX: p.offset_x, offsetY: p.offset_y, scale: WALL_UNITS_PER_STEP / p.px_per_step }
+  const angle = panelRotation(p)
+  return { offsetX: p.offset_x, offsetY: p.offset_y, scale: WALL_UNITS_PER_STEP / p.px_per_step, ...(angle ? { angle } : {}) }
 }
 
 export function placementsById(panels: readonly Panel[]): Record<string, PanelPlacement> {
@@ -32,12 +39,18 @@ export function wallBounds(panels: readonly Panel[]): Rect {
   let maxX = -Infinity
   let maxY = -Infinity
   for (const p of panels) {
-    const { offsetX, offsetY, scale } = panelPlacement(p)
+    const placement = panelPlacement(p)
     const r = panelVisibleRect(p)
-    minX = Math.min(minX, offsetX + r.x * scale)
-    minY = Math.min(minY, offsetY + r.y * scale)
-    maxX = Math.max(maxX, offsetX + (r.x + r.w) * scale)
-    maxY = Math.max(maxY, offsetY + (r.y + r.h) * scale)
+    // Girada, hacen falta todos los vértices, no solo dos esquinas
+    const outline = panelOutline(p)
+    const pts = outline.length >= 3 ? outline
+      : [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }]
+    for (const q of pts.map((pt) => panelToWall(pt, placement))) {
+      minX = Math.min(minX, q.x)
+      minY = Math.min(minY, q.y)
+      maxX = Math.max(maxX, q.x)
+      maxY = Math.max(maxY, q.y)
+    }
   }
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
 }

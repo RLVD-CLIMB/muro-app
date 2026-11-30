@@ -1,7 +1,7 @@
 import { panelVisibleRect, wallBounds, type Panel } from '../data/walls.ts'
 import { WALL_UNITS_PER_STEP } from '../lib/geometry/scale.ts'
 
-export type Offset = { offsetX: number; offsetY: number }
+export type Offset = { offsetX: number; offsetY: number; rotation?: number }
 type Sized = Pick<Panel, 'width_px' | 'height_px' | 'px_per_step' | 'outline'>
 
 const scaleOf = (p: Sized) => WALL_UNITS_PER_STEP / p.px_per_step
@@ -41,5 +41,10 @@ export function nextPanelOffset(existing: readonly Panel[], panel: Sized): Offse
 }
 
 export function withOffsets(panels: readonly Panel[], offsets: Readonly<Record<string, Offset>>): Panel[] {
-  return panels.map((p) => (offsets[p.id] ? { ...p, offset_x: offsets[p.id]!.offsetX, offset_y: offsets[p.id]!.offsetY } : p))
+  return panels.map((p) => (offsets[p.id] ? {
+    ...p,
+    offset_x: offsets[p.id]!.offsetX,
+    offset_y: offsets[p.id]!.offsetY,
+    ...(offsets[p.id]!.rotation === undefined ? {} : { joint: { rotation: offsets[p.id]!.rotation! } }),
+  } : p))
 }

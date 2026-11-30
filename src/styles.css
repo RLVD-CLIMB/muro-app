@@ -295,3 +295,5 @@ button.switch:active:not(:disabled) { transform: none; }
 .straighten-preview { position: relative; flex: 0 0 auto; margin: 8px auto 0; max-width: 100%; overflow: hidden; background: #000; border-radius: 8px; }
 .straighten-preview img { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; }
 .wall-preview { position: relative; height: 240px; }
+.turn { flex: 1 0 100%; font-size: 0.9rem; }
+.turn input { padding: 0; width: 100%; }

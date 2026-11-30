@@ -1,6 +1,7 @@
+import { panelToWall, placementTransform } from '../lib/geometry/wall.ts'
 import { useRef, useState } from 'react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
-import { panelOutline, panelPlacement, wallBounds, type Panel } from '../data/walls.ts'
+import { panelOutline, panelPlacement, panelRotation, panelVisibleRect, wallBounds, type Panel } from '../data/walls.ts'
 import type { Rect } from '../lib/image/rectify.ts'
 import { pxPerUnit } from '../wall/viewport.ts'
 import { autoLayout, withOffsets, type Offset } from './layout.ts'
@@ -42,8 +43,17 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
   const placed = withOffsets(panels, offsets)
   const selectedPanel = placed.find((p) => p.id === selected) ?? null
 
+  /** Gira el panel sobre su centro, para que no se escape al girarlo */
+  function turn(panel: Panel, rotation: number) {
+    const r = panelVisibleRect(panel)
+    const middle = { x: r.x + r.w / 2, y: r.y + r.h / 2 }
+    const before = panelToWall(middle, panelPlacement(panel))
+    const after = panelToWall(middle, { ...panelPlacement(panel), angle: rotation })
+    setOffsets((o) => ({ ...o, [panel.id]: { offsetX: o[panel.id]!.offsetX + before.x - after.x, offsetY: o[panel.id]!.offsetY + before.y - after.y, rotation } }))
+  }
+
   function move(id: string, dx: number, dy: number) {
-    setOffsets((o) => ({ ...o, [id]: { offsetX: o[id]!.offsetX + dx, offsetY: o[id]!.offsetY + dy } }))
+    setOffsets((o) => ({ ...o, [id]: { ...o[id], offsetX: o[id]!.offsetX + dx, offsetY: o[id]!.offsetY + dy } }))
   }
 
   function onPanelDown(e: React.PointerEvent, id: string) {
@@ -59,7 +69,7 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
     const dy = (e.clientY - g.y) / k
     if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < TAP_SLOP_PX) return
     g.moved = true
-    setOffsets((o) => ({ ...o, [g.id]: { offsetX: Math.round(g.start.offsetX + dx), offsetY: Math.round(g.start.offsetY + dy) } }))
+    setOffsets((o) => ({ ...o, [g.id]: { ...o[g.id], offsetX: Math.round(g.start.offsetX + dx), offsetY: Math.round(g.start.offsetY + dy) } }))
   }
 
   function onUp() {
@@ -83,7 +93,7 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
       <p className="wizard-hint">
         {selectedPanel
           ? `Moviendo: ${selectedPanel.name}`
-          : 'Toca un panel para moverlo. Arrástralo hasta que sus bordes coincidan con los del vecino.'}
+          : 'Toca un panel para moverlo. Arrástralo y gíralo hasta que sus bordes coincidan con los del vecino.'}
       </p>
 
       <div className="picker">
@@ -108,11 +118,11 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
                 ))}
               </defs>
               {placed.map((p) => {
-                const { offsetX, offsetY, scale } = panelPlacement(p)
+                const placement = panelPlacement(p)
                 const isSel = p.id === selected
                 const outline = panelOutline(p).map((q) => `${q.x},${q.y}`).join(' ')
                 return (
-                  <g key={p.id} data-panel={p.id} transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}
+                  <g key={p.id} data-panel={p.id} transform={placementTransform(placement)}
                     onPointerDown={(e) => onPanelDown(e, p.id)} onPointerUp={(e) => { e.stopPropagation(); onUp() }}
                     style={{ cursor: isSel ? 'move' : 'pointer' }}>
                     <image href={imageUrl(p)} width={p.width_px} height={p.height_px}
@@ -130,6 +140,13 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
       </div>
 
       <div className="wizard-actions">
+        {selectedPanel && (
+          <label className="turn">
+            Girar ({panelRotation(selectedPanel)}°)
+            <input type="range" min={-45} max={45} step={0.5} value={panelRotation(selectedPanel)}
+              onChange={(e) => turn(selectedPanel, Number(e.target.value))} />
+          </label>
+        )}
         {selectedPanel && (
           <div className="nudge" role="group" aria-label="Ajuste fino">
             <button type="button" className="secondary" aria-label="Mover a la izquierda" onClick={() => move(selectedPanel.id, -NUDGE_UNITS, 0)}>←</button>

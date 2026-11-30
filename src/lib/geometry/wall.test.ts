@@ -77,3 +77,13 @@ describe('nearestHold', () => {
     expect(nearestHold({ x: 50, y: 50 }, holds, placements, 40)).toBeNull()
   })
 })
+
+test('un panel girado se puede deshacer: de foto a muro y vuelta', () => {
+  const pl = { offsetX: 100, offsetY: 50, scale: 2, angle: 90 }
+  const w = panelToWall({ x: 10, y: 0 }, pl)
+  expect(w.x).toBeCloseTo(100, 6)
+  expect(w.y).toBeCloseTo(70, 6)
+  const back = wallToPanel(w, pl)
+  expect(back.x).toBeCloseTo(10, 6)
+  expect(back.y).toBeCloseTo(0, 6)
+})

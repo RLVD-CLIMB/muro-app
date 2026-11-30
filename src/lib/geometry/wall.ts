@@ -5,14 +5,27 @@ import { distanceToShape, shapeArea, type HoldShape } from './shapes.ts'
  * Posición de un panel en el muro desplegado. `scale` = unidades de muro por
  * px de la foto del panel (100 / px_per_step), para que todos compartan escala.
  */
-export type PanelPlacement = { offsetX: number; offsetY: number; scale: number }
+export type PanelPlacement = { offsetX: number; offsetY: number; scale: number; angle?: number }
+
+/** Gira un punto (o un desplazamiento) `degrees` grados alrededor del origen */
+export function rotate({ x, y }: Point, degrees = 0): Point {
+  if (!degrees) return { x, y }
+  const a = (degrees * Math.PI) / 180
+  return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) }
+}
+
+/** Atributo `transform` de SVG para dibujar la foto y las presas de un panel */
+export const placementTransform = ({ offsetX, offsetY, scale, angle }: PanelPlacement) =>
+  `translate(${offsetX} ${offsetY})${angle ? ` rotate(${angle})` : ''} scale(${scale})`
 
 export function panelToWall(p: Point, pl: PanelPlacement): Point {
-  return { x: p.x * pl.scale + pl.offsetX, y: p.y * pl.scale + pl.offsetY }
+  const q = rotate({ x: p.x * pl.scale, y: p.y * pl.scale }, pl.angle)
+  return { x: q.x + pl.offsetX, y: q.y + pl.offsetY }
 }
 
 export function wallToPanel(p: Point, pl: PanelPlacement): Point {
-  return { x: (p.x - pl.offsetX) / pl.scale, y: (p.y - pl.offsetY) / pl.scale }
+  const q = rotate({ x: p.x - pl.offsetX, y: p.y - pl.offsetY }, -(pl.angle ?? 0))
+  return { x: q.x / pl.scale, y: q.y / pl.scale }
 }
 
 /**

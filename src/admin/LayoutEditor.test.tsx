@@ -75,3 +75,13 @@ describe('LayoutEditor', () => {
     expect(screen.getByText(/Toca un panel/)).toBeInTheDocument()
   })
 })
+
+test('el panel elegido se puede girar sobre su centro y se guarda el giro', () => {
+  const { panelEl, onSave } = setup()
+  fireEvent.pointerDown(panelEl('b'), { clientX: 10, clientY: 10 })
+  fireEvent.pointerUp(panelEl('b'), { clientX: 10, clientY: 10 })
+  fireEvent.change(screen.getByLabelText(/Girar/), { target: { value: '10' } })
+  expect(panelEl('b').getAttribute('transform')).toContain('rotate(10)')
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar posición' }))
+  expect(onSave.mock.calls[0]![0].b.rotation).toBe(10)
+})

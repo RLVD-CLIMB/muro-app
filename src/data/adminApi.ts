@@ -148,9 +148,11 @@ export async function deletePanel(panel: Pick<Panel, 'id' | 'image_path'>): Prom
 }
 
 /** Guarda la colocación de los paneles en el muro desplegado. */
-export async function updatePanelOffsets(offsets: Record<string, { offsetX: number; offsetY: number }>): Promise<void> {
+export async function updatePanelOffsets(offsets: Record<string, { offsetX: number; offsetY: number; rotation?: number }>): Promise<void> {
   const results = await Promise.all(Object.entries(offsets).map(([id, o]) =>
-    supabase.from('panels').update({ offset_x: o.offsetX, offset_y: o.offsetY }).eq('id', id)))
+    supabase.from('panels').update({
+      offset_x: o.offsetX, offset_y: o.offsetY, ...(o.rotation === undefined ? {} : { joint: { rotation: o.rotation } }),
+    }).eq('id', id)))
   if (results.some((r) => r.error)) throw new Error('No se pudo guardar la posición de los paneles')
 }
 

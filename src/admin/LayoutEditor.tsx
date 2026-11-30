@@ -1,3 +1,4 @@
+import { placementTransform } from '../lib/geometry/wall.ts'
 import { useRef, useState } from 'react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { panelOutline, panelPlacement, wallBounds, type Panel } from '../data/walls.ts'
@@ -108,11 +109,11 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
                 ))}
               </defs>
               {placed.map((p) => {
-                const { offsetX, offsetY, scale } = panelPlacement(p)
+                const placement = panelPlacement(p)
                 const isSel = p.id === selected
                 const outline = panelOutline(p).map((q) => `${q.x},${q.y}`).join(' ')
                 return (
-                  <g key={p.id} data-panel={p.id} transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}
+                  <g key={p.id} data-panel={p.id} transform={placementTransform(placement)}
                     onPointerDown={(e) => onPanelDown(e, p.id)} onPointerUp={(e) => { e.stopPropagation(); onUp() }}
                     style={{ cursor: isSel ? 'move' : 'pointer' }}>
                     <image href={imageUrl(p)} width={p.width_px} height={p.height_px}

@@ -2,12 +2,17 @@
 import type { Point } from '../lib/geometry/homography.ts'
 import { WALL_UNITS_PER_STEP } from '../lib/geometry/scale.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
-import type { PanelPlacement } from '../lib/geometry/wall.ts'
+import { panelToWall, type Matrix, type PanelPlacement } from '../lib/geometry/wall.ts'
 import type { Rect } from '../lib/image/rectify.ts'
 import type { Database } from './types.ts'
 
 type Tables = Database['public']['Tables']
-export type Panel = Tables['panels']['Row']
+/** `matrix` no se guarda: sale de `joint` al cargar (ver joint.ts) */
+export type Panel = Tables['panels']['Row'] & {
+  matrix?: Matrix
+  /** El contorno guardado, cuando `outline` se ha ajustado a la arista para dibujar */
+  rawOutline?: Tables['panels']['Row']['outline']
+}
 export type WallVersion = Tables['wall_versions']['Row']
 export type HoldKind = 'hold' | 'volume'
 
@@ -17,7 +22,7 @@ export type WallData = { version: WallVersion; panels: Panel[]; holds: Hold[] }
 
 /** Colocación del panel en el muro desplegado: la escala lleva px de su foto a la unidad común. */
 export function panelPlacement(p: Panel): PanelPlacement {
-  return { offsetX: p.offset_x, offsetY: p.offset_y, scale: WALL_UNITS_PER_STEP / p.px_per_step }
+  return { offsetX: p.offset_x, offsetY: p.offset_y, scale: WALL_UNITS_PER_STEP / p.px_per_step, m: p.matrix }
 }
 
 export function placementsById(panels: readonly Panel[]): Record<string, PanelPlacement> {
@@ -32,12 +37,18 @@ export function wallBounds(panels: readonly Panel[]): Rect {
   let maxX = -Infinity
   let maxY = -Infinity
   for (const p of panels) {
-    const { offsetX, offsetY, scale } = panelPlacement(p)
+    const placement = panelPlacement(p)
     const r = panelVisibleRect(p)
-    minX = Math.min(minX, offsetX + r.x * scale)
-    minY = Math.min(minY, offsetY + r.y * scale)
-    maxX = Math.max(maxX, offsetX + (r.x + r.w) * scale)
-    maxY = Math.max(maxY, offsetY + (r.y + r.h) * scale)
+    // Con la cara deformada hacen falta los vértices, no solo dos esquinas
+    const outline = panelOutline(p)
+    const pts = outline.length >= 3 ? outline
+      : [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }]
+    for (const q of pts.map((pt) => panelToWall(pt, placement))) {
+      minX = Math.min(minX, q.x)
+      minY = Math.min(minY, q.y)
+      maxX = Math.max(maxX, q.x)
+      maxY = Math.max(maxY, q.y)
+    }
   }
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
 }

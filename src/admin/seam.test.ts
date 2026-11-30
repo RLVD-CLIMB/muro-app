@@ -1,8 +1,11 @@
+import { proposeSeam, resolvePanels } from '../data/joint.ts'
 import type { Panel } from '../data/walls.ts'
-import { applyHomography, type Point, type Quad } from '../lib/geometry/homography.ts'
+import { panelPlacement } from '../data/walls.ts'
+import type { Point, Quad } from '../lib/geometry/homography.ts'
+import { panelToWall, wallToPanel } from '../lib/geometry/wall.ts'
 import { MAX_RECTIFIED_SIDE } from '../lib/image/rectify.ts'
 import { buildRectification } from './rectification.ts'
-import { joinPanels, snapToSeam } from './seam.ts'
+import { snapToSeam } from './seam.ts'
 
 const corners: Quad = [{ x: 400, y: 600 }, { x: 600, y: 610 }, { x: 590, y: 800 }, { x: 405, y: 790 }]
 const face: Point[] = [{ x: 100, y: 100 }, { x: 1800, y: 200 }, { x: 1700, y: 2400 }, { x: 150, y: 2300 }]
@@ -21,19 +24,31 @@ test('con un rectángulo de referencia pequeño se guarda la cara entera, sin re
   expect(side).toBeCloseTo(2 * r.pxPerStep, 4)
 })
 
-test('al unir, los dos puntos de la arista caen en el mismo sitio del muro', () => {
-  const prev = { px_per_step: 200, offset_x: 50, offset_y: 20 } as Panel
-  const previous: [Point, Point] = [{ x: 2000, y: 100 }, { x: 1800, y: 2500 }]
-  const base = buildRectification(corners, 2, 2, 1932, 2576, face)
-  const next: [Point, Point] = [base.outlineOut[0]!, base.outlineOut[3]!]
-  const j = joinPanels(prev, previous, { corners, cols: 2, rows: 2, srcW: 1932, srcH: 2576, outline: face }, base, next)
-
-  const k = 100 / j.pxPerStep
-  for (const [i, photo] of [face[0]!, face[3]!].entries()) {
-    const q = applyHomography(j.rect.h, photo)
-    expect(j.offsetX + (q.x - j.rect.out.x) * k).toBeCloseTo(50 + previous[i]!.x * 0.5, 3)
-    expect(j.offsetY + (q.y - j.rect.out.y) * k).toBeCloseTo(20 + previous[i]!.y * 0.5, 3)
+test('una cara unida cae exactamente sobre la arista de la anterior sin girarse', () => {
+  const first = { id: 'a', position: 1, px_per_step: 200, offset_x: 50, offset_y: 20 } as Panel
+  const joint = { prev: [{ x: 2000, y: 100 }, { x: 1800, y: 2500 }], next: [{ x: 90, y: 40 }, { x: 120, y: 1900 }] }
+  const second = { id: 'b', position: 2, px_per_step: 100, offset_x: 0, offset_y: 0, joint } as unknown as Panel
+  const [a, b] = resolvePanels([second, first])
+  for (const i of [0, 1] as const) {
+    const A = panelToWall(joint.prev[i]!, panelPlacement(a!))
+    const B = panelToWall(joint.next[i]!, panelPlacement(b!))
+    expect(B.x).toBeCloseTo(A.x, 6)
+    expect(B.y).toBeCloseTo(A.y, 6)
   }
+  const pl = panelPlacement(b!)
+  // Una línea horizontal de la foto sigue horizontal, y la transformación se puede deshacer
+  expect(panelToWall({ x: 500, y: 300 }, pl).y).toBeCloseTo(panelToWall({ x: 0, y: 300 }, pl).y, 6)
+  const back = wallToPanel(panelToWall({ x: 321, y: 654 }, pl), pl)
+  expect(back.x).toBeCloseTo(321, 6)
+  expect(back.y).toBeCloseTo(654, 6)
+})
+
+test('propone el borde derecho de la cara anterior y el izquierdo de la nueva', () => {
+  const square = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 20 }, { x: 0, y: 20 }]
+  expect(proposeSeam(square, square)).toEqual({
+    prev: [{ x: 10, y: 0 }, { x: 10, y: 20 }],
+    next: [{ x: 0, y: 0 }, { x: 0, y: 20 }],
+  })
 })
 
 test('los vértices junto a la arista se pegan a ella y se meten un poco en el panel anterior', () => {
@@ -43,4 +58,16 @@ test('los vértices junto a la arista se pegan a ella y se meten un poco en el p
   expect(r[0]).toEqual({ x: -5, y: 0 })
   expect(r[3]).toEqual({ x: -5, y: 100 })
   expect(r[1]).toEqual({ x: 100, y: 0 })
+})
+
+test('el ajuste a la arista es solo para dibujar: al separar, vuelve el contorno guardado', () => {
+  const outline = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 92, y: 50 }, { x: 100, y: 100 }, { x: 0, y: 100 }]
+  const a = { id: 'a', position: 1, px_per_step: 100, offset_x: 0, offset_y: 0, outline } as unknown as Panel
+  const joint = { prev: [{ x: 100, y: 0 }, { x: 100, y: 100 }], next: [{ x: 0, y: 0 }, { x: 0, y: 100 }] }
+  const b = { id: 'b', position: 2, px_per_step: 100, offset_x: 0, offset_y: 0, outline, joint } as unknown as Panel
+  const joined = resolvePanels([a, b])
+  expect((joined[0]!.outline as unknown as Point[])[2]).toEqual({ x: 100, y: 50 })
+  const separated = resolvePanels([joined[0]!, { ...joined[1]!, joint: null }])
+  expect(separated[0]!.outline).toEqual(outline)
+  expect(separated[1]!.outline).toEqual(outline)
 })

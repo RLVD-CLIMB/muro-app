@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addPanel, saveHolds } from '../data/adminApi.ts'
-import type { Panel, WallData } from '../data/walls.ts'
+import { proposeSeam, resolvePanels, solveJoint, type Joint, type Seam } from '../data/joint.ts'
+import { panelOutline, type Panel, type WallData } from '../data/walls.ts'
 import type { Point, Quad } from '../lib/geometry/homography.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { detectHolds } from '../lib/detect/detectHolds.ts'
@@ -12,7 +13,8 @@ import { ImagePointPicker } from './ImagePointPicker.tsx'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { nextPanelOffset } from './layout.ts'
 import { buildRectification, type Rectification } from './rectification.ts'
-import { joinPanels, type Joined, type Seam } from './seam.ts'
+import { SEPARATE_GAP } from './seam.ts'
+import { snapToInsert } from './snapInsert.ts'
 
 type Step = 'fotos' | 'contorno' | 'esquinas' | 'huecos' | 'union' | 'presas' | 'datos'
 
@@ -67,11 +69,11 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
   const [rectified, setRectified] = useState<{ blob: Blob; url: string } | null>(null)
   /** Contorno de la cara, en px de la foto original */
   const [outline, setOutline] = useState<Point[]>([])
-  /** Foto enderezada sin girar: sobre ella se marca la arista común */
+  /** Foto ya enderezada, a la espera de decidir si se une a la anterior */
   const [base, setBase] = useState<{ rect: Rectification; blob: Blob; url: string } | null>(null)
   /** Contorno definitivo, en px de la imagen que se guarda */
-  const [panelOutline, setPanelOutline] = useState<Point[]>([])
-  const [joined, setJoined] = useState<Joined | null>(null)
+  const [panelOutlineShape, setPanelOutline] = useState<Point[]>([])
+  const [joint, setJoint] = useState<Joint | null>(null)
   const [seamPrev, setSeamPrev] = useState<Point[]>([])
   const [seamNext, setSeamNext] = useState<Point[]>([])
   const [name, setName] = useState('')
@@ -86,7 +88,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
   useEffect(() => () => thumbs.forEach((u) => URL.revokeObjectURL(u)), [thumbs])
 
   const position = startPosition + saved.length
-  const previous = [...existingPanels, ...saved].at(-1)
+  const previous = resolvePanels([...existingPanels, ...saved]).at(-1)
 
   // Cálculo en curso: al cambiar de foto o salir del asistente, lo que llegue tarde se ignora
   const detectionRun = useRef(0)
@@ -104,7 +106,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     setRectified(null)
     setBase(null)
     setPanelOutline([])
-    setJoined(null)
+    setJoint(null)
     setSeamPrev([])
     setSeamNext([])
     setDetected(null)
@@ -179,10 +181,14 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       const result = buildRectification(q, c, r, srcW, srcH, outline)
       const image = await render(result)
       setBase({ rect: result, ...image })
-      setSeamPrev([])
-      setSeamNext([])
-      if (previous) setStep('union')
-      else accept(result, image, result.outlineOut, null)
+      if (previous) {
+        const outlineThere = panelOutline(previous)
+        const whole = [{ x: 0, y: 0 }, { x: previous.width_px, y: 0 }, { x: previous.width_px, y: previous.height_px }, { x: 0, y: previous.height_px }]
+        const proposed = proposeSeam(outlineThere.length >= 3 ? outlineThere : whole, result.outlineOut)
+        setSeamPrev(proposed.prev)
+        setSeamNext(proposed.next)
+        setStep('union')
+      } else accept(result, image, result.outlineOut, null)
     } catch (err) {
       fail(err)
     } finally {
@@ -190,26 +196,26 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     }
   }
 
-  async function join() {
+  /** Une la cara a la anterior por la arista marcada. Las fotos no cambian: solo cómo se dibuja. */
+  function join() {
     if (!base || !previous) return
-    setBusy(true)
-    setError(null)
-    try {
-      const j = joinPanels(previous, seamPrev as Seam, source(), base.rect, seamNext as Seam)
-      accept(j.rect, await render(j.rect), j.outline, j)
-    } catch (err) {
-      fail(err)
-    } finally {
-      setBusy(false)
+    const marked: Joint = { prev: seamPrev as Seam, next: seamNext as Seam }
+    const probe = { px_per_step: base.rect.pxPerStep } as Panel
+    const solved = solveJoint(previous, probe, marked)
+    if (!solved) {
+      setError('Los puntos de la arista van primero arriba y luego abajo, en las dos fotos')
+      return
     }
+    setError(null)
+    accept(base.rect, base, base.rect.outlineOut, marked)
   }
 
   /** Fija la imagen y el contorno definitivos y busca las presas */
-  function accept(r: Rectification, image: { blob: Blob; url: string }, shape: Point[], placement: Joined | null) {
+  function accept(r: Rectification, image: { blob: Blob; url: string }, shape: Point[], marked: Joint | null) {
     setRect(r)
     setRectified(image)
     setPanelOutline(shape)
-    setJoined(placement)
+    setJoint(marked)
     detect(image.blob, shape)
   }
 
@@ -257,10 +263,11 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     setBusy(true)
     setError(null)
     try {
-      const pxPerStep = joined?.pxPerStep ?? rect.pxPerStep
-      const offset = joined ?? nextPanelOffset([...existingPanels, ...saved], {
-        width_px: rect.out.w, height_px: rect.out.h, px_per_step: pxPerStep, outline: panelOutline as unknown as Panel['outline'],
+      const offset = nextPanelOffset(resolvePanels([...existingPanels, ...saved]), {
+        width_px: rect.out.w, height_px: rect.out.h, px_per_step: rect.pxPerStep, outline: panelOutlineShape as unknown as Panel['outline'],
       })
+      // Las caras separadas dejan un hueco con la anterior; las unidas se colocan solas
+      if (previous && !joint) offset.offsetX += SEPARATE_GAP
       const panel = await addPanel({
         versionId,
         image: rectified.blob,
@@ -268,10 +275,11 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
         angleDeg: Number(angle) || 0,
         gridCols: Number(cols),
         gridRows: Number(rows),
-        pxPerStep,
+        pxPerStep: rect.pxPerStep,
         widthPx: rect.out.w,
         heightPx: rect.out.h,
-        outline: panelOutline,
+        outline: panelOutlineShape,
+        joint,
         position,
         offsetX: offset.offsetX,
         offsetY: offset.offsetY,
@@ -336,7 +344,8 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
             rectángulo: todo lo que quede dentro se conserva entero. ({outline.length} puntos)
           </p>
           <ImagePointPicker key="contorno" imageUrl={photoUrl} width={bitmap.width} height={bitmap.height} points={outline}
-            closed onAddPoint={(p) => setOutline((o) => [...o, p])} />
+            closed onAddPoint={(p) => setOutline((o) => [...o, p])}
+            onMovePoint={(i, p) => setOutline((o) => o.map((q, j) => (j === i ? p : q)))} />
           <div className="wizard-actions">
             <button type="button" className="secondary" onClick={() => setOutline((o) => o.slice(0, -1))} disabled={outline.length === 0}>
               Deshacer
@@ -351,10 +360,12 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
         <>
           <p className="wizard-hint">
             Toca 4 insertos que formen un rectángulo en la pared: 1 arriba-izquierda, 2 arriba-derecha, 3 abajo-derecha,
-            4 abajo-izquierda. Solo sirven para enderezar: no recortan nada.
+            4 abajo-izquierda. Cada punto se pega al inserto; arrástralo para afinar. Solo sirven para enderezar: no recortan nada.
           </p>
           <ImagePointPicker key="esquinas" imageUrl={photoUrl} width={bitmap.width} height={bitmap.height} points={corners}
-            maxPoints={4} closed onAddPoint={(p) => setCorners((c) => [...c, p])} />
+            maxPoints={4} closed onAddPoint={(p) => setCorners((c) => [...c, snapToInsert(bitmap, p)])}
+            onMovePoint={(i, p) => setCorners((c) => c.map((q, j) => (j === i ? p : q)))}
+            onDropPoint={(i) => setCorners((c) => c.map((q, j) => (j === i ? snapToInsert(bitmap, q) : q)))} />
           <div className="wizard-actions">
             <button type="button" className="secondary" onClick={() => setStep('contorno')}>Atrás</button>
             <button type="button" className="secondary" onClick={() => setCorners((c) => c.slice(0, -1))} disabled={corners.length === 0}>
@@ -388,28 +399,23 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       {step === 'union' && base && previous && (
         <>
           <p className="wizard-hint">
-            {seamPrev.length < 2
-              ? 'Panel anterior: toca dos puntos de la arista que comparte con el nuevo, primero arriba y luego abajo.'
-              : 'Panel nuevo: toca esos mismos dos puntos, en el mismo orden.'}
+            Izquierda, el panel anterior; derecha, el nuevo. Los puntos 1 (arriba) y 2 (abajo) marcan la arista común:
+            arrástralos si hace falta. Si las dos caras no deben verse pegadas, elige «Separadas».
           </p>
-          {seamPrev.length < 2 ? (
-            <ImagePointPicker key="anterior" imageUrl={panelImageUrl(previous)} width={previous.width_px} height={previous.height_px}
-              points={seamPrev} maxPoints={2} onAddPoint={(p) => setSeamPrev((v) => [...v, p])} />
-          ) : (
-            <ImagePointPicker key="nuevo" imageUrl={base.url} width={base.rect.out.w} height={base.rect.out.h}
-              points={seamNext} maxPoints={2} onAddPoint={(p) => setSeamNext((v) => [...v, p])} />
-          )}
+          <div className="seam-pickers">
+            <ImagePointPicker imageUrl={panelImageUrl(previous)} width={previous.width_px} height={previous.height_px}
+              points={seamPrev} maxPoints={2} onAddPoint={(p) => setSeamPrev((v) => [...v, p])}
+              onMovePoint={(i, p) => setSeamPrev((v) => v.map((q, j) => (j === i ? p : q)))} />
+            <ImagePointPicker imageUrl={base.url} width={base.rect.out.w} height={base.rect.out.h}
+              points={seamNext} maxPoints={2} onAddPoint={(p) => setSeamNext((v) => [...v, p])}
+              onMovePoint={(i, p) => setSeamNext((v) => v.map((q, j) => (j === i ? p : q)))} />
+          </div>
           <div className="wizard-actions">
             <button type="button" className="secondary" onClick={() => setStep('huecos')}>Atrás</button>
-            <button type="button" className="secondary" disabled={seamPrev.length === 0}
-              onClick={() => (seamNext.length > 0 ? setSeamNext((v) => v.slice(0, -1)) : setSeamPrev((v) => v.slice(0, -1)))}>
-              Deshacer
-            </button>
-            <button type="button" className="secondary" disabled={busy}
-              onClick={() => accept(base.rect, base, base.rect.outlineOut, null)}>No unir</button>
-            <button type="button" onClick={join} disabled={busy || seamNext.length < 2}>Unir</button>
+            <button type="button" className="secondary" onClick={() => { setSeamPrev([]); setSeamNext([]) }}>Borrar puntos</button>
+            <button type="button" className="secondary" onClick={() => accept(base.rect, base, base.rect.outlineOut, null)}>Separadas</button>
+            <button type="button" onClick={join} disabled={seamPrev.length < 2 || seamNext.length < 2}>Unidas</button>
           </div>
-          {busy && <p className="muted" aria-busy="true">Uniendo…</p>}
         </>
       )}
 
@@ -422,13 +428,13 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
             {!detecting && detected && detected.length === 0 && 'No se ha encontrado ninguna presa. Podrás marcarlas a mano después.'}
           </p>
           <div className="picker">
-            <WallViewer data={previewWall(rect, rectified.url, panelOutline, detected ?? [])} roles={{}} showAllHolds imageUrl={() => rectified.url} />
+            <WallViewer data={previewWall(rect, rectified.url, panelOutlineShape, detected ?? [])} roles={{}} showAllHolds imageUrl={() => rectified.url} />
           </div>
           {detectError && <p role="alert" className="error wizard-error">{detectError}</p>}
           <div className="wizard-actions">
             <button type="button" className="secondary" disabled={detecting}
-              onClick={() => { setSeamPrev([]); setSeamNext([]); setStep(previous ? 'union' : 'huecos') }}>Atrás</button>
-            <button type="button" className="secondary" onClick={() => detect(rectified.blob, panelOutline)} disabled={detecting}>Repetir detección</button>
+              onClick={() => setStep(previous ? 'union' : 'huecos')}>Atrás</button>
+            <button type="button" className="secondary" onClick={() => detect(rectified.blob, panelOutlineShape)} disabled={detecting}>Repetir detección</button>
             <button type="button" onClick={() => setStep('datos')} disabled={detecting}>Seguir</button>
           </div>
         </>

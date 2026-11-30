@@ -100,7 +100,7 @@ async function reachHoles(user: ReturnType<typeof userEvent.setup>) {
 async function reachDetection(user: ReturnType<typeof userEvent.setup>) {
   await reachHoles(user)
   await user.click(screen.getByRole('button', { name: 'Enderezar' }))
-  const skipJoin = screen.queryByRole('button', { name: 'No unir' })
+  const skipJoin = screen.queryByRole('button', { name: 'Separadas' })
   if (skipJoin) await user.click(skipJoin)
 }
 
@@ -116,7 +116,7 @@ async function completePanel(user: ReturnType<typeof userEvent.setup>, opts: { n
     await user.type(screen.getByLabelText('Huecos en vertical'), opts.rows)
   }
   await user.click(screen.getByRole('button', { name: 'Enderezar' }))
-  const skipJoin = screen.queryByRole('button', { name: 'No unir' })
+  const skipJoin = screen.queryByRole('button', { name: 'Separadas' })
   if (skipJoin) await user.click(skipJoin)
   // Paso de detección automática
   await user.click(await screen.findByRole('button', { name: 'Seguir' }))
@@ -409,32 +409,32 @@ describe('PanelWizard', () => {
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   })
 
-  test('el segundo panel se une al primero por los dos puntos de la arista', async () => {
+  test('el segundo panel se une al primero con la arista propuesta, y el punto se puede arrastrar', async () => {
     const user = userEvent.setup()
     setup()
     await user.upload(screen.getByLabelText('Fotos de los paneles'), [photo('a.jpg'), photo('b.jpg')])
     await completePanel(user)
     await reachHoles(user)
     await user.click(screen.getByRole('button', { name: 'Enderezar' }))
-    expect(await screen.findByText(/Panel anterior: toca dos puntos/)).toBeInTheDocument()
-    const first = mocks.addPanel.mock.calls[0]![0] as NewPanel
-    const seam = [first.outline[1]!, first.outline[2]!]
-    tapPoints(seam)
-    expect(screen.getByRole('button', { name: 'Unir' })).toBeDisabled()
-    const base = buildRectification(CORNERS as never, 10, 10, 1000, 1400, CORNERS)
-    tapPoints([base.outlineOut[0]!, base.outlineOut[3]!])
-    await user.click(screen.getByRole('button', { name: 'Unir' }))
+    expect(await screen.findByText(/marcan la arista común/)).toBeInTheDocument()
+    // Los dos pares de puntos ya vienen puestos
+    expect(document.querySelectorAll('[data-point]')).toHaveLength(4)
+    await user.click(screen.getByRole('button', { name: 'Unidas' }))
     await user.click(await screen.findByRole('button', { name: 'Seguir' }))
     await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
-
-    // La arista del segundo (de su vértice 0 al 3) mide en el muro lo mismo que la del primero
     const second = mocks.addPanel.mock.calls[1]![0] as NewPanel
-    const wall = (p: NewPanel, q: { x: number; y: number }) => ({ x: p.offsetX + (q.x * 100) / p.pxPerStep, y: p.offsetY + (q.y * 100) / p.pxPerStep })
-    const [A, B] = seam.map((q) => wall(first, q))
-    const near = (target: { x: number; y: number }) =>
-      Math.min(...second.outline.map((q) => Math.hypot(wall(second, q).x - target.x, wall(second, q).y - target.y)))
-    // El contorno nuevo llega a la arista, solapando solo unas unidades
-    expect(near(A!)).toBeLessThan(10)
-    expect(near(B!)).toBeLessThan(10)
+    expect(second.joint?.prev).toHaveLength(2)
+    expect(second.joint?.next).toHaveLength(2)
+  })
+
+  test('«Separadas» guarda la cara sin unión y con hueco', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.upload(screen.getByLabelText('Fotos de los paneles'), [photo('a.jpg'), photo('b.jpg')])
+    await completePanel(user)
+    await completePanel(user)
+    const [first, second] = mocks.addPanel.mock.calls.map((c) => c[0] as NewPanel)
+    expect(second!.joint).toBeNull()
+    expect(second!.offsetX).toBeGreaterThan(first!.offsetX)
   })
 })

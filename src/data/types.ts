@@ -144,6 +144,7 @@ export type Database = {
           grid_rows: number
           height_px: number
           id: string
+          joint?: Json | null
           image_path: string
           name: string
           offset_x: number
@@ -160,6 +161,7 @@ export type Database = {
           grid_rows: number
           height_px: number
           id?: string
+          joint?: Json | null
           image_path: string
           name: string
           offset_x?: number
@@ -176,6 +178,7 @@ export type Database = {
           grid_rows?: number
           height_px?: number
           id?: string
+          joint?: Json | null
           image_path?: string
           name?: string
           offset_x?: number

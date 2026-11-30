@@ -38,6 +38,8 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
 
 - **Wall wizard** (branch `feat/diseno-apple`): face outline is drawn first on the original photo (`buildRectification` frames it, never crops), then 4 reference inserts, then optionally two points on the shared edge to join with the previous panel (`src/admin/seam.ts`).
 
+- **Joined faces:** `panels.joint` (migration `20261204100000`, pending like the other three) stores the shared edge points; placement and the straightened outline are derived in `src/data/joint.ts`. Admin edits it with «Corregir unión» (`src/admin/JoinEditor.tsx`). Photos and holds never change.
+
 ## Rules
 - **Ask before each step.** The user approves plans before code is written. Work test-first, and verify in the built-in browser with the real photos in `referencias/` before claiming something works.
 - **Public identity:** the repo is public at `RLVD-CLIMB/muro-app`. Commits use the repo-local identity `RLVD <rlvd@muro-app.invalid>`. Never commit personal names, emails, keys or SMTP settings.

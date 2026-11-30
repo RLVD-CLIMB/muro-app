@@ -1,6 +1,7 @@
 // Operaciones del admin sobre la pared: versiones, paneles y publicación.
 // La base de datos impide estas operaciones a quien no sea admin (RLS).
 import type { Point } from '../lib/geometry/homography.ts'
+import { resolvePanels, type Joint } from './joint.ts'
 import { supabase } from './supabase.ts'
 import type { Hold, Panel, WallVersion } from './walls.ts'
 import { WALL_PHOTOS_BUCKET } from './wallsApi.ts'
@@ -16,7 +17,7 @@ export async function listVersions(): Promise<VersionWithPanels[]> {
   if (error) throw error
   return (data ?? []).map((v) => ({
     ...v,
-    panels: [...((v as { panels?: Panel[] }).panels ?? [])].sort((a, b) => a.position - b.position),
+    panels: resolvePanels((v as { panels?: Panel[] }).panels ?? []),
   }))
 }
 
@@ -108,6 +109,8 @@ export type NewPanel = {
   /** Colocación inicial en el muro desplegado (unidades de muro) */
   offsetX: number
   offsetY: number
+  /** Unión con la cara anterior; sin ella, la cara va separada */
+  joint?: Joint | null
 }
 
 /** Sube la foto enderezada y da de alta el panel. Si el alta falla, borra la foto. */
@@ -133,6 +136,8 @@ export async function addPanel(p: NewPanel): Promise<Panel> {
     outline: p.outline,
     offset_x: p.offsetX,
     offset_y: p.offsetY,
+    // Solo se envía si la cara va unida
+    ...(p.joint ? { joint: p.joint } : {}),
   }).select().single()
   if (error || !data) {
     await bucket.remove([path])
@@ -152,6 +157,13 @@ export async function updatePanelOffsets(offsets: Record<string, { offsetX: numb
   const results = await Promise.all(Object.entries(offsets).map(([id, o]) =>
     supabase.from('panels').update({ offset_x: o.offsetX, offset_y: o.offsetY }).eq('id', id)))
   if (results.some((r) => r.error)) throw new Error('No se pudo guardar la posición de los paneles')
+}
+
+/** Guarda qué caras van unidas y la colocación de las separadas. No toca fotos ni presas. */
+export async function updatePanelJoints(changes: { id: string; joint: Joint | null; offsetX: number; offsetY: number }[]): Promise<void> {
+  const results = await Promise.all(changes.map((c) =>
+    supabase.from('panels').update({ joint: c.joint, offset_x: c.offsetX, offset_y: c.offsetY }).eq('id', c.id)))
+  if (results.some((r) => r.error)) throw new Error('No se pudo guardar la unión de las paredes')
 }
 
 export class HoldInUseError extends Error {

@@ -1,0 +1,29 @@
+name: Mantener Supabase activo
+
+# Una consulta semanal para que el proyecto gratuito de Supabase no se pause por inactividad.
+# Falla si la respuesta no es 200; GitHub avisa por email en ese caso.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar wall_versions con la clave pública
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "apikey: $SUPABASE_KEY" \
+            "$SUPABASE_URL/rest/v1/wall_versions?select=id&limit=1")
+          echo "HTTP $status"
+          if [ "$status" != "200" ]; then
+            echo "Se esperaba 200 y llegó $status"
+            exit 1
+          fi

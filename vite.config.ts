@@ -1,13 +1,48 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { copyFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
-  plugins: [react()],
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
-  },
+/**
+ * Los .wasm de onnxruntime-web no se publican en dist/: la app los pide al CDN
+ * (ort.env.wasm.wasmPaths en los workers, con la misma versión que ORT_VERSION).
+ */
+function omitOnnxWasm(): Plugin {
+  return {
+    name: 'muro-omit-onnx-wasm',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const name of Object.keys(bundle)) {
+        if (name.endsWith('.wasm')) delete bundle[name]
+      }
+    },
+  }
+}
+
+/** GitHub Pages sirve 404.html para cualquier ruta; una copia de index.html deja que el router de la app resuelva la ruta. */
+function spaFallbackFor404(): Plugin {
+  return {
+    name: 'muro-spa-404',
+    apply: 'build',
+    writeBundle(options) {
+      const dir = options.dir ?? 'dist'
+      copyFileSync(join(dir, 'index.html'), join(dir, '404.html'))
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  return {
+    // En GitHub Pages el sitio vive en /<repo>/; en local, en la raíz.
+    base: env.VITE_BASE || '/',
+    plugins: [react(), omitOnnxWasm(), spaFallbackFor404()],
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      setupFiles: ['./src/test/setup.ts'],
+      include: ['src/**/*.test.{ts,tsx}'],
+    },
+  }
 })

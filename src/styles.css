@@ -85,6 +85,14 @@ button.danger, button.link.danger { color: var(--error); }
 .panel-list li, .version-list li { display: flex; align-items: center; gap: 12px; }
 .panel-list img, .version-list img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #000; }
 .panel-list span { flex: 1; }
+.version-info { flex: 1; min-width: 0; }
+.version-actions { display: flex; flex-wrap: wrap; column-gap: 16px; }
+/* Interruptor estilo iOS */
+button.switch { position: relative; flex: 0 0 auto; width: 51px; height: 31px; min-height: 0; padding: 0; border-radius: 999px; background: #4b5563; transition: background 0.2s; }
+button.switch::before { content: ''; position: absolute; inset: -7px 0; } /* zona táctil de 44 px */
+button.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.3); transition: transform 0.2s; }
+button.switch[aria-checked='true'] { background: var(--accent); }
+button.switch[aria-checked='true']::after { transform: translateX(20px); }
 .full { height: 100dvh; display: flex; flex-direction: column; }
 .wizard { display: flex; flex-direction: column; height: 100%; }
 .wizard-head { display: flex; align-items: center; justify-content: space-between; padding: max(12px, env(safe-area-inset-top)) 16px 8px; }

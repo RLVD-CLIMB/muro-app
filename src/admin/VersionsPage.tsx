@@ -1,18 +1,34 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
-  createVersion, deletePanel, deleteVersion, listVersions, publishVersion, saveHolds, updatePanelOffsets, type VersionWithPanels,
+  createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive,
+  updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
 import type { Panel, WallData } from '../data/walls.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { HoldEditor } from './HoldEditor.tsx'
 import { LayoutEditor } from './LayoutEditor.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
+import { Sheet } from '../ui/Sheet.tsx'
 import { nextPosition } from './rectification.ts'
 
 function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 }
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+function activationMessage(v: VersionWithPanels): string {
+  return v.is_active
+    ? `No quedará ninguna pared activa. En «${v.name}» no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.`
+    : `«${v.name}» será la pared actual. La de ahora, si hay, pasará a Paredes Anteriores.`
+}
+
+function photosLeftMessage(n: number): string {
+  return `Muro borrado, pero ${n === 1 ? '1 foto no se pudo' : `${n} fotos no se pudieron`} eliminar.`
+}
+
+type WallToDelete = { wall: VersionWithPanels; summary: WallDeletionSummary }
 
 export function VersionsPage() {
   const [versions, setVersions] = useState<VersionWithPanels[] | null>(null)
@@ -36,6 +52,9 @@ export function VersionsPage() {
     }
   }
   const [confirmPublish, setConfirmPublish] = useState(false)
+  const [deleting, setDeleting] = useState<WallToDelete | null>(null)
+  const [typedName, setTypedName] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     try {
@@ -54,6 +73,7 @@ export function VersionsPage() {
   async function run(action: () => Promise<unknown>) {
     setBusy(true)
     setError(null)
+    setNotice(null)
     try {
       await action()
       await reload()
@@ -63,6 +83,43 @@ export function VersionsPage() {
       setBusy(false)
       setConfirmPublish(false)
     }
+  }
+
+  function toggleActive(v: VersionWithPanels) {
+    if (window.confirm(activationMessage(v))) run(() => setVersionActive(v.id, !v.is_active))
+  }
+
+  // El recuento se pide antes de abrir la hoja: sin saber qué se pierde no se ofrece borrar
+  async function askDeleteWall(wall: VersionWithPanels) {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const summary = await wallDeletionSummary(wall.id)
+      setTypedName('')
+      setDeleting({ wall, summary })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Algo ha fallado')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function closeDeleteSheet() {
+    if (busy) return
+    setDeleting(null)
+    setError(null)
+  }
+
+  function confirmDeleteWall(e: FormEvent) {
+    e.preventDefault()
+    if (!deleting || busy || typedName !== deleting.wall.name) return
+    const { id } = deleting.wall
+    run(async () => {
+      const { photosLeft } = await deleteWall(id)
+      setDeleting(null)
+      if (photosLeft > 0) setNotice(photosLeftMessage(photosLeft))
+    })
   }
 
   if (addingTo) {
@@ -144,7 +201,7 @@ export function VersionsPage() {
           {confirmPublish && (
             <div className="confirm">
               <p>
-                Al publicar, <strong>{draft.name}</strong> será la pared actual y la de ahora pasará a Paredes Anteriores
+                Al publicar, <strong>{draft.name}</strong> será la pared actual y la de ahora, si hay, pasará a Paredes Anteriores
                 (sus bloques se podrán consultar, pero no añadir nada).
               </p>
               <div className="row">
@@ -179,20 +236,48 @@ export function VersionsPage() {
             {published.map((v) => (
               <li key={v.id}>
                 {v.panels[0] && <img src={panelImageUrl(v.panels[0])} alt="" />}
-                <div>
+                <div className="version-info">
                   <strong>{v.name}</strong> {v.is_active && <span className="badge">Actual</span>}
                   <div className="muted">Publicada el {formatDate(v.published_at)} · {v.panels.length} paneles</div>
-                  {v.is_active && (
-                    <button type="button" className="link" disabled={busy} onClick={() => openHoldEditor(v.id)}>Corregir presas</button>
-                  )}
+                  <div className="version-actions">
+                    {v.is_active && (
+                      <button type="button" className="link" disabled={busy} onClick={() => openHoldEditor(v.id)}>Corregir presas</button>
+                    )}
+                    <button type="button" className="link danger" disabled={busy} onClick={() => askDeleteWall(v)}>Borrar muro</button>
+                  </div>
                 </div>
+                <button type="button" role="switch" className="switch" aria-checked={v.is_active} aria-label={`Activa: ${v.name}`}
+                  disabled={busy} onClick={() => toggleActive(v)} />
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {notice && <p role="alert" className="error">{notice}</p>}
+      {error && !deleting && <p role="alert" className="error">{error}</p>}
+
+      {deleting && (
+        <Sheet title={`Borrar «${deleting.wall.name}»`} onClose={closeDeleteSheet}>
+          <form className="sheet-form" onSubmit={confirmDeleteWall}>
+            <p>
+              Se borrarán para siempre {count(deleting.summary.problems, 'bloque', 'bloques')} (de ellos,{' '}
+              {count(deleting.summary.drafts, 'borrador', 'borradores')}, también de otras personas) y{' '}
+              {count(deleting.summary.ascents, 'repetición', 'repeticiones')}.
+            </p>
+            <label>
+              Escribe el nombre del muro
+              <input autoComplete="off" autoCorrect="off" spellCheck={false} placeholder={deleting.wall.name}
+                value={typedName} onChange={(e) => setTypedName(e.target.value)} />
+            </label>
+            {error && <p role="alert" className="error">{error}</p>}
+            <button type="submit" className="secondary danger" disabled={busy || typedName !== deleting.wall.name}>
+              Borrar para siempre
+            </button>
+            <button type="button" className="link" disabled={busy} onClick={closeDeleteSheet}>Cancelar</button>
+          </form>
+        </Sheet>
+      )}
     </main>
   )
 }

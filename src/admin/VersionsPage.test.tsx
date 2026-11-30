@@ -9,6 +9,9 @@ const api = vi.hoisted(() => ({
   deletePanel: vi.fn(async () => {}),
   updatePanelOffsets: vi.fn(async () => {}),
   saveHolds: vi.fn(async () => {}),
+  setVersionActive: vi.fn(async () => {}),
+  wallDeletionSummary: vi.fn(async () => ({ problems: 5, drafts: 2, ascents: 7 })),
+  deleteWall: vi.fn(async () => ({ photosLeft: 0 })),
 }))
 const walls = vi.hoisted(() => ({ loadVersion: vi.fn() }))
 vi.mock('../data/adminApi.ts', () => api)
@@ -168,5 +171,144 @@ describe('VersionsPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Publicar' }))
     await user.click(screen.getByRole('button', { name: 'Sí, publicar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('La versión no tiene paneles')
+  })
+})
+
+describe('VersionsPage: interruptor de pared activa', () => {
+  const ON = '«Muro de mayo pasado» será la pared actual. La de ahora, si hay, pasará a Paredes Anteriores.'
+  const OFF = 'No quedará ninguna pared activa. En «Muro de noviembre» no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
+
+  test('hay un interruptor por pared publicada, encendido solo en la activa', async () => {
+    render(<VersionsPage />)
+    expect(await screen.findAllByRole('switch')).toHaveLength(2)
+    expect(screen.getByRole('switch', { name: 'Activa: Muro de noviembre' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Activa: Muro de mayo pasado' })).not.toBeChecked()
+  })
+
+  test.each([
+    ['Muro de mayo pasado', ON],
+    ['Muro de noviembre', OFF],
+  ])('cancelar la confirmación de «%s» no llama a nada', async (name, message) => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('switch', { name: `Activa: ${name}` }))
+    expect(confirm).toHaveBeenCalledWith(message)
+    expect(api.setVersionActive).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['Muro de mayo pasado', 'v1', true],
+    ['Muro de noviembre', 'v2', false],
+  ])('aceptar en «%s» cambia la pared activa y recarga', async (name, id, value) => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('switch', { name: `Activa: ${name}` }))
+    expect(api.setVersionActive).toHaveBeenCalledWith(id, value)
+    await waitFor(() => expect(api.listVersions).toHaveBeenCalledTimes(2))
+  })
+
+  test('al apagar la activa desaparece «Corregir presas»', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.listVersions.mockResolvedValueOnce([active, old]).mockResolvedValue([{ ...active, is_active: false }, old])
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de noviembre' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Corregir presas' })).not.toBeInTheDocument())
+    expect(screen.getByRole('switch', { name: 'Activa: Muro de noviembre' })).not.toBeChecked()
+  })
+
+  test('si el cambio falla, muestra el motivo y el interruptor no se mueve', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.setVersionActive.mockRejectedValueOnce(new Error('No se pudo cambiar la pared activa'))
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de mayo pasado' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cambiar la pared activa')
+    expect(screen.getByRole('switch', { name: 'Activa: Muro de mayo pasado' })).not.toBeChecked()
+  })
+})
+
+describe('VersionsPage: borrar muro', () => {
+  async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+    render(<VersionsPage />)
+    await user.click((await screen.findAllByRole('button', { name: 'Borrar muro' }))[0]!)
+    return screen.findByRole('dialog')
+  }
+
+  test('enseña el recuento de lo que se pierde', async () => {
+    const dialog = await openSheet(userEvent.setup())
+    expect(api.wallDeletionSummary).toHaveBeenCalledWith('v2')
+    expect(dialog).toHaveTextContent(
+      'Se borrarán para siempre 5 bloques (de ellos, 2 borradores, también de otras personas) y 7 repeticiones.')
+    expect(api.deleteWall).not.toHaveBeenCalled()
+  })
+
+  test('el recuento usa el singular cuando hay uno', async () => {
+    api.wallDeletionSummary.mockResolvedValueOnce({ problems: 1, drafts: 1, ascents: 1 })
+    const dialog = await openSheet(userEvent.setup())
+    expect(dialog).toHaveTextContent(
+      'Se borrarán para siempre 1 bloque (de ellos, 1 borrador, también de otras personas) y 1 repetición.')
+  })
+
+  test('solo se puede borrar escribiendo el nombre exacto', async () => {
+    const user = userEvent.setup()
+    const dialog = await openSheet(user)
+    const button = within(dialog).getByRole('button', { name: 'Borrar para siempre' })
+    const field = within(dialog).getByLabelText('Escribe el nombre del muro')
+    expect(button).toBeDisabled()
+    await user.type(field, 'muro de noviembre')
+    expect(button).toBeDisabled()
+    await user.clear(field)
+    await user.type(field, 'Muro de noviembre')
+    expect(button).toBeEnabled()
+    await user.click(button)
+    expect(api.deleteWall).toHaveBeenCalledWith('v2')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(api.listVersions).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(/Muro borrado/)).not.toBeInTheDocument()
+  })
+
+  test('cancelar cierra la hoja sin borrar, y al reabrirla el campo está vacío', async () => {
+    const user = userEvent.setup()
+    const dialog = await openSheet(user)
+    await user.type(within(dialog).getByLabelText('Escribe el nombre del muro'), 'Muro')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(api.deleteWall).not.toHaveBeenCalled()
+    await user.click(screen.getAllByRole('button', { name: 'Borrar muro' })[0]!)
+    expect(await screen.findByLabelText('Escribe el nombre del muro')).toHaveValue('')
+  })
+
+  test.each([
+    [3, 'Muro borrado, pero 3 fotos no se pudieron eliminar.'],
+    [1, 'Muro borrado, pero 1 foto no se pudo eliminar.'],
+  ])('avisa si quedan %i fotos sin eliminar', async (photosLeft, message) => {
+    const user = userEvent.setup()
+    api.deleteWall.mockResolvedValueOnce({ photosLeft })
+    const dialog = await openSheet(user)
+    await user.type(within(dialog).getByLabelText('Escribe el nombre del muro'), 'Muro de noviembre')
+    await user.click(within(dialog).getByRole('button', { name: 'Borrar para siempre' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  })
+
+  test('si no se puede calcular el recuento, avisa y no abre la hoja', async () => {
+    const user = userEvent.setup()
+    api.wallDeletionSummary.mockRejectedValueOnce(new Error('No se pudo calcular lo que se borra'))
+    render(<VersionsPage />)
+    await user.click((await screen.findAllByRole('button', { name: 'Borrar muro' }))[0]!)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo calcular lo que se borra')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('si borrar falla, el motivo se ve dentro de la hoja', async () => {
+    const user = userEvent.setup()
+    api.deleteWall.mockRejectedValueOnce(new Error('No se pudo borrar el muro'))
+    const dialog = await openSheet(user)
+    await user.type(within(dialog).getByLabelText('Escribe el nombre del muro'), 'Muro de noviembre')
+    await user.click(within(dialog).getByRole('button', { name: 'Borrar para siempre' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No se pudo borrar el muro')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 })

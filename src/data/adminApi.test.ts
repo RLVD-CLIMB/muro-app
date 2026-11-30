@@ -20,7 +20,7 @@ const mock = vi.hoisted(() => {
 })
 vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
 
-const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets, setVersionActive, wallDeletionSummary, deleteWall } = await import('./adminApi.ts')
+const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets, setVersionActive, wallDeletionSummary, deleteWall, deleteVersion } = await import('./adminApi.ts')
 
 const input = {
   versionId: 'v1',
@@ -199,5 +199,49 @@ describe('deleteWall', () => {
     mock.rpc.mockResolvedValue({ data: ['v1/a.jpg'], error: null })
     mock.remove.mockRejectedValue(new Error('red caída'))
     expect(await deleteWall('v1')).toEqual({ photosLeft: 1 })
+  })
+})
+
+describe('deleteVersion', () => {
+  const panelPaths = (...paths: string[]) =>
+    mock.selectOrder.mockResolvedValue({ data: paths.map((image_path) => ({ image_path })), error: null })
+
+  beforeEach(() => { panelPaths('v1/a.jpg', 'v1/b.jpg') })
+
+  test('borra las filas como antes y después las fotos de sus paneles, sin RPC', async () => {
+    mock.deleteEq.mockImplementation(async () => {
+      expect(mock.remove).not.toHaveBeenCalled()
+      return { error: null }
+    })
+    expect(await deleteVersion('v1')).toEqual({ photosLeft: 0 })
+    expect(mock.selectOrder).toHaveBeenCalledWith('panels', 'v1')
+    expect(mock.deleteEq).toHaveBeenCalledWith('wall_versions', 'id', 'v1')
+    expect(mock.remove).toHaveBeenCalledWith(['v1/a.jpg', 'v1/b.jpg'])
+    expect(mock.rpc).not.toHaveBeenCalled()
+  })
+
+  test('si no se pueden leer sus paneles, no borra nada', async () => {
+    mock.selectOrder.mockResolvedValue({ data: null, error: { message: 'x' } })
+    await expect(deleteVersion('v1')).rejects.toThrow('No se pudo borrar la pared')
+    expect(mock.deleteEq).not.toHaveBeenCalled()
+  })
+
+  test('si falla el borrado de las filas, no toca las fotos', async () => {
+    mock.deleteEq.mockResolvedValue({ error: { message: 'x' } })
+    await expect(deleteVersion('v1')).rejects.toThrow('No se pudo borrar la pared')
+    expect(mock.remove).not.toHaveBeenCalled()
+  })
+
+  test('sin paneles no toca Storage', async () => {
+    panelPaths()
+    expect(await deleteVersion('v1')).toEqual({ photosLeft: 0 })
+    expect(mock.remove).not.toHaveBeenCalled()
+  })
+
+  test('reintenta una vez las fotos que faltan y cuenta las que quedan', async () => {
+    mock.remove.mockResolvedValueOnce({ data: [{ name: 'v1/a.jpg' }], error: null })
+    mock.remove.mockResolvedValueOnce({ data: [], error: null })
+    expect(await deleteVersion('v1')).toEqual({ photosLeft: 1 })
+    expect(mock.remove.mock.calls).toEqual([[['v1/a.jpg', 'v1/b.jpg']], [['v1/b.jpg']]])
   })
 })

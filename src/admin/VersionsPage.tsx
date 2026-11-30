@@ -18,14 +18,16 @@ function formatDate(iso: string | null): string {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-function activationMessage(v: VersionWithPanels): string {
-  return v.is_active
-    ? `No quedará ninguna pared activa. En «${v.name}» no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.`
-    : `«${v.name}» será la pared actual. La de ahora, si hay, pasará a Paredes Anteriores.`
+const READ_ONLY = 'no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
+
+function activationMessage(v: VersionWithPanels, otherActive: boolean): string {
+  if (v.is_active) return `No quedará ninguna pared activa. En «${v.name}» ${READ_ONLY}`
+  const message = `«${v.name}» será la pared actual. La de ahora, si hay, pasará a Paredes Anteriores.`
+  return otherActive ? `${message} En la de ahora ${READ_ONLY}` : message
 }
 
-function photosLeftMessage(n: number): string {
-  return `Muro borrado, pero ${n === 1 ? '1 foto no se pudo' : `${n} fotos no se pudieron`} eliminar.`
+function photosLeftMessage(deleted: string, n: number): string {
+  return `${deleted}, pero ${n === 1 ? '1 foto no se pudo' : `${n} fotos no se pudieron`} eliminar.`
 }
 
 /** Para comparar el nombre escrito: el teclado del móvil cambia las comillas rectas por tipográficas */
@@ -94,8 +96,14 @@ export function VersionsPage() {
     if (photosLeft > 0) setNotice('Panel borrado, pero su foto no se pudo eliminar.')
   }
 
+  async function removeDraft(id: string) {
+    const { photosLeft } = await deleteVersion(id)
+    if (photosLeft > 0) setNotice(photosLeftMessage('Borrador borrado', photosLeft))
+  }
+
   function toggleActive(v: VersionWithPanels) {
-    if (window.confirm(activationMessage(v))) run(() => setVersionActive(v.id, !v.is_active))
+    const otherActive = !!versions?.some((o) => o.is_active && o.id !== v.id)
+    if (window.confirm(activationMessage(v, otherActive))) run(() => setVersionActive(v.id, !v.is_active))
   }
 
   // El recuento se pide antes de abrir la hoja: sin saber qué se pierde no se ofrece borrar
@@ -127,7 +135,7 @@ export function VersionsPage() {
     run(async () => {
       const { photosLeft } = await deleteWall(id)
       setDeleting(null)
-      if (photosLeft > 0) setNotice(photosLeftMessage(photosLeft))
+      if (photosLeft > 0) setNotice(photosLeftMessage('Muro borrado', photosLeft))
     })
   }
 
@@ -220,7 +228,7 @@ export function VersionsPage() {
             </div>
           )}
           <button type="button" className="link danger" disabled={busy}
-            onClick={() => { if (window.confirm(`¿Borrar el borrador "${draft.name}" y sus paneles?`)) run(() => deleteVersion(draft.id)) }}>
+            onClick={() => { if (window.confirm(`¿Borrar el borrador "${draft.name}" y sus paneles?`)) run(() => removeDraft(draft.id)) }}>
             Borrar este borrador
           </button>
         </section>

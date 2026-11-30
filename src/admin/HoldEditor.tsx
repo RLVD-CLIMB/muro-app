@@ -166,7 +166,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       }))
     }
     if (failed) setError('No se han podido ajustar todos los contornos')
-    else setNotice(changed ? 'Contornos ajustados. Revísalos y pulsa "Guardar".' : 'No hay contornos nuevos')
+    // Tras un fallo se quita el aviso de esperar, si lo había
+    setNotice(failed ? null : changed ? 'Contornos ajustados. Revísalos y pulsa "Guardar".' : 'No hay contornos nuevos')
     stopComputing()
   }
 
@@ -180,7 +181,10 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       setSelectedId(null)
       return
     }
-    if (computingRef.current) return
+    if (computingRef.current) {
+      setNotice('Espera a que termine el contorno anterior')
+      return
+    }
     const panel = panelAt(point, data.panels)
     if (!panel) {
       setSelectedId(null)

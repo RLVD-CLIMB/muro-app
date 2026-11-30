@@ -199,12 +199,15 @@ describe('HoldEditor', () => {
       mocks.contourAt.mockReturnValue(pending.promise)
       const { tap } = setup()
       tap(600, 600)
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
       tap(800, 800)
       expect(screen.getByText('Calculando contorno…')).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('Espera a que termine el contorno anterior')
       await act(async () => pending.resolve(POLYGON))
       expect(mocks.contourAt).toHaveBeenCalledTimes(1)
       expect(screen.getByText('2 presas')).toBeInTheDocument()
       expect(screen.queryByText('Calculando contorno…')).not.toBeInTheDocument()
+      expect(screen.queryByText('Espera a que termine el contorno anterior')).not.toBeInTheDocument()
     })
 
     test('si mientras calcula se selecciona otra presa, la selección no cambia', async () => {
@@ -403,6 +406,18 @@ describe('HoldEditor', () => {
       await user.click(button('Ajustar contornos'))
       expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido ajustar todos los contornos')
       expect(button('Guardar (1 cambio)')).toBeEnabled()
+    })
+
+    test('si el ajuste falla, el aviso de esperar desaparece', async () => {
+      const user = userEvent.setup()
+      let fail!: (e: Error) => void
+      mocks.contourHolds.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+      const { tap } = setup(undefined, wall)
+      await user.click(button('Ajustar contornos'))
+      tap(800, 800)
+      expect(screen.getByRole('status')).toHaveTextContent('Espera a que termine el contorno anterior')
+      await act(async () => fail(new Error('sin memoria')))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
     test('al cerrar no sigue con los demás paneles', async () => {

@@ -26,9 +26,17 @@ export async function createVersion(name: string): Promise<WallVersion> {
   return data
 }
 
-export async function deleteVersion(id: string): Promise<void> {
+/**
+ * Borra un borrador (filas) y después las fotos de sus paneles. No usa funciones de la base.
+ * No lanza por las fotos: devuelve cuántas quedan.
+ */
+export async function deleteVersion(id: string): Promise<{ photosLeft: number }> {
+  // Las rutas se leen antes: al borrar la pared, sus paneles desaparecen con ella
+  const { data, error: readError } = await supabase.from('panels').select('image_path').eq('version_id', id).order('position')
+  if (readError) throw new Error('No se pudo borrar la pared')
   const { error } = await supabase.from('wall_versions').delete().eq('id', id)
   if (error) throw new Error('No se pudo borrar la pared')
+  return { photosLeft: await removeAllPhotos((data ?? []).map((p) => p.image_path)) }
 }
 
 export async function publishVersion(id: string): Promise<void> {
@@ -67,6 +75,14 @@ async function removePhotos(paths: string[]): Promise<string[]> {
   }
 }
 
+/** Borra las fotos reintentando una vez las que falten. Devuelve cuántas quedan. */
+async function removeAllPhotos(paths: string[]): Promise<number> {
+  if (paths.length === 0) return 0
+  let left = await removePhotos(paths)
+  if (left.length > 0) left = await removePhotos(left)
+  return left.length
+}
+
 /**
  * Borra el muro en la base (bloques, paneles, presas) y después sus fotos de Storage,
  * reintentando una vez las que falten. No lanza por ellas: devuelve cuántas quedan.
@@ -74,11 +90,7 @@ async function removePhotos(paths: string[]): Promise<string[]> {
 export async function deleteWall(id: string): Promise<{ photosLeft: number }> {
   const { data, error } = await supabase.rpc('delete_wall', { v: id })
   if (error || !data) throw new Error('No se pudo borrar el muro')
-  const paths = data as unknown as string[]
-  if (paths.length === 0) return { photosLeft: 0 }
-  let left = await removePhotos(paths)
-  if (left.length > 0) left = await removePhotos(left)
-  return { photosLeft: left.length }
+  return { photosLeft: await removeAllPhotos(data as unknown as string[]) }
 }
 
 export type NewPanel = {
@@ -158,7 +170,7 @@ export type HoldChanges = { created: Hold[]; updated: Hold[]; deleted: string[] 
 const holdRow = (h: Hold) => ({ id: h.id, panel_id: h.panelId, kind: h.kind, shape: h.shape })
 
 /**
- * Guarda los cambios del editor de presas: altas en bloque, cambios y bajas.
+ * Guarda los cambios del editor de presas: bajas, altas y cambios, cada grupo en una sola petición.
  * Las bajas van primero; si alguna presa está en un bloque, no se borra ninguna y se avisa.
  */
 export async function saveHolds({ created, updated, deleted }: HoldChanges): Promise<void> {
@@ -178,8 +190,8 @@ export async function saveHolds({ created, updated, deleted }: HoldChanges): Pro
     if (error) throw new Error('No se pudieron guardar las presas nuevas')
   }
   if (updated.length) {
-    const results = await Promise.all(updated.map((h) =>
-      supabase.from('holds').update({ kind: h.kind, shape: h.shape }).eq('id', h.id)))
-    if (results.some((r) => r.error)) throw new Error('No se pudieron guardar los cambios de las presas')
+    // Una sola petición: "Ajustar contornos" cambia cientos de presas a la vez
+    const { error } = await supabase.from('holds').upsert(updated.map(holdRow), { onConflict: 'id' })
+    if (error) throw new Error('No se pudieron guardar los cambios de las presas')
   }
 }

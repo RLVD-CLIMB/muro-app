@@ -79,8 +79,11 @@ function largestBlob(mask: Uint8Array, w: number, h: number): number[] {
   return best
 }
 
-/** Recorre el borde exterior de la mancha (vecindad de Moore). El punto inicial aparece una vez. */
-function traceBorder(blob: number[], w: number, h: number): Point[] {
+/**
+ * Recorre el borde exterior de la mancha (vecindad de Moore). Termina al ir a repetir el primer
+ * paso desde el inicial (criterio de Jacob): si el inicial une dos lóbulos, pasa por él dos veces.
+ */
+export function traceBorder(blob: number[], w: number, h: number): Point[] {
   const inside = new Uint8Array(w * h)
   for (const p of blob) inside[p] = 1
   const at = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && inside[y * w + x] === 1
@@ -92,22 +95,28 @@ function traceBorder(blob: number[], w: number, h: number): Point[] {
   let x = sx
   let y = sy
   let d = 6
+  let firstDir = -1
   const out: Point[] = []
   for (let n = 0; n < blob.length * 4 + 8; n++) {
-    out.push({ x, y })
     let found = false
     for (let k = 0; k < 8; k++) {
       const nd = (d + 6 + k) % 8
       const [dx, dy] = DIRS[nd]!
       if (at(x + dx, y + dy)) {
-        x += dx
-        y += dy
         d = nd
         found = true
         break
       }
     }
-    if (!found || (x === sx && y === sy)) break
+    if (found && x === sx && y === sy) {
+      if (d === firstDir) break
+      if (firstDir < 0) firstDir = d
+    }
+    out.push({ x, y })
+    if (!found) break
+    const [dx, dy] = DIRS[d]!
+    x += dx
+    y += dy
   }
   return out
 }

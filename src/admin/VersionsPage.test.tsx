@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 const api = vi.hoisted(() => ({
   listVersions: vi.fn(),
   createVersion: vi.fn(async () => ({})),
-  deleteVersion: vi.fn(async () => {}),
+  deleteVersion: vi.fn(async () => ({ photosLeft: 0 })),
   publishVersion: vi.fn(async () => {}),
   deletePanel: vi.fn(async () => ({ photosLeft: 0 })),
   updatePanelOffsets: vi.fn(async () => {}),
@@ -173,6 +173,19 @@ describe('VersionsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Panel borrado, pero su foto no se pudo eliminar.')
   })
 
+  test.each([
+    [1, 'Borrador borrado, pero 1 foto no se pudo eliminar.'],
+    [2, 'Borrador borrado, pero 2 fotos no se pudieron eliminar.'],
+  ])('si al borrar el borrador quedan %i fotos, avisa', async (photosLeft, message) => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.deleteVersion.mockResolvedValueOnce({ photosLeft })
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Borrar este borrador' }))
+    expect(api.deleteVersion).toHaveBeenCalledWith('v3')
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  })
+
   test('el número de paneles usa el singular cuando hay uno', async () => {
     render(<VersionsPage />)
     expect(await screen.findByText(/· 1 panel$/)).toBeInTheDocument()
@@ -190,7 +203,8 @@ describe('VersionsPage', () => {
 })
 
 describe('VersionsPage: interruptor de pared activa', () => {
-  const ON = '«Muro de mayo pasado» será la pared actual. La de ahora, si hay, pasará a Paredes Anteriores.'
+  const ON_ALONE = '«Muro de mayo pasado» será la pared actual. La de ahora, si hay, pasará a Paredes Anteriores.'
+  const ON = `${ON_ALONE} En la de ahora no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.`
   const OFF = 'No quedará ninguna pared activa. En «Muro de noviembre» no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
 
   test('hay un interruptor por pared publicada, encendido solo en la activa', async () => {
@@ -222,6 +236,15 @@ describe('VersionsPage: interruptor de pared activa', () => {
     await user.click(await screen.findByRole('switch', { name: `Activa: ${name}` }))
     expect(api.setVersionActive).toHaveBeenCalledWith(id, value)
     await waitFor(() => expect(api.listVersions).toHaveBeenCalledTimes(2))
+  })
+
+  test('sin otra pared activa, encender no avisa de que ninguna quede en solo lectura', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    api.listVersions.mockResolvedValue([{ ...active, is_active: false }, old])
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de mayo pasado' }))
+    expect(confirm).toHaveBeenCalledWith(ON_ALONE)
   })
 
   test('al apagar la activa desaparece «Corregir presas»', async () => {

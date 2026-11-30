@@ -1,5 +1,5 @@
 import {
-  acceptBoxContour, cropFor, maskToPolygon, MAX_POINTS, type Box,
+  acceptBoxContour, cropFor, maskToPolygon, MAX_POINTS, traceBorder, type Box,
 } from './contour.ts'
 
 function mask(w: number, h: number, fill: (x: number, y: number) => boolean): Uint8Array {
@@ -76,6 +76,27 @@ describe('maskToPolygon', () => {
     const r = maskToPolygon(m, 512, 512)!
     expect(r.points.length).toBeLessThanOrEqual(MAX_POINTS)
     expect(r.points.length).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('traceBorder', () => {
+  test('dos lóbulos unidos solo por el píxel inicial: recorre los dos', () => {
+    // El píxel inicial (5,0) toca en diagonal al lóbulo izquierdo y de lado al derecho
+    const m = mask(10, 5, (x, y) =>
+      (x === 5 && y === 0) || (x >= 6 && x <= 8 && y <= 2) || (x >= 2 && x <= 4 && y >= 1 && y <= 3))
+    const blob = [...m.keys()].filter((i) => m[i])
+    const ring = traceBorder(blob, 10, 5)
+    expect(Math.min(...ring.map((p) => p.x))).toBe(2)
+    expect(Math.max(...ring.map((p) => p.x))).toBe(8)
+    expect(Math.max(...ring.map((p) => p.y))).toBe(3)
+    // El inicial aparece una vez por lóbulo y no se da una segunda vuelta
+    expect(ring.filter((p) => p.x === 5 && p.y === 0)).toHaveLength(2)
+    expect(ring.length).toBeLessThan(20)
+  })
+
+  test('mancha normal: el punto inicial aparece una vez', () => {
+    const ring = traceBorder([0, 1, 4, 5], 4, 2)
+    expect(ring).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }])
   })
 })
 

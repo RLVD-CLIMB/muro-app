@@ -67,3 +67,52 @@ describe('detectHolds', () => {
     expect(await second).toMatchObject({ ms: 3 })
   })
 })
+
+describe('sin respuesta del worker', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  test('la primera falla a los 180 s, termina el worker y sigue la cola', async () => {
+    const { detectHolds } = await import('./detectHolds.ts')
+    const first = detectHolds(new Blob(), outlineA)
+    const settled = vi.fn()
+    first.then(settled, settled)
+    const second = detectHolds(new Blob(), outlineB)
+    await wait(179_000)
+    expect(settled).not.toHaveBeenCalled()
+    await wait(1000)
+    expect(settled.mock.calls[0]![0]).toEqual(new Error('La detección de presas ha tardado demasiado'))
+    expect(FakeWorker.all[0]!.terminated).toBe(true)
+    expect(FakeWorker.all).toHaveLength(2)
+    FakeWorker.all[1]!.reply({ shapes: [], ms: 4 })
+    expect(await second).toMatchObject({ ms: 4 })
+    await wait(600_000)
+    expect(FakeWorker.all[1]!.terminated).toBe(false)
+  })
+
+  test('con el modelo ya cargado el plazo es de 120 s', async () => {
+    const { detectHolds } = await import('./detectHolds.ts')
+    const first = detectHolds(new Blob(), outlineA)
+    await wait(0)
+    FakeWorker.all[0]!.reply({ shapes: [], ms: 1 })
+    await first
+    const second = detectHolds(new Blob(), outlineB)
+    const failed = expect(second).rejects.toThrow('ha tardado demasiado')
+    await wait(119_000)
+    expect(FakeWorker.all[0]!.terminated).toBe(false)
+    await wait(1000)
+    await failed
+    expect(FakeWorker.all[0]!.terminated).toBe(true)
+  })
+
+  test('si el worker responde con un error, se descarta', async () => {
+    const { detectHolds } = await import('./detectHolds.ts')
+    const first = detectHolds(new Blob(), outlineA)
+    const failed = expect(first).rejects.toThrow('sin memoria')
+    await wait(0)
+    FakeWorker.all[0]!.reply({ error: 'sin memoria' })
+    await failed
+    expect(FakeWorker.all[0]!.terminated).toBe(true)
+  })
+})

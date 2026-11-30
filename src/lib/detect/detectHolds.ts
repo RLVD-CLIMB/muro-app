@@ -3,7 +3,15 @@ import type { HoldShape } from '../geometry/shapes.ts'
 
 export type Detection = { shapes: HoldShape[]; ms: number; provider: string; inputSize: number }
 
+const FAILED = 'El detector de presas ha fallado'
+const TIMED_OUT = 'La detección de presas ha tardado demasiado'
+/** Plazo sin respuesta del worker. La primera petición descarga el modelo. */
+const FIRST_TIMEOUT_MS = 180_000
+const TIMEOUT_MS = 120_000
+
 let worker: Worker | null = null
+/** El worker actual ya ha respondido: tiene el modelo cargado */
+let ready = false
 /** Cola: el worker atiende una petición cada vez, así cada respuesta llega a quien la pidió */
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -20,18 +28,32 @@ export function detectHolds(image: Blob, outline: Point[]): Promise<Detection> {
 
 async function detect(image: Blob, outline: Point[]): Promise<Detection> {
   const bitmap = await createImageBitmap(image)
-  worker ??= new Worker(new URL('./detect.worker.ts', import.meta.url), { type: 'module' })
+  if (!worker) {
+    worker = new Worker(new URL('./detect.worker.ts', import.meta.url), { type: 'module' })
+    ready = false
+  }
   const w = worker
+  const limit = ready ? TIMEOUT_MS : FIRST_TIMEOUT_MS
   return new Promise((resolve, reject) => {
-    w.onmessage = (ev: MessageEvent<Detection & { error?: string }>) => {
-      if (ev.data.error) reject(new Error(ev.data.error))
-      else resolve(ev.data)
-    }
-    w.onerror = (ev) => {
-      worker?.terminate()
+    // Tras un fallo se descarta el worker: puede haberse quedado sin memoria o sin modelo
+    const fail = (message: string) => {
+      clearTimeout(timer)
+      w.terminate()
       worker = null
-      reject(new Error(ev.message || 'El detector de presas ha fallado'))
+      reject(new Error(message || FAILED))
     }
+    // Un modelo que no termina de bajar o un cálculo colgado bloquearían la cola para siempre
+    const timer = setTimeout(() => fail(TIMED_OUT), limit)
+    w.onmessage = (ev: MessageEvent<Detection & { error?: string }>) => {
+      if (ev.data.error !== undefined) {
+        fail(ev.data.error)
+      } else {
+        clearTimeout(timer)
+        ready = true
+        resolve(ev.data)
+      }
+    }
+    w.onerror = (ev) => fail(ev.message)
     w.postMessage({ bitmap, outline }, [bitmap])
   })
 }

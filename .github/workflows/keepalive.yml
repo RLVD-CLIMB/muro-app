@@ -1,10 +1,11 @@
 name: Mantener Supabase activo
 
-# Una consulta semanal para que el proyecto gratuito de Supabase no se pause por inactividad.
+# Unas consultas diarias: Supabase pausa los proyectos gratuitos con poca actividad en 7 días,
+# y una sola consulta a la semana no basta.
 # Falla si la respuesta no es 200; GitHub avisa por email en ese caso.
 on:
   schedule:
-    - cron: '0 6 * * 1'
+    - cron: '0 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,11 +20,13 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          status=$(curl -sS -o /dev/null -w '%{http_code}' \
-            -H "apikey: $SUPABASE_KEY" \
-            "$SUPABASE_URL/rest/v1/wall_versions?select=id&limit=1")
-          echo "HTTP $status"
-          if [ "$status" != "200" ]; then
-            echo "Se esperaba 200 y llegó $status"
-            exit 1
-          fi
+          for i in 1 2 3 4 5; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' \
+              -H "apikey: $SUPABASE_KEY" \
+              "$SUPABASE_URL/rest/v1/wall_versions?select=id&limit=1")
+            echo "HTTP $status"
+            if [ "$status" != "200" ]; then
+              echo "Se esperaba 200 y llegó $status"
+              exit 1
+            fi
+          done

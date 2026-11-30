@@ -76,9 +76,9 @@ describe('despliegue', () => {
     expect(yml).toContain('VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}')
   })
 
-  test('keepalive.yml corre el lunes a las 06:00 y de forma manual', () => {
+  test('keepalive.yml corre cada día a las 06:00 y de forma manual', () => {
     const yml = read('.github/workflows/keepalive.yml')
-    expect(yml).toContain(`- cron: '0 6 * * 1'`)
+    expect(yml).toContain(`- cron: '0 6 * * *'`)
     expect(yml).toMatch(/^\s{2}workflow_dispatch:/m)
     expect(yml).toContain('/rest/v1/wall_versions?select=id&limit=1')
   })

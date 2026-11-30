@@ -198,3 +198,6 @@ a.button.secondary { background: #374151; }
 .problem-list li { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: var(--radius); padding: 0 12px; }
 .problem-item { flex: 1; min-width: 0; display: grid; justify-items: start; padding: 10px 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .problem-list .badge { margin: 0; }
+.archive-list .problem-item { display: flex; align-items: center; gap: 12px; }
+.archive-list img { flex: 0 0 64px; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #000; }
+.archive-list span span { display: block; }

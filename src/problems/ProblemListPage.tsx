@@ -8,19 +8,30 @@ import { problemSummary, withFilter, type ProblemFilter } from './filters.ts'
 import { useFilteredProblems } from './useFilteredProblems.ts'
 import { useWallProblems } from './useWallProblems.ts'
 
-/** Lista de bloques de la pared activa, con filtros y orden guardados en la URL. */
+/** El muro de la lista: la principal, o la pared anterior indicada en `?pared=`. */
+function wallPath(params: URLSearchParams, extra: Record<string, string> = {}): string {
+  const rest = new URLSearchParams(params)
+  const pared = rest.get('pared')
+  rest.delete('pared')
+  for (const [k, v] of Object.entries(extra)) rest.set(k, v)
+  const base = pared ? `/paredes/${encodeURIComponent(pared)}` : '/'
+  const query = rest.toString()
+  return query ? `${base}?${query}` : base
+}
+
+/** Lista de bloques de la pared activa (o la de `?pared=`), con filtros y orden guardados en la URL. */
 export function ProblemListPage() {
-  const { data, remove } = useWallProblems()
   const [params] = useSearchParams()
-  const query = params.toString()
+  const pared = params.get('pared') || undefined
+  const { data, remove } = useWallProblems(pared)
 
   return (
     <main className="narrow">
-      <p><Link to={query ? `/?${query}` : '/'}>Volver al muro</Link></p>
+      <p><Link to={wallPath(params)}>Volver al muro</Link></p>
       <h1>Bloques</h1>
       {data.state === 'cargando' && <p className="muted" aria-busy="true">Cargando…</p>}
       {data.state === 'error' && <p role="alert" className="error">No se pudieron cargar los bloques</p>}
-      {data.state === 'sin-pared' && <p>No hay ninguna pared activa</p>}
+      {data.state === 'sin-pared' && <p>{pared ? 'Esa pared no existe' : 'No hay ninguna pared activa'}</p>}
       {data.state === 'listo' && <Problems wall={data.wall} problems={data.problems} onDeleted={remove} />}
     </main>
   )
@@ -43,12 +54,6 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
     setParams(withFilter(params, { ...filter, ...patch }), { replace: true })
   }
   const number = (v: string) => (v === '' ? undefined : Number(v))
-
-  function problemHref(id: string) {
-    const p = new URLSearchParams(params)
-    p.set('bloque', id)
-    return `/?${p}`
-  }
 
   async function removeDraft(p: ProblemListItem) {
     if (!window.confirm(`¿Borrar el borrador «${p.name}»? No se puede deshacer.`)) return
@@ -142,7 +147,7 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
         <ul className="problem-list" aria-label="Bloques">
           {filtered.map((p) => (
             <li key={p.id}>
-              <Link className="problem-item" to={problemHref(p.id)}>
+              <Link className="problem-item" to={wallPath(params, { bloque: p.id })}>
                 <strong>{p.name}</strong>
                 <span className="muted">{problemSummary(p)}{p.setterName && ` · ${p.setterName}`}</span>
               </Link>

@@ -157,3 +157,25 @@ test('sin pared activa lo dice', async () => {
   renderAt()
   expect(await screen.findByText('No hay ninguna pared activa')).toBeInTheDocument()
 })
+
+test('con ?pared= lista esa pared y los enlaces vuelven a ella', async () => {
+  const user = userEvent.setup()
+  m.profile = me
+  m.loadVersion.mockResolvedValue({ ...wall, version: { ...wall.version, id: 'v0', is_active: false } })
+  renderAt('/bloques?pared=v0&orden=popular')
+  await ready()
+  expect(m.loadVersion).toHaveBeenCalledWith('v0')
+  expect(m.listProblems).toHaveBeenCalledWith('v0')
+  expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/paredes/v0?orden=popular')
+  expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /A medias|Nuevo Bloque/ })).not.toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('Estrellas'), '4')
+  await user.click(within(list()).getByRole('link', { name: /Travesía/ }))
+  expect(ruta()).toBe('/paredes/v0?stars=4&orden=popular&bloque=a')
+})
+
+test('con ?pared= de una pared que no existe lo dice', async () => {
+  m.loadVersion.mockResolvedValue(null)
+  renderAt('/bloques?pared=nada')
+  expect(await screen.findByText('Esa pared no existe')).toBeInTheDocument()
+})

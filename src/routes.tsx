@@ -7,6 +7,8 @@ import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
 import { ProblemEditorPage } from './problems/ProblemEditorPage.tsx'
 import { ProblemListPage } from './problems/ProblemListPage.tsx'
+import { ArchivedWallPage } from './profile/ArchivedWallPage.tsx'
+import { ArchivePage } from './profile/ArchivePage.tsx'
 
 export function AppRoutes() {
   return (
@@ -14,6 +16,8 @@ export function AppRoutes() {
       {/* Públicas */}
       <Route path="/" element={<HomePage />} />
       <Route path="/bloques" element={<ProblemListPage />} />
+      <Route path="/paredes" element={<ArchivePage />} />
+      <Route path="/paredes/:id" element={<ArchivedWallPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/restablecer" element={<ResetPasswordPage />} />
       {/* Cuenta sin unirse todavía al grupo */}

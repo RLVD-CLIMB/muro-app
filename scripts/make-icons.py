@@ -98,6 +98,11 @@ def main() -> None:
         with open(os.path.join(out, name), "wb") as f:
             f.write(render(size))
         print(f"{name}: {size}x{size}")
+    # Safari y los buscadores piden además /favicon.ico: un ICO con un PNG de 48 px dentro
+    png = render(48)
+    with open(os.path.join(out, "..", "favicon.ico"), "wb") as f:
+        f.write(struct.pack("<HHHBBBBHHII", 0, 1, 1, 48, 48, 0, 0, 1, 32, len(png), 22) + png)
+    print("favicon.ico: 48x48")
 
 
 if __name__ == "__main__":

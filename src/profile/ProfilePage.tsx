@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -211,8 +212,8 @@ export function ProfilePage() {
 
   return (
     <main className="narrow profile">
-      <p><Link to="/">Volver al muro</Link></p>
       <h1>Perfil</h1>
+      {profile.is_admin && <p><Link className="button secondary" to="/admin">Administración</Link></p>}
       <DisplayNameForm key={profile.id} userId={profile.id} name={profile.display_name} onSaved={refreshProfile} />
       <PasswordForm />
       <MyAscents userId={profile.id} />
@@ -220,6 +221,7 @@ export function ProfilePage() {
       <section aria-label="Cuenta">
         <button type="button" className="link" onClick={leave}>Cerrar sesión</button>
       </section>
+      <TabBar />
     </main>
   )
 }

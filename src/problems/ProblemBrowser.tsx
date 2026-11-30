@@ -20,8 +20,8 @@ type Props = {
   /** Ruta de la lista de esta pared; se le añaden los filtros actuales */
   listPath: string
   onDeleted: (id: string) => void
-  /** Barra inferior: recibe el botón «Ver Bloques» para colocarlo entre otros */
-  renderActions?: (listLink: ReactNode) => ReactNode
+  /** Barra inferior: recibe la ruta de la lista con los filtros actuales */
+  renderActions?: (listTo: string) => ReactNode
 }
 
 function withParams(path: string, extra: URLSearchParams): string {
@@ -33,7 +33,9 @@ function withParams(path: string, extra: URLSearchParams): string {
 }
 
 /** El muro con un bloque en modo foco, y los controles para pasar al anterior o al siguiente. */
-export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, renderActions = (link) => link }: Props) {
+export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, renderActions = (to) => (
+  <nav className="action-bar"><Link className="button secondary" to={to}>Ver Bloques</Link></nav>
+) }: Props) {
   const [params, setParams] = useSearchParams()
   const { filtered } = useFilteredProblems(problems)
   const [error, setError] = useState<string | null>(null)
@@ -108,6 +110,12 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
 
   return (
     <>
+      <div className="browser-wall">
+        <WallViewer data={wall} roles={current?.roles ?? {}} focus={Boolean(current)} imageUrl={panelImageUrl} />
+      </div>
+
+      {error && <p role="alert" className="error browser-error">{error}</p>}
+
       <div
         className="problem-head"
         onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY } }}
@@ -127,7 +135,10 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
                 <Link to={donePath} state={profile ? { hecho: true } : undefined}>¡Hecho!</Link>
               )}
               {isAdmin && (
-                <button type="button" className="link danger inline" disabled={busy} onClick={() => remove(current)}>Borrar bloque</button>
+                <details className="more">
+                  <summary aria-label="Más opciones">···</summary>
+                  <button type="button" className="link danger" disabled={busy} onClick={() => remove(current)}>Borrar bloque</button>
+                </details>
               )}
             </div>
           )}
@@ -135,15 +146,7 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
         <button type="button" className="secondary" aria-label="Bloque siguiente"
           disabled={busy || !current || index === list.length - 1} onClick={() => show(list[index + 1])}>›</button>
       </div>
-      {error && <p role="alert" className="error browser-error">{error}</p>}
-
-      <div className="browser-wall">
-        <WallViewer data={wall} roles={current?.roles ?? {}} focus={Boolean(current)} imageUrl={panelImageUrl} />
-      </div>
-
-      <nav className="action-bar">
-        {renderActions(<Link className="button secondary" to={withParams(listPath, params)}>Ver Bloques</Link>)}
-      </nav>
+      {renderActions(withParams(listPath, params))}
     </>
   )
 }

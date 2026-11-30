@@ -38,6 +38,8 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
 
 - **Wall wizard (current):** face outline on the photo, optional by-eye straightening (4 draggable corners, live preview; untouched = photo as is), holds, then size slider. Faces are always shown separate, bottom-aligned. Face joining and grid measuring were removed (column `panels.joint` stays unused).
 
+- **UI (2026-11-30):** bottom tab bar (`src/ui/TabBar.tsx`: Muro, Bloques, Crear, Perfil), current-problem mini bar under the wall, list filters as chips plus a sheet, Administración inside Perfil. All of the above is on branch `feat/diseno-apple` in the main folder.
+
 ## Rules
 - **Ask before each step.** The user approves plans before code is written. Work test-first, and verify in the built-in browser with the real photos in `referencias/` before claiming something works.
 - **Public identity:** the repo is public at `RLVD-CLIMB/muro-app`. Commits use the repo-local identity `RLVD <rlvd@muro-app.invalid>`. Never commit personal names, emails, keys or SMTP settings.

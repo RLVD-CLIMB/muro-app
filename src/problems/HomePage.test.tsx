@@ -70,11 +70,11 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-test('están los tres botones: Nuevo Bloque, Ver Bloques y Paredes Anteriores', async () => {
+test('están las pestañas y el enlace a Paredes Anteriores', async () => {
   renderAt('/?orden=grade')
   await found(/Techo/)
-  expect(screen.getByRole('link', { name: 'Nuevo Bloque' })).toHaveAttribute('href', '/bloques/nuevo')
-  expect(screen.getByRole('link', { name: 'Ver Bloques' })).toHaveAttribute('href', '/bloques?orden=grade')
+  expect(screen.getByRole('link', { name: 'Crear' })).toHaveAttribute('href', '/bloques/nuevo')
+  expect(screen.getByRole('link', { name: 'Bloques' })).toHaveAttribute('href', '/bloques?orden=grade')
   expect(screen.getByRole('link', { name: 'Paredes Anteriores' })).toHaveAttribute('href', '/paredes')
 })
 
@@ -278,7 +278,7 @@ test('si se sale de la pantalla durante el borrado, al terminar no vuelve a ella
   )
   await found(/Travesía/)
   await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  await user.click(screen.getByRole('link', { name: 'Ver Bloques' }))
+  await user.click(screen.getByRole('link', { name: 'Bloques' }))
   await act(async () => finish())
   expect(ruta()).toBe('/bloques')
   expect(screen.getByText('la lista')).toBeInTheDocument()

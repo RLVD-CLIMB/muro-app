@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { deleteDraft, type ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
+import { Sheet } from '../ui/Sheet.tsx'
+import { TabBar } from '../ui/TabBar.tsx'
 import { problemSummary, withFilter, type ProblemFilter } from './filters.ts'
 import { useFilteredProblems } from './useFilteredProblems.ts'
 import { useWallProblems } from './useWallProblems.ts'
@@ -50,12 +52,13 @@ export function ProblemListPage() {
 
   return (
     <main className="narrow">
-      <p><Link to={wallPath(params)}>Volver al muro</Link></p>
+      {pared && <p><Link to={wallPath(params)}>Volver al muro</Link></p>}
       <h1>Bloques</h1>
       {data.state === 'cargando' && <p className="muted" aria-busy="true">Cargando…</p>}
       {data.state === 'error' && <p role="alert" className="error">No se pudieron cargar los bloques</p>}
       {data.state === 'sin-pared' && <p>{pared ? 'Esa pared no existe' : 'No hay ninguna pared activa'}</p>}
       {data.state === 'listo' && <Problems wall={data.wall} problems={data.problems} onDeleted={remove} />}
+      <TabBar muro={pared ? '/' : wallPath(params)} />
     </main>
   )
 }
@@ -67,6 +70,9 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
   const [params, setParams] = useSearchParams()
   const { filter, filtered } = useFilteredProblems(problems)
   const [error, setError] = useState<string | null>(null)
+  const [filtering, setFiltering] = useState(false)
+  const inSheet = [filter.gradeMin, filter.gradeMax, filter.minStars, filter.setterId, filter.done]
+    .filter((v) => v !== undefined).length + (filter.sort === 'newest' ? 0 : 1)
 
   const drafts = problems.filter((p) => p.is_draft && p.setter_id === profile?.id)
   const published = problems.filter((p) => !p.is_draft)
@@ -117,52 +123,8 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
       )}
       {error && <p role="alert" className="error">{error}</p>}
 
-      <div className="filters">
-        <label>
-          Grado mínimo
-          <select value={filter.gradeMin ?? ''} onChange={(e) => change({ gradeMin: number(e.target.value) })}>{gradeOptions}</select>
-        </label>
-        <label>
-          Grado máximo
-          <select value={filter.gradeMax ?? ''} onChange={(e) => change({ gradeMax: number(e.target.value) })}>{gradeOptions}</select>
-        </label>
-        <label>
-          Estrellas
-          <select value={filter.minStars ?? ''} onChange={(e) => change({ minStars: number(e.target.value) })}>
-            <option value="">Cualquiera</option>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 5 ? '5' : `${n} o más`}</option>)}
-          </select>
-        </label>
-        {setters.length > 0 && (
-          <label>
-            Autor
-            <select value={filter.setterId ?? ''} onChange={(e) => change({ setterId: e.target.value || undefined })}>
-              <option value="">Cualquiera</option>
-              {setters.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </label>
-        )}
-        {profile && (
-          <label>
-            Hechos
-            <select value={filter.done ?? ''} onChange={(e) => change({ done: (e.target.value || undefined) as ProblemFilter['done'] })}>
-              <option value="">Todos</option>
-              <option value="mine">Hechos</option>
-              <option value="notMine">Sin hacer</option>
-            </select>
-          </label>
-        )}
-        <label>
-          Orden
-          <select value={filter.sort} onChange={(e) => change({ sort: e.target.value as ProblemFilter['sort'] })}>
-            <option value="newest">Recientes</option>
-            <option value="popular">Populares</option>
-            <option value="grade">Grado</option>
-          </select>
-        </label>
-      </div>
-
       <div className="rule-filters" role="group" aria-label="Reglas">
+        <button type="button" onClick={() => setFiltering(true)}>Filtros{inSheet > 0 && ` (${inSheet})`}</button>
         {RULE_FILTERS.map(({ key, states }) => {
           const index = states.findIndex((st) => st.value === filter[key])
           const { label, icon } = states[Math.max(0, index)]!
@@ -175,6 +137,58 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
           )
         })}
       </div>
+
+      {filtering && (
+        <Sheet title="Filtros" onClose={() => setFiltering(false)}>
+          <div className="filters">
+            <label>
+              Grado mínimo
+              <select value={filter.gradeMin ?? ''} onChange={(e) => change({ gradeMin: number(e.target.value) })}>{gradeOptions}</select>
+            </label>
+            <label>
+              Grado máximo
+              <select value={filter.gradeMax ?? ''} onChange={(e) => change({ gradeMax: number(e.target.value) })}>{gradeOptions}</select>
+            </label>
+            <label>
+              Estrellas
+              <select value={filter.minStars ?? ''} onChange={(e) => change({ minStars: number(e.target.value) })}>
+                <option value="">Cualquiera</option>
+                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 5 ? '5' : `${n} o más`}</option>)}
+              </select>
+            </label>
+            {setters.length > 0 && (
+              <label>
+                Autor
+                <select value={filter.setterId ?? ''} onChange={(e) => change({ setterId: e.target.value || undefined })}>
+                  <option value="">Cualquiera</option>
+                  {setters.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            )}
+            {profile && (
+              <label>
+                Hechos
+                <select value={filter.done ?? ''} onChange={(e) => change({ done: (e.target.value || undefined) as ProblemFilter['done'] })}>
+                  <option value="">Todos</option>
+                  <option value="mine">Hechos</option>
+                  <option value="notMine">Sin hacer</option>
+                </select>
+              </label>
+            )}
+            <label>
+              Orden
+              <select value={filter.sort} onChange={(e) => change({ sort: e.target.value as ProblemFilter['sort'] })}>
+                <option value="newest">Recientes</option>
+                <option value="popular">Populares</option>
+                <option value="grade">Grado</option>
+              </select>
+            </label>
+          </div>
+          <div className="sheet-actions">
+            <button type="button" onClick={() => setFiltering(false)}>Listo</button>
+          </div>
+        </Sheet>
+      )}
 
       {(filter.feet || filter.sharing) && (
         <button type="button" className="link" onClick={() => change({ feet: undefined, sharing: undefined })}>Quitar filtros</button>

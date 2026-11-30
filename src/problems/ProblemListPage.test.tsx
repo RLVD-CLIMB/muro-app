@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import type { ProblemListItem } from '../data/problems.ts'
@@ -48,6 +48,7 @@ const ruta = () => screen.getByTestId('ruta').textContent
 const list = () => screen.getByRole('list', { name: 'Bloques' })
 const names = () => within(list()).getAllByRole('link').map((a) => a.querySelector('strong')?.textContent)
 const ready = () => screen.findByRole('list', { name: 'Bloques' })
+const openFilters = () => fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -70,6 +71,7 @@ test('los filtros y el orden se leen y se guardan en la URL', async () => {
   renderAt('/bloques?orden=grade')
   await ready()
   expect(names()).toEqual(['Techo', 'Travesía'])
+  openFilters()
   expect(screen.getByLabelText('Orden')).toHaveValue('grade')
   await user.selectOptions(screen.getByLabelText('Grado mínimo'), '6C')
   expect(names()).toEqual(['Travesía'])
@@ -97,12 +99,13 @@ test('tocar un bloque abre la principal con ese bloque y los mismos filtros', as
 test('volver al muro conserva filtros y bloque', async () => {
   renderAt('/bloques?orden=popular&bloque=b')
   await ready()
-  expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/?orden=popular&bloque=b')
+  expect(screen.getByRole('link', { name: 'Muro' })).toHaveAttribute('href', '/?orden=popular&bloque=b')
 })
 
 test('sin cuenta no hay filtro de hechos ni borradores', async () => {
   renderAt()
   await ready()
+  openFilters()
   expect(screen.queryByLabelText('Hechos')).not.toBeInTheDocument()
   expect(screen.queryByText('Borrador')).not.toBeInTheDocument()
   expect(screen.queryByText('A medias')).not.toBeInTheDocument()
@@ -114,6 +117,7 @@ test('con cuenta se puede filtrar por hechos o no', async () => {
   m.myAscentIds.mockResolvedValue(new Set(['a']))
   renderAt()
   await ready()
+  openFilters()
   await user.selectOptions(screen.getByLabelText('Hechos'), 'Sin hacer')
   expect(names()).toEqual(['Techo'])
   expect(ruta()).toBe('/bloques?hechos=notMine')
@@ -169,6 +173,7 @@ test('con ?pared= lista esa pared y los enlaces vuelven a ella', async () => {
   expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/paredes/v0?orden=popular')
   expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /A medias|Nuevo Bloque/ })).not.toBeInTheDocument()
+  openFilters()
   await user.selectOptions(screen.getByLabelText('Estrellas'), '4')
   await user.click(within(list()).getByRole('link', { name: /Travesía/ }))
   expect(ruta()).toBe('/paredes/v0?stars=4&orden=popular&bloque=a')
@@ -184,6 +189,7 @@ test('un autor o unos valores desconocidos en la URL se ignoran y los selectores
   renderAt('/bloques?autor=nobody&gmin=99&stars=9')
   await ready()
   expect(names()).toEqual(['Travesía', 'Techo'])
+  openFilters()
   expect(screen.getByLabelText('Autor')).toHaveValue('')
   expect(screen.getByLabelText('Grado mínimo')).toHaveValue('')
   expect(screen.getByLabelText('Estrellas')).toHaveValue('')

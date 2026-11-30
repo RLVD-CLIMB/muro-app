@@ -1,18 +1,8 @@
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { TabBar } from '../ui/TabBar.tsx'
 import { ProblemBrowser } from './ProblemBrowser.tsx'
 import { useWallProblems } from './useWallProblems.ts'
-
-function actions(listLink: ReactNode) {
-  return (
-    <>
-      <Link className="button" to="/bloques/nuevo">Nuevo Bloque</Link>
-      {listLink}
-      <Link className="button secondary" to="/paredes">Paredes Anteriores</Link>
-    </>
-  )
-}
 
 /** La principal: la pared activa, pública. La cuenta solo hace falta para crear. */
 export function HomePage() {
@@ -23,19 +13,15 @@ export function HomePage() {
     <main className="full home">
       <header className="home-head">
         <h1>Spraywall</h1>
-        {profile ? (
-          <div className="home-account">
-            <Link to="/perfil">Hola, {profile.display_name}</Link>
-            {profile.is_admin && <Link to="/admin">Administración</Link>}
-          </div>
-        ) : (
-          <div className="home-account"><Link to="/login">Entrar</Link></div>
-        )}
+        <div className="home-account">
+          <Link to="/paredes">Paredes Anteriores</Link>
+          {profile ? <Link to="/perfil">Hola, {profile.display_name}</Link> : <Link to="/login">Entrar</Link>}
+        </div>
       </header>
 
       {data.state === 'listo' ? (
         <ProblemBrowser wall={data.wall} problems={data.problems} isAdmin={Boolean(profile?.is_admin)}
-          listPath="/bloques" onDeleted={remove} renderActions={actions} />
+          listPath="/bloques" onDeleted={remove} renderActions={(to) => <TabBar bloques={to} />} />
       ) : (
         <>
           <div className="home-message">
@@ -48,9 +34,7 @@ export function HomePage() {
               </>
             )}
           </div>
-          <nav className="action-bar">
-            {actions(<Link className="button secondary" to="/bloques">Ver Bloques</Link>)}
-          </nav>
+          <TabBar />
         </>
       )}
     </main>

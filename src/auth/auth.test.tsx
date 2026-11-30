@@ -54,7 +54,7 @@ describe('qué pantalla ve cada uno', () => {
   test('Nuevo Bloque sin sesión lleva a entrar y recuerda volver a crear el bloque', async () => {
     const user = userEvent.setup()
     renderAt('/')
-    await user.click(await screen.findByRole('link', { name: 'Nuevo Bloque' }))
+    await user.click(await screen.findByRole('link', { name: 'Crear' }))
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
     expect(ruta()).toBe('/login?volver=%2Fbloques%2Fnuevo')
   })

@@ -75,5 +75,5 @@ begin
   perform tests.as_user('C');
   return next throws_ok(format($q$ select public.save_problem(null, 'X', 10::smallint, '', 'marked',
     jsonb_build_array(jsonb_build_object('hold_id', %L, 'role', 'start'), jsonb_build_object('hold_id', %L, 'role', 'top'))) $q$,
-    tests.id('H1'), tests.id('H2')), 'P0001', 'Aún no hay ninguna pared publicada', 'sin pared actual no se crean bloques');
+    tests.id('H1'), tests.id('H2')), 'P0001', 'No hay ninguna pared activa', 'sin pared actual no se crean bloques');
 end $$;

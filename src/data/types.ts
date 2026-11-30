@@ -343,6 +343,8 @@ export type Database = {
     }
     Functions: {
       check_invite_code: { Args: { code: string }; Returns: boolean }
+      delete_problem: { Args: { p: string }; Returns: undefined }
+      delete_wall: { Args: { v: string }; Returns: string[] }
       join_group: {
         Args: { code: string; name: string }
         Returns: {
@@ -372,6 +374,11 @@ export type Database = {
         }
         Returns: string
       }
+      set_version_active: {
+        Args: { active: boolean; v: string }
+        Returns: undefined
+      }
+      wall_deletion_summary: { Args: { v: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

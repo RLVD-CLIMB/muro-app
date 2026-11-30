@@ -194,3 +194,16 @@ export function acceptBoxContour(score: number, area: number, box: Box): boolean
   const ratio = area / ellipse
   return score >= MIN_SCORE && ratio >= MIN_AREA_RATIO && ratio <= MAX_AREA_RATIO
 }
+
+/**
+ * Argumentos de `drawImage` para llevar el recorte a un lienzo de TILE_SIZE² sin pedir nunca píxeles
+ * de fuera de la foto: no todos los navegadores recortan igual y las máscaras saldrían desplazadas.
+ */
+export function tileDraw(crop: Crop, width: number, height: number) {
+  const sx = Math.max(0, crop.x)
+  const sy = Math.max(0, crop.y)
+  const sw = Math.min(width, crop.x + crop.side) - sx
+  const sh = Math.min(height, crop.y + crop.side) - sy
+  const k = TILE_SIZE / crop.side
+  return [sx, sy, sw, sh, (sx - crop.x) * k, (sy - crop.y) * k, sw * k, sh * k] as const
+}

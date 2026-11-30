@@ -3,7 +3,7 @@ import * as ort from 'onnxruntime-web'
 import type { Point } from '../geometry/homography.ts'
 import type { HoldShape } from '../geometry/shapes.ts'
 import { ORT_VERSION, SAM_DECODER_URL, SAM_ENCODER_URL } from './config.ts'
-import { TILE_SIZE } from './contour.ts'
+import { TILE_SIZE, tileDraw } from './contour.ts'
 import { createCpuFallback } from './cpuFallback.ts'
 import { segmentPoint, segmentShapes, type Decode, type Encode } from './segmentCore.ts'
 
@@ -45,7 +45,7 @@ function encoderFor(bitmap: ImageBitmap, session: ort.InferenceSession): Encode 
   return async (crop) => {
     g.fillStyle = '#000'
     g.fillRect(0, 0, TILE_SIZE, TILE_SIZE)
-    g.drawImage(bitmap, crop.x, crop.y, crop.side, crop.side, 0, 0, TILE_SIZE, TILE_SIZE)
+    g.drawImage(bitmap, ...tileDraw(crop, bitmap.width, bitmap.height))
     const rgba = g.getImageData(0, 0, TILE_SIZE, TILE_SIZE).data
     const hwc = new Float32Array(TILE_SIZE * TILE_SIZE * 3)
     for (let i = 0; i < TILE_SIZE * TILE_SIZE; i++) {

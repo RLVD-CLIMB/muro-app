@@ -5,6 +5,7 @@ import { JoinPage } from './auth/JoinPage.tsx'
 import { LoginPage } from './auth/LoginPage.tsx'
 import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
+import { ProblemDetailPage } from './problems/ProblemDetailPage.tsx'
 import { ProblemEditorPage } from './problems/ProblemEditorPage.tsx'
 import { ProblemListPage } from './problems/ProblemListPage.tsx'
 import { ArchivedWallPage } from './profile/ArchivedWallPage.tsx'
@@ -16,6 +17,7 @@ export function AppRoutes() {
       {/* Públicas */}
       <Route path="/" element={<HomePage />} />
       <Route path="/bloques" element={<ProblemListPage />} />
+      <Route path="/bloques/:id" element={<ProblemDetailPage />} />
       <Route path="/paredes" element={<ArchivePage />} />
       <Route path="/paredes/:id" element={<ArchivedWallPage />} />
       <Route path="/login" element={<LoginPage />} />

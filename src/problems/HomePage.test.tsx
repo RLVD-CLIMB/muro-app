@@ -151,6 +151,29 @@ test('el filtro de hechos se aplica con cuenta y se ignora sin ella', async () =
   expect(await found(/Techo/)).toBeInTheDocument()
 })
 
+test('la cabecera lleva al detalle y a ¡Hecho! del bloque actual, conservando los filtros', async () => {
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
+  renderAt('/?orden=grade')
+  await found(/Techo/)
+  expect(screen.getByRole('link', { name: 'Ver detalle' })).toHaveAttribute('href', '/bloques/b?orden=grade')
+  expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', '/bloques/b?orden=grade')
+})
+
+test('sin cuenta, ¡Hecho! lleva a entrar y vuelve al detalle', async () => {
+  renderAt()
+  await found(/Travesía/)
+  expect(screen.getByRole('link', { name: '¡Hecho!' }))
+    .toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a')}`)
+})
+
+test('en una pared que no está activa no hay ¡Hecho!, pero sí Ver detalle', async () => {
+  m.loadVersion.mockResolvedValue({ ...wall, version: { ...wall.version, is_active: false } })
+  renderAt()
+  await found(/Travesía/)
+  expect(screen.queryByRole('link', { name: '¡Hecho!' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Ver detalle' })).toBeInTheDocument()
+})
+
 test('un miembro no ve Borrar bloque', async () => {
   m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
   renderAt()

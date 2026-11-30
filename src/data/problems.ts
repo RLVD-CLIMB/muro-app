@@ -17,7 +17,7 @@ export type ProblemInput = {
 }
 
 export type ProblemWithHolds = ProblemRow & { roles: Record<string, HoldRole> }
-/** Bloque de la lista: con el nombre de su autor ('' si lo tiene oculto) */
+/** Bloque de la lista o del detalle: con el nombre de su autor ('' si lo tiene oculto) */
 export type ProblemListItem = ProblemWithHolds & { setterName: string }
 
 type ListRow = ProblemRow & {
@@ -80,30 +80,27 @@ export async function deleteDraft(id: string): Promise<void> {
   if (error || !data || data.length === 0) throw new Error('No se pudo borrar el bloque')
 }
 
-export async function loadProblem(id: string): Promise<ProblemWithHolds | null> {
-  const { data, error } = await supabase
-    .from('problems')
-    .select('*, problem_holds(hold_id, role)')
-    .eq('id', id)
-    .maybeSingle()
+const WITH_HOLDS_AND_SETTER = '*, problem_holds(hold_id, role), profiles!problems_setter_id_fkey(display_name)'
+
+function toItem({ problem_holds: holds, profiles, ...row }: ListRow): ProblemListItem {
+  return {
+    ...row,
+    roles: Object.fromEntries((holds ?? []).map((h) => [h.hold_id, h.role])),
+    setterName: profiles?.display_name ?? '',
+  }
+}
+
+export async function loadProblem(id: string): Promise<ProblemListItem | null> {
+  const { data, error } = await supabase.from('problems').select(WITH_HOLDS_AND_SETTER).eq('id', id).maybeSingle()
   if (error) throw error
-  if (!data) return null
-  const { problem_holds: holds, ...row } = data as ProblemRow & { problem_holds: { hold_id: string; role: HoldRole }[] }
-  return { ...row, roles: Object.fromEntries((holds ?? []).map((h) => [h.hold_id, h.role])) }
+  return data ? toItem(data as unknown as ListRow) : null
 }
 
 /** Bloques de una versión. La base solo deja ver los borradores a su autor. */
 export async function listProblems(versionId: string): Promise<ProblemListItem[]> {
-  const { data, error } = await supabase
-    .from('problems')
-    .select('*, problem_holds(hold_id, role), profiles!problems_setter_id_fkey(display_name)')
-    .eq('version_id', versionId)
+  const { data, error } = await supabase.from('problems').select(WITH_HOLDS_AND_SETTER).eq('version_id', versionId)
   if (error) throw error
-  return ((data ?? []) as unknown as ListRow[]).map(({ problem_holds: holds, profiles, ...row }) => ({
-    ...row,
-    roles: Object.fromEntries((holds ?? []).map((h) => [h.hold_id, h.role])),
-    setterName: profiles?.display_name ?? '',
-  }))
+  return ((data ?? []) as unknown as ListRow[]).map(toItem)
 }
 
 /** Ids de los bloques que el usuario ya ha subido */

@@ -1,0 +1,209 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { useLoginPath } from '../auth/guards.tsx'
+import { deleteAscent, listAscents, logAscent, type Ascent } from '../data/ascents.ts'
+import { loadProblem, type ProblemListItem } from '../data/problems.ts'
+import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
+import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
+import { Sheet } from '../ui/Sheet.tsx'
+import { WallViewer } from '../wall/WallViewer.tsx'
+import { problemGrade } from './filters.ts'
+
+/** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
+const shortDate = (iso: string) => iso.split('-').reverse().join('/')
+
+type Loaded<T> = { key: string; value: T } | { key: string; failed: true }
+
+/**
+ * Pide algo y lo recuerda junto a la clave con la que se pidió. Al subir `version` se
+ * vuelve a pedir sin vaciar lo que ya se ve. Con `key` null no pide nada.
+ */
+function useLoaded<T>(key: string | null, load: () => Promise<T>, version = 0): Loaded<T> | null {
+  const [state, setState] = useState<Loaded<T> | null>(null)
+  useEffect(() => {
+    if (key === null) return
+    let alive = true
+    load()
+      .then((value) => { if (alive) setState({ key, value }) })
+      .catch(() => { if (alive) setState({ key, failed: true }) })
+    return () => { alive = false }
+    // `load` cambia en cada pintado: lo que decide cuándo pedir son la clave y la versión
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, version])
+  return state && state.key === key ? state : null
+}
+
+/** El detalle de un bloque, público. Apuntar y ver quién lo ha hecho son cosa de miembros. */
+export function ProblemDetailPage() {
+  const { id = '' } = useParams()
+  const { session, profile, loading } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const loginPath = useLoginPath()
+  const [params] = useSearchParams()
+  const userId = profile?.id
+  const [version, setVersion] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  // «¡Hecho!» de la principal llega aquí con el formulario ya pedido
+  const [logging, setLogging] = useState(Boolean((location.state as { hecho?: boolean } | null)?.hecho))
+
+  // userId en la clave: al entrar o salir cambian los borradores que se pueden ver
+  const problemResult = useLoaded(loading ? null : `${id} ${userId}`, () => loadProblem(id), version)
+  const problem = problemResult && 'value' in problemResult ? problemResult.value : null
+  const wallResult = useLoaded(problem?.version_id ?? null, () => loadVersion(problem!.version_id))
+  const wall = wallResult && 'value' in wallResult ? wallResult.value : null
+  const withAscents = userId && problem && !problem.is_draft
+  const ascentsResult = useLoaded(withAscents ? `${id} ${userId}` : null, () => listAscents(id), version)
+
+  if (!problem) {
+    return (
+      <main className="narrow">
+        <p><Link to="/">Volver al muro</Link></p>
+        {!problemResult ? <p className="muted" aria-busy="true">Cargando…</p>
+          : 'failed' in problemResult ? <p role="alert" className="error">No se pudo cargar el bloque</p>
+          : <p>Este bloque no existe</p>}
+      </main>
+    )
+  }
+
+  const back = new URLSearchParams(params)
+  back.set('bloque', problem.id)
+  const wallPath = wall && !wall.version.is_active ? `/paredes/${wall.version.id}` : '/'
+  // En una pared que no está activa todo es consulta; un borrador no se apunta
+  const active = Boolean(wall?.version.is_active)
+  const canLog = active && !problem.is_draft
+  const canEdit = active && profile !== null && (problem.setter_id === profile.id || profile.is_admin)
+
+  function closeForm() {
+    setLogging(false)
+    // Que al recargar no vuelva a salir el formulario
+    if (location.state) navigate(location, { replace: true, state: null })
+  }
+
+  async function remove(ascent: Ascent) {
+    if (!window.confirm(`¿Borrar tu ascensión del ${shortDate(ascent.climbedOn)}? No se puede deshacer.`)) return
+    setDeleting(true)
+    setError(null)
+    try {
+      await deleteAscent(ascent.id)
+      setVersion((v) => v + 1)
+    } catch {
+      setError('No se pudo borrar la ascensión')
+    }
+    setDeleting(false)
+  }
+
+  return (
+    <main className="narrow">
+      <p><Link to={`${wallPath}?${back}`}>Volver al muro</Link></p>
+      <h1>{problem.name}{problem.is_draft && <> <span className="badge">Borrador</span></>}</h1>
+
+      <div className="detail-wall">
+        {wall ? <WallViewer data={wall} roles={problem.roles} focus imageUrl={panelImageUrl} />
+          : wallResult ? <p role="alert" className="error">No se pudo cargar el muro</p>
+          : <p className="muted" aria-busy="true">Cargando el muro…</p>}
+      </div>
+
+      <div className="row">
+        {canLog && (profile
+          ? <button type="button" onClick={() => setLogging(true)}>¡Hecho!</button>
+          : <Link className="button" to={session ? '/unirse' : loginPath}>¡Hecho!</Link>)}
+        {canEdit && <Link className="button secondary" to={`/bloques/${problem.id}/editar`}>Editar bloque</Link>}
+      </div>
+
+      <dl className="detail-data">
+        {problem.setterName && <><dt>Autor</dt><dd>{problem.setterName}</dd></>}
+        <dt>Grado del autor</dt><dd>{gradeLabel(problem.setter_grade)}</dd>
+        <dt>Grado de consenso</dt><dd>{problem.consensus_grade === null ? '–' : gradeLabel(problem.consensus_grade)}</dd>
+        <dt>Estrellas</dt><dd>★{problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1)}</dd>
+        <dt>Repeticiones</dt><dd>{problem.repeats}</dd>
+        <dt>Pies</dt><dd>{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</dd>
+      </dl>
+      {problem.description && <p className="detail-description">{problem.description}</p>}
+
+      {error && <p role="alert" className="error">{error}</p>}
+
+      {withAscents && (
+        <section>
+          <h2 id="quien">Quién lo ha hecho</h2>
+          {!ascentsResult ? <p className="muted" aria-busy="true">Cargando…</p>
+            : 'failed' in ascentsResult ? <p role="alert" className="error">No se pudo cargar quién lo ha hecho</p>
+            : ascentsResult.value.length === 0 ? <p className="muted">Todavía nadie</p>
+            : (
+              <ul className="problem-list" aria-labelledby="quien">
+                {ascentsResult.value.map((a) => (
+                  <li key={a.id}>
+                    <div className="problem-item">
+                      <strong>{a.name}</strong>
+                      <span className="muted">{shortDate(a.climbedOn)} · ★{a.stars} · {gradeLabel(a.grade)}</span>
+                    </div>
+                    {/* La base no deja tocar ascensiones de una pared apagada */}
+                    {active && a.userId === userId && (
+                      <button type="button" className="link danger" disabled={deleting} onClick={() => remove(a)}>Borrar</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+      )}
+
+      {logging && canLog && profile && (
+        <AscentSheet problem={problem} onClose={closeForm}
+          onSaved={() => { closeForm(); setError(null); setVersion((v) => v + 1) }} />
+      )}
+    </main>
+  )
+}
+
+type AscentSheetProps = { problem: ProblemListItem; onClose: () => void; onSaved: () => void }
+
+function AscentSheet({ problem, onClose, onSaved }: AscentSheetProps) {
+  const [stars, setStars] = useState(0)
+  const [grade, setGrade] = useState(problemGrade(problem))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!stars) return setError('Elige las estrellas')
+    setBusy(true)
+    setError(null)
+    try {
+      await logAscent({ problemId: problem.id, stars, grade })
+      onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo apuntar la ascensión')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet title="¡Hecho!" onClose={onClose}>
+      <form onSubmit={submit}>
+        <div className="stars" role="group" aria-label="Estrellas">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button key={n} type="button" aria-label={n === 1 ? '1 estrella' : `${n} estrellas`}
+              aria-pressed={stars === n} className={n <= stars ? 'on' : ''}
+              onClick={() => { setStars(n); setError(null) }}>
+              {n <= stars ? '★' : '☆'}
+            </button>
+          ))}
+        </div>
+        <label>
+          Grado propuesto
+          <select value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
+            {FONT_GRADES.map((g, i) => <option key={g} value={i}>{g}</option>)}
+          </select>
+        </label>
+        {error && <p role="alert" className="error">{error}</p>}
+        <div className="sheet-actions">
+          <button type="submit" disabled={busy}>Apuntar</button>
+          <button type="button" className="link" onClick={onClose}>Cancelar</button>
+        </div>
+      </form>
+    </Sheet>
+  )
+}

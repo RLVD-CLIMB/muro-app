@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { useAuth } from '../auth/AuthProvider.tsx'
 import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
@@ -42,9 +43,19 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
     return () => { mounted.current = false }
   }, [])
 
+  const { session, profile } = useAuth()
+
   const list = filtered ?? []
   const index = Math.max(0, list.findIndex((p) => p.id === params.get('bloque')))
   const current = list[index]
+
+  // Los filtros viajan al detalle para que al volver sigan puestos
+  const filters = new URLSearchParams(params)
+  filters.delete('bloque')
+  const detailPath = current ? withParams(`/bloques/${current.id}`, filters) : ''
+  const donePath = !session ? `/login?volver=${encodeURIComponent(detailPath)}`
+    : !profile ? '/unirse'
+    : detailPath
 
   function show(problem: ProblemListItem | undefined) {
     if (!problem) return
@@ -103,8 +114,17 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
           disabled={busy || !current || index === 0} onClick={() => show(list[index - 1])}>‹</button>
         <div className="problem-title" aria-live="polite">
           {current ? <h2>{current.name} · {problemSummary(current)}</h2> : <p className="muted">{emptyText}</p>}
-          {current && isAdmin && (
-            <button type="button" className="link danger inline" disabled={busy} onClick={() => remove(current)}>Borrar bloque</button>
+          {current && (
+            <div className="problem-actions">
+              <Link to={detailPath}>Ver detalle</Link>
+              {/* Solo en la pared activa; en las demás todo es consulta */}
+              {wall.version.is_active && (
+                <Link to={donePath} state={profile ? { hecho: true } : undefined}>¡Hecho!</Link>
+              )}
+              {isAdmin && (
+                <button type="button" className="link danger inline" disabled={busy} onClick={() => remove(current)}>Borrar bloque</button>
+              )}
+            </div>
           )}
         </div>
         <button type="button" className="secondary" aria-label="Bloque siguiente"

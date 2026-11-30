@@ -1,0 +1,282 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import type { Ascent } from '../data/ascents.ts'
+import type { ProblemListItem } from '../data/problems.ts'
+import type { WallData } from '../data/walls.ts'
+
+const m = vi.hoisted(() => ({
+  loadProblem: vi.fn(),
+  listProblems: vi.fn(),
+  myAscentIds: vi.fn(),
+  loadVersion: vi.fn(),
+  listAscents: vi.fn(),
+  logAscent: vi.fn(),
+  deleteAscent: vi.fn(),
+  auth: { profile: null as null | { id: string; display_name: string; is_admin: boolean }, session: null as null | object, loading: false },
+}))
+vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
+vi.mock('../data/problems.ts', () => ({
+  loadProblem: m.loadProblem, listProblems: m.listProblems, myAscentIds: m.myAscentIds,
+}))
+vi.mock('../data/ascents.ts', () => ({
+  listAscents: m.listAscents, logAscent: m.logAscent, deleteAscent: m.deleteAscent,
+}))
+vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ ...m.auth, signOut: vi.fn() }) }))
+
+const { ProblemDetailPage } = await import('./ProblemDetailPage.tsx')
+const { HomePage } = await import('./HomePage.tsx')
+
+const wall: WallData = {
+  version: { id: 'v1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true },
+  panels: [{
+    id: 'p1', version_id: 'v1', position: 1, name: 'Frontal', angle_deg: 0, image_path: 'x',
+    width_px: 1000, height_px: 1000, grid_cols: 10, grid_rows: 10, px_per_step: 100,
+    outline: [], offset_x: 0, offset_y: 0,
+  }],
+  holds: [{ id: 'h1', panelId: 'p1', kind: 'hold', shape: { type: 'ellipse', cx: 100, cy: 100, rx: 20, ry: 20, rot: 0 } }],
+}
+const oldWall = { ...wall, version: { ...wall.version, is_active: false } }
+const problem: ProblemListItem = {
+  id: 'a', name: 'Travesía', version_id: 'v1', setter_id: 'u9', setter_grade: 8, consensus_grade: 10,
+  avg_stars: 4.2, repeats: 12, description: 'Sin la arista', feet_rule: 'free', is_draft: false,
+  created_at: '2026-03-01T00:00:00Z', updated_at: '2026-03-01T00:00:00Z', roles: { h1: 'start' }, setterName: 'Ana',
+}
+const ascents: Ascent[] = [
+  { id: 'x1', userId: 'u1', name: 'Yo', climbedOn: '2026-11-30', stars: 4, grade: 10 },
+  { id: 'x2', userId: 'u8', name: 'Blas', climbedOn: '2026-11-02', stars: 3, grade: 11 },
+]
+const me = { id: 'u1', display_name: 'Yo', is_admin: false }
+function signIn(over: Partial<typeof me> = {}) {
+  m.auth.profile = { ...me, ...over }
+  m.auth.session = {}
+}
+
+function Where() {
+  const loc = useLocation()
+  return <output data-testid="ruta">{loc.pathname + loc.search}</output>
+}
+type Entry = string | { pathname: string; state: unknown }
+function renderAt(entry: Entry = '/bloques/a') {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/bloques/:id" element={<ProblemDetailPage />} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  )
+}
+// Con el muro ya cargado: hasta entonces no se sabe qué acciones se permiten
+const ready = () => screen.findByRole('img', { name: 'Muro Noviembre' })
+const stat = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling
+const done = () => screen.queryByRole('button', { name: '¡Hecho!' })
+const edit = () => screen.queryByRole('link', { name: 'Editar bloque' })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  m.auth.profile = null
+  m.auth.session = null
+  m.loadProblem.mockResolvedValue(problem)
+  m.loadVersion.mockResolvedValue(wall)
+  m.listAscents.mockResolvedValue(ascents)
+  m.listProblems.mockResolvedValue([problem])
+  m.myAscentIds.mockResolvedValue(new Set())
+  m.logAscent.mockResolvedValue(undefined)
+  m.deleteAscent.mockResolvedValue(undefined)
+})
+afterEach(() => vi.restoreAllMocks())
+
+test('muestra los datos y las estadísticas de las columnas del bloque, con el muro marcado', async () => {
+  const { container } = renderAt()
+  await ready()
+  expect(stat('Autor')).toHaveTextContent('Ana')
+  expect(stat('Grado del autor')).toHaveTextContent('6C')
+  expect(stat('Grado de consenso')).toHaveTextContent('7A')
+  expect(stat('Estrellas')).toHaveTextContent('★4.2')
+  expect(stat('Repeticiones')).toHaveTextContent('12')
+  expect(stat('Pies')).toHaveTextContent('Pies libres')
+  expect(screen.getByText('Sin la arista')).toBeInTheDocument()
+  expect(await screen.findByRole('img', { name: 'Muro Noviembre' })).toBeInTheDocument()
+  expect(container.querySelector('image[data-layer="color"]')).toBeInTheDocument()
+  expect(m.loadProblem).toHaveBeenCalledWith('a')
+  expect(m.loadVersion).toHaveBeenCalledWith('v1')
+})
+
+test('sin valoraciones ni consenso lo dice con un guion', async () => {
+  m.loadProblem.mockResolvedValue({ ...problem, consensus_grade: null, avg_stars: null, repeats: 0, feet_rule: 'marked' })
+  renderAt()
+  await ready()
+  expect(stat('Grado de consenso')).toHaveTextContent('–')
+  expect(stat('Estrellas')).toHaveTextContent('★–')
+  expect(stat('Pies')).toHaveTextContent('Solo pies marcados')
+})
+
+test('un visitante no ve quién lo ha hecho; ¡Hecho! le lleva a entrar y volver', async () => {
+  renderAt()
+  await ready()
+  expect(screen.queryByText('Quién lo ha hecho')).not.toBeInTheDocument()
+  expect(m.listAscents).not.toHaveBeenCalled()
+  expect(screen.getByRole('link', { name: '¡Hecho!' }))
+    .toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a')}`)
+  expect(edit()).not.toBeInTheDocument()
+})
+
+test('con cuenta sin unirse, ¡Hecho! lleva a unirse', async () => {
+  m.auth.session = {}
+  renderAt()
+  await ready()
+  expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', '/unirse')
+})
+
+test('un miembro ve quién lo ha hecho, con fecha, estrellas y grado propuesto', async () => {
+  signIn()
+  renderAt()
+  const list = await screen.findByRole('list', { name: 'Quién lo ha hecho' })
+  const [mine, other] = within(list).getAllByRole('listitem')
+  expect(mine).toHaveTextContent('Yo')
+  expect(mine).toHaveTextContent('30/11/2026 · ★4 · 7A')
+  expect(other).toHaveTextContent('Blas')
+  expect(other).toHaveTextContent('02/11/2026 · ★3 · 7A+')
+  expect(within(mine!).getByRole('button', { name: 'Borrar' })).toBeInTheDocument()
+  expect(within(other!).queryByRole('button')).not.toBeInTheDocument()
+})
+
+test('¡Hecho!: el grado empieza en el consenso; 4 estrellas y 7A llegan a logAscent y se refresca', async () => {
+  const user = userEvent.setup()
+  signIn()
+  m.loadProblem.mockResolvedValueOnce({ ...problem, consensus_grade: 11 })
+  renderAt()
+  await ready()
+  await user.click(done()!)
+  expect(screen.getByLabelText('Grado propuesto')).toHaveValue('11')
+  await user.click(screen.getByRole('button', { name: '4 estrellas' }))
+  await user.selectOptions(screen.getByLabelText('Grado propuesto'), '7A')
+  m.loadProblem.mockResolvedValue({ ...problem, repeats: 13 })
+  await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+  expect(m.logAscent).toHaveBeenCalledWith({ problemId: 'a', stars: 4, grade: 10 })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(await screen.findByText('13', { selector: 'dd' })).toBeInTheDocument()
+  expect(m.listAscents).toHaveBeenCalledTimes(2)
+})
+
+test('sin consenso, el grado empieza en el del autor; sin estrellas no se apunta', async () => {
+  const user = userEvent.setup()
+  signIn()
+  m.loadProblem.mockResolvedValue({ ...problem, consensus_grade: null })
+  renderAt()
+  await ready()
+  await user.click(done()!)
+  expect(screen.getByLabelText('Grado propuesto')).toHaveValue('8')
+  await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Elige las estrellas')
+  expect(m.logAscent).not.toHaveBeenCalled()
+})
+
+test('si no se puede apuntar, lo dice y el formulario sigue', async () => {
+  const user = userEvent.setup()
+  signIn()
+  m.logAscent.mockRejectedValue(new Error('No se pudo apuntar la ascensión'))
+  renderAt()
+  await ready()
+  await user.click(done()!)
+  await user.click(screen.getByRole('button', { name: '5 estrellas' }))
+  await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo apuntar la ascensión')
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+})
+
+test('al llegar desde ¡Hecho! de la principal, el formulario ya está abierto y se puede cerrar', async () => {
+  const user = userEvent.setup()
+  signIn()
+  renderAt({ pathname: '/bloques/a', state: { hecho: true } })
+  expect(await screen.findByRole('dialog', { name: '¡Hecho!' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('borrar mi ascensión pide confirmación y refresca', async () => {
+  const user = userEvent.setup()
+  signIn()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+  renderAt()
+  await user.click(await screen.findByRole('button', { name: 'Borrar' }))
+  expect(confirm).toHaveBeenCalledWith('¿Borrar tu ascensión del 30/11/2026? No se puede deshacer.')
+  expect(m.deleteAscent).not.toHaveBeenCalled()
+  m.listAscents.mockResolvedValue([ascents[1]])
+  await user.click(screen.getByRole('button', { name: 'Borrar' }))
+  expect(m.deleteAscent).toHaveBeenCalledWith('x1')
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument())
+  expect(m.loadProblem).toHaveBeenCalledTimes(2)
+})
+
+test('si el borrado de la ascensión falla, lo dice', async () => {
+  const user = userEvent.setup()
+  signIn()
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  m.deleteAscent.mockRejectedValue(new Error('No se pudo borrar la ascensión'))
+  renderAt()
+  await user.click(await screen.findByRole('button', { name: 'Borrar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar la ascensión')
+})
+
+test('en una pared apagada o archivada no hay ¡Hecho!, ni Borrar, ni Editar', async () => {
+  signIn({ is_admin: true })
+  m.loadVersion.mockResolvedValue(oldWall)
+  renderAt({ pathname: '/bloques/a', state: { hecho: true } })
+  await screen.findByRole('list', { name: 'Quién lo ha hecho' })
+  await screen.findByRole('img', { name: 'Muro Noviembre' })
+  expect(done()).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+  expect(edit()).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/paredes/v1?bloque=a')
+})
+
+test.each([
+  ['el autor', { id: 'u9' }, true],
+  ['el admin', { is_admin: true }, true],
+  ['otro miembro', {}, false],
+])('Editar bloque en la pared activa: %s', async (_who, over, shown) => {
+  signIn(over)
+  renderAt()
+  await screen.findByRole('img', { name: 'Muro Noviembre' })
+  if (shown) expect(edit()).toHaveAttribute('href', '/bloques/a/editar')
+  else expect(edit()).not.toBeInTheDocument()
+})
+
+test('un borrador se marca como tal y no admite ascensiones', async () => {
+  signIn({ id: 'u9' })
+  m.loadProblem.mockResolvedValue({ ...problem, is_draft: true })
+  renderAt()
+  await screen.findByRole('img', { name: 'Muro Noviembre' })
+  expect(screen.getByText('Borrador')).toBeInTheDocument()
+  expect(done()).not.toBeInTheDocument()
+  expect(screen.queryByText('Quién lo ha hecho')).not.toBeInTheDocument()
+  expect(edit()).toBeInTheDocument()
+})
+
+test('un bloque que no existe lo dice; un fallo de carga, también', async () => {
+  m.loadProblem.mockResolvedValueOnce(null)
+  const { unmount } = renderAt()
+  expect(await screen.findByText('Este bloque no existe')).toBeInTheDocument()
+  unmount()
+  m.loadProblem.mockRejectedValueOnce(new Error('x'))
+  renderAt()
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar el bloque')
+})
+
+test('al volver al muro se conservan los filtros y «hechos» cuenta la ascensión nueva', async () => {
+  const user = userEvent.setup()
+  signIn()
+  renderAt('/bloques/a?hechos=notMine')
+  await ready()
+  await user.click(done()!)
+  await user.click(screen.getByRole('button', { name: '4 estrellas' }))
+  await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+  m.myAscentIds.mockResolvedValue(new Set(['a']))
+  await user.click(screen.getByRole('link', { name: 'Volver al muro' }))
+  expect(screen.getByTestId('ruta').textContent).toBe('/?hechos=notMine&bloque=a')
+  expect(await screen.findByText('Ningún bloque con esos filtros')).toBeInTheDocument()
+})

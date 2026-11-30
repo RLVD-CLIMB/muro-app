@@ -54,12 +54,14 @@ describe('loadProblem', () => {
   test('devuelve el bloque con sus roles por presa', async () => {
     mock.single.mockResolvedValue({
       data: { id: 'p', name: 'Uno', version_id: 'v1', setter_id: 'u', setter_grade: 10, description: '', feet_rule: 'marked',
-        problem_holds: [{ hold_id: 'h1', role: 'start' }, { hold_id: 'h2', role: 'top' }] },
+        problem_holds: [{ hold_id: 'h1', role: 'start' }, { hold_id: 'h2', role: 'top' }], profiles: { display_name: 'Ana' } },
       error: null,
     })
     const p = await loadProblem('p')
     expect(p?.roles).toEqual({ h1: 'start', h2: 'top' })
     expect(p?.name).toBe('Uno')
+    expect(p?.setterName).toBe('Ana')
+    expect(p).not.toHaveProperty('profiles')
   })
 
   test('si no existe, null', async () => {

@@ -1,0 +1,71 @@
+import { supabase } from './supabase.ts'
+
+export type Ascent = {
+  id: string
+  userId: string
+  /** '' si no se puede leer su nombre */
+  name: string
+  /** AAAA-MM-DD */
+  climbedOn: string
+  stars: number
+  grade: number
+}
+
+export type NewAscent = {
+  problemId: string
+  stars: number
+  grade: number
+  /** AAAA-MM-DD; por defecto, hoy */
+  climbedOn?: string
+  note?: string
+}
+
+/** Motivos que da la base de datos y que se pueden enseñar tal cual */
+const KNOWN_MESSAGES = ['La versión está archivada y es de solo lectura', 'Este bloque es un borrador']
+
+/** Hoy en la hora del móvil: la fecha por defecto de la base es la de UTC. */
+function today(): string {
+  const d = new Date()
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+}
+
+/** Apunta una ascensión propia. La base actualiza las estadísticas del bloque. */
+export async function logAscent(a: NewAscent): Promise<void> {
+  const { error } = await supabase.from('ascents').insert({
+    problem_id: a.problemId,
+    stars: a.stars,
+    grade: a.grade,
+    climbed_on: a.climbedOn ?? today(),
+    note: a.note?.trim() ?? '',
+  })
+  if (error) {
+    throw new Error(KNOWN_MESSAGES.find((m) => error.message.includes(m)) ?? 'No se pudo apuntar la ascensión')
+  }
+}
+
+/** Borra una ascensión propia. Si no se borra ninguna fila (no es suya o ya no existe), avisa. */
+export async function deleteAscent(id: string): Promise<void> {
+  const { data, error } = await supabase.from('ascents').delete().eq('id', id).select('id')
+  if (error || !data || data.length === 0) throw new Error('No se pudo borrar la ascensión')
+}
+
+/** Quién ha hecho un bloque, lo más reciente primero. Solo lo pueden leer los miembros. */
+export async function listAscents(problemId: string): Promise<Ascent[]> {
+  const { data, error } = await supabase
+    .from('ascents')
+    .select('id, user_id, climbed_on, stars, grade, profiles!ascents_user_id_fkey(display_name)')
+    .eq('problem_id', problemId)
+    .order('climbed_on', { ascending: false })
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  type Row = { id: string; user_id: string; climbed_on: string; stars: number; grade: number; profiles: { display_name: string } | null }
+  return ((data ?? []) as unknown as Row[]).map((r) => ({
+    id: r.id,
+    userId: r.user_id,
+    name: r.profiles?.display_name ?? '',
+    climbedOn: r.climbed_on,
+    stars: r.stars,
+    grade: r.grade,
+  }))
+}

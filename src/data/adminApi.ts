@@ -126,7 +126,8 @@ export async function saveHolds({ created, updated, deleted }: HoldChanges): Pro
     }
   }
   if (created.length) {
-    const { error } = await supabase.from('holds').insert(created.map(holdRow))
+    // Por id: si un guardado quedó a medias, reintentarlo no choca con las presas ya dadas de alta
+    const { error } = await supabase.from('holds').upsert(created.map(holdRow), { onConflict: 'id' })
     if (error) throw new Error('No se pudieron guardar las presas nuevas')
   }
   if (updated.length) {

@@ -23,6 +23,29 @@ describe('cropFor', () => {
   })
 })
 
+describe('cropFor: la caja ampliada cabe entera en el recorte', () => {
+  const inside = (box: Box) => {
+    const c = cropFor(box, 4096, 3000)
+    const pad = 0.03 * Math.max(box.x1 - box.x0, box.y1 - box.y0)
+    expect(c.x).toBeLessThanOrEqual(Math.max(0, box.x0 - pad))
+    expect(c.y).toBeLessThanOrEqual(Math.max(0, box.y0 - pad))
+    expect(c.x + c.side).toBeGreaterThanOrEqual(Math.min(4096, box.x1 + pad))
+    expect(c.y + c.side).toBeGreaterThanOrEqual(Math.min(3000, box.y1 + pad))
+    return c
+  }
+
+  test('caja de 500 px que la rejilla cortaría: recorte desplazado, sin ampliar', () => {
+    expect(inside({ x0: 600, y0: 100, x1: 1100, y1: 600 })).toEqual({ x: 338, y: 0, side: 1024 })
+  })
+
+  test('cualquier caja de hasta BIG_BOX, en cualquier posición', () => {
+    for (const size of [330, 450, 600]) {
+      for (let x = 0; x + size <= 4096; x += 97) inside({ x0: x, y0: 1000, x1: x + size, y1: 1000 + size })
+      for (let y = 0; y + size <= 3000; y += 89) inside({ x0: 1000, y0: y, x1: 1000 + size, y1: y + size })
+    }
+  })
+})
+
 describe('maskToPolygon', () => {
   test('cuadrado 20×20 con una mota de 3 px: área 400 y puntos dentro del cuadrado', () => {
     const m = mask(64, 64, (x, y) => (x >= 10 && x < 30 && y >= 10 && y < 30) || (x === 50 && y >= 50 && y < 53))

@@ -3,20 +3,12 @@ import { ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
 
 const NEUTRAL = 'rgba(255,255,255,0.55)'
 
-/** Cada punto se aleja `grow` px del centroide (media de los vértices). */
-function growPoints(points: { x: number; y: number }[], grow: number) {
-  const cx = points.reduce((s, p) => s + p.x, 0) / points.length
-  const cy = points.reduce((s, p) => s + p.y, 0) / points.length
-  return points.map((p) => {
-    const dx = p.x - cx
-    const dy = p.y - cy
-    const d = Math.hypot(dx, dy)
-    return d === 0 ? p : { x: p.x + (dx / d) * grow, y: p.y + (dy / d) * grow }
-  })
-}
-
 /** Solo la geometría (para recortes y máscaras). */
-export function ShapeGeometry({ shape, grow = 0, ...rest }: { shape: HoldShape; grow?: number } & React.SVGProps<SVGElement>) {
+export function ShapeGeometry({ shape, grow = 0, ...rest }: {
+  shape: HoldShape
+  /** Solo en elipses: px que se añaden a cada radio */
+  grow?: number
+} & React.SVGProps<SVGElement>) {
   if (shape.type === 'ellipse') {
     return (
       <ellipse
@@ -26,8 +18,7 @@ export function ShapeGeometry({ shape, grow = 0, ...rest }: { shape: HoldShape; 
       />
     )
   }
-  const points = grow ? growPoints(shape.points, grow) : shape.points
-  return <polygon points={points.map((p) => `${p.x},${p.y}`).join(' ')} {...(rest as React.SVGProps<SVGPolygonElement>)} />
+  return <polygon points={shape.points.map((p) => `${p.x},${p.y}`).join(' ')} {...(rest as React.SVGProps<SVGPolygonElement>)} />
 }
 
 /**
@@ -44,15 +35,20 @@ export function HoldShapeView({ shape, role }: { shape: HoldShape; role: HoldRol
     vectorEffect: 'non-scaling-stroke' as const,
     strokeLinejoin: 'round' as const,
   }
-  const size = shape.type === 'ellipse' ? Math.max(shape.rx, shape.ry) : 20
+  const double = 'double' in style && style.double
+  // En un polígono (que puede ser cóncavo) la doble línea se hace con el trazo: una banda ancha
+  // del color del rol con una línea oscura por el medio. Agrandar los vértices la cruzaría.
+  const banded = double && shape.type === 'polygon'
+  const width = banded ? style.strokeWidth * 3 : style.strokeWidth
   return (
     <g data-role={role ?? undefined}>
       {/* Halo oscuro debajo para que el color se lea sobre cualquier presa */}
-      {role && <ShapeGeometry shape={shape} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={style.strokeWidth + 3}
+      {role && <ShapeGeometry shape={shape} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={width + 3}
         vectorEffect="non-scaling-stroke" data-halo />}
-      <ShapeGeometry shape={shape} {...common} />
-      {'double' in style && style.double && (
-        <ShapeGeometry shape={shape} grow={Math.max(4, size * 0.25)} {...common} />
+      <ShapeGeometry shape={shape} {...common} strokeWidth={width} />
+      {banded && <ShapeGeometry shape={shape} {...common} stroke="rgba(0,0,0,0.8)" />}
+      {double && shape.type === 'ellipse' && (
+        <ShapeGeometry shape={shape} grow={Math.max(4, Math.max(shape.rx, shape.ry) * 0.25)} {...common} />
       )}
     </g>
   )

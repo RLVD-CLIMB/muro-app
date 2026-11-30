@@ -194,6 +194,17 @@ describe('HoldEditor', () => {
       expect(screen.queryByText('Calculando contorno…')).not.toBeInTheDocument()
     })
 
+    test('si mientras calcula se selecciona otra presa, la selección no cambia', async () => {
+      const pending = deferred<HoldShape | null>()
+      mocks.contourAt.mockReturnValue(pending.promise)
+      const { tap } = setup()
+      tap(1300, 400) // añadir en el panel Derecha
+      tap(205, 200) // seleccionar la presa del panel Frontal
+      await act(async () => pending.resolve(POLYGON))
+      expect(screen.getByText('2 presas')).toBeInTheDocument()
+      expect(screen.getByText('Presa seleccionada · Frontal')).toBeInTheDocument()
+    })
+
     test('cerrar antes de que termine no da errores ni guarda nada', async () => {
       const user = userEvent.setup()
       const errors = vi.spyOn(console, 'error')
@@ -353,6 +364,21 @@ describe('HoldEditor', () => {
       await user.click(button(/Guardar/))
       const changes = onSave.mock.calls[0]![0] as unknown as Changes
       expect(changes.updated[0]).toMatchObject({ id: 'h1', shape: { type: 'ellipse', cx: 205 } })
+    })
+
+    test('si lo calculado ya no sirve, no apunta historial ni dice que ha ajustado', async () => {
+      const user = userEvent.setup()
+      const first = deferred<HoldShape[]>()
+      mocks.contourHolds.mockReturnValueOnce(first.promise)
+      const { tap } = setup()
+      await user.click(button('Ajustar contornos'))
+      tap(205, 200)
+      await user.click(button('Mover a la derecha'))
+      await act(async () => first.resolve([triangle(hold.shape)]))
+      expect(screen.getByRole('status')).toHaveTextContent('No hay contornos nuevos')
+      await user.click(button('Deshacer')) // solo queda el movimiento
+      expect(button('Deshacer')).toBeDisabled()
+      expect(button('Guardar')).toBeDisabled()
     })
 
     test('si falla un panel conserva lo ya calculado y avisa', async () => {

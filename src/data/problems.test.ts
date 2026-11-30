@@ -62,3 +62,9 @@ describe('loadProblem', () => {
     expect(await loadProblem('x')).toBeNull()
   })
 })
+
+test('un bloque con ascensiones dice por qué no se puede guardar como borrador', async () => {
+  mock.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Este bloque ya tiene ascensiones' } } as never)
+  await expect(saveProblem({ id: 'pr1', name: 'X', setterGrade: 5, description: '', feetRule: 'marked', holds: [], draft: true }))
+    .rejects.toThrow('Este bloque ya tiene ascensiones')
+})

@@ -56,6 +56,12 @@ begin
         new.updated_at := now();
       end if;
     end if;
+    -- Con ascensiones no vuelve a borrador ni se borra: se perdería lo apuntado por otros
+    if (tg_op = 'UPDATE' and new.is_draft and not old.is_draft) or tg_op = 'DELETE' then
+      if exists (select 1 from public.ascents a where a.problem_id = r.id) then
+        raise exception 'Este bloque ya tiene ascensiones';
+      end if;
+    end if;
   else
     select p.version_id, p.is_draft into v, draft from public.problems p where p.id = r.problem_id;
   end if;

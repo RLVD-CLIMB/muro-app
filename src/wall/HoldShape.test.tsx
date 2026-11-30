@@ -42,25 +42,27 @@ describe('HoldShapeView', () => {
     expect(el.getAttribute('points')).toBe('0,0 10,0 5,8')
   })
 
-  test('top con polígono: doble contorno, el exterior envuelve al interior', () => {
-    const square = {
+  test('top con polígono cóncavo: doble línea hecha con dos trazos sobre el mismo contorno', () => {
+    // Media luna
+    const crescent = {
       type: 'polygon' as const,
-      points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }],
+      points: [{ x: 0, y: 0 }, { x: 20, y: 12 }, { x: 40, y: 0 }, { x: 20, y: 30 }],
     }
-    const c = svg(<HoldShapeView shape={square} role="top" />)
-    const rings = c.querySelectorAll('[data-role="top"] polygon:not([data-halo])')
+    const c = svg(<HoldShapeView shape={crescent} role="top" />)
+    const rings = Array.from(c.querySelectorAll('[data-role="top"] polygon:not([data-halo])'))
     expect(rings).toHaveLength(2)
-    rings.forEach((r) => expect(r.getAttribute('stroke')).toBe('#ef4444'))
-
-    const toPoints = (r: Element) =>
-      (r.getAttribute('points') ?? '').split(' ').map((s) => { const [x = 0, y = 0] = s.split(',').map(Number); return { x, y } })
-    const [innerEl, outerEl] = Array.from(rings)
-    const inner = toPoints(innerEl!)
-    const outer = toPoints(outerEl!)
-    expect(outer[0]).not.toEqual(inner[0])
-    // Cada punto exterior queda más lejos del centroide (5, 5) que el interior correspondiente.
-    const dist = (p: { x: number; y: number }) => Math.hypot(p.x - 5, p.y - 5)
-    inner.forEach((p, i) => expect(dist(outer[i]!)).toBeGreaterThan(dist(p)))
+    const [wide, middle] = rings as [Element, Element]
+    rings.forEach((r) => {
+      expect(r.getAttribute('points')).toBe('0,0 20,12 40,0 20,30')
+      expect(r.getAttribute('vector-effect')).toBe('non-scaling-stroke')
+      expect(r.getAttribute('fill')).toBe('none')
+    })
+    expect(wide.getAttribute('stroke')).toBe('#ef4444')
+    expect(middle.getAttribute('stroke')).toBe('rgba(0,0,0,0.8)')
+    const width = (e: Element) => Number(e.getAttribute('stroke-width'))
+    expect(width(wide)).toBe(9)
+    expect(width(middle)).toBe(3)
+    expect(width(c.querySelector('[data-halo]')!)).toBeGreaterThan(width(wide))
   })
 
   test('las presas marcadas llevan un halo oscuro debajo para leerse sobre cualquier color', () => {

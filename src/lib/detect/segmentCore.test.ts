@@ -80,6 +80,14 @@ describe('segmentShapes', () => {
     expect(shapeArea(out[0]!) / (Math.PI * 500 * 500)).toBeCloseTo(1.1, 1)
   })
 
+  test('una caja de 500 px a caballo de la rejilla sale entera', async () => {
+    // x de 600 a 1100: no cabe en el recorte 0..1024
+    const out = await segmentShapes([ellipse(850, 400, 250)], { width: 4096, height: 3000 }, fakeEncode(), boxDecode())
+    const shape = out[0]!
+    if (shape.type !== 'polygon') throw new Error('no es un polígono')
+    expect(Math.max(...shape.points.map((p) => p.x))).toBeGreaterThan(1095)
+  })
+
   test('la máscara se limita a la caja más un 8 % de margen', async () => {
     // Máscara = la elipse de la caja más una cola larga hacia la derecha
     const base = boxDecode()

@@ -9,8 +9,14 @@ type Reply = {
 }
 
 const FAILED = 'El cálculo de contornos ha fallado'
+const TIMED_OUT = 'El cálculo de contornos ha tardado demasiado'
+/** Plazo sin noticias del worker. La primera petición descarga el modelo (~45 MB). */
+const FIRST_TIMEOUT_MS = 180_000
+const TIMEOUT_MS = 120_000
 
 let worker: Worker | null = null
+/** El worker actual ya ha respondido: tiene el modelo cargado */
+let ready = false
 /** Cola: el worker atiende una petición cada vez */
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -20,22 +26,41 @@ async function send(
   onProgress?: (done: number, total: number) => void,
 ): Promise<Reply> {
   const bitmap = await createImageBitmap(image)
-  worker ??= new Worker(new URL('./segment.worker.ts', import.meta.url), { type: 'module' })
+  if (!worker) {
+    worker = new Worker(new URL('./segment.worker.ts', import.meta.url), { type: 'module' })
+    ready = false
+  }
   const w = worker
+  const limit = ready ? TIMEOUT_MS : FIRST_TIMEOUT_MS
   return new Promise((resolve, reject) => {
     // Tras un fallo se descarta el worker: puede haberse quedado sin memoria o sin modelo
+    let timer: ReturnType<typeof setTimeout>
     const fail = (message: string) => {
+      clearTimeout(timer)
       w.terminate()
       worker = null
       reject(new Error(message || FAILED))
     }
+    // Un modelo que no termina de bajar o un cálculo colgado bloquearían la cola para siempre
+    const restartTimer = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => fail(TIMED_OUT), limit)
+    }
     w.onmessage = (ev: MessageEvent<Reply>) => {
       const reply = ev.data
-      if (reply.progress) onProgress?.(reply.progress.done, reply.progress.total)
-      else if (reply.error !== undefined) fail(reply.error)
-      else resolve(reply)
+      if (reply.progress) {
+        restartTimer()
+        onProgress?.(reply.progress.done, reply.progress.total)
+      } else if (reply.error !== undefined) {
+        fail(reply.error)
+      } else {
+        clearTimeout(timer)
+        ready = true
+        resolve(reply)
+      }
     }
     w.onerror = (ev) => fail(ev.message)
+    restartTimer()
     w.postMessage({ bitmap, ...request }, [bitmap])
   })
 }

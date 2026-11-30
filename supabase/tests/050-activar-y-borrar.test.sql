@@ -142,7 +142,7 @@ begin
   reset role;
   return next throws_ok(format($q$ delete from public.wall_versions where id = %L $q$, tests.v3()),
     'P0001', 'Una versión publicada no se puede borrar', 'la marca sin admin no borra una versión publicada');
-  return next throws_ok(format($q$ delete from public.problems where id = %L $q$, tests.id('PR1')),
+  return next throws_ok(format($q$ delete from public.problems where id = %L $q$, tests.d1()),
     'P0001', 'La versión está archivada y es de solo lectura', 'ni un bloque archivado');
 end $$;
 
@@ -253,4 +253,33 @@ begin
     'también borra un borrador ajeno');
   return next throws_ok(format($q$ select public.delete_problem(%L) $q$, tests.id('PR1')),
     'P0001', 'El bloque no existe', 'un bloque que no existe da error');
+end $$;
+
+create function tests.test_69_con_ascensiones_no_se_retira() returns setof text language plpgsql as $$
+begin
+  perform tests.historia(); -- PR1, de B, tiene una ascensión de C
+  perform tests.as_user('B');
+  return next throws_ok(format($q$ update public.problems set is_draft = true where id = %L $q$, tests.id('PR1')),
+    'P0001', 'Este bloque ya tiene ascensiones', 'el autor no lo vuelve borrador a mano');
+  return next throws_ok(format($q$ select public.save_problem(%L, 'Primero', 10::smallint, '', 'marked',
+    '[]'::jsonb, true) $q$, tests.id('PR1')),
+    'P0001', 'Este bloque ya tiene ascensiones', 'ni guardándolo como borrador');
+  return next lives_ok(format($q$ update public.problems set name = 'Retocado' where id = %L $q$, tests.id('PR1')),
+    'sí puede seguir editándolo');
+  delete from public.problems where id = tests.id('PR1');
+  -- Aunque se saltara RLS, el propio trigger no deja borrarlo
+  reset role;
+  return next throws_ok(format($q$ delete from public.problems where id = %L $q$, tests.id('PR1')),
+    'P0001', 'Este bloque ya tiene ascensiones', 'ni borrarlo');
+  perform tests.as_owner();
+  return next is((select count(*)::int from public.ascents where problem_id = tests.id('PR1')), 2,
+    'las ascensiones siguen');
+  return next is((select is_draft from public.problems where id = tests.id('PR1')), false, 'y sigue publicado');
+
+  perform tests.as_user('A');
+  return next lives_ok(format($q$ select public.delete_problem(%L) $q$, tests.id('PR1')),
+    'el admin lo borra con su función');
+  perform tests.as_owner();
+  return next is((select count(*)::int from public.ascents where problem_id = tests.id('PR1')), 0,
+    'con sus ascensiones');
 end $$;

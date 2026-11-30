@@ -33,6 +33,7 @@ const KNOWN_MESSAGES = [
   'Aún no hay ninguna pared publicada',
   'Solo el autor o el admin pueden editar este bloque',
   'La versión está archivada y es de solo lectura',
+  'Este bloque ya tiene ascensiones',
 ]
 
 /** Guarda el bloque y sus presas de una vez (todo o nada), publicado o como borrador. Devuelve su id. */

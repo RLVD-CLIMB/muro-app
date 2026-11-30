@@ -9,6 +9,8 @@ export const TILE_SIZE = 1024
 export const TILE_STRIDE = 700
 /** Por encima de este lado (px) la caja recibe un recorte propio */
 export const BIG_BOX = 600
+/** Ampliación de la caja que se pide al segmentador, respecto a su lado mayor */
+export const BOX_PAD = 0.03
 /** Máximo de vértices del contorno final */
 export const MAX_POINTS = 48
 /** Puntuación mínima de la máscara */
@@ -23,7 +25,8 @@ const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -
 
 /**
  * Recorte que le toca a cada caja. Las cajas pequeñas usan una rejilla fija a
- * resolución nativa; las grandes, un recorte propio centrado en la caja.
+ * resolución nativa, y se desplaza si la caja ampliada no cabe entera; las grandes,
+ * un recorte propio centrado en la caja.
  */
 export function cropFor(box: Box, width: number, height: number): Crop {
   const bw = box.x1 - box.x0
@@ -34,11 +37,16 @@ export function cropFor(box: Box, width: number, height: number): Crop {
     const side = Math.round(Math.max(bw, bh) * 1.5)
     return { x: Math.round(cx - side / 2), y: Math.round(cy - side / 2), side }
   }
-  const snap = (c: number, total: number) => {
+  const pad = BOX_PAD * Math.max(bw, bh)
+  const place = (lo: number, hi: number, total: number) => {
     const max = Math.max(0, total - TILE_SIZE)
-    return Math.min(max, Math.max(0, Math.round((c - TILE_SIZE / 2) / TILE_STRIDE) * TILE_STRIDE))
+    const clamp = (v: number) => Math.min(max, Math.max(0, v))
+    const centre = (lo + hi) / 2 - TILE_SIZE / 2
+    const grid = clamp(Math.round(centre / TILE_STRIDE) * TILE_STRIDE)
+    const fits = grid <= Math.max(0, lo - pad) && grid + TILE_SIZE >= Math.min(total, hi + pad)
+    return fits ? grid : clamp(Math.round(centre))
   }
-  return { x: snap(cx, width), y: snap(cy, height), side: TILE_SIZE }
+  return { x: place(box.x0, box.x1, width), y: place(box.y0, box.y1, height), side: TILE_SIZE }
 }
 
 /** Índices de la mayor mancha conectada (4-vecinos) de la máscara. */

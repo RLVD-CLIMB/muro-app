@@ -72,3 +72,53 @@ describe('contourHolds y contourAt', () => {
     expect(FakeWorker.all[1]!.terminated).toBe(true)
   })
 })
+
+describe('sin respuesta del worker', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  test('la primera petición falla a los 180 s, termina el worker y sigue la cola', async () => {
+    const { contourAt } = await import('./segmentHolds.ts')
+    const first = contourAt(image, { x: 0, y: 0 })
+    const settled = vi.fn()
+    first.then(settled, settled)
+    const second = contourAt(image, { x: 1, y: 1 })
+    await wait(179_000)
+    expect(settled).not.toHaveBeenCalled()
+    await wait(1000)
+    expect(settled.mock.calls[0]![0]).toEqual(new Error('El cálculo de contornos ha tardado demasiado'))
+    expect(FakeWorker.all[0]!.terminated).toBe(true)
+    expect(FakeWorker.all).toHaveLength(2)
+    FakeWorker.all[1]!.reply({ shape: null })
+    expect(await second).toBeNull()
+  })
+
+  test('el progreso reinicia la cuenta, y una respuesta a tiempo la cancela', async () => {
+    const { contourHolds } = await import('./segmentHolds.ts')
+    const result = contourHolds(image, [shape])
+    await wait(170_000)
+    FakeWorker.all[0]!.reply({ progress: { done: 1, total: 2 } })
+    await wait(170_000)
+    expect(FakeWorker.all[0]!.terminated).toBe(false)
+    FakeWorker.all[0]!.reply({ shapes: [shape] })
+    expect(await result).toEqual([shape])
+    await wait(600_000)
+    expect(FakeWorker.all[0]!.terminated).toBe(false)
+  })
+
+  test('con el modelo ya cargado el plazo es de 120 s', async () => {
+    const { contourAt } = await import('./segmentHolds.ts')
+    const first = contourAt(image, { x: 0, y: 0 })
+    await wait(0)
+    FakeWorker.all[0]!.reply({ shape: null })
+    await first
+    const second = contourAt(image, { x: 0, y: 0 })
+    const failed = expect(second).rejects.toThrow('ha tardado demasiado')
+    await wait(119_000)
+    expect(FakeWorker.all[0]!.terminated).toBe(false)
+    await wait(1000)
+    await failed
+    expect(FakeWorker.all[0]!.terminated).toBe(true)
+  })
+})

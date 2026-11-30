@@ -2,7 +2,7 @@
 import type { Point } from '../geometry/homography.ts'
 import { distanceToShape, type HoldShape } from '../geometry/shapes.ts'
 import {
-  acceptBoxContour, cropFor, maskToPolygon, MIN_SCORE, TILE_SIZE, type Box, type Crop,
+  acceptBoxContour, BOX_PAD, cropFor, maskToPolygon, MIN_SCORE, TILE_SIZE, type Box, type Crop,
 } from './contour.ts'
 
 /** En px del recorte ya escalado a TILE_SIZE */
@@ -14,8 +14,6 @@ export type Decode = (embedding: unknown, prompt: Prompt) => Promise<{ mask: Uin
 type Size = { width: number; height: number }
 type Ellipse = Extract<HoldShape, { type: 'ellipse' }>
 
-/** Ampliación de la caja, respecto a su lado mayor */
-const BOX_PAD = 0.03
 /** Margen alrededor de la caja ampliada fuera del cual se descarta la máscara */
 const MASK_MARGIN = 0.08
 /** Lados de recorte que se prueban al tocar un punto */

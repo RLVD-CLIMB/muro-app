@@ -35,15 +35,19 @@ begin
 end $$;
 
 create function tests.test_04_primer_perfil_es_admin() returns setof text language plpgsql as $$
+declare
+  nobody boolean;
 begin
   perform tests.as_owner();
-  delete from public.problem_holds;
-  delete from public.problems;
-  delete from public.profiles;
+  -- Solo se borran los datos de prueba: muro-dev tiene bloques y perfiles reales
+  delete from public.problem_holds where problem_id = tests.id('PR1');
+  delete from public.problems where id = tests.id('PR1');
+  delete from public.profiles where id in (tests.uid('A'), tests.uid('B'), tests.uid('C'));
+  nobody := not exists (select 1 from public.profiles);
   perform tests.as_user('O');
   perform public.join_group('123456', 'Olga');
-  return next is((select is_admin from public.profiles where id = tests.uid('O')), true,
-    'el primer perfil del grupo es admin');
+  return next is((select is_admin from public.profiles where id = tests.uid('O')), nobody,
+    'es admin solo quien crea el primer perfil del grupo');
 end $$;
 
 create function tests.test_05_unirse_dos_veces() returns setof text language plpgsql as $$

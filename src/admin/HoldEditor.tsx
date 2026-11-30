@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { HoldChanges } from '../data/adminApi.ts'
 import { panelPlacement, type Hold, type Panel, type WallData } from '../data/walls.ts'
 import { contourAt, contourHolds } from '../lib/detect/segmentHolds.ts'
@@ -38,6 +38,9 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const [computing, setComputing] = useState<string | null>(null)
   const computingRef = useRef(false)
   const mounted = useRef(true)
+  /** Presas actuales, para lo que termina de calcularse más tarde */
+  const holdsRef = useRef(holds)
+  useLayoutEffect(() => { holdsRef.current = holds }, [holds])
 
   useEffect(() => {
     mounted.current = true
@@ -115,7 +118,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     const circle = newHoldAt(point, panel)
     const h: Hold = shape ? { ...circle, shape } : circle
     act((all) => [...all, h])
-    setSelectedId(h.id)
+    // Si mientras tanto se ha seleccionado otra presa, se respeta
+    setSelectedId((current) => current ?? h.id)
     if (!shape) setNotice('No se ha podido reconocer la presa; se ha añadido un círculo.')
     stopComputing()
   }
@@ -150,15 +154,16 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       failed = true
     }
     if (!mounted.current) return
-    if (found.size > 0) {
-      // Una presa movida o cambiada mientras se calculaba se deja como está
+    // Una presa movida o cambiada mientras se calculaba se deja como está
+    const changed = holdsRef.current.some((h) => found.get(h.id)?.from === h.shape)
+    if (changed) {
       act((all) => all.map((h) => {
         const contour = found.get(h.id)
         return contour && contour.from === h.shape ? { ...h, shape: contour.to } : h
       }))
     }
     if (failed) setError('No se han podido ajustar todos los contornos')
-    else setNotice(found.size > 0 ? 'Contornos ajustados. Revísalos y pulsa "Guardar".' : 'No hay contornos nuevos')
+    else setNotice(changed ? 'Contornos ajustados. Revísalos y pulsa "Guardar".' : 'No hay contornos nuevos')
     stopComputing()
   }
 

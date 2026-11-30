@@ -31,6 +31,9 @@ Web app (PWA) for setting, browsing, repeating and rating boulder problems on a 
 - **Next:** the rest of task 15: service worker, end-to-end smoke test and publishing.
 - **Last:** task 16, the Apple-style redesign. Do not restyle anything before it.
 
+- **Redesign (task 16):** iOS-style light/dark, mostly `src/styles.css`, on branch `feat/diseno-apple` (unmerged, awaiting the user's review; icons not done).
+- **Token budget:** the user wants low token use without losing quality: work inline, spawn subagents only when clearly worth it.
+
 ## Rules
 - **Ask before each step.** The user approves plans before code is written. Work test-first, and verify in the built-in browser with the real photos in `referencias/` before claiming something works.
 - **Public identity:** the repo is public at `RLVD-CLIMB/muro-app`. Commits use the repo-local identity `RLVD <rlvd@muro-app.invalid>`. Never commit personal names, emails, keys or SMTP settings.

@@ -67,6 +67,13 @@ export async function deleteProblem(id: string): Promise<void> {
   if (error) throw new Error('No se pudo borrar el bloque')
 }
 
+/** Repeticiones de un bloque ahora mismo (las de la lista pueden haber quedado viejas). */
+export async function problemRepeats(id: string): Promise<number> {
+  const { data, error } = await supabase.from('problems').select('repeats').eq('id', id).maybeSingle()
+  if (error || !data) throw new Error('No se pudo consultar el bloque')
+  return data.repeats
+}
+
 /** Borra un borrador propio. Si no se borra ninguna fila (no es suyo o ya no existe), avisa. */
 export async function deleteDraft(id: string): Promise<void> {
   const { data, error } = await supabase.from('problems').delete().eq('id', id).select('id')

@@ -25,6 +25,8 @@ type Props = {
   /** Mostrar la lupa al mantener el dedo (para elegir presas en un muro denso) */
   loupe?: boolean
   imageUrl: (p: Panel) => string
+  /** Distancia máxima (px de pantalla) para elegir una presa; por defecto TAP_RADIUS_PX */
+  tapRadiusPx?: number
   onHoldTap?: (hold: Hold) => void
   onWallTap?: (wallPoint: Point) => void
   /** Cada toque, con la presa elegida o null si no hay ninguna cerca */
@@ -46,7 +48,7 @@ export function zoomOptions(selectingHolds: boolean) {
   }
 }
 
-export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, onHoldTap, onWallTap, onTap }: Props) {
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const press = useRef<Press | null>(null)
   const [lens, setLens] = useState<{ center: Point; k: number; target: Hold | null } | null>(null)
@@ -58,7 +60,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
     const rect = svgRef.current!.getBoundingClientRect()
     const k = pxPerUnit(rect, viewBox)
     const point = clientToWall(clientX, clientY, rect, viewBox)
-    return { point, k, hold: nearestHold(point, data.holds, placements, TAP_RADIUS_PX / k) }
+    return { point, k, hold: nearestHold(point, data.holds, placements, tapRadiusPx / k) }
   }
 
   function onPointerDown(e: React.PointerEvent) {

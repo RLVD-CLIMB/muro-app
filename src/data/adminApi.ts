@@ -53,24 +53,32 @@ export async function wallDeletionSummary(id: string): Promise<WallDeletionSumma
 }
 
 /**
- * Borra el muro en la base (bloques, paneles, presas) y después sus fotos de Storage.
- * Si Storage falla dos veces, no lanza: devuelve cuántas fotos quedan para avisar.
+ * Borra fotos y devuelve las que quedan, sin lanzar. Storage no da error cuando las
+ * reglas no le dejan borrar: solo cuenta como borrada la que devuelve.
+ */
+async function removePhotos(paths: string[]): Promise<string[]> {
+  try {
+    const { data, error } = await supabase.storage.from(WALL_PHOTOS_BUCKET).remove(paths)
+    if (error) return paths
+    const removed = new Set((data ?? []).map((o) => o.name))
+    return paths.filter((p) => !removed.has(p))
+  } catch {
+    return paths
+  }
+}
+
+/**
+ * Borra el muro en la base (bloques, paneles, presas) y después sus fotos de Storage,
+ * reintentando una vez las que falten. No lanza por ellas: devuelve cuántas quedan.
  */
 export async function deleteWall(id: string): Promise<{ photosLeft: number }> {
   const { data, error } = await supabase.rpc('delete_wall', { v: id })
   if (error || !data) throw new Error('No se pudo borrar el muro')
   const paths = data as unknown as string[]
   if (paths.length === 0) return { photosLeft: 0 }
-  const bucket = supabase.storage.from(WALL_PHOTOS_BUCKET)
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const { error: removeError } = await bucket.remove(paths)
-      if (!removeError) return { photosLeft: 0 }
-    } catch {
-      // Se reintenta una vez; si vuelve a fallar, se cuentan las fotos que quedan
-    }
-  }
-  return { photosLeft: paths.length }
+  let left = await removePhotos(paths)
+  if (left.length > 0) left = await removePhotos(left)
+  return { photosLeft: left.length }
 }
 
 export type NewPanel = {
@@ -121,10 +129,10 @@ export async function addPanel(p: NewPanel): Promise<Panel> {
   return data
 }
 
-export async function deletePanel(panel: Pick<Panel, 'id' | 'image_path'>): Promise<void> {
+export async function deletePanel(panel: Pick<Panel, 'id' | 'image_path'>): Promise<{ photosLeft: number }> {
   const { error } = await supabase.from('panels').delete().eq('id', panel.id)
   if (error) throw new Error('No se pudo borrar el panel')
-  await supabase.storage.from(WALL_PHOTOS_BUCKET).remove([panel.image_path])
+  return { photosLeft: (await removePhotos([panel.image_path])).length }
 }
 
 /** Guarda la colocación de los paneles en el muro desplegado. */
@@ -135,10 +143,12 @@ export async function updatePanelOffsets(offsets: Record<string, { offsetX: numb
 }
 
 export class HoldInUseError extends Error {
-  constructor(count: number) {
-    super(count === 1
-      ? 'Una de las presas que quieres borrar se usa en 1 bloque; no se puede borrar'
-      : `Una de las presas que quieres borrar se usa en ${count} bloques; no se puede borrar`)
+  /** `count`: bloques distintos que se pueden ver; null o 0 si no se sabe */
+  constructor(count: number | null) {
+    const uses = !count ? 'algún bloque (puede ser un borrador de otra persona)'
+      : count === 1 ? '1 bloque'
+      : `${count} bloques`
+    super(`Una de las presas que quieres borrar se usa en ${uses}; no se puede borrar`)
     this.name = 'HoldInUseError'
   }
 }
@@ -156,8 +166,8 @@ export async function saveHolds({ created, updated, deleted }: HoldChanges): Pro
     const { error } = await supabase.from('holds').delete().in('id', deleted)
     if (error) {
       if (error.code === '23503') {
-        const { count } = await supabase.from('problem_holds').select('*', { count: 'exact', head: true }).in('hold_id', deleted)
-        throw new HoldInUseError(count ?? 1)
+        const { data } = await supabase.from('problem_holds').select('problem_id').in('hold_id', deleted)
+        throw new HoldInUseError(data ? new Set(data.map((r) => r.problem_id)).size : null)
       }
       throw new Error('No se pudieron borrar las presas')
     }

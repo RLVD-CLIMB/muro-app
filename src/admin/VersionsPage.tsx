@@ -28,6 +28,10 @@ function photosLeftMessage(n: number): string {
   return `Muro borrado, pero ${n === 1 ? '1 foto no se pudo' : `${n} fotos no se pudieron`} eliminar.`
 }
 
+/** Para comparar el nombre escrito: el teclado del móvil cambia las comillas rectas por tipográficas */
+const straightQuotes = (s: string) => s.replace(/[‘’‚‛′]/g, "'").replace(/[“”„‟″«»]/g, '"')
+const sameName = (typed: string, name: string) => straightQuotes(typed) === straightQuotes(name)
+
 type WallToDelete = { wall: VersionWithPanels; summary: WallDeletionSummary }
 
 export function VersionsPage() {
@@ -85,6 +89,11 @@ export function VersionsPage() {
     }
   }
 
+  async function removePanel(panel: Panel) {
+    const { photosLeft } = await deletePanel(panel)
+    if (photosLeft > 0) setNotice('Panel borrado, pero su foto no se pudo eliminar.')
+  }
+
   function toggleActive(v: VersionWithPanels) {
     if (window.confirm(activationMessage(v))) run(() => setVersionActive(v.id, !v.is_active))
   }
@@ -113,7 +122,7 @@ export function VersionsPage() {
 
   function confirmDeleteWall(e: FormEvent) {
     e.preventDefault()
-    if (!deleting || busy || typedName !== deleting.wall.name) return
+    if (!deleting || busy || !sameName(typedName, deleting.wall.name)) return
     const { id } = deleting.wall
     run(async () => {
       const { photosLeft } = await deleteWall(id)
@@ -180,7 +189,7 @@ export function VersionsPage() {
                 <img src={panelImageUrl(p)} alt={p.name} />
                 <span>{p.position}. {p.name}</span>
                 <button type="button" className="link danger" disabled={busy} aria-label={`Borrar panel ${p.name}`}
-                  onClick={() => { if (window.confirm(`¿Borrar el panel "${p.name}"?`)) run(() => deletePanel(p as Panel)) }}>
+                  onClick={() => { if (window.confirm(`¿Borrar el panel "${p.name}"?`)) run(() => removePanel(p as Panel)) }}>
                   Borrar
                 </button>
               </li>
@@ -238,7 +247,7 @@ export function VersionsPage() {
                 {v.panels[0] && <img src={panelImageUrl(v.panels[0])} alt="" />}
                 <div className="version-info">
                   <strong>{v.name}</strong> {v.is_active && <span className="badge">Actual</span>}
-                  <div className="muted">Publicada el {formatDate(v.published_at)} · {v.panels.length} paneles</div>
+                  <div className="muted">Publicada el {formatDate(v.published_at)} · {count(v.panels.length, 'panel', 'paneles')}</div>
                   <div className="version-actions">
                     {v.is_active && (
                       <button type="button" className="link" disabled={busy} onClick={() => openHoldEditor(v.id)}>Corregir presas</button>
@@ -267,11 +276,11 @@ export function VersionsPage() {
             </p>
             <label>
               Escribe el nombre del muro
-              <input autoComplete="off" autoCorrect="off" spellCheck={false} placeholder={deleting.wall.name}
+              <input autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder={deleting.wall.name}
                 value={typedName} onChange={(e) => setTypedName(e.target.value)} />
             </label>
             {error && <p role="alert" className="error">{error}</p>}
-            <button type="submit" className="secondary danger" disabled={busy || typedName !== deleting.wall.name}>
+            <button type="submit" className="secondary danger" disabled={busy || !sameName(typedName, deleting.wall.name)}>
               Borrar para siempre
             </button>
             <button type="button" className="link" disabled={busy} onClick={closeDeleteSheet}>Cancelar</button>

@@ -14,6 +14,8 @@ export async function loadVersion(versionId?: string): Promise<WallData | null> 
     ? versionQuery.eq('id', versionId)
     : versionQuery.eq('is_active', true)
   ).maybeSingle()
+  // 22P02: el id de la dirección no es un uuid, así que no hay tal pared
+  if (error?.code === '22P02') return null
   if (error) throw error
   if (!version) return null
 

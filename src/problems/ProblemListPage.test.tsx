@@ -179,3 +179,12 @@ test('con ?pared= de una pared que no existe lo dice', async () => {
   renderAt('/bloques?pared=nada')
   expect(await screen.findByText('Esa pared no existe')).toBeInTheDocument()
 })
+
+test('un autor o unos valores desconocidos en la URL se ignoran y los selectores coinciden', async () => {
+  renderAt('/bloques?autor=nobody&gmin=99&stars=9')
+  await ready()
+  expect(names()).toEqual(['Travesía', 'Techo'])
+  expect(screen.getByLabelText('Autor')).toHaveValue('')
+  expect(screen.getByLabelText('Grado mínimo')).toHaveValue('')
+  expect(screen.getByLabelText('Estrellas')).toHaveValue('')
+})

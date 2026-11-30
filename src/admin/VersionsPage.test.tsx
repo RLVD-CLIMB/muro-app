@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({
   createVersion: vi.fn(async () => ({})),
   deleteVersion: vi.fn(async () => {}),
   publishVersion: vi.fn(async () => {}),
-  deletePanel: vi.fn(async () => {}),
+  deletePanel: vi.fn(async () => ({ photosLeft: 0 })),
   updatePanelOffsets: vi.fn(async () => {}),
   saveHolds: vi.fn(async () => {}),
   setVersionActive: vi.fn(async () => {}),
@@ -164,6 +164,21 @@ describe('VersionsPage', () => {
     expect(api.deletePanel).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
   })
 
+  test('si la foto del panel borrado no se puede eliminar, avisa', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.deletePanel.mockResolvedValueOnce({ photosLeft: 1 })
+    render(<VersionsPage />)
+    await user.click((await screen.findAllByRole('button', { name: /Borrar panel/ }))[0]!)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Panel borrado, pero su foto no se pudo eliminar.')
+  })
+
+  test('el número de paneles usa el singular cuando hay uno', async () => {
+    render(<VersionsPage />)
+    expect(await screen.findByText(/· 1 panel$/)).toBeInTheDocument()
+    expect(screen.getByText(/· 0 paneles$/)).toBeInTheDocument()
+  })
+
   test('si publicar falla, muestra el motivo', async () => {
     const user = userEvent.setup()
     api.publishVersion.mockRejectedValueOnce(new Error('La versión no tiene paneles'))
@@ -268,6 +283,27 @@ describe('VersionsPage: borrar muro', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(api.listVersions).toHaveBeenCalledTimes(2)
     expect(screen.queryByText(/Muro borrado/)).not.toBeInTheDocument()
+  })
+
+  test('el campo del nombre no pone mayúsculas ni corrige', async () => {
+    const dialog = await openSheet(userEvent.setup())
+    const field = within(dialog).getByLabelText('Escribe el nombre del muro')
+    expect(field).toHaveAttribute('autocapitalize', 'off')
+    expect(field).toHaveAttribute('autocorrect', 'off')
+    expect(field).toHaveAttribute('spellcheck', 'false')
+  })
+
+  test.each([
+    ['Muro "de" Pau\'s', 'Muro “de” Pau’s'],
+    ['Muro “de” Pau’s', 'Muro "de" Pau\'s'],
+  ])('las comillas tipográficas valen como las rectas (%s)', async (name, typed) => {
+    const user = userEvent.setup()
+    api.listVersions.mockResolvedValue([{ ...active, name }])
+    const dialog = await openSheet(user)
+    await user.type(within(dialog).getByLabelText('Escribe el nombre del muro'), typed)
+    expect(within(dialog).getByRole('button', { name: 'Borrar para siempre' })).toBeEnabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Borrar para siempre' }))
+    expect(api.deleteWall).toHaveBeenCalledWith('v2')
   })
 
   test('cancelar cierra la hoja sin borrar, y al reabrirla el campo está vacío', async () => {

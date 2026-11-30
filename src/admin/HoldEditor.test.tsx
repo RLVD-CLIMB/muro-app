@@ -96,6 +96,19 @@ describe('HoldEditor', () => {
     expect(screen.getByText(/Presa seleccionada/)).toBeInTheDocument()
   })
 
+  test('en modo añadir, tocar cerca pero fuera de una presa añade otra en vez de seleccionar la vecina', async () => {
+    const { add } = setup()
+    await add(235, 200, '2 presas') // a 15 px del borde de h1
+  })
+
+  test('con "Añadir" desactivado, tocar cerca de una presa la selecciona', async () => {
+    const user = userEvent.setup()
+    const { tap } = setup()
+    await user.click(screen.getByRole('button', { name: 'Añadir presas' }))
+    tap(235, 200)
+    expect(screen.getByText(/Presa seleccionada/)).toBeInTheDocument()
+  })
+
   test('con "Añadir" desactivado, tocar un hueco solo deselecciona', async () => {
     const user = userEvent.setup()
     const { tap } = setup()

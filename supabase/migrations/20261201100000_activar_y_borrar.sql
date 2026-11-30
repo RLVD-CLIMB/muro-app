@@ -182,6 +182,11 @@ grant execute on function public.set_version_active(uuid, boolean), public.wall_
   public.delete_wall(uuid), public.delete_problem(uuid)
   to authenticated;
 
+-- ─────────────────────────────────────────── Fotos
+-- Storage solo borra lo que se puede leer: sin esta política, remove() no borra nada y no da error
+create policy "admin lee fotos del muro" on storage.objects
+  for select to authenticated using (bucket_id = 'wall-photos' and (select private.is_admin()));
+
 -- ─────────────────────────────────────────── Guardar
 -- Igual que antes; solo cambia el aviso cuando no hay pared activa
 

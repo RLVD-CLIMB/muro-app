@@ -1,6 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { deleteProblem, type ProblemListItem } from '../data/problems.ts'
+import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
@@ -36,6 +36,11 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const swipe = useRef<{ x: number; y: number } | null>(null)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   const list = filtered ?? []
   const index = Math.max(0, list.findIndex((p) => p.id === params.get('bloque')))
@@ -54,7 +59,7 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
   function onPointerUp(e: React.PointerEvent) {
     const from = swipe.current
     swipe.current = null
-    if (!from) return
+    if (!from || busy) return
     const dx = e.clientX - from.x
     if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(e.clientY - from.y)) return
     // Como pasar página: hacia la izquierda, el siguiente
@@ -62,14 +67,20 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
   }
 
   async function remove(problem: ProblemListItem) {
-    const lost = problem.repeats === 1 ? 'Se perderá 1 repetición' : `Se perderán ${problem.repeats} repeticiones`
-    if (!window.confirm(`¿Borrar «${problem.name}»? ${lost}.`)) return
+    // Mientras dura no se cambia de bloque: al terminar se salta al de al lado de este
     setBusy(true)
     setError(null)
     try {
-      await deleteProblem(problem.id)
-      show(list[index + 1] ?? list[index - 1])
-      onDeleted(problem.id)
+      const repeats = await problemRepeats(problem.id)
+      // Si ya se ha salido de la pantalla, ni se pregunta
+      if (!mounted.current) return
+      const lost = repeats === 1 ? 'Se perderá 1 repetición' : `Se perderán ${repeats} repeticiones`
+      if (window.confirm(`¿Borrar «${problem.name}»? ${lost}.`)) {
+        await deleteProblem(problem.id)
+        // Navegar desde una pantalla ya cerrada devolvería a ella
+        if (mounted.current) show(list[index + 1] ?? list[index - 1])
+        onDeleted(problem.id)
+      }
     } catch {
       setError('No se pudo borrar el bloque')
     }
@@ -89,7 +100,7 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
         onPointerCancel={() => { swipe.current = null }}
       >
         <button type="button" className="secondary" aria-label="Bloque anterior"
-          disabled={!current || index === 0} onClick={() => show(list[index - 1])}>‹</button>
+          disabled={busy || !current || index === 0} onClick={() => show(list[index - 1])}>‹</button>
         <div className="problem-title" aria-live="polite">
           {current ? <h2>{current.name} · {problemSummary(current)}</h2> : <p className="muted">{emptyText}</p>}
           {current && isAdmin && (
@@ -97,7 +108,7 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
           )}
         </div>
         <button type="button" className="secondary" aria-label="Bloque siguiente"
-          disabled={!current || index === list.length - 1} onClick={() => show(list[index + 1])}>›</button>
+          disabled={busy || !current || index === list.length - 1} onClick={() => show(list[index + 1])}>›</button>
       </div>
       {error && <p role="alert" className="error browser-error">{error}</p>}
 

@@ -1,5 +1,5 @@
 import type { ProblemListItem } from '../data/problems.ts'
-import { gradeLabel } from '../lib/grades.ts'
+import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
 
 export type ProblemFilter = {
   gradeMin?: number
@@ -12,18 +12,20 @@ export type ProblemFilter = {
 
 const SORTS = ['newest', 'popular', 'grade'] as const
 
-function parseNumber(v: string | null): number | undefined {
+/** Un entero dentro del rango, o undefined */
+function parseInteger(v: string | null, min: number, max: number): number | undefined {
   if (v === null || v.trim() === '') return undefined
   const n = Number(v)
-  return Number.isFinite(n) ? n : undefined
+  return Number.isInteger(n) && n >= min && n <= max ? n : undefined
 }
 
 /** Lee los filtros de la URL. Los valores inválidos se ignoran. */
 export function filterFromParams(p: URLSearchParams): ProblemFilter {
   const f: ProblemFilter = { sort: 'newest' }
-  const gradeMin = parseNumber(p.get('gmin'))
-  const gradeMax = parseNumber(p.get('gmax'))
-  const minStars = parseNumber(p.get('stars'))
+  const lastGrade = FONT_GRADES.length - 1
+  const gradeMin = parseInteger(p.get('gmin'), 0, lastGrade)
+  const gradeMax = parseInteger(p.get('gmax'), 0, lastGrade)
+  const minStars = parseInteger(p.get('stars'), 1, 5)
   const setterId = p.get('autor')
   const done = p.get('hechos')
   const sort = p.get('orden')

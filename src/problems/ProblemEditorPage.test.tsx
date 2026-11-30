@@ -239,6 +239,19 @@ describe('editar', () => {
     expect(m.saveProblem).toHaveBeenCalledWith(expect.objectContaining({ id: 'pr1', draft: false, setterGrade: 12 }))
   })
 
+  test('un borrador sin nombre propio deja el campo vacío y publicar lo pide', async () => {
+    const user = userEvent.setup()
+    m.loadProblem.mockResolvedValue({ ...existing, name: 'Borrador', is_draft: true, roles: { h1: 'start', h4: 'top' } })
+    renderAt('/bloques/b1/editar')
+    await wallSvg()
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Nombre')).toHaveValue('')
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Ponle nombre')
+    expect(m.saveProblem).not.toHaveBeenCalled()
+  })
+
   test('quien no es autor ni admin no puede editarlo', async () => {
     m.loadProblem.mockResolvedValue({ ...existing, setter_id: 'otro' })
     renderAt('/bloques/pr1/editar')

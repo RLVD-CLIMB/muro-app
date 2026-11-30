@@ -20,6 +20,10 @@ export function useFilteredProblems(problems: ProblemListItem[]): { filter: Prob
   const filter = filterFromParams(params)
   // Sin cuenta no hay repeticiones propias: el filtro de hechos no se aplica
   if (!loading && !userId) delete filter.done
+  // Un autor que no está entre los que ofrece la lista se ignora
+  if (filter.setterId && !problems.some((p) => !p.is_draft && p.setterName && p.setter_id === filter.setterId)) {
+    delete filter.setterId
+  }
 
   useEffect(() => {
     if (!userId) return

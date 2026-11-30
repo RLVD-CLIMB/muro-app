@@ -10,6 +10,8 @@ import { Sheet } from '../ui/Sheet.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 
 const DEFAULT_GRADE = 4 // 6A
+/** Nombre que pone save_problem a un borrador guardado sin nombre */
+const AUTO_DRAFT_NAME = 'Borrador'
 const PICK_ROLE_FIRST = 'Elige primero Salida, Mano, Pie o Top'
 
 type Loaded =
@@ -78,7 +80,8 @@ export function ProblemEditorPage() {
           return
         }
         setRoles(problem.roles)
-        setName(problem.name)
+        // El automático no cuenta como puesto: al publicar hay que elegir uno
+        setName(problem.is_draft && problem.name === AUTO_DRAFT_NAME ? '' : problem.name)
         setGrade(problem.setter_grade)
         setFeetRule(problem.feet_rule === 'free' ? 'free' : 'marked')
         setDescription(problem.description)

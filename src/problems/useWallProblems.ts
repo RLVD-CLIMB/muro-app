@@ -10,11 +10,15 @@ export type WallProblems =
   | { state: 'sin-pared' }
   | { state: 'listo'; wall: WallData; problems: ProblemListItem[] }
 
+const LOADING: WallProblems = { state: 'cargando' }
+
 /** Carga una pared (la activa si no se indica) y sus bloques. */
 export function useWallProblems(versionId?: string): { data: WallProblems; remove: (id: string) => void } {
   const { profile } = useAuth()
   const userId = profile?.id
-  const [data, setData] = useState<WallProblems>({ state: 'cargando' })
+  const [loaded, setLoaded] = useState<{ versionId?: string; data: WallProblems }>({ versionId, data: LOADING })
+  // Al cambiar de pared, lo de la anterior no se enseña mientras llega lo nuevo
+  const data = loaded.versionId === versionId ? loaded.data : LOADING
 
   useEffect(() => {
     let alive = true
@@ -22,9 +26,9 @@ export function useWallProblems(versionId?: string): { data: WallProblems; remov
       try {
         const wall = await loadVersion(versionId)
         const problems = wall ? await listProblems(wall.version.id) : []
-        if (alive) setData(wall ? { state: 'listo', wall, problems } : { state: 'sin-pared' })
+        if (alive) setLoaded({ versionId, data: wall ? { state: 'listo', wall, problems } : { state: 'sin-pared' } })
       } catch {
-        if (alive) setData({ state: 'error' })
+        if (alive) setLoaded({ versionId, data: { state: 'error' } })
       }
     })()
     return () => { alive = false }
@@ -32,7 +36,9 @@ export function useWallProblems(versionId?: string): { data: WallProblems; remov
   }, [versionId, userId])
 
   const remove = useCallback((id: string) => {
-    setData((d) => (d.state === 'listo' ? { ...d, problems: d.problems.filter((p) => p.id !== id) } : d))
+    setLoaded((l) => (l.data.state === 'listo'
+      ? { ...l, data: { ...l.data, problems: l.data.problems.filter((p) => p.id !== id) } }
+      : l))
   }, [])
 
   return { data, remove }

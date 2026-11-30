@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { ProblemListItem } from '../data/problems.ts'
 import type { Panel, WallData } from '../data/walls.ts'
 
@@ -9,12 +9,14 @@ const m = vi.hoisted(() => ({
   listProblems: vi.fn(),
   myAscentIds: vi.fn(async (_u: string) => new Set<string>()),
   deleteProblem: vi.fn(async (_id: string) => {}),
+  problemRepeats: vi.fn(async (_id: string) => 12),
   signOut: vi.fn(),
   profile: null as null | { id: string; display_name: string; is_admin: boolean },
 }))
 vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', () => ({
   listProblems: m.listProblems, myAscentIds: m.myAscentIds, deleteProblem: m.deleteProblem,
+  problemRepeats: m.problemRepeats,
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({
   useAuth: () => ({ profile: m.profile, session: m.profile && {}, loading: false, signOut: m.signOut }),
@@ -62,6 +64,7 @@ beforeEach(() => {
   m.loadVersion.mockResolvedValue(wall)
   m.listProblems.mockResolvedValue(rows)
   m.myAscentIds.mockResolvedValue(new Set())
+  m.problemRepeats.mockResolvedValue(12)
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -179,4 +182,70 @@ test('si el borrado falla, lo dice y el bloque sigue', async () => {
   await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar el bloque')
   expect(title()).toHaveTextContent('Travesía')
+})
+
+test('el aviso usa las repeticiones recién consultadas, no las de la carga', async () => {
+  const user = userEvent.setup()
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
+  m.problemRepeats.mockResolvedValue(15)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  renderAt()
+  await found(/Travesía/)
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  expect(m.problemRepeats).toHaveBeenCalledWith('a')
+  expect(confirm).toHaveBeenCalledWith('¿Borrar «Travesía»? Se perderán 15 repeticiones.')
+  expect(screen.getByRole('button', { name: 'Bloque siguiente' })).toBeEnabled()
+})
+
+test('si no se pueden consultar las repeticiones, no pide confirmar ni borra', async () => {
+  const user = userEvent.setup()
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
+  m.problemRepeats.mockRejectedValueOnce(new Error('x'))
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAt()
+  await found(/Travesía/)
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar el bloque')
+  expect(confirm).not.toHaveBeenCalled()
+  expect(m.deleteProblem).not.toHaveBeenCalled()
+})
+
+test('mientras se borra no se puede cambiar de bloque', async () => {
+  const user = userEvent.setup()
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  let finish!: () => void
+  m.deleteProblem.mockReturnValueOnce(new Promise<void>((r) => { finish = r }))
+  renderAt()
+  await found(/Travesía/)
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  expect(screen.getByRole('button', { name: 'Bloque siguiente' })).toBeDisabled()
+  fireEvent.pointerDown(title(), { clientX: 200, clientY: 10 })
+  fireEvent.pointerUp(title(), { clientX: 100, clientY: 10 })
+  expect(title()).toHaveTextContent('Travesía')
+  await act(async () => finish())
+  expect(title()).toHaveTextContent('Techo')
+})
+
+test('si se sale de la pantalla durante el borrado, al terminar no vuelve a ella', async () => {
+  const user = userEvent.setup()
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  let finish!: () => void
+  m.deleteProblem.mockReturnValueOnce(new Promise<void>((r) => { finish = r }))
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/bloques" element={<p>la lista</p>} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  )
+  await found(/Travesía/)
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  await user.click(screen.getByRole('link', { name: 'Ver Bloques' }))
+  await act(async () => finish())
+  expect(ruta()).toBe('/bloques')
+  expect(screen.getByText('la lista')).toBeInTheDocument()
 })

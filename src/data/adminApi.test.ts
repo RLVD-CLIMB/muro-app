@@ -41,7 +41,7 @@ const input = {
 beforeEach(() => {
   vi.clearAllMocks()
   mock.upload.mockResolvedValue({ data: {}, error: null })
-  mock.remove.mockResolvedValue({ data: {}, error: null })
+  mock.remove.mockImplementation(async (paths: string[]) => ({ data: paths.map((name) => ({ name })), error: null }))
   mock.insertSingle.mockImplementation(async (_t: string, row: unknown) => ({ data: row, error: null }))
   mock.deleteEq.mockResolvedValue({ error: null })
   mock.rpc.mockResolvedValue({ data: null, error: null })
@@ -82,6 +82,17 @@ describe('deletePanel', () => {
     await deletePanel({ id: 'p1', image_path: 'v1/p1.jpg' })
     expect(mock.deleteEq).toHaveBeenCalledWith('panels', 'id', 'p1')
     expect(mock.remove).toHaveBeenCalledWith(['v1/p1.jpg'])
+  })
+
+  test('dice si la foto se ha borrado o queda', async () => {
+    const panel = { id: 'p1', image_path: 'v1/p1.jpg' }
+    expect(await deletePanel(panel)).toEqual({ photosLeft: 0 })
+    mock.remove.mockResolvedValueOnce({ data: [], error: null })
+    expect(await deletePanel(panel)).toEqual({ photosLeft: 1 })
+    mock.remove.mockResolvedValueOnce({ data: null, error: { message: 'x' } })
+    expect(await deletePanel(panel)).toEqual({ photosLeft: 1 })
+    mock.remove.mockRejectedValueOnce(new Error('red caída'))
+    expect(await deletePanel(panel)).toEqual({ photosLeft: 1 })
   })
 })
 
@@ -168,6 +179,20 @@ describe('deleteWall', () => {
     mock.remove.mockResolvedValue({ data: null, error: { message: 'timeout' } })
     expect(await deleteWall('v1')).toEqual({ photosLeft: 2 })
     expect(mock.remove).toHaveBeenCalledTimes(2)
+  })
+
+  test('si Storage no borra nada y no da error, reintenta y cuenta las fotos que quedan', async () => {
+    mock.rpc.mockResolvedValue({ data: ['v1/a.jpg', 'v1/b.jpg'], error: null })
+    mock.remove.mockResolvedValue({ data: [], error: null })
+    expect(await deleteWall('v1')).toEqual({ photosLeft: 2 })
+    expect(mock.remove).toHaveBeenCalledTimes(2)
+  })
+
+  test('reintenta una vez solo las fotos que faltan', async () => {
+    mock.rpc.mockResolvedValue({ data: ['v1/a.jpg', 'v1/b.jpg'], error: null })
+    mock.remove.mockResolvedValueOnce({ data: [{ name: 'v1/a.jpg' }], error: null })
+    expect(await deleteWall('v1')).toEqual({ photosLeft: 0 })
+    expect(mock.remove.mock.calls).toEqual([[['v1/a.jpg', 'v1/b.jpg']], [['v1/b.jpg']]])
   })
 
   test('si Storage lanza una excepción dos veces, tampoco lanza', async () => {

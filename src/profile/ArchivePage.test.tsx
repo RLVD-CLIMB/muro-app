@@ -17,6 +17,7 @@ vi.mock('../data/wallsApi.ts', () => ({
 }))
 vi.mock('../data/problems.ts', () => ({
   listProblems: m.listProblems, myAscentIds: async () => new Set<string>(), deleteProblem: m.deleteProblem,
+  problemRepeats: async () => 2,
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({
   useAuth: () => ({ profile: m.profile, session: m.profile && {}, loading: false }),

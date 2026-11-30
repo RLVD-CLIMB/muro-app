@@ -82,6 +82,21 @@ describe('WallViewer', () => {
     expect(onHoldTap).not.toHaveBeenCalled()
   })
 
+  test('tapRadiusPx reduce la distancia a la que se elige una presa', () => {
+    const onTap = vi.fn()
+    const { container } = render(<WallViewer data={data} roles={{}} imageUrl={imageUrl} onTap={onTap} tapRadiusPx={6} />)
+    const svg = container.querySelector('svg')!
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 2000, height: 1200, right: 2000, bottom: 1200, x: 0, y: 0, toJSON: () => ({}) })
+    const tap = (x: number) => {
+      fireEvent.pointerDown(svg, { clientX: x, clientY: 300 })
+      fireEvent.pointerUp(svg, { clientX: x, clientY: 300 })
+    }
+    tap(225) // a 5 px del borde de h1
+    expect(onTap).toHaveBeenLastCalledWith({ x: 225, y: 300 }, data.holds[0])
+    tap(230) // a 10 px
+    expect(onTap).toHaveBeenLastCalledWith({ x: 230, y: 300 }, null)
+  })
+
   test('onTap recibe el punto y la presa (o null)', () => {
     const onTap = vi.fn()
     const { container } = render(<WallViewer data={data} roles={{}} imageUrl={imageUrl} onTap={onTap} />)

@@ -2,12 +2,12 @@ export {}
 
 const mock = vi.hoisted(() => {
   const calls: unknown[][] = []
-  const result = { del: { error: null as null | { code?: string; message: string } }, ins: { error: null as unknown }, upd: { error: null as unknown }, count: 2 }
+  const result = { del: { error: null as null | { code?: string; message: string } }, ins: { error: null as unknown }, upd: { error: null as unknown }, uses: { data: [] as { problem_id: string }[] | null, error: null as unknown } }
   const from = vi.fn((table: string) => ({
     delete: () => ({ in: (c: string, v: string[]) => { calls.push(['delete', table, c, v]); return Promise.resolve(result.del) } }),
     upsert: (rows: unknown, opts: unknown) => { calls.push(['upsert', table, rows, opts]); return Promise.resolve(result.ins) },
     update: (row: unknown) => ({ eq: (c: string, v: string) => { calls.push(['update', table, row, c, v]); return Promise.resolve(result.upd) } }),
-    select: () => ({ in: () => Promise.resolve({ count: result.count, error: null }) }),
+    select: () => ({ in: () => Promise.resolve(result.uses) }),
   }))
   return { calls, result, client: { from } }
 })
@@ -22,6 +22,7 @@ beforeEach(() => {
   mock.result.del = { error: null }
   mock.result.ins = { error: null }
   mock.result.upd = { error: null }
+  mock.result.uses = { data: [{ problem_id: 'a' }, { problem_id: 'b' }], error: null }
 })
 
 describe('saveHolds', () => {
@@ -55,5 +56,21 @@ describe('saveHolds', () => {
     await expect(p).rejects.toBeInstanceOf(HoldInUseError)
     await expect(saveHolds({ created: [], updated: [], deleted: ['d1'] })).rejects.toThrow('se usa en 2 bloques')
     expect(mock.calls.some((c) => c[0] === 'upsert')).toBe(false)
+  })
+
+  test('cuenta bloques distintos, no presas usadas', async () => {
+    mock.result.del = { error: { code: '23503', message: 'fk' } }
+    mock.result.uses = { data: [{ problem_id: 'a' }, { problem_id: 'a' }], error: null }
+    await expect(saveHolds({ created: [], updated: [], deleted: ['d1', 'd2'] })).rejects.toThrow('se usa en 1 bloque;')
+  })
+
+  test.each([
+    ['no se ve ningún bloque', { data: [], error: null }],
+    ['el recuento falla', { data: null, error: { message: 'x' } }],
+  ])('si %s, no dice «0 bloques»', async (_caso, uses) => {
+    mock.result.del = { error: { code: '23503', message: 'fk' } }
+    mock.result.uses = uses
+    await expect(saveHolds({ created: [], updated: [], deleted: ['d1'] })).rejects.toThrow(
+      'Una de las presas que quieres borrar se usa en algún bloque (puede ser un borrador de otra persona); no se puede borrar')
   })
 })

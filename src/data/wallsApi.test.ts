@@ -4,13 +4,14 @@ const m = vi.hoisted(() => {
   const result = { data: [] as unknown[], error: null as null | { message: string } }
   const eq = vi.fn(async (_c: string, _v: unknown) => result)
   const not = vi.fn((_c: string, _op: string, _v: unknown) => ({ eq }))
-  const select = vi.fn((_cols: string) => ({ not }))
+  const maybeSingle = vi.fn()
+  const select = vi.fn((_cols: string) => ({ not, eq: () => ({ maybeSingle }) }))
   const from = vi.fn((_table: string) => ({ select }))
-  return { result, eq, not, select, from }
+  return { result, eq, not, select, from, maybeSingle }
 })
 vi.mock('./supabase.ts', () => ({ supabase: { from: m.from } }))
 
-const { listArchivedWalls } = await import('./wallsApi.ts')
+const { listArchivedWalls, loadVersion } = await import('./wallsApi.ts')
 
 const row = (id: string, publishedAt: string, problems: { created_at: string; is_draft: boolean }[] = [], panels: unknown[] = []) =>
   ({ id, name: `Muro ${id}`, published_at: publishedAt, panels, problems })
@@ -56,4 +57,14 @@ test('sin paneles ni bloques', async () => {
 test('si la consulta falla, lanza', async () => {
   m.result.error = { message: 'x' }
   await expect(listArchivedWalls()).rejects.toBeTruthy()
+})
+
+test('un id de pared mal formado cuenta como pared que no existe', async () => {
+  m.maybeSingle.mockResolvedValue({ data: null, error: { code: '22P02', message: 'invalid input syntax for type uuid' } })
+  expect(await loadVersion('abc')).toBeNull()
+})
+
+test('otros errores al cargar la pared se lanzan', async () => {
+  m.maybeSingle.mockResolvedValue({ data: null, error: { code: '500', message: 'x' } })
+  await expect(loadVersion('abc')).rejects.toBeTruthy()
 })

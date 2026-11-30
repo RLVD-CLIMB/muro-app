@@ -8,6 +8,9 @@ import { WallViewer } from '../wall/WallViewer.tsx'
 import { NUDGE_UNITS } from './LayoutEditor.tsx'
 import { diffHolds, moveHold, newHoldAt, panelAt, setHoldSize } from './holdEdits.ts'
 
+/** Añadiendo, solo un toque sobre una presa o casi la selecciona: al lado puede haber otra sin marcar. */
+const ADDING_TAP_RADIUS_PX = 6
+
 type Props = {
   data: WallData
   imageUrl: (p: Panel) => string
@@ -234,6 +237,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           showAllHolds
           loupe
           imageUrl={imageUrl}
+          tapRadiusPx={adding ? ADDING_TAP_RADIUS_PX : undefined}
           onTap={onTap}
         />
       </div>

@@ -107,4 +107,11 @@ describe('filterFromParams / filterToParams', () => {
     expect(filterFromParams(new URLSearchParams('gmin=abc&orden=x'))).toEqual({ sort: 'newest' })
     expect(filterFromParams(new URLSearchParams('gmin=&stars=mucho&hechos=quizas'))).toEqual({ sort: 'newest' })
   })
+
+  test('valores fuera de rango se ignoran', () => {
+    for (const q of ['gmin=99', 'gmax=-1', 'gmin=2.5', 'stars=9', 'stars=0', 'stars=3.5']) {
+      expect(filterFromParams(new URLSearchParams(q)), q).toEqual({ sort: 'newest' })
+    }
+    expect(filterFromParams(new URLSearchParams('gmin=0&stars=5'))).toEqual({ gradeMin: 0, minStars: 5, sort: 'newest' })
+  })
 })

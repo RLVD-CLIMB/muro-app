@@ -4,6 +4,7 @@ import type { Point } from '../geometry/homography.ts'
 import type { HoldShape } from '../geometry/shapes.ts'
 import { ORT_VERSION, SAM_DECODER_URL, SAM_ENCODER_URL } from './config.ts'
 import { TILE_SIZE } from './contour.ts'
+import { createCpuFallback } from './cpuFallback.ts'
 import { segmentPoint, segmentShapes, type Decode, type Encode } from './segmentCore.ts'
 
 // Los ficheros .wasm de onnxruntime se cargan desde el CDN (no se empaquetan en la app)
@@ -11,11 +12,11 @@ ort.env.wasm.wasmPaths = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER
 
 type Request = { bitmap: ImageBitmap } & ({ shapes: HoldShape[] } | { point: Point })
 
-async function createSession(url: string): Promise<ort.InferenceSession> {
+async function createSession(url: string, cpuOnly: boolean): Promise<ort.InferenceSession> {
   const response = await fetch(url)
   if (!response.ok) throw new Error('No se pudo descargar el modelo de contornos')
   const model = new Uint8Array(await response.arrayBuffer())
-  for (const provider of ['webgpu', 'wasm'] as const) {
+  for (const provider of cpuOnly ? (['wasm'] as const) : (['webgpu', 'wasm'] as const)) {
     try {
       return await ort.InferenceSession.create(model, { executionProviders: [provider] })
     } catch {
@@ -27,10 +28,12 @@ async function createSession(url: string): Promise<ort.InferenceSession> {
 
 let sessionsPromise: Promise<{ encoder: ort.InferenceSession; decoder: ort.InferenceSession }> | null = null
 
-function getSessions() {
+const withCpuFallback = createCpuFallback(() => { sessionsPromise = null })
+
+function getSessions(cpuOnly: boolean) {
   sessionsPromise ??= (async () => ({
-    encoder: await createSession(SAM_ENCODER_URL),
-    decoder: await createSession(SAM_DECODER_URL),
+    encoder: await createSession(SAM_ENCODER_URL, cpuOnly),
+    decoder: await createSession(SAM_DECODER_URL, cpuOnly),
   }))()
   return sessionsPromise
 }
@@ -87,17 +90,16 @@ ctx.onmessage = async (ev) => {
   const request = ev.data
   const { bitmap } = request
   try {
-    const { encoder, decoder } = await getSessions()
-    const size = { width: bitmap.width, height: bitmap.height }
-    const encode = encoderFor(bitmap, encoder)
-    const decode = decoderFor(decoder)
-    if ('shapes' in request) {
-      const shapes = await segmentShapes(request.shapes, size, encode, decode, (done, total) =>
-        ctx.postMessage({ progress: { done, total } }))
-      ctx.postMessage({ shapes })
-    } else {
-      ctx.postMessage({ shape: await segmentPoint(request.point, size, encode, decode) })
-    }
+    const reply = await withCpuFallback(async (cpuOnly) => {
+      const { encoder, decoder } = await getSessions(cpuOnly)
+      const size = { width: bitmap.width, height: bitmap.height }
+      const encode = encoderFor(bitmap, encoder)
+      const decode = decoderFor(decoder)
+      return 'shapes' in request
+        ? { shapes: await segmentShapes(request.shapes, size, encode, decode, (done, total) => ctx.postMessage({ progress: { done, total } })) }
+        : { shape: await segmentPoint(request.point, size, encode, decode) }
+    })
+    ctx.postMessage(reply)
   } catch (err) {
     ctx.postMessage({ error: err instanceof Error ? err.message : String(err) })
   } finally {

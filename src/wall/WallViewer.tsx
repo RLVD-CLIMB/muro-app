@@ -29,6 +29,8 @@ type Props = {
   tapRadiusPx?: number
   onHoldTap?: (hold: Hold) => void
   onWallTap?: (wallPoint: Point) => void
+  /** Presa que se puede mover arrastrándola con el dedo (en vez de desplazar el muro) */
+  drag?: { holdId: string; onDrag: (dx: number, dy: number) => void; onDragEnd: () => void }
   /** Cada toque, con la presa elegida o null si no hay ninguna cerca */
   onTap?: (wallPoint: Point, hold: Hold | null) => void
 }
@@ -48,9 +50,11 @@ export function zoomOptions(selectingHolds: boolean) {
   }
 }
 
-export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap }: Props) {
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const press = useRef<Press | null>(null)
+  /** Arrastre de una presa: último punto en px y si ya ha pasado de un simple toque */
+  const dragging = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const [lens, setLens] = useState<{ center: Point; k: number; target: Hold | null } | null>(null)
 
   const viewBox = useMemo(() => wallBounds(data.panels), [data.panels])
@@ -75,7 +79,19 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
     press.current = p
   }
 
+  function startDrag(e: React.PointerEvent) {
+    e.stopPropagation()
+    svgRef.current!.setPointerCapture?.(e.pointerId)
+    dragging.current = { x: e.clientX, y: e.clientY, moved: false }
+  }
+
+  function endDrag() {
+    if (dragging.current?.moved) drag?.onDragEnd()
+    dragging.current = null
+  }
+
   function onPointerUp(e: React.PointerEvent) {
+    if (dragging.current) return endDrag()
     const p = press.current
     press.current = null
     if (p?.timer) clearTimeout(p.timer)
@@ -88,6 +104,16 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
   }
 
   function onPointerMove(e: React.PointerEvent) {
+    const d = dragging.current
+    if (d) {
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 4) return
+      const rect = svgRef.current!.getBoundingClientRect()
+      const from = clientToWall(d.x, d.y, rect, viewBox)
+      const to = clientToWall(e.clientX, e.clientY, rect, viewBox)
+      dragging.current = { x: e.clientX, y: e.clientY, moved: true }
+      drag?.onDrag(to.x - from.x, to.y - from.y)
+      return
+    }
     const p = press.current
     if (p?.timer && Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP_PX) {
       clearTimeout(p.timer)
@@ -98,7 +124,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
 
   return (
     <div className="wall-viewer">
-      <TransformWrapper {...zoomOptions(Boolean(onHoldTap || onTap))}>
+      <TransformWrapper {...zoomOptions(Boolean(onHoldTap || onTap))} panning={{ excluded: ['hold-drag'] }}>
         <TransformComponent wrapperClass="wall-viewport" contentClass="wall-content">
           <svg
             ref={svgRef}
@@ -108,7 +134,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
             onPointerMove={onPointerMove}
-            onPointerCancel={() => { if (press.current?.timer) clearTimeout(press.current.timer); press.current = null; setLens(null) }}
+            onPointerCancel={() => { endDrag(); if (press.current?.timer) clearTimeout(press.current.timer); press.current = null; setLens(null) }}
             role="img"
             aria-label={`Muro ${data.version.name}`}
           >
@@ -156,6 +182,11 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
                   {visible.map((h) => (
                     <g key={h.id} data-hold={h.id}>
                       <HoldShapeView shape={h.shape} role={roles[h.id] ?? null} />
+                      {drag?.holdId === h.id && (
+                        // Zona de agarre invisible, algo más ancha que la presa para el dedo
+                        <ShapeGeometry shape={h.shape} className="hold-drag" data-drag fill="transparent" stroke="transparent"
+                          strokeWidth={28} vectorEffect="non-scaling-stroke" pointerEvents="all" onPointerDown={startDrag} />
+                      )}
                     </g>
                   ))}
                 </g>

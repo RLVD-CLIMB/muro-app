@@ -231,7 +231,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         </button>
       </div>
       <p className="wizard-hint" aria-live="polite">
-        {computing ?? `${adding ? 'Toca una presa sin contorno para añadirla. ' : ''}Toca un contorno para ajustarlo. Mantén el dedo para ver la lupa.`}
+        {computing ?? `${adding ? 'Toca una presa sin contorno para añadirla. ' : ''}Toca un contorno para ajustarlo y arrástralo para moverlo. Mantén el dedo para ver la lupa.`}
       </p>
 
       <div className="picker">
@@ -240,6 +240,12 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           roles={selected ? { [selected.id]: 'hand' } : {}}
           showAllHolds
           loupe
+          drag={selected ? {
+            holdId: selected.id,
+            // Todo un arrastre cuenta como una sola acción para "Deshacer"
+            onDrag: (dx, dy) => act((all) => all.map((h) => (h.id === selected.id ? moveHold(h, dx, dy, scale) : h)), `${selected.id}:drag`),
+            onDragEnd: endMerge,
+          } : undefined}
           imageUrl={imageUrl}
           tapRadiusPx={adding ? ADDING_TAP_RADIUS_PX : undefined}
           onTap={onTap}
@@ -248,7 +254,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
 
       {/* Hueco siempre reservado: si apareciera al seleccionar, el muro se encogería y el siguiente toque fallaría */}
       <div className="hold-controls">
-        {!selected && <p className="muted">Toca un contorno para moverlo, cambiar su tamaño o borrarlo.</p>}
+        {!selected && <p className="muted">Toca un contorno para moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>}
         {selected && (<>
           <p className="muted">Presa seleccionada{selectedPanel ? ` · ${selectedPanel.name}` : ''}</p>
           <div className="nudge" role="group" aria-label="Mover">

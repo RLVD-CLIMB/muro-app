@@ -241,9 +241,11 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
         })
         if (stale()) return
         setDetected(contoured)
-      } catch {
+      } catch (err) {
         if (stale()) return
-        setDetectError('No se pudieron calcular los contornos; las presas quedan como elipses.')
+        // El motivo ayuda a saber qué falla en cada móvil o navegador
+        const reason = err instanceof Error && err.message ? ` (Motivo: ${err.message.slice(0, 160)})` : ''
+        setDetectError(`No se pudieron calcular los contornos; las presas quedan como elipses.${reason}`)
       }
       setContourStatus(null)
     }

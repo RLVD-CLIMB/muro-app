@@ -433,3 +433,24 @@ describe('HoldEditor', () => {
     })
   })
 })
+
+test('la presa seleccionada se mueve arrastrándola, y un arrastre se deshace de una vez', async () => {
+  const user = userEvent.setup()
+  const { tap, onSave, container } = setup()
+  tap(200, 200)
+  const svg = container.querySelector('svg.wall-svg')!
+  const handle = () => container.querySelector('[data-drag]')!
+  const drag = () => {
+    fireEvent.pointerDown(handle(), { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(svg, { clientX: 230, clientY: 215, pointerId: 1 })
+    fireEvent.pointerMove(svg, { clientX: 260, clientY: 230, pointerId: 1 })
+    fireEvent.pointerUp(svg, { clientX: 260, clientY: 230, pointerId: 1 })
+  }
+  drag()
+  await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+  expect(screen.getByRole('button', { name: /^Guardar/ })).toBeDisabled()
+  drag()
+  await user.click(screen.getByRole('button', { name: /^Guardar/ }))
+  const changes = onSave.mock.calls[0]![0] as unknown as { updated: Hold[] }
+  expect(changes.updated[0]!.shape).toMatchObject({ cx: 260, cy: 230 })
+})

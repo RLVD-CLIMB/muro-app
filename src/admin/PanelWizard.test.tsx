@@ -409,16 +409,23 @@ describe('PanelWizard', () => {
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   })
 
-  test('el segundo panel se une al primero con la arista propuesta, y el punto se puede arrastrar', async () => {
+  test('el segundo panel se une al primero marcando dos alturas en cada foto', async () => {
     const user = userEvent.setup()
     setup()
     await user.upload(screen.getByLabelText('Fotos de los paneles'), [photo('a.jpg'), photo('b.jpg')])
     await completePanel(user)
     await reachHoles(user)
     await user.click(screen.getByRole('button', { name: 'Enderezar' }))
-    expect(await screen.findByText(/marcan la arista común/)).toBeInTheDocument()
-    // Los dos pares de puntos ya vienen puestos
-    expect(document.querySelectorAll('[data-point]')).toHaveLength(4)
+    expect(await screen.findByText(/a la misma altura/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unidas' })).toBeDisabled()
+    for (const svg of document.querySelectorAll<SVGSVGElement>('.seam-pickers svg.wall-svg')) {
+      const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number)
+      svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: w!, height: h!, right: w!, bottom: h!, x: 0, y: 0, toJSON: () => ({}) })
+      for (const f of [0.2, 0.8]) {
+        fireEvent.pointerDown(svg, { clientX: w! / 2, clientY: h! * f })
+        fireEvent.pointerUp(svg, { clientX: w! / 2, clientY: h! * f })
+      }
+    }
     await user.click(screen.getByRole('button', { name: 'Unidas' }))
     await user.click(await screen.findByRole('button', { name: 'Seguir' }))
     await user.click(screen.getByRole('button', { name: 'Guardar panel' }))

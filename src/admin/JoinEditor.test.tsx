@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Panel } from '../data/walls.ts'
 import { JoinEditor, type JoinChange } from './JoinEditor.tsx'
@@ -16,9 +16,17 @@ test('unir y separar dos caras ya guardadas', async () => {
   expect(screen.getByRole('button', { name: 'Separadas' })).toHaveAttribute('aria-pressed', 'true')
 
   await user.click(screen.getByRole('button', { name: 'Unidas' }))
-  expect(document.querySelectorAll('[data-point]')).toHaveLength(4)
+  // Sin propuesta: se marcan las dos alturas en cada foto
+  expect(document.querySelectorAll('[data-point]')).toHaveLength(0)
+  for (const svg of document.querySelectorAll<SVGSVGElement>('.seam-pickers svg.wall-svg')) {
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 200, right: 100, bottom: 200, x: 0, y: 0, toJSON: () => ({}) })
+    for (const y of [40, 160]) {
+      fireEvent.pointerDown(svg, { clientX: 50, clientY: y })
+      fireEvent.pointerUp(svg, { clientX: 50, clientY: y })
+    }
+  }
   await user.click(screen.getByRole('button', { name: 'Guardar unión' }))
-  expect(onSave.mock.calls[0]![0]![1]).toMatchObject({ id: 'b', joint: { prev: [{ x: 100, y: 0 }, { x: 100, y: 200 }] }, offsetX: 100 })
+  expect(onSave.mock.calls[0]![0]![1]).toMatchObject({ id: 'b', joint: { prev: [{ x: 50, y: 40 }, { x: 50, y: 160 }] }, offsetX: 100 })
 
   await user.click(screen.getByRole('button', { name: 'Separadas' }))
   await user.click(screen.getByRole('button', { name: 'Guardar unión' }))

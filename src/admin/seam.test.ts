@@ -24,16 +24,24 @@ test('con un rectángulo de referencia pequeño se guarda la cara entera, sin re
   expect(side).toBeCloseTo(2 * r.pxPerStep, 4)
 })
 
-test('una cara unida cae exactamente sobre la arista de la anterior sin girarse', () => {
-  const first = { id: 'a', position: 1, px_per_step: 200, offset_x: 50, offset_y: 20 } as Panel
-  const joint = { prev: [{ x: 2000, y: 100 }, { x: 1800, y: 2500 }], next: [{ x: 90, y: 40 }, { x: 120, y: 1900 }] }
-  const second = { id: 'b', position: 2, px_per_step: 100, offset_x: 0, offset_y: 0, joint } as unknown as Panel
+test('los puntos a la misma altura quedan a la misma altura y las aristas coinciden', () => {
+  const outlineA = [{ x: 0, y: 0 }, { x: 2000, y: 0 }, { x: 1800, y: 3000 }, { x: 0, y: 3000 }]
+  const outlineB = [{ x: 100, y: 0 }, { x: 900, y: 0 }, { x: 900, y: 1500 }, { x: 160, y: 1500 }]
+  const first = { id: 'a', position: 1, px_per_step: 200, offset_x: 50, offset_y: 20, outline: outlineA } as unknown as Panel
+  // Dos presas distintas, ni siquiera en la arista, que en la pared están a la par
+  const joint = { prev: [{ x: 1500, y: 700 }, { x: 1600, y: 2400 }], next: [{ x: 400, y: 300 }, { x: 500, y: 1200 }] }
+  const second = { id: 'b', position: 2, px_per_step: 100, offset_x: 0, offset_y: 0, joint, outline: outlineB } as unknown as Panel
   const [a, b] = resolvePanels([second, first])
   for (const i of [0, 1] as const) {
     const A = panelToWall(joint.prev[i]!, panelPlacement(a!))
-    const B = panelToWall(joint.next[i]!, panelPlacement(b!))
-    expect(B.x).toBeCloseTo(A.x, 6)
-    expect(B.y).toBeCloseTo(A.y, 6)
+    expect(panelToWall(joint.next[i]!, panelPlacement(b!)).y).toBeCloseTo(A.y, 6)
+  }
+  // La arista izquierda de la nueva cae sobre la derecha de la anterior (recta de A en el muro)
+  const edge = [outlineA[1]!, outlineA[2]!].map((p) => panelToWall(p, panelPlacement(a!)))
+  const xAt = (y: number) => edge[0]!.x + ((y - edge[0]!.y) * (edge[1]!.x - edge[0]!.x)) / (edge[1]!.y - edge[0]!.y)
+  for (const p of [outlineB[0]!, outlineB[3]!]) {
+    const q = panelToWall(p, panelPlacement(b!))
+    expect(q.x).toBeCloseTo(xAt(q.y), 6)
   }
   const pl = panelPlacement(b!)
   // Una línea horizontal de la foto sigue horizontal, y la transformación se puede deshacer

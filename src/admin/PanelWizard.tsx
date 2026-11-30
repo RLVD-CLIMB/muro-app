@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addPanel, saveHolds } from '../data/adminApi.ts'
-import { proposeSeam, resolvePanels, solveJoint, type Joint, type Seam } from '../data/joint.ts'
-import { panelOutline, type Panel, type WallData } from '../data/walls.ts'
+import { resolvePanels, solveJoint, type Joint, type Seam } from '../data/joint.ts'
+import { type Panel, type WallData } from '../data/walls.ts'
 import type { Point, Quad } from '../lib/geometry/homography.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { detectHolds } from '../lib/detect/detectHolds.ts'
@@ -182,11 +182,9 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       const image = await render(result)
       setBase({ rect: result, ...image })
       if (previous) {
-        const outlineThere = panelOutline(previous)
-        const whole = [{ x: 0, y: 0 }, { x: previous.width_px, y: 0 }, { x: previous.width_px, y: previous.height_px }, { x: 0, y: previous.height_px }]
-        const proposed = proposeSeam(outlineThere.length >= 3 ? outlineThere : whole, result.outlineOut)
-        setSeamPrev(proposed.prev)
-        setSeamNext(proposed.next)
+        // Sin propuesta: solo quien conoce el muro sabe qué está a la misma altura
+        setSeamPrev([])
+        setSeamNext([])
         setStep('union')
       } else accept(result, image, result.outlineOut, null)
     } catch (err) {
@@ -200,10 +198,10 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
   function join() {
     if (!base || !previous) return
     const marked: Joint = { prev: seamPrev as Seam, next: seamNext as Seam }
-    const probe = { px_per_step: base.rect.pxPerStep } as Panel
+    const probe = { px_per_step: base.rect.pxPerStep, outline: base.rect.outlineOut as unknown as Panel['outline'] } as Panel
     const solved = solveJoint(previous, probe, marked)
     if (!solved) {
-      setError('Los puntos de la arista van primero arriba y luego abajo, en las dos fotos')
+      setError('El punto 1 va arriba y el 2 bastante más abajo, en las dos fotos')
       return
     }
     setError(null)
@@ -399,8 +397,9 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       {step === 'union' && base && previous && (
         <>
           <p className="wizard-hint">
-            Izquierda, el panel anterior; derecha, el nuevo. Los puntos 1 (arriba) y 2 (abajo) marcan la arista común:
-            arrástralos si hace falta. Si las dos caras no deben verse pegadas, elige «Separadas».
+            Izquierda, el panel anterior; derecha, el nuevo. Busca algo cerca de la arista en cada cara que en la pared
+            esté a la misma altura: tócalo en las dos fotos (punto 1, arriba). Repite bastante más abajo (punto 2).
+            Cuanto más separados, mejor. Si las caras no deben verse pegadas, elige «Separadas».
           </p>
           <div className="seam-pickers">
             <ImagePointPicker imageUrl={panelImageUrl(previous)} width={previous.width_px} height={previous.height_px}

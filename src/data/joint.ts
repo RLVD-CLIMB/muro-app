@@ -3,11 +3,14 @@
 import { OVERLAP, snapToSeam } from '../admin/seam.ts'
 import type { Point } from '../lib/geometry/homography.ts'
 import { WALL_UNITS_PER_STEP } from '../lib/geometry/scale.ts'
-import { applyMatrix, panelToWall, type Matrix } from '../lib/geometry/wall.ts'
+import { panelToWall, type Matrix } from '../lib/geometry/wall.ts'
 import { panelPlacement, type Panel } from './walls.ts'
 
 export type Seam = [top: Point, bottom: Point]
-/** `prev` en px de la foto del panel anterior; `next`, los mismos puntos en la de este */
+/**
+ * Dos alturas de referencia: cada punto de `prev` (px de la foto anterior) está a la misma altura real
+ * que su pareja de `next` (px de la de este). No hace falta que sean la misma presa ni que estén en la arista.
+ */
 export type Joint = { prev: Seam; next: Seam }
 
 const isPoint = (p: unknown): p is Point =>
@@ -19,22 +22,42 @@ export function parseJoint(value: unknown): Joint | null {
   return j && isSeam(j.prev) && isSeam(j.next) ? { prev: j.prev, next: j.next } : null
 }
 
+const outlineOf = (p: Panel): Point[] => {
+  const o = (p.rawOutline ?? p.outline) as unknown as Point[] | undefined
+  return Array.isArray(o) && o.length >= 3 ? o
+    : [{ x: 0, y: 0 }, { x: p.width_px, y: 0 }, { x: p.width_px, y: p.height_px }, { x: 0, y: p.height_px }]
+}
+
+/** La arista común según los contornos: lado derecho del anterior e izquierdo de este */
+export const edgesOf = (previous: Panel, panel: Panel): Joint => proposeSeam(outlineOf(previous), outlineOf(panel))
+
+/** La recta x = p + q·y que pasa por dos puntos, o null si está tumbada */
+function line([a, b]: Seam): { p: number; q: number } | null {
+  if (Math.abs(b.y - a.y) < 1e-6) return null
+  const q = (b.x - a.x) / (b.y - a.y)
+  return { p: a.x - q * a.y, q }
+}
+
 /**
- * Dónde dibujar `panel` para que su arista caiga exactamente sobre la del anterior (ya colocado).
- * Las líneas horizontales siguen horizontales: se escala y se inclina lo justo, sin girar la cara.
- * `null` si los puntos no sirven (arista tumbada o marcada al revés).
+ * Dónde dibujar `panel` junto al anterior (ya colocado). La altura y la escala salen de las dos parejas
+ * de puntos; el lado, de las aristas de los contornos, que se hacen coincidir. Sin girar la cara.
+ * `null` si los puntos no sirven (marcados al revés o a la misma altura) o la arista está tumbada.
  */
+// shortcut: solo dos alturas exactas; si una foto mal enderezada desajusta el centro, harán falta más parejas
 export function solveJoint(previous: Panel, panel: Panel, joint: Joint): { offsetX: number; offsetY: number; m: Matrix } | null {
   const k = WALL_UNITS_PER_STEP / panel.px_per_step
-  const [A, B] = joint.prev.map((p) => panelToWall(p, panelPlacement(previous))) as Seam
-  const [a, b] = joint.next.map((p) => ({ x: p.x * k, y: p.y * k })) as Seam
-  const u = { x: b.x - a.x, y: b.y - a.y }
-  const U = { x: B.x - A.x, y: B.y - A.y }
-  if (u.y <= 1e-6 || U.y <= 1e-6) return null
-  const s = U.y / u.y
-  const m: Matrix = [s, (U.x - s * u.x) / u.y, 0, s]
-  const moved = applyMatrix(a, m)
-  return { offsetX: A.x - moved.x, offsetY: A.y - moved.y, m }
+  const before = panelPlacement(previous)
+  const edges = edgesOf(previous, panel)
+  const [Y1, Y2] = joint.prev.map((p) => panelToWall(p, before).y) as [number, number]
+  const [y1, y2] = joint.next.map((p) => p.y * k) as [number, number]
+  const theirs = line(edges.prev.map((p) => panelToWall(p, before)) as Seam)
+  const mine = line(edges.next.map((p) => ({ x: p.x * k, y: p.y * k })) as Seam)
+  if (!theirs || !mine || y2 - y1 <= 1e-6 || Y2 - Y1 <= 1e-6) return null
+  const s = (Y2 - Y1) / (y2 - y1)
+  const offsetY = Y1 - s * y1
+  // La arista de este (escalada e inclinada) cae sobre la del anterior a cualquier altura
+  const m: Matrix = [s, s * (theirs.q - mine.q), 0, s]
+  return { offsetX: theirs.p + theirs.q * offsetY - s * mine.p, offsetY, m }
 }
 
 /** Dibuja recto, sobre la arista, el lado de una cara unida: así no quedan huecos entre las dos. */
@@ -57,8 +80,9 @@ export function resolvePanels<T extends Panel>(panels: readonly T[]): T[] {
       out.push(panel)
       continue
     }
-    out[out.length - 1] = flatten(previous!, joint.prev, 0)
-    out.push(flatten({ ...panel, offset_x: solved.offsetX, offset_y: solved.offsetY, matrix: solved.m }, joint.next, OVERLAP))
+    const edges = edgesOf(previous!, panel)
+    out[out.length - 1] = flatten(previous!, edges.prev, 0)
+    out.push(flatten({ ...panel, offset_x: solved.offsetX, offset_y: solved.offsetY, matrix: solved.m }, edges.next, OVERLAP))
   }
   return out
 }

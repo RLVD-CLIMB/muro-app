@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { parseJoint, proposeSeam, resolvePanels, type Joint, type Seam } from '../data/joint.ts'
-import { panelOutline, type Panel } from '../data/walls.ts'
+import { parseJoint, resolvePanels, type Joint, type Seam } from '../data/joint.ts'
+import { type Panel } from '../data/walls.ts'
 import type { Point } from '../lib/geometry/homography.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { ImagePointPicker } from './ImagePointPicker.tsx'
@@ -15,11 +15,6 @@ type Props = {
   busy?: boolean
   onSave: (changes: JoinChange[]) => void
   onCancel: () => void
-}
-
-const outlineOf = (p: Panel) => {
-  const o = panelOutline(p)
-  return o.length >= 3 ? o : [{ x: 0, y: 0 }, { x: p.width_px, y: 0 }, { x: p.width_px, y: p.height_px }, { x: 0, y: p.height_px }]
 }
 
 /**
@@ -97,14 +92,14 @@ export function JoinEditor({ panels, imageUrl, busy = false, onSave, onCancel }:
           </div>
           <div className="join-pairs" role="group" aria-label="Tipo de unión">
             <button type="button" className={joint ? '' : 'secondary'} aria-pressed={joint !== null}
-              onClick={() => { setDraft(null); set(panel.id, joint ?? proposeSeam(outlineOf(previous), outlineOf(panel))) }}>Unidas</button>
+              onClick={() => { if (!joint) setDraft({ prev: [], next: [] }) }}>Unidas</button>
             <button type="button" className={joint ? 'secondary' : ''} aria-pressed={joint === null}
               onClick={() => { setDraft(null); set(panel.id, null) }}>Separadas</button>
             {joint && <button type="button" className="link" onClick={() => setDraft({ prev: [], next: [] })}>Volver a marcar puntos</button>}
           </div>
           {(joint || draft) && (
             <>
-              <p className="wizard-hint">1 (arriba) y 2 (abajo) en la arista común, en las dos fotos. Se pueden arrastrar.</p>
+              <p className="wizard-hint">Marca en las dos fotos algo que en la pared esté a la misma altura: 1 arriba y 2 bastante más abajo. Se pueden arrastrar.</p>
               <div className="seam-pickers">
                 <ImagePointPicker imageUrl={imageUrl(previous)} width={previous.width_px} height={previous.height_px}
                   points={points.prev} maxPoints={2} onAddPoint={(q) => edit({ ...points, prev: [...points.prev, q] })}
@@ -115,7 +110,7 @@ export function JoinEditor({ panels, imageUrl, busy = false, onSave, onCancel }:
               </div>
             </>
           )}
-          {invalid && <p role="alert" className="error wizard-error">Los puntos van primero arriba y luego abajo, en las dos fotos.</p>}
+          {invalid && <p role="alert" className="error wizard-error">El punto 1 va arriba y el 2 bastante más abajo, en las dos fotos.</p>}
           <div className="picker">
             <WallViewer data={{ version: { id: '', name: 'Vista previa', created_at: '', published_at: null, is_active: false }, panels: arranged, holds: [] }}
               roles={{}} imageUrl={imageUrl} />

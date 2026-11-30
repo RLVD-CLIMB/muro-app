@@ -139,13 +139,27 @@ describe('Guardar Bloque', () => {
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Nombre'), 'Travesía')
     await user.selectOptions(within(dialog).getByLabelText('Grado'), '7A')
-    await user.click(within(dialog).getByLabelText('Pies libres'))
+    // Sin pies marcados sale ya «Pies libres»
+    expect(within(dialog).getByRole('radio', { name: 'Pies libres' })).toBeChecked()
     await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
     expect(m.saveProblem).toHaveBeenCalledWith({
       id: undefined, name: 'Travesía', setterGrade: 10, description: '', feetRule: 'free', noSharing: false, draft: false,
       holds: expect.arrayContaining([{ holdId: 'h1', role: 'start' }, { holdId: 'h3', role: 'hand' }, { holdId: 'h4', role: 'top' }]),
     })
     expect(await screen.findByText('Pantalla principal')).toBeInTheDocument()
+  })
+
+  test('con un pie marcado sale «Solo pies marcados», y se puede cambiar', async () => {
+    const user = userEvent.setup()
+    renderAt('/bloques/nuevo')
+    const svg = await wallSvg()
+    await user.click(role('Pie'))
+    tap(svg, 'h2')
+    await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('radio', { name: 'Solo pies marcados' })).toBeChecked()
+    await user.click(within(dialog).getByRole('radio', { name: 'Pies libres' }))
+    expect(within(dialog).getByRole('radio', { name: 'Pies libres' })).toBeChecked()
   })
 
   test('publicar sin top avisa y no guarda', async () => {

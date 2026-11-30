@@ -22,6 +22,9 @@ type Loaded =
   | { state: 'no-editable'; message: string }
   | { state: 'listo'; wall: WallData }
 
+/** Sin pies marcados, pies libres */
+const autoFeet = (roles: HoldRole[]): FeetRule => (roles.includes('foot') ? 'marked' : 'free')
+
 /**
  * Regla de la paleta: con un tipo elegido, tocar una presa sin rol se lo asigna,
  * tocarla con ese mismo rol la desmarca y con otro rol la cambia al elegido.
@@ -48,7 +51,8 @@ export function ProblemEditorPage() {
 
   const [name, setName] = useState('')
   const [grade, setGrade] = useState(DEFAULT_GRADE)
-  const [feetRule, setFeetRule] = useState<FeetRule>('marked')
+  /** Lo que ha elegido el autor; null = automático según haya pies marcados */
+  const [chosenFeet, setFeetRule] = useState<FeetRule | null>(null)
   const [description, setDescription] = useState('')
   const [noSharing, setNoSharing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -85,7 +89,9 @@ export function ProblemEditorPage() {
         // El automático no cuenta como puesto: al publicar hay que elegir uno
         setName(problem.is_draft && problem.name === AUTO_DRAFT_NAME ? '' : problem.name)
         setGrade(problem.setter_grade)
-        setFeetRule(problem.feet_rule === 'free' ? 'free' : 'marked')
+        // Solo cuenta como elegido si no es lo que saldría solo: así un borrador sigue siendo automático
+        const stored: FeetRule = problem.feet_rule === 'free' ? 'free' : 'marked'
+        setFeetRule(stored === autoFeet(Object.values(problem.roles)) ? null : stored)
         setDescription(problem.description)
         setNoSharing(Boolean(problem.no_sharing))
         setWasDraft(problem.is_draft)
@@ -107,6 +113,7 @@ export function ProblemEditorPage() {
   }
 
   const counts = Object.fromEntries(HOLD_ROLES.map((r) => [r, Object.values(roles).filter((x) => x === r).length]))
+  const feetRule = chosenFeet ?? autoFeet(Object.values(roles))
 
   async function save(draft: boolean) {
     if (!draft) {

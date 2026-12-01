@@ -1,3 +1,4 @@
+import { useLeaveGuard } from '../ui/useLeaveGuard.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { HoldChanges } from '../data/adminApi.ts'
 import { rotate } from '../lib/geometry/wall.ts'
@@ -241,17 +242,23 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     }
   }
 
-  function close() {
-    if (pending > 0 && !window.confirm(`Tienes ${plural(pending, 'cambio', 'cambios')} sin guardar. ¿Salir igualmente?`)) return
-    onClose()
-  }
+  // `save` deja el motivo en `error`; aquí solo dice si ha ido bien
+  const guard = useLeaveGuard(pending > 0, async () => {
+    try {
+      await onSave(changes)
+      setSaved(holds)
+      return true
+    } catch {
+      return false
+    }
+  })
 
   const shape = selected?.shape
   return (
-    <section className="wizard">
+    <section className="wizard" {...guard.props}>
       <header className="wizard-head">
         <h2>Presas · {data.version.name}</h2>
-        <button type="button" className="link" onClick={close}>Cerrar</button>
+        <button type="button" className="link" onClick={() => guard.request(onClose)}>Cerrar</button>
       </header>
       <div className="hold-toolbar">
         <span className="muted">{plural(holds.length, 'presa', 'presas')}</span>
@@ -351,6 +358,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       </div>
       {notice && <p role="status" className="wizard-error muted">{notice}</p>}
       {error && <p role="alert" className="error wizard-error">{error}</p>}
+      {guard.tabs}
+      {guard.dialog}
     </section>
   )
 }

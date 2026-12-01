@@ -79,8 +79,10 @@ export function VersionsPage() {
     try {
       await action()
       await reload()
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Algo ha fallado')
+      return false
     } finally {
       setBusy(false)
       setConfirmPublish(false)
@@ -164,7 +166,7 @@ export function VersionsPage() {
           imageUrl={panelImageUrl}
           busy={busy}
           onCancel={() => setArranging(null)}
-          onSave={(offsets) => run(() => updatePanelOffsets(offsets)).then(() => setArranging(null))}
+          onSave={(offsets) => run(() => updatePanelOffsets(offsets)).then((ok) => { setArranging(null); return ok })}
         />
         {error && <p role="alert" className="error">{error}</p>}
       </main>

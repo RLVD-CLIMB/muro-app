@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { NewPanel } from '../data/adminApi.ts'
@@ -69,7 +70,7 @@ function tapPoints(points: { x: number; y: number }[]) {
 
 function setup(props: Partial<React.ComponentProps<typeof PanelWizard>> = {}) {
   const onDone = vi.fn()
-  render(<PanelWizard versionId="v1" startPosition={1} onDone={onDone} onCancel={vi.fn()} {...props} />)
+  render(<PanelWizard versionId="v1" startPosition={1} onDone={onDone} onCancel={vi.fn()} {...props} />, { wrapper: MemoryRouter })
   return { onDone }
 }
 
@@ -271,7 +272,7 @@ describe('PanelWizard', () => {
       const user = userEvent.setup()
       const onDone = vi.fn()
       const onCancel = vi.fn()
-      const view = render(<PanelWizard versionId="v1" startPosition={1} onDone={onDone} onCancel={onCancel} />)
+      const view = render(<PanelWizard versionId="v1" startPosition={1} onDone={onDone} onCancel={onCancel} />, { wrapper: MemoryRouter })
       await user.upload(screen.getByLabelText('Fotos de los paneles'), files)
       await reachDetection(user)
       return { user, onDone, onCancel, ...view }
@@ -331,6 +332,7 @@ describe('PanelWizard', () => {
       const { user, onDone, onCancel, unmount } = await start()
       await screen.findByText(/Calculando contornos/)
       await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+      await user.click(screen.getByRole('button', { name: 'Descartar cambios' }))
       expect(onCancel).toHaveBeenCalled()
       unmount()
       await act(async () => {
@@ -345,7 +347,7 @@ describe('PanelWizard', () => {
     test('si se sale mientras detecta, no llega a calcular contornos', async () => {
       let finish!: (r: typeof detection) => void
       const user = userEvent.setup()
-      const view = render(<PanelWizard versionId="v1" startPosition={1} onDone={vi.fn()} onCancel={vi.fn()} />)
+      const view = render(<PanelWizard versionId="v1" startPosition={1} onDone={vi.fn()} onCancel={vi.fn()} />, { wrapper: MemoryRouter })
       mocks.detectHolds.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
       await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
       await reachDetection(user)

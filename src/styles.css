@@ -527,3 +527,17 @@ details.group section > h2 { display: none; }
 .sheet { overscroll-behavior: contain; }
 .sheet-backdrop { touch-action: none; }
 .sheet-grabber, .sheet > h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
+/* Editores de administración: con las pestañas debajo, los botones no necesitan el margen del iPhone */
+.wizard:has(> .tab-bar) .wizard-actions { padding-bottom: 8px; }
+.wizard > .tab-bar { flex: 0 0 auto; }
+/* La hoja entra deslizándose entera, igual que la ficha */
+@keyframes hoja { from { transform: translate3d(0, 100%, 0); } }
+.sheet { animation: hoja 0.42s cubic-bezier(0.32, 0.72, 0, 1); will-change: transform; }
+.sheet h2, .sheet p, .sheet legend { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Con las pestañas debajo hay menos alto: botones y ayudas más pequeños para que quepa el muro */
+.wizard .hold-toolbar { gap: 4px; padding: 0 8px 4px; }
+.wizard .hold-toolbar button { min-height: 34px; padding: 4px 10px; font-size: 0.8rem; }
+.wizard:has(> .hold-toolbar) .wizard-hint { font-size: 0.76rem; line-height: 1.35; padding-bottom: 4px; }
+.wizard:has(> .tab-bar) .wizard-actions button { min-height: 40px; }
+.wizard:has(> .hold-toolbar) .picker { flex: 1 1 0; height: auto; min-height: 0; }
+.wizard:has(> .hold-toolbar) .hold-controls { flex: 0 0 auto; padding-block: 2px; font-size: 0.78rem; }

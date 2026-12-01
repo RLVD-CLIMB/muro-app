@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Panel } from '../data/walls.ts'
@@ -17,7 +18,7 @@ const panels = [
 
 function setup() {
   const onSave = vi.fn()
-  const utils = render(<LayoutEditor panels={panels} imageUrl={(p) => `blob:${p.id}`} onSave={onSave} onCancel={vi.fn()} />)
+  const utils = render(<LayoutEditor panels={panels} imageUrl={(p) => `blob:${p.id}`} onSave={onSave} onCancel={vi.fn()} />, { wrapper: MemoryRouter })
   const svg = utils.container.querySelector('svg')!
   const frame = editorFrame(panels)
   // Dibujado a 1 px por unidad de muro

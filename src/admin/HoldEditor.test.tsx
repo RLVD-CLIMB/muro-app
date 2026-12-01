@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
@@ -45,7 +46,7 @@ const data: WallData = {
 
 function setup(onSave = vi.fn(async (_changes: unknown) => {}), wall: WallData = data) {
   const onClose = vi.fn()
-  const utils = render(<HoldEditor data={wall} imageUrl={(p) => `blob:${p.id}`} onSave={onSave} onClose={onClose} />)
+  const utils = render(<HoldEditor data={wall} imageUrl={(p) => `blob:${p.id}`} onSave={onSave} onClose={onClose} />, { wrapper: MemoryRouter })
   const svg = utils.container.querySelector('svg.wall-svg') as SVGSVGElement
   // Muro de 2000×1000 unidades dibujado a 1 px por unidad
   svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 2000, height: 1000, right: 2000, bottom: 1000, x: 0, y: 0, toJSON: () => ({}) })

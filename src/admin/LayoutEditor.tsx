@@ -5,6 +5,7 @@ import { panelOutline, panelPlacement, panelRotation, panelVisibleRect, wallBoun
 import type { Rect } from '../lib/image/rectify.ts'
 import { pxPerUnit } from '../wall/viewport.ts'
 import { autoLayout, withOffsets, type Offset } from './layout.ts'
+import { useLeaveGuard } from '../ui/useLeaveGuard.tsx'
 
 /** Lo que mueve cada toque de flecha, en unidades de muro (1/20 de hueco de rejilla). */
 export const NUDGE_UNITS = 5
@@ -13,7 +14,8 @@ const TAP_SLOP_PX = 8
 type Props = {
   panels: Panel[]
   imageUrl: (p: Panel) => string
-  onSave: (offsets: Record<string, Offset>) => void
+  /** Puede decir si ha ido bien (para salir solo entonces) */
+  onSave: (offsets: Record<string, Offset>) => void | Promise<boolean>
   onCancel: () => void
   busy?: boolean
 }
@@ -78,6 +80,9 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
     if (g && !g.moved) setSelected(g.id)
   }
 
+  const moved = JSON.stringify(offsets) !== JSON.stringify(initialOffsets(panels))
+  const guard = useLeaveGuard(moved, async () => (await onSave(offsets)) !== false)
+
   function arrange() {
     const auto = autoLayout(panels)
     setOffsets(auto)
@@ -85,10 +90,10 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
   }
 
   return (
-    <section className="wizard">
+    <section className="wizard" {...guard.props}>
       <header className="wizard-head">
         <h2>Colocar paneles</h2>
-        <button type="button" className="link" onClick={onCancel}>Cancelar</button>
+        <button type="button" className="link" onClick={() => guard.request(onCancel)}>Cancelar</button>
       </header>
       <p className="wizard-hint">
         {selectedPanel
@@ -159,6 +164,8 @@ export function LayoutEditor({ panels, imageUrl, onSave, onCancel, busy = false 
         <button type="button" className="secondary" onClick={arrange}>Colocar automáticamente</button>
         <button type="button" disabled={busy} onClick={() => onSave(offsets)}>Guardar posición</button>
       </div>
+      {guard.tabs}
+      {guard.dialog}
     </section>
   )
 }

@@ -35,3 +35,28 @@ test('arrastrar hacia arriba o sobre un campo no hace nada', () => {
   drag(screen.getByLabelText('Nombre'), 300, 500)
   expect(onClose).not.toHaveBeenCalled()
 })
+
+test('al soltar vuelve o se va deslizándose, y solo entonces se cierra', () => {
+  const running: { onfinish: (() => void) | null }[] = []
+  const animate = vi.fn((_frames: Keyframe[]) => { const a = { onfinish: null as (() => void) | null, cancel: () => {} }; running.push(a); return a })
+  Object.defineProperty(Element.prototype, 'animate', { configurable: true, writable: true, value: animate })
+  const { onClose, drag } = setup()
+  drag(screen.getByRole('heading', { name: 'Guardar' }), 300, 330)
+  expect(animate).toHaveBeenCalledTimes(1)
+  expect(onClose).not.toHaveBeenCalled()
+  drag(screen.getByRole('heading', { name: 'Guardar' }), 300, 460)
+  expect(animate).toHaveBeenCalledTimes(2)
+  expect(onClose).not.toHaveBeenCalled()
+  running[1]!.onfinish!()
+  expect(onClose).toHaveBeenCalledTimes(1)
+  delete (Element.prototype as unknown as { animate?: unknown }).animate
+})
+
+test('mientras se arrastra, el navegador no desplaza nada por su cuenta', () => {
+  const { sheet } = setup()
+  fireEvent.pointerDown(sheet, { clientX: 100, clientY: 300 })
+  fireEvent.pointerMove(sheet, { clientX: 100, clientY: 340 })
+  expect(fireEvent.touchMove(sheet, { touches: [{ clientX: 100, clientY: 340 }] })).toBe(false) // preventDefault
+  fireEvent.pointerUp(sheet, { clientX: 100, clientY: 340 })
+  expect(fireEvent.touchMove(sheet, { touches: [{ clientX: 100, clientY: 340 }] })).toBe(true)
+})

@@ -1,3 +1,4 @@
+import { useLeaveGuard } from '../ui/useLeaveGuard.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addPanel, saveHolds } from '../data/adminApi.ts'
 import { type Panel, type WallData } from '../data/walls.ts'
@@ -117,6 +118,9 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       setBusy(false)
     }
   }
+
+  // Con fotos elegidas hay trabajo a medias; un panel a medias no se puede guardar, solo descartar
+  const guard = useLeaveGuard(queue.length > 0)
 
   async function choosePhotos(list: FileList | null) {
     const files = Array.from(list ?? [])
@@ -252,10 +256,10 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
   const progress = queue.length > 0 ? `Panel ${index + 1} de ${queue.length}` : null
 
   return (
-    <section className="wizard">
+    <section className="wizard" {...guard.props}>
       <header className="wizard-head">
         <h2>{step === 'fotos' ? 'Fotos de la pared' : `${progress} · ${STEP_TITLES[step]}`}</h2>
-        <button type="button" className="link" onClick={() => (saved.length > 0 ? onDone(saved) : onCancel())}>
+        <button type="button" className="link" onClick={() => guard.request(() => (saved.length > 0 ? onDone(saved) : onCancel()))}>
           {saved.length > 0 ? 'Terminar' : 'Cancelar'}
         </button>
       </header>
@@ -382,6 +386,8 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
 
       {warnings.map((w) => <p key={w} className="error wizard-error">{w}</p>)}
       {error && <p role="alert" className="error wizard-error">{error}</p>}
+      {guard.tabs}
+      {guard.dialog}
     </section>
   )
 }

@@ -8,8 +8,8 @@ test('hueco bajo el muro: a medio camino entre pegado abajo y centrado', () => {
 
 test('sin sitio de sobra no sube: la franja de arriba manda', () => {
   expect(wallGap(wall, 375, 560)).toBe(23) // sobran 91
-  expect(wallGap(wall, 375, 540)).toBe(7) // sobran 71: la franja ocupa 64
-  expect(wallGap(wall, 375, 520)).toBe(4) // sobran 51: no caben ni 64
+  expect(wallGap(wall, 375, 525)).toBe(6) // sobran 56: la franja ocupa 50
+  expect(wallGap(wall, 375, 515)).toBe(4) // sobran 46: no cabe ni la franja
   expect(wallGap(wall, 800, 400)).toBe(4) // apaisado
   expect(wallGap(wall, 0, 0)).toBe(4)
 })

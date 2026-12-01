@@ -31,3 +31,30 @@ test('sin animaciones en el navegador, se cierra al momento', () => {
   view.rerender(card(false))
   expect(screen.queryByText('Contenido')).not.toBeInTheDocument()
 })
+
+/** La ficha «mide» algo distinto cada vez que se le pregunta, como en mitad de una animación */
+function changingHeight() {
+  let h = 100
+  const spy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => (h += 7))
+  return () => spy.mockRestore()
+}
+
+test('cerrada no se anima nunca: está en el flujo y movería el muro, que volvería a pintar', () => {
+  const restore = changingHeight()
+  const view = render(card(false))
+  for (let i = 0; i < 5; i++) view.rerender(card(false))
+  expect(animate).not.toHaveBeenCalled()
+  restore()
+})
+
+test('abierta, mientras una animación sigue en marcha no se encadena otra', () => {
+  const restore = changingHeight()
+  const view = render(card(false))
+  view.rerender(card(true))
+  for (let i = 0; i < 5; i++) view.rerender(card(true))
+  expect(animate).toHaveBeenCalledTimes(1)
+  act(() => running[0]!.onfinish?.())
+  view.rerender(card(true))
+  expect(animate).toHaveBeenCalledTimes(2)
+  restore()
+})

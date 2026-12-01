@@ -36,22 +36,29 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
   const [last, setLast] = useState(children)
   if (open && last !== children) setLast(children)
 
-  // Cada vez que cambia de alto (abrir, filtros, lista) crece o mengua desde donde estaba
+  /** La animación de crecer en marcha: mientras dura, la altura medida no es la de verdad */
+  const growing = useRef<Animation | null>(null)
+
+  // Abierta, cada vez que cambia de alto (abrir, filtros, lista) crece o mengua desde donde estaba
   useLayoutEffect(() => {
     const el = card.current!
     // Al abrirse deja de ocupar sitio: la pantalla guarda su alto cerrado para que el muro no salte
     if (!shown) el.parentElement?.style.setProperty('--card-closed', `${el.offsetHeight}px`)
-    if (closing) return
+    if (closing || growing.current) return
     const before = height.current
     height.current = el.offsetHeight
-    if (before && before !== height.current && canAnimate()) {
-      el.animate([{ height: `${before}px` }, { height: `${height.current}px` }], SLIDE)
-    }
+    // Cerrada está en el flujo: animarla movería el muro, que volvería a pintar y a animar (temblaba)
+    if (!open || !before || before === height.current || !canAnimate()) return
+    const grow = el.animate([{ height: `${before}px` }, { height: `${height.current}px` }], SLIDE)
+    growing.current = grow
+    grow.onfinish = () => { growing.current = null }
   })
 
   useLayoutEffect(() => {
     if (!closing) return
     const el = card.current!
+    growing.current?.cancel()
+    growing.current = null
     const closed = el.querySelector<HTMLElement>('.card-head')!.offsetHeight
     const slide = el.animate([{ height: `${el.offsetHeight}px` }, { height: `${closed}px` }], { ...SLIDE, fill: 'forwards' })
     slide.onfinish = () => {

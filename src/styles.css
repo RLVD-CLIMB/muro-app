@@ -457,3 +457,4 @@ details.group section > h2 { display: none; }
 .pyramid li { display: grid; grid-template-columns: 34px 1fr 28px; align-items: center; gap: 8px; font-size: 0.85rem; }
 .pyramid i { height: 12px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 4px; }
 .pyramid strong { text-align: right; }
+.folder-actions { row-gap: 0; }

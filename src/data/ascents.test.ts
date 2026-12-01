@@ -83,15 +83,15 @@ describe('listAscents', () => {
 describe('listMyAscents', () => {
   test('mis ascensiones, las más recientes primero, con el nombre del bloque', async () => {
     mock.result.mockResolvedValue({
-      data: [{ id: 'a1', problem_id: 'p1', climbed_on: '2026-11-30', stars: 4, grade: 10, problems: { name: 'Travesía' } }],
+      data: [{ id: 'a1', problem_id: 'p1', climbed_on: '2026-11-30', stars: 4, grade: 10, problems: { name: 'Travesía', setter_grade: 8, consensus_grade: null } }],
       error: null,
     })
     const rows = await listMyAscents('u1')
-    expect(mock.select).toHaveBeenCalledWith('id, problem_id, climbed_on, stars, grade, problems!ascents_problem_id_fkey(name)')
+    expect(mock.select).toHaveBeenCalledWith('id, problem_id, climbed_on, stars, grade, problems!ascents_problem_id_fkey(name, setter_grade, consensus_grade)')
     expect(mock.eq).toHaveBeenCalledWith('user_id', 'u1')
     expect(mock.order1).toHaveBeenCalledWith('climbed_on', { ascending: false })
     expect(mock.order2).toHaveBeenCalledWith('created_at', { ascending: false })
-    expect(rows).toEqual([{ id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10 }])
+    expect(rows).toEqual([{ id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10, problemGrade: 8 }])
   })
 
   test('si la base da error, lo lanza', async () => {

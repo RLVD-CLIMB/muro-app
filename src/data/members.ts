@@ -33,6 +33,9 @@ const KNOWN = [
   'Elige el usuario genérico que se queda sus bloques',
   'El administrador principal no se puede cambiar',
   'Un usuario genérico no puede ser administrador',
+  'La tuya se cambia desde tu perfil',
+  'No puedes restablecer la contraseña de un administrador',
+  'La contraseña debe tener entre 8 y 72 caracteres',
 ]
 
 function check(error: { message: string } | null, otherwise: string) {
@@ -49,6 +52,12 @@ export async function deleteUser(id: string, heir: string | null): Promise<void>
 export async function createGenericUser(name: string): Promise<void> {
   const { error } = await supabase.rpc('create_generic_user', { name: name.trim() })
   check(error, 'No se pudo crear el usuario')
+}
+
+/** Contraseña provisional: al entrar con ella, tendrá que cambiarla. */
+export async function resetPassword(id: string, password: string): Promise<void> {
+  const { error } = await supabase.rpc('reset_password', { u: id, new_password: password })
+  check(error, 'No se pudo restablecer la contraseña')
 }
 
 export async function setAdmin(id: string, value: boolean): Promise<void> {

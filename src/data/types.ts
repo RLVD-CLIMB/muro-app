@@ -321,6 +321,7 @@ export type Database = {
           is_admin: boolean
           is_generic: boolean
           is_owner: boolean
+          must_change_password: boolean
         }
         Insert: {
           created_at?: string
@@ -329,6 +330,7 @@ export type Database = {
           is_admin?: boolean
           is_generic?: boolean
           is_owner?: boolean
+          must_change_password?: boolean
         }
         Update: {
           created_at?: string
@@ -337,6 +339,7 @@ export type Database = {
           is_admin?: boolean
           is_generic?: boolean
           is_owner?: boolean
+          must_change_password?: boolean
         }
         Relationships: []
       }
@@ -373,6 +376,7 @@ export type Database = {
       delete_problem: { Args: { p: string }; Returns: undefined }
       create_generic_user: { Args: { name: string }; Returns: string }
       delete_user: { Args: { u: string; heir?: string }; Returns: undefined }
+      reset_password: { Args: { u: string; new_password: string }; Returns: undefined }
       set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
       delete_wall: { Args: { v: string }; Returns: string[] }
       join_group: {

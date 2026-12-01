@@ -79,24 +79,28 @@ export type MyAscent = {
   /** AAAA-MM-DD */
   climbedOn: string
   stars: number
+  /** El que propuso quien la hizo */
   grade: number
+  /** El del bloque: el de consenso si lo hay. Es el que cuenta para el nivel */
+  problemGrade: number
 }
 
 /** Mis ascensiones, la más reciente primero. */
 export async function listMyAscents(userId: string): Promise<MyAscent[]> {
   const data = await allRows((from, to) => supabase
     .from('ascents')
-    .select('id, problem_id, climbed_on, stars, grade, problems!ascents_problem_id_fkey(name)')
+    .select('id, problem_id, climbed_on, stars, grade, problems!ascents_problem_id_fkey(name, setter_grade, consensus_grade)')
     .eq('user_id', userId)
     .order('climbed_on', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id')
     .range(from, to))
-  type Row = { id: string; problem_id: string; climbed_on: string; stars: number; grade: number; problems: { name: string } | null }
+  type Row = { id: string; problem_id: string; climbed_on: string; stars: number; grade: number; problems: { name: string; setter_grade: number; consensus_grade: number | null } | null }
   return (data as unknown as Row[]).map((r) => ({
     id: r.id,
     problemId: r.problem_id,
     problemName: r.problems?.name ?? '',
+    problemGrade: r.problems?.consensus_grade ?? r.problems?.setter_grade ?? r.grade,
     climbedOn: r.climbed_on,
     stars: r.stars,
     grade: r.grade,

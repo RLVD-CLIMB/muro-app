@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { createGenericUser, deleteUser, listMembers, setAdmin, type Member } from '../data/members.ts'
+import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, type Member } from '../data/members.ts'
+import { MIN_PASSWORD } from '../auth/LoginPage.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/** Para buscar sin importar mayúsculas ni acentos */
+const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 const kind = (m: Member) => (m.isOwner ? 'Administrador principal' : m.isAdmin ? 'Administrador' : m.isGeneric ? 'Genérico' : null)
 
@@ -17,6 +21,10 @@ export function UsersPage() {
   const [heir, setHeir] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [search, setSearch] = useState('')
+  const [resetting, setResetting] = useState<Member | null>(null)
+  const [password, setPassword] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
 
   const reload = useCallback(
     () => listMembers().then(setMembers, () => setError('No se pudieron cargar los usuarios')),
@@ -47,8 +55,24 @@ export function UsersPage() {
   function close() {
     if (busy) return
     setRemoving(null)
+    setResetting(null)
     setError(null)
   }
+
+  async function confirmReset(e: FormEvent) {
+    e.preventDefault()
+    if (!resetting || busy) return
+    if (password.length < MIN_PASSWORD) return setError(`La contraseña debe tener al menos ${MIN_PASSWORD} caracteres`)
+    const { id, name: who } = resetting
+    if (await run(() => resetPassword(id, password))) {
+      setResetting(null)
+      setNotice(`Contraseña de ${who} cambiada. Díselo: entra con su correo y esa contraseña, y tendrá que poner otra.`)
+    }
+  }
+
+  const visible = members?.filter((m) => plain(m.name).includes(plain(search.trim()))) ?? []
+  /** El principal no se toca; a un administrador solo lo cambia el principal */
+  const canReset = (m: Member) => !m.isGeneric && !m.isOwner && m.id !== profile?.id && (!m.isAdmin || owner)
 
   async function confirmRemove() {
     if (!removing || busy) return
@@ -79,16 +103,28 @@ export function UsersPage() {
         <button type="submit" disabled={busy}>Crear</button>
       </form>
       <p className="muted">Un usuario genérico es solo un nombre: nadie entra con él. Sirve para guardar los bloques de quien se va.</p>
+      <input type="search" className="user-search" aria-label="Buscar por nombre" placeholder="Buscar por nombre"
+        value={search} onChange={(e) => setSearch(e.target.value)} />
+      {notice && <p role="status">{notice}</p>}
       {!members && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      {error && !removing && <p role="alert" className="error">{error}</p>}
+      {error && !removing && !resetting && <p role="alert" className="error">{error}</p>}
+      {members && visible.length === 0 && <p className="muted">Nadie con ese nombre</p>}
       {members && (
         <ul className="problem-list" aria-label="Usuarios">
-          {members.map((m) => (
+          {visible.map((m) => (
             <li key={m.id}>
               <div className="problem-item">
                 <strong>{m.name}</strong> {kind(m) && <span className="badge">{kind(m)}</span>}
                 <span className="muted">Desde el {date(m.joinedAt)} · {m.problems} {m.problems === 1 ? 'bloque' : 'bloques'}</span>
                 <div className="folder-actions">
+                  {!m.isGeneric && (
+                    <Link className="link" aria-label={`Ver progreso de ${m.name}`}
+                      to={`/admin/usuarios/${m.id}?nombre=${encodeURIComponent(m.name)}`}>Progreso</Link>
+                  )}
+                  {canReset(m) && (
+                    <button type="button" className="link" disabled={busy} aria-label={`Restablecer contraseña de ${m.name}`}
+                      onClick={() => { setError(null); setNotice(null); setPassword(''); setResetting(m) }}>Contraseña</button>
+                  )}
                   {owner && !m.isOwner && !m.isGeneric && (
                     <button type="button" className="link" disabled={busy}
                       aria-label={`${m.isAdmin ? 'Quitar' : 'Hacer'} administrador a ${m.name}`} onClick={() => toggleAdmin(m)}>
@@ -104,6 +140,23 @@ export function UsersPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {resetting && (
+        <Sheet title={`Contraseña provisional para «${resetting.name}»`} onClose={close}>
+          <form className="sheet-form" onSubmit={confirmReset}>
+            <p>Se cerrarán sus sesiones. Al entrar con esta contraseña tendrá que cambiarla.</p>
+            <label>
+              Contraseña provisional
+              {/* A la vista: hay que dictársela */}
+              <input type="text" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={72}
+                value={password} onChange={(e) => { setPassword(e.target.value); setError(null) }} />
+            </label>
+            {error && <p role="alert" className="error">{error}</p>}
+            <button type="submit" disabled={busy}>Aceptar</button>
+            <button type="button" className="link" disabled={busy} onClick={close}>Cancelar</button>
+          </form>
+        </Sheet>
       )}
 
       {removing && (

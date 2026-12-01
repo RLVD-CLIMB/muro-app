@@ -420,3 +420,40 @@ button.switch:active:not(:disabled) { transform: none; }
 .admin-folder { display: flex; align-items: center; gap: 14px; padding: 12px 0; width: 100%; }
 .admin-folder svg { flex: 0 0 auto; width: 30px; height: 30px; fill: var(--accent); }
 .admin-folder > span { display: grid; }
+
+/* ── Buscar usuarios, apartados del perfil y progreso ── */
+.user-search { width: 100%; margin: 0 0 10px; }
+.folder-actions { flex-wrap: wrap; align-items: center; }
+.folder-actions a.link { padding: 8px 0; text-decoration: none; }
+details.group { background: var(--surface); border-radius: var(--radius); margin: 0 0 10px; padding: 0 14px; }
+details.group > summary { min-height: 52px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; list-style: none; }
+details.group > summary::-webkit-details-marker { display: none; }
+details.group > summary::after { content: '›'; font-size: 1.4rem; color: var(--muted); transition: transform 0.2s; }
+details.group[open] > summary::after { transform: rotate(90deg); }
+details.group[open] { padding-bottom: 12px; }
+details.group section > h2 { display: none; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.tiles div { background: var(--fill); border-radius: 10px; padding: 8px; text-align: center; }
+.tiles dt { font-size: 0.72rem; color: var(--muted); }
+.tiles dd { margin: 0; font-size: 1.35rem; font-weight: 700; }
+.progress-chart { margin: 0 0 12px; --s1: #3987e5; --s2: #d95926; }
+@media (prefers-color-scheme: light) { .progress-chart, .pyramid { --s1: #2a78d6; --s2: #eb6834; } }
+.progress-chart svg { width: 100%; display: block; touch-action: pan-y; }
+.progress-chart text { font-size: 10px; fill: var(--muted); }
+.progress-chart .grid { stroke: var(--sep); stroke-width: 0.5; }
+.progress-chart .cursor { stroke: var(--muted); stroke-width: 1; }
+.progress-chart .hit { fill: transparent; }
+.progress-chart polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.progress-chart g.serie-1 { stroke: var(--s1); fill: var(--s1); }
+.progress-chart g.serie-2 { stroke: var(--s2); fill: var(--s2); }
+.progress-chart circle { stroke: var(--surface); stroke-width: 2; }
+.legend { display: flex; gap: 16px; font-size: 0.8rem; margin: 0 0 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; }
+.legend i.serie-1 { background: var(--s1); }
+.legend i.serie-2 { background: var(--s2); }
+.progress-chart table { width: 100%; font-size: 0.82rem; border-collapse: collapse; }
+.progress-chart th, .progress-chart td { text-align: left; padding: 4px 2px; border-bottom: 0.5px solid var(--sep); }
+.pyramid { list-style: none; padding: 0; margin: 0; --s1: #3987e5; display: grid; gap: 6px; }
+.pyramid li { display: grid; grid-template-columns: 34px 1fr 28px; align-items: center; gap: 8px; font-size: 0.85rem; }
+.pyramid i { height: 12px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 4px; }
+.pyramid strong { text-align: right; }

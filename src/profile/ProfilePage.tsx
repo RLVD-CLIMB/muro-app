@@ -1,5 +1,5 @@
 import { TabBar } from '../ui/TabBar.tsx'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { MIN_PASSWORD } from '../auth/LoginPage.tsx'
@@ -7,6 +7,7 @@ import { listMyAscents, type MyAscent } from '../data/ascents.ts'
 import { loadInviteCode, rotateInviteCode, updateDisplayName } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { gradeLabel } from '../lib/grades.ts'
+import { Progress } from './Progress.tsx'
 
 /** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
 const shortDate = (iso: string) => iso.split('-').reverse().join('/')
@@ -57,7 +58,7 @@ function DisplayNameForm({ userId, name, onSaved }: { userId: string; name: stri
   )
 }
 
-function PasswordForm() {
+function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [busy, setBusy] = useState(false)
@@ -86,6 +87,8 @@ function PasswordForm() {
     setPassword('')
     setRepeat('')
     setNotice('Contraseña cambiada')
+    // Quita la obligación de cambiarla, si la había
+    await onChanged()
   }
 
   return (
@@ -108,6 +111,16 @@ function PasswordForm() {
   )
 }
 
+/** Un apartado plegado del perfil, para que no esté todo a la vista. */
+function Group({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="group" open={open}>
+      <summary>{title}</summary>
+      {children}
+    </details>
+  )
+}
+
 function MyAscents({ userId }: { userId: string }) {
   const [rows, setRows] = useState<MyAscent[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -120,27 +133,38 @@ function MyAscents({ userId }: { userId: string }) {
     return () => { alive = false }
   }, [userId])
 
-  return (
-    <section aria-labelledby="perfil-ascensiones">
-      <h2 id="perfil-ascensiones">Mis ascensiones</h2>
+  const status = (
+    <>
       {!rows && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
       {failed && <p role="alert" className="error">No se pudieron cargar tus ascensiones</p>}
-      {rows?.length === 0 && <p className="muted">Aún no has apuntado ninguna ascensión</p>}
-      {rows && rows.length > 0 && (
-        <ul className="problem-list" aria-label="Mis ascensiones">
-          {rows.map((a) => (
-            <li key={a.id}>
-              <Link className="problem-item" to={`/bloques/${a.problemId}`}>
-                <strong>{a.problemName}</strong>
-                <span className="muted">
-                  {shortDate(a.climbedOn)} · ★ {a.stars} · {gradeLabel(a.grade)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    </>
+  )
+
+  return (
+    <>
+      <Group title={rows?.length ? `Mis ascensiones (${rows.length})` : 'Mis ascensiones'}>
+        {status}
+        {rows?.length === 0 && <p className="muted">Aún no has apuntado ninguna ascensión</p>}
+        {rows && rows.length > 0 && (
+          <ul className="problem-list" aria-label="Mis ascensiones">
+            {rows.map((a) => (
+              <li key={a.id}>
+                <Link className="problem-item" to={`/bloques/${a.problemId}`}>
+                  <strong>{a.problemName}</strong>
+                  <span className="muted">
+                    {shortDate(a.climbedOn)} · ★ {a.stars} · {gradeLabel(a.grade)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Group>
+      <Group title="Mi progreso">
+        {status}
+        {rows && <Progress ascents={rows} />}
+      </Group>
+    </>
   )
 }
 
@@ -214,10 +238,19 @@ export function ProfilePage() {
     <main className="narrow profile">
       <h1>Perfil</h1>
       {profile.is_admin && <p><Link className="button secondary" to="/admin">Administración</Link></p>}
-      <DisplayNameForm key={profile.id} userId={profile.id} name={profile.display_name} onSaved={refreshProfile} />
-      <PasswordForm />
+      {profile.must_change_password && (
+        <p role="alert" className="error">
+          Estás usando una contraseña provisional. Cámbiala para seguir usando la app.
+        </p>
+      )}
       <MyAscents userId={profile.id} />
-      {profile.is_admin && <InviteCode />}
+      <Group title="Nombre">
+        <DisplayNameForm key={profile.id} userId={profile.id} name={profile.display_name} onSaved={refreshProfile} />
+      </Group>
+      <Group title="Contraseña" open={profile.must_change_password}>
+        <PasswordForm onChanged={refreshProfile} />
+      </Group>
+      {profile.is_admin && <Group title="Código de invitación"><InviteCode /></Group>}
       <section aria-label="Cuenta">
         <button type="button" className="link" onClick={leave}>Cerrar sesión</button>
       </section>

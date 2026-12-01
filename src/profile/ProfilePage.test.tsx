@@ -168,7 +168,7 @@ describe('mis ascensiones', () => {
   test('lista el bloque, la fecha, las estrellas y el grado propuesto, y enlaza al bloque', async () => {
     asMember()
     m.listMyAscents.mockResolvedValue([
-      { id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10 },
+      { id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10, problemGrade: 10 },
     ])
     renderPage()
     const link = await screen.findByRole('link', { name: /Travesía/ })
@@ -198,7 +198,7 @@ test('cerrar sesión cierra la sesión y lleva a la principal', async () => {
 test('en «Mis ascensiones» el nombre del bloque y la fecha van en líneas separadas', async () => {
   asMember()
   m.listMyAscents.mockResolvedValue([
-    { id: 'x1', problemId: 'a', problemName: 'Techo azul', climbedOn: '2026-11-30', stars: 2, grade: 6 },
+    { id: 'x1', problemId: 'a', problemName: 'Techo azul', climbedOn: '2026-11-30', stars: 2, grade: 6, problemGrade: 6 },
   ])
   renderPage()
   const link = await screen.findByRole('link', { name: /Techo azul/ })

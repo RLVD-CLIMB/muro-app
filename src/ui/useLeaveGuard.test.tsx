@@ -64,3 +64,17 @@ test('sin forma de guardar a medias, solo descartar o seguir', async () => {
   expect(screen.queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument()
   expect(button('Descartar cambios')).toBeInTheDocument()
 })
+
+test('publicada bajo una subcarpeta, la pestaña lleva donde toca', async () => {
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter basename="/muro-app/" initialEntries={['/muro-app/admin']}>
+      <Editor dirty />
+    </MemoryRouter>,
+  )
+  for (const [tab, path] of [['Perfil', '/perfil'], ['Bloques', '/']] as const) {
+    await user.click(screen.getByRole('link', { name: tab }))
+    await user.click(button('Descartar cambios'))
+    expect(at()).toBe(path)
+  }
+})

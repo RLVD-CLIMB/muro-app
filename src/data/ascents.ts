@@ -4,6 +4,9 @@ import { supabase } from './supabase.ts'
 export type Ascent = {
   id: string
   userId: string
+  /** No quiere salir en el ranking ni como rey del bloque */
+  hidden: boolean
+  createdAt: string
   /** '' si no se puede leer su nombre */
   name: string
   /** AAAA-MM-DD */
@@ -55,17 +58,19 @@ export async function deleteAscent(id: string): Promise<void> {
 export async function listAscents(problemId: string): Promise<Ascent[]> {
   const data = await allRows((from, to) => supabase
     .from('ascents')
-    .select('id, user_id, climbed_on, stars, grade, profiles!ascents_user_id_fkey(display_name)')
+    .select('id, user_id, climbed_on, created_at, stars, grade, profiles!ascents_user_id_fkey(display_name, hide_ranking)')
     .eq('problem_id', problemId)
     .order('climbed_on', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id')
     .range(from, to))
-  type Row = { id: string; user_id: string; climbed_on: string; stars: number; grade: number; profiles: { display_name: string } | null }
+  type Row = { id: string; user_id: string; climbed_on: string; created_at: string; stars: number; grade: number; profiles: { display_name: string; hide_ranking: boolean } | null }
   return (data as unknown as Row[]).map((r) => ({
     id: r.id,
     userId: r.user_id,
     name: r.profiles?.display_name ?? '',
+    hidden: Boolean(r.profiles?.hide_ranking),
+    createdAt: r.created_at,
     climbedOn: r.climbed_on,
     stars: r.stars,
     grade: r.grade,

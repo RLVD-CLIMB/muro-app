@@ -49,8 +49,8 @@ const problem: ProblemListItem = {
   created_at: '2026-03-01T00:00:00Z', updated_at: '2026-03-01T00:00:00Z', roles: { h1: 'start' }, setterName: 'Ana',
 }
 const ascents: Ascent[] = [
-  { id: 'x1', userId: 'u1', name: 'Yo', climbedOn: '2026-11-30', stars: 4, grade: 10 },
-  { id: 'x2', userId: 'u8', name: 'Blas', climbedOn: '2026-11-02', stars: 3, grade: 11 },
+  { id: 'x1', userId: 'u1', name: 'Yo', hidden: false, createdAt: '', climbedOn: '2026-11-30', stars: 4, grade: 10 },
+  { id: 'x2', userId: 'u8', name: 'Blas', hidden: false, createdAt: '', climbedOn: '2026-11-02', stars: 3, grade: 11 },
 ]
 const me = { id: 'u1', display_name: 'Yo', is_admin: false }
 function signIn(over: Partial<typeof me> = {}) {
@@ -392,4 +392,14 @@ test('al volver de entrar con ?hecho=1 el formulario está abierto; al cerrarlo 
   await user.click(screen.getByRole('button', { name: 'Cancelar' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByTestId('ruta').textContent).toBe('/bloques/a?hechos=notMine')
+})
+
+test('enseña el rey del bloque entre quienes no se ocultan', async () => {
+  signIn()
+  const today = new Date().toLocaleDateString('sv-SE')
+  const a = (id: string, userId: string, name: string, hidden = false) =>
+    ({ id, userId, name, hidden, createdAt: id, climbedOn: today, stars: 3, grade: 10 })
+  m.listAscents.mockResolvedValue([a('1', 'a', 'Ana'), a('2', 'a', 'Ana'), a('3', 'b', 'Bea', true), a('4', 'b', 'Bea', true), a('5', 'b', 'Bea', true)])
+  renderAt()
+  expect(await screen.findByText('👑 Ana (2 veces en 90 días)')).toBeInTheDocument()
 })

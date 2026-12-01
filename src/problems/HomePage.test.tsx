@@ -99,7 +99,7 @@ test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas
   const { container } = renderAt()
   await found(/Travesía · .+ · ★4.2 · 12 rep/)
   await vi.waitFor(() => expect(container.querySelector('.wall-viewer')).toBeInTheDocument())
-  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Información', '¡Hecho!', 'Guardar', 'Bloques', 'Crear', 'Perfil'])
+  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Información', '¡Hecho!', 'Guardar', 'Bloques', 'Crear', 'Comunidad', 'Perfil'])
   // En la ficha son solo iconos
   for (const name of ['Información', '¡Hecho!']) expect(screen.getByRole('link', { name }).textContent).toBe('')
   expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()

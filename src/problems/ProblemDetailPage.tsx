@@ -8,6 +8,7 @@ import { loadProblem, type ProblemListItem } from '../data/problems.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
+import { king } from '../lib/community.ts'
 import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
@@ -73,6 +74,10 @@ export function ProblemDetailPage() {
   const wall = wallResult && 'value' in wallResult ? wallResult.value : null
   const withAscents = userId && problem && !problem.is_draft
   const ascentsResult = useLoaded(withAscents ? `${id} ${userId}` : null, () => listAscents(id), version)
+
+  const ruler = ascentsResult && 'value' in ascentsResult
+    ? king(ascentsResult.value, new Date().toLocaleDateString('sv-SE'))
+    : null
 
   if (!problem) {
     return (
@@ -158,6 +163,7 @@ export function ProblemDetailPage() {
         <dt>Grado de consenso</dt><dd>{problem.consensus_grade === null ? '–' : gradeLabel(problem.consensus_grade)}</dd>
         <dt>Estrellas</dt><dd>★{problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1)}</dd>
         <dt>Repeticiones</dt><dd>{problem.repeats}</dd>
+        {ruler && <><dt>Rey del bloque</dt><dd>👑 {ruler.name} ({ruler.times} {ruler.times === 1 ? 'vez' : 'veces'} en 90 días)</dd></>}
         <dt>Pies</dt><dd>{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</dd>
         <dt>Manos</dt><dd>{problem.no_sharing ? 'Prohibido compartir' : 'Se puede compartir'}</dd>
       </dl>

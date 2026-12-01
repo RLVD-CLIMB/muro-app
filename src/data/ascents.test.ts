@@ -63,15 +63,15 @@ describe('deleteAscent', () => {
 describe('listAscents', () => {
   test('las más recientes primero, con el nombre de quien la hizo', async () => {
     mock.result.mockResolvedValue({
-      data: [{ id: 'a1', user_id: 'u1', climbed_on: '2026-11-30', stars: 4, grade: 10, profiles: { display_name: 'Ana' } }],
+      data: [{ id: 'a1', user_id: 'u1', climbed_on: '2026-11-30', created_at: 'c', stars: 4, grade: 10, profiles: { display_name: 'Ana', hide_ranking: false } }],
       error: null,
     })
     const rows = await listAscents('p1')
-    expect(mock.select).toHaveBeenCalledWith('id, user_id, climbed_on, stars, grade, profiles!ascents_user_id_fkey(display_name)')
+    expect(mock.select).toHaveBeenCalledWith('id, user_id, climbed_on, created_at, stars, grade, profiles!ascents_user_id_fkey(display_name, hide_ranking)')
     expect(mock.eq).toHaveBeenCalledWith('problem_id', 'p1')
     expect(mock.order1).toHaveBeenCalledWith('climbed_on', { ascending: false })
     expect(mock.order2).toHaveBeenCalledWith('created_at', { ascending: false })
-    expect(rows).toEqual([{ id: 'a1', userId: 'u1', name: 'Ana', climbedOn: '2026-11-30', stars: 4, grade: 10 }])
+    expect(rows).toEqual([{ id: 'a1', userId: 'u1', name: 'Ana', hidden: false, createdAt: 'c', climbedOn: '2026-11-30', stars: 4, grade: 10 }])
   })
 
   test('si la base da error, lo lanza', async () => {

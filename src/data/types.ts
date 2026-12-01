@@ -321,6 +321,8 @@ export type Database = {
           is_admin: boolean
           is_generic: boolean
           is_owner: boolean
+          challenges: Json
+          hide_ranking: boolean
           must_change_password: boolean
         }
         Insert: {
@@ -330,6 +332,8 @@ export type Database = {
           is_admin?: boolean
           is_generic?: boolean
           is_owner?: boolean
+          challenges?: Json
+          hide_ranking?: boolean
           must_change_password?: boolean
         }
         Update: {
@@ -339,6 +343,8 @@ export type Database = {
           is_admin?: boolean
           is_generic?: boolean
           is_owner?: boolean
+          challenges?: Json
+          hide_ranking?: boolean
           must_change_password?: boolean
         }
         Relationships: []

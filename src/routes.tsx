@@ -5,6 +5,7 @@ import { UsersPage } from './admin/UsersPage.tsx'
 import { VersionsPage } from './admin/VersionsPage.tsx'
 import { RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
+import { CommunityPage } from './community/CommunityPage.tsx'
 import { LoginPage } from './auth/LoginPage.tsx'
 import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
@@ -38,6 +39,7 @@ export function AppRoutes() {
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
       <Route path="/perfil" element={<RequireMember><ProfilePage /></RequireMember>} />
+      <Route path="/comunidad" element={<RequireMember><CommunityPage /></RequireMember>} />
       <Route path="/bloques/nuevo" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       <Route path="/bloques/:id/editar" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       {/* Solo admin */}

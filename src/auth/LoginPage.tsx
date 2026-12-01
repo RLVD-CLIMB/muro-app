@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { checkInviteCode, INVALID_CODE_MESSAGE, joinGroup, JoinError } from '../data/profiles.ts'
@@ -163,6 +164,7 @@ export function LoginPage() {
 
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="error">{error}</p>}
+      <TabBar />
     </main>
   )
 }

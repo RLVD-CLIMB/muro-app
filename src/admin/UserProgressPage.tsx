@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { listMyAscents, type MyAscent } from '../data/ascents.ts'
@@ -25,6 +26,7 @@ export function UserProgressPage() {
       {failed && <p role="alert" className="error">No se pudo cargar su histórico</p>}
       {!ascents && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
       {ascents && <Progress ascents={ascents} />}
+      <TabBar />
     </main>
   )
 }

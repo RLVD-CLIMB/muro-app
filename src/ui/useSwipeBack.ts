@@ -23,7 +23,8 @@ export function useSwipeBack() {
       const dx = t.clientX - start.x
       const dy = Math.abs(t.clientY - start.y)
       start = null
-      if (dx >= MIN_PX && dy < dx / 2) pending = setTimeout(() => navigate(-1), WAIT_MS)
+      // Con cambios sin guardar no se sale deslizando
+      if (dx >= MIN_PX && dy < dx / 2 && !document.querySelector('[data-sin-guardar]')) pending = setTimeout(() => navigate(-1), WAIT_MS)
     }
     // Safari y la app instalada ya traen su gesto: si ha actuado, no se repite
     const onPop = () => clearTimeout(pending)

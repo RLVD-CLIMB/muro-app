@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
@@ -281,6 +282,7 @@ export function VersionsPage() {
           </div>
         </Sheet>
       )}
+      <TabBar />
     </main>
   )
 }

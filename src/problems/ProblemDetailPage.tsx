@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -86,6 +87,7 @@ export function ProblemDetailPage() {
         {!problemResult ? <p className="muted" aria-busy="true">Cargando…</p>
           : 'failed' in problemResult ? <p role="alert" className="error">No se pudo cargar el bloque</p>
           : <p>Este bloque no existe</p>}
+        <TabBar />
       </main>
     )
   }
@@ -202,6 +204,7 @@ export function ProblemDetailPage() {
       {logging && canLog && profile && (
         <AscentSheet problem={problem} onClose={closeForm} onSaved={logged} />
       )}
+      <TabBar />
     </main>
   )
 }

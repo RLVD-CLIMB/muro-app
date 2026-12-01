@@ -304,3 +304,58 @@ test('sin marcar la casilla, el aviso vuelve a salir la próxima vez', async () 
   renderAt('/bloques/nuevo')
   expect(await screen.findByRole('dialog', { name: 'Cómo crear un bloque' })).toBeInTheDocument()
 })
+
+describe('salir con presas marcadas', () => {
+  async function marked() {
+    const user = userEvent.setup()
+    renderAt('/bloques/nuevo')
+    const svg = await wallSvg()
+    await user.click(screen.getByRole('button', { name: /Salida/ }))
+    tap(svg, 'h1')
+    return user
+  }
+  const dialog = () => screen.getByRole('dialog', { name: '¿Salir sin publicar?' })
+
+  test('sin nada marcado, Cancelar y las pestañas salen sin preguntar', async () => {
+    const user = userEvent.setup()
+    renderAt('/bloques/nuevo')
+    await wallSvg()
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Bloques', 'Crear', 'Comunidad', 'Perfil'])
+    await user.click(screen.getByRole('link', { name: 'Bloques' }))
+    expect(screen.getByText('Pantalla principal')).toBeInTheDocument()
+  })
+
+  test('una pestaña pregunta; «Seguir editando» no sale ni pierde nada', async () => {
+    const user = await marked()
+    await user.click(screen.getByRole('link', { name: 'Bloques' }))
+    expect(dialog()).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(count('start')).toBe('1')
+    expect(m.saveProblem).not.toHaveBeenCalled()
+  })
+
+  test('«Guardar en borradores» guarda y va adonde se iba', async () => {
+    const user = await marked()
+    await user.click(screen.getByRole('link', { name: 'Bloques' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar en borradores' }))
+    expect(m.saveProblem).toHaveBeenCalledWith(expect.objectContaining({ draft: true, holds: [{ holdId: 'h1', role: 'start' }] }))
+    expect(await screen.findByText('Pantalla principal')).toBeInTheDocument()
+  })
+
+  test('Cancelar pregunta lo mismo; «Eliminar» sale sin guardar', async () => {
+    const user = await marked()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await user.click(within(dialog()).getByRole('button', { name: 'Eliminar' }))
+    expect(m.saveProblem).not.toHaveBeenCalled()
+  })
+
+  test('si no se puede guardar el borrador, lo dice y no sale', async () => {
+    const user = await marked()
+    m.saveProblem.mockRejectedValueOnce(new Error('x'))
+    await user.click(screen.getByRole('link', { name: 'Perfil' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar en borradores' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el bloque')
+    expect(screen.queryByText('Pantalla principal')).not.toBeInTheDocument()
+  })
+})

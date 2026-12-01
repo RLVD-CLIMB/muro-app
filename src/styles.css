@@ -512,3 +512,18 @@ details.group section > h2 { display: none; }
 /* ── Abajo se aprovecha parte del margen del iPhone ── */
 .tab-bar, .role-bar { padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - var(--bajar, 15px))); }
 .pcard .card-buttons { touch-action: none; }
+
+/* ── Títulos de todas las pantallas a la altura del nombre (36 del borde seguro al centro) ── */
+.narrow { padding-top: calc(env(safe-area-inset-top) + var(--alto-nombre, 36px) - 14px); }
+.editor-head { padding-top: calc(env(safe-area-inset-top) + var(--alto-nombre, 36px) - 20px); }
+.wizard-head { padding-top: calc(env(safe-area-inset-top) + var(--alto-nombre, 36px) - 14px); }
+/* La lista sube hasta arriba, pero sin meterse en la zona difuminada */
+.pcard.open { max-height: calc(100% - var(--alto-nombre, 36px) + 14px); }
+.pcard.open:not(:has(.card-list)) { max-height: 72%; }
+.pcard.open:has(.card-list) { height: calc(100% - var(--alto-nombre, 36px) + 14px); }
+/* En crear bloque las pestañas van debajo de los tipos de presa */
+.wizard.editor { flex: 1; min-height: 0; height: auto; }
+.wizard.editor .role-bar { padding-bottom: 6px; }
+.sheet { overscroll-behavior: contain; }
+.sheet-backdrop { touch-action: none; }
+.sheet-grabber, .sheet > h2 { touch-action: none; user-select: none; -webkit-user-select: none; }

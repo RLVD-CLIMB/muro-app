@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useHref, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { loadProblem, saveProblem, ProblemSaveError, type FeetRule } from '../data/problems.ts'
 import type { Hold, WallData } from '../data/walls.ts'
@@ -8,6 +8,7 @@ import { FONT_GRADES } from '../lib/grades.ts'
 import { HOLD_ROLES, ROLE_LABEL, ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
 import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 
 const DEFAULT_GRADE = 4 // 6A
@@ -50,6 +51,11 @@ export function ProblemEditorPage() {
 
   const [loaded, setLoaded] = useState<Loaded>({ state: 'cargando' })
   const [roles, setRoles] = useState<Record<string, HoldRole>>({})
+  /** Las presas con las que se abrió: si no cambian, salir no pregunta */
+  const [initial, setInitial] = useState<Record<string, HoldRole>>({})
+  /** Adonde se quería ir con cambios sin guardar; null = no se está saliendo */
+  const [leaving, setLeaving] = useState<string | -1 | null>(null)
+  const base = useHref('/')
   const [active, setActive] = useState<HoldRole | null>(null)
   const [hint, setHint] = useState<string | null>(null)
   const [wasDraft, setWasDraft] = useState(false)
@@ -100,6 +106,7 @@ export function ProblemEditorPage() {
           return
         }
         setRoles(problem.roles)
+        setInitial(problem.roles)
         // El automático no cuenta como puesto: al publicar hay que elegir uno
         setName(problem.is_draft && problem.name === AUTO_DRAFT_NAME ? '' : problem.name)
         setGrade(problem.setter_grade)
@@ -129,7 +136,7 @@ export function ProblemEditorPage() {
   const counts = Object.fromEntries(HOLD_ROLES.map((r) => [r, Object.values(roles).filter((x) => x === r).length]))
   const feetRule = chosenFeet ?? autoFeet(Object.values(roles))
 
-  async function save(draft: boolean) {
+  async function save(draft: boolean, then: string | -1 = '/') {
     if (!draft) {
       if (!name.trim()) return setError('Ponle nombre')
       if (counts.start === 0) return setError('Marca al menos una presa de salida')
@@ -148,11 +155,30 @@ export function ProblemEditorPage() {
         draft,
         holds: Object.entries(roles).map(([holdId, role]) => ({ holdId, role })),
       })
-      navigate('/', { replace: true })
+      if (then === -1) navigate(-1)
+      else navigate(then, { replace: true })
     } catch (err) {
       setError(err instanceof ProblemSaveError ? err.message : 'No se pudo guardar el bloque')
       setBusy(false)
     }
+  }
+
+  const changed = Object.keys({ ...roles, ...initial }).some((h) => roles[h] !== initial[h])
+  /** Un bloque ya publicado no vuelve a borrador solo por salir */
+  const published = Boolean(id) && !wasDraft
+
+  function leave(to: string | -1) {
+    setLeaving(null)
+    if (to === -1) navigate(-1)
+    else navigate(to)
+  }
+  // Las pestañas de abajo son enlaces: se paran antes de que naveguen
+  function onLinkClick(e: React.MouseEvent) {
+    const link = (e.target as Element).closest('a[href]')
+    if (!link || !changed) return
+    e.preventDefault()
+    setError(null)
+    setLeaving(`/${link.getAttribute('href')!.slice(base.length)}`)
   }
 
   if (loaded.state === 'cargando') return <p className="center muted" aria-busy="true">Cargando el muro…</p>
@@ -169,15 +195,17 @@ export function ProblemEditorPage() {
         )}
         {loaded.state === 'no-editable' && <p>{loaded.message}</p>}
         <Link to="/">Volver al muro</Link>
+        <TabBar />
       </main>
     )
   }
 
   return (
-    <main className="full">
+    // `data-sin-guardar`: el gesto de volver propio no actúa mientras haya cambios
+    <main className="full" onClickCapture={onLinkClick} data-sin-guardar={changed || undefined}>
       <section className="wizard editor">
         <header className="editor-head">
-          <button type="button" className="link" onClick={() => navigate(-1)}>Cancelar</button>
+          <button type="button" className="link" onClick={() => { setError(null); if (changed) setLeaving(-1); else navigate(-1) }}>Cancelar</button>
           <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>
           <button type="button" className="link strong" aria-label="Guardar Bloque" onClick={() => { setError(null); setSaving(true) }}>Guardar</button>
         </header>
@@ -206,6 +234,27 @@ export function ProblemEditorPage() {
           ))}
         </div>
       </section>
+
+      <TabBar />
+
+      {leaving !== null && (
+        <Sheet title="¿Salir sin publicar?" onClose={() => { if (!busy) setLeaving(null) }}>
+          <p>
+            {published ? 'Tienes cambios sin guardar en este bloque.'
+              : 'Puedes guardar lo que llevas en Borradores, que solo ves tú, o eliminarlo.'}
+          </p>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="sheet-actions">
+            {published
+              ? <button type="button" disabled={busy} onClick={() => { setLeaving(null); setSaving(true) }}>Guardar cambios</button>
+              : <button type="button" disabled={busy} onClick={() => save(true, leaving)}>Guardar en borradores</button>}
+            <button type="button" className="secondary danger" disabled={busy} onClick={() => leave(leaving)}>
+              {id ? 'Descartar cambios' : 'Eliminar'}
+            </button>
+            <button type="button" className="link" disabled={busy} onClick={() => setLeaving(null)}>Seguir editando</button>
+          </div>
+        </Sheet>
+      )}
 
       {help && (
         <Sheet title="Cómo crear un bloque" onClose={closeHelp}>

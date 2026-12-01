@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -181,6 +182,7 @@ export function UsersPage() {
           </div>
         </Sheet>
       )}
+      <TabBar />
     </main>
   )
 }

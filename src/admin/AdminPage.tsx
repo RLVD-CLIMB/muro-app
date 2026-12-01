@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { Link } from 'react-router'
 
 const FOLDERS = [
@@ -21,6 +22,7 @@ export function AdminPage() {
           </li>
         ))}
       </ul>
+      <TabBar />
     </main>
   )
 }

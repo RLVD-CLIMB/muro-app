@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { useState, type FormEvent } from 'react'
 import { joinGroup, JoinError } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
@@ -40,6 +41,7 @@ export function JoinPage() {
       <p className="muted">Ya tienes cuenta, pero falta unirte al grupo. Pide un código (6 cifras) a quien administra el muro.</p>
       {error && <p role="alert" className="error">{error}</p>}
       <button type="button" className="link" onClick={signOut}>Usar otro email</button>
+      <TabBar />
     </main>
   )
 }

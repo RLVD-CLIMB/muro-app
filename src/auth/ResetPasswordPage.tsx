@@ -1,3 +1,4 @@
+import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { supabase } from '../data/supabase.ts'
@@ -74,6 +75,7 @@ export function ResetPasswordPage() {
           <Link to="/">Ir al muro</Link>
         </>
       )}
+      <TabBar />
     </main>
   )
 }

@@ -105,14 +105,29 @@ test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas
   expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
 })
 
-test('un toque no abre la tarjeta: hay que arrastrarla (o usar el teclado)', async () => {
+test('con el dedo, un toque no abre la tarjeta: hay que arrastrarla (o usar el teclado)', async () => {
   const user = userEvent.setup()
   renderAt()
   await found(/Travesía/)
-  await user.click(button('Más opciones de bloques'))
+  await user.pointer({ keys: '[TouchA]', target: button('Más opciones de bloques') })
+  await user.pointer({ keys: '[TouchA]', target: title() })
   expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
   button('Más opciones de bloques').focus()
   await user.keyboard('{Enter}')
+  expect(button('Filtros')).toBeInTheDocument()
+})
+
+test('con el ratón, un clic en la tarjeta o en el asa la abre y la cierra; en sus botones, no', async () => {
+  const user = userEvent.setup()
+  renderAt()
+  await found(/Travesía/)
+  await user.click(button('Bloque siguiente'))
+  expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
+  await user.click(title())
+  expect(button('Filtros')).toBeInTheDocument()
+  await user.click(title())
+  expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
+  await user.click(button('Más opciones de bloques'))
   expect(button('Filtros')).toBeInTheDocument()
 })
 

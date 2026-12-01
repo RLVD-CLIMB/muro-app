@@ -72,8 +72,14 @@ const found = (name: RegExp) => screen.findByRole('heading', { level: 2, name })
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 /** Abre la tarjeta y, si se pide, uno de sus apartados */
 async function openCard(user: ReturnType<typeof userEvent.setup>, pane?: 'Filtros' | 'Lista') {
-  await user.click(button('Más opciones de bloques'))
+  swipeCard('up')
   if (pane) await user.click(button(pane))
+}
+/** Arrastra la ficha del bloque hacia arriba o hacia abajo */
+function swipeCard(to: 'up' | 'down') {
+  const grip = screen.getByRole('button', { name: /Más opciones de bloques|Bajar la tarjeta/ })
+  fireEvent.pointerDown(grip, { clientX: 100, clientY: 300 })
+  fireEvent.pointerUp(grip, { clientX: 100, clientY: to === 'up' ? 240 : 360 })
 }
 const listed = () => within(screen.getByRole('list', { name: 'Bloques' })).getAllByRole('button').map((b) => b.querySelector('strong')!.textContent)
 
@@ -99,7 +105,18 @@ test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas
   expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
 })
 
-test('el asa abre y cierra; arrastrar hacia arriba abre y hacia abajo cierra', async () => {
+test('un toque no abre la tarjeta: hay que arrastrarla (o usar el teclado)', async () => {
+  const user = userEvent.setup()
+  renderAt()
+  await found(/Travesía/)
+  await user.click(button('Más opciones de bloques'))
+  expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
+  button('Más opciones de bloques').focus()
+  await user.keyboard('{Enter}')
+  expect(button('Filtros')).toBeInTheDocument()
+})
+
+test('arrastrar hacia arriba abre; hacia abajo o tocar el asa cierra', async () => {
   const user = userEvent.setup()
   renderAt()
   await found(/Travesía/)

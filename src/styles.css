@@ -416,3 +416,7 @@ button.switch:active:not(:disabled) { transform: none; }
 .role-bar .role-swatch { flex: 0 0 auto; width: 14px; height: 14px; }
 .check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .check-row input { width: 22px; height: 22px; flex: 0 0 auto; }
+/* ── Carpetas de Administración ── */
+.admin-folder { display: flex; align-items: center; gap: 14px; padding: 12px 0; width: 100%; }
+.admin-folder svg { flex: 0 0 auto; width: 30px; height: 30px; fill: var(--accent); }
+.admin-folder > span { display: grid; }

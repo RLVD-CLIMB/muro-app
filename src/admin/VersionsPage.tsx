@@ -22,7 +22,7 @@ const READ_ONLY = 'no se podrán crear ni editar bloques, apuntar repeticiones n
 
 function activationMessage(v: VersionWithPanels, otherActive: boolean): string {
   if (v.is_active) return `No quedará ninguna pared activa. En «${v.name}» ${READ_ONLY}`
-  const message = `«${v.name}» será la pared actual. La de ahora, si hay, pasará a Paredes Anteriores.`
+  const message = `«${v.name}» será la pared actual. La de ahora, si hay, pasará a ser anterior.`
   return otherActive ? `${message} En la de ahora ${READ_ONLY}` : message
 }
 
@@ -182,8 +182,8 @@ export function VersionsPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/">← Volver al muro</Link></p>
-      <h1>Administración</h1>
+      <p><Link to="/admin">← Administración</Link></p>
+      <h1>Paredes</h1>
       {versions === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
 
       {draft ? (
@@ -218,7 +218,7 @@ export function VersionsPage() {
           {confirmPublish && (
             <div className="confirm">
               <p>
-                Al publicar, <strong>{draft.name}</strong> será la pared actual y la de ahora, si hay, pasará a Paredes Anteriores
+                Al publicar, <strong>{draft.name}</strong> será la pared actual y la de ahora, si hay, pasará a ser anterior
                 (sus bloques se podrán consultar, pero no añadir nada).
               </p>
               <div className="row">

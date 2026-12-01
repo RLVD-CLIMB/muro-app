@@ -105,7 +105,7 @@ describe('VersionsPage', () => {
     render(<VersionsPage />)
     await user.click(await screen.findByRole('button', { name: 'Publicar' }))
     expect(api.publishVersion).not.toHaveBeenCalled()
-    expect(screen.getByText(/pasará a Paredes Anteriores/)).toBeInTheDocument()
+    expect(screen.getByText(/pasará a ser anterior/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sí, publicar' }))
     expect(api.publishVersion).toHaveBeenCalledWith('v3')
   })
@@ -203,7 +203,7 @@ describe('VersionsPage', () => {
 })
 
 describe('VersionsPage: interruptor de pared activa', () => {
-  const ON_ALONE = '«Muro de mayo pasado» será la pared actual. La de ahora, si hay, pasará a Paredes Anteriores.'
+  const ON_ALONE = '«Muro de mayo pasado» será la pared actual. La de ahora, si hay, pasará a ser anterior.'
   const ON = `${ON_ALONE} En la de ahora no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.`
   const OFF = 'No quedará ninguna pared activa. En «Muro de noviembre» no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
 

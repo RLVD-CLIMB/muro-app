@@ -46,8 +46,9 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
         onPointerCancel={() => { from.current = null }}
       >
         <button type="button" className="grip" aria-expanded={open} aria-label={open ? 'Bajar la tarjeta' : 'Más opciones de bloques'}
-          // Tras arrastrar el asa llega también su clic: no debe deshacer el arrastre
-          onClick={() => { if (!dragged.current) onOpen(!open); dragged.current = false }} />
+          // Para abrir hay que arrastrar; `detail` 0 es teclado o lector de pantalla, que no pueden.
+          // Tras arrastrar llega también el clic: no debe deshacer el arrastre
+          onClick={(e) => { if (!dragged.current && (open || e.detail === 0)) onOpen(!open); dragged.current = false }} />
         {head}
       </div>
       {open && <div className="card-more">{children}</div>}

@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
+import { AdminPage } from './admin/AdminPage.tsx'
+import { UsersPage } from './admin/UsersPage.tsx'
 import { VersionsPage } from './admin/VersionsPage.tsx'
 import { RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
@@ -38,7 +40,9 @@ export function AppRoutes() {
       <Route path="/bloques/nuevo" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       <Route path="/bloques/:id/editar" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       {/* Solo admin */}
-      <Route path="/admin" element={<RequireAdmin><VersionsPage /></RequireAdmin>} />
+      <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
+      <Route path="/admin/paredes" element={<RequireAdmin><VersionsPage /></RequireAdmin>} />
+      <Route path="/admin/usuarios" element={<RequireAdmin><UsersPage /></RequireAdmin>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

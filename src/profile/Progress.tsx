@@ -34,7 +34,7 @@ function Chart({ months }: { months: Month[] }) {
   const step = Math.max(1, Math.ceil((hi - lo) / 5))
   const ticks = Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => lo + i * step)
   // Por defecto, el último mes con algo: el actual puede estar vacío todavía
-  const shown = chosen === null ? months.findLast((m) => m.count > 0)! : months[chosen]!
+  const shown = chosen === null ? [...months].reverse().find((m) => m.count > 0)! : months[chosen]!
 
   return (
     <figure className="progress-chart">

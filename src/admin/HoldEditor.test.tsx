@@ -470,3 +470,14 @@ test('dibujar a mano añade una presa aunque caiga encima de otra', async () => 
   expect(changes.updated).toHaveLength(0)
   expect(changes.created[0]!.shape).toEqual({ type: 'polygon', points: [{ x: 195, y: 195 }, { x: 205, y: 195 }, { x: 200, y: 205 }] })
 })
+
+test('el muro es lo principal: sin textos de ayuda fijos; la ayuda sale al pedirla y los mandos solo con una presa', async () => {
+  const user = userEvent.setup()
+  const { container } = setup()
+  expect(screen.queryByText(/Toca/)).not.toBeInTheDocument()
+  expect(container.querySelector('.hold-controls')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Ayuda' }))
+  expect(screen.getByRole('dialog', { name: 'Cómo corregir las presas' })).toHaveTextContent('Mantén el dedo para ver la lupa')
+  await user.click(screen.getByRole('button', { name: 'Entendido' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})

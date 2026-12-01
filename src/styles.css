@@ -541,3 +541,16 @@ details.group section > h2 { display: none; }
 .wizard:has(> .tab-bar) .wizard-actions button { min-height: 40px; }
 .wizard:has(> .hold-toolbar) .picker { flex: 1 1 0; height: auto; min-height: 0; }
 .wizard:has(> .hold-toolbar) .hold-controls { flex: 0 0 auto; padding-block: 2px; font-size: 0.78rem; }
+
+/* ── Corregir presas: el muro es lo principal ── */
+.wizard.holds > .editor-head h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wizard.holds .hold-toolbar { flex-wrap: nowrap; justify-content: space-between; gap: 4px; padding: 2px 6px 6px; }
+.wizard.holds .hold-toolbar button { flex: 1 1 auto; min-height: 36px; padding: 4px 6px; font-size: 0.8rem; white-space: nowrap; }
+.wizard.holds .hold-toolbar button[aria-label='Ayuda'] { flex: 0 0 36px; }
+.hold-stage { position: relative; flex: 1 1 0; min-height: 0; background: #000; }
+.wizard.holds .hold-stage .picker { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hold-count { position: absolute; left: 8px; top: 6px; font-size: 0.72rem; color: #aaa; pointer-events: none; }
+.hold-messages { position: absolute; left: 0; right: 0; top: 26px; display: grid; justify-items: center; gap: 4px; pointer-events: none; }
+.hold-messages p { margin: 0; padding: 5px 12px; border-radius: 999px; background: var(--surface); font-size: 0.8rem; max-width: 92%; }
+.wizard.holds .hold-controls { position: absolute; left: 6px; right: 6px; bottom: 6px; min-height: 0; max-height: 60%; overflow-y: auto; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 94%, transparent); font-size: 0.8rem; gap: 6px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+.wizard.holds .hold-controls button { min-height: 36px; }

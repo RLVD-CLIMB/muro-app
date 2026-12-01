@@ -1,3 +1,4 @@
+import { Sheet } from '../ui/Sheet.tsx'
 import { useLeaveGuard } from '../ui/useLeaveGuard.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { HoldChanges } from '../data/adminApi.ts'
@@ -35,6 +36,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const [saved, setSaved] = useState<Hold[]>(data.holds)
   const [{ holds, past }, setEdit] = useState<Edit>({ holds: data.holds, past: [], merge: null })
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [help, setHelp] = useState(false)
   const [adding, setAdding] = useState(true)
   /** Contorno que se está dibujando a mano (px de la foto de su panel), o null */
   const [drawing, setDrawing] = useState<{ panel: Panel | null; points: Point[] } | null>(null)
@@ -255,62 +257,63 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
 
   const shape = selected?.shape
   return (
-    <section className="wizard" {...guard.props}>
-      <header className="wizard-head">
-        <h2>Presas · {data.version.name}</h2>
+    <section className="wizard holds" {...guard.props}>
+      <header className="editor-head">
         <button type="button" className="link" onClick={() => guard.request(onClose)}>Cerrar</button>
+        <h2>Presas · {data.version.name}</h2>
+        <button type="button" className="link strong" disabled={busy || pending === 0} onClick={save}
+          aria-label={pending === 0 ? 'Guardar' : `Guardar (${plural(pending, 'cambio', 'cambios')})`}>
+          {pending === 0 ? 'Guardar' : `Guardar (${pending})`}
+        </button>
       </header>
       <div className="hold-toolbar">
-        <span className="muted">{plural(holds.length, 'presa', 'presas')}</span>
         <button type="button" className="secondary" disabled={past.length === 0} onClick={undo}>Deshacer</button>
-        <button type="button" className="secondary" onClick={adjustContours}
-          disabled={computing !== null || !holds.some((h) => h.shape.type === 'ellipse')}>
-          Ajustar contornos
-        </button>
-        <button type="button" className={adding ? '' : 'secondary'} aria-pressed={adding} onClick={() => setAdding((a) => !a)}>
-          Añadir presas
-        </button>
-        <button type="button" className={drawing ? '' : 'secondary'} aria-pressed={drawing !== null}
-          onClick={() => { setSelectedId(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) }}>
-          Dibujar a mano
-        </button>
-      </div>
-      {/* Dibujando, las instrucciones van abajo */}
-      <p className="wizard-hint" aria-live="polite" hidden={drawing !== null}>
-        {computing ?? `${adding ? 'Toca una presa sin contorno para añadirla. ' : ''}Toca un contorno para ajustarlo y arrástralo para moverlo. Mantén el dedo para ver la lupa.`}
-      </p>
-
-      <div className="picker">
-        <WallViewer
-          data={{ ...data, holds: [...holds, ...sketch()] }}
-          roles={drawing ? { dibujo: 'top' } : selected ? { [selected.id]: 'hand' } : {}}
-          showAllHolds
-          loupe
-          drag={selected ? {
-            holdId: selected.id,
-            // Todo un arrastre cuenta como una sola acción para "Deshacer"
-            onDrag: (dx, dy) => act((all) => all.map((h) => (h.id === selected.id ? shift(h, dx, dy) : h)), `${selected.id}:drag`),
-            onDragEnd: endMerge,
-          } : undefined}
-          imageUrl={imageUrl}
-          tapRadiusPx={adding ? ADDING_TAP_RADIUS_PX : undefined}
-          onTap={onTap}
-        />
+        <button type="button" className={adding ? '' : 'secondary'} aria-pressed={adding} aria-label="Añadir presas"
+          onClick={() => setAdding((a) => !a)}>Añadir</button>
+        <button type="button" className={drawing ? '' : 'secondary'} aria-pressed={drawing !== null} aria-label="Dibujar a mano"
+          onClick={() => { setSelectedId(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) }}>A mano</button>
+        <button type="button" className="secondary" onClick={adjustContours} aria-label="Ajustar contornos"
+          disabled={computing !== null || !holds.some((h) => h.shape.type === 'ellipse')}>Contornos</button>
+        <button type="button" className="secondary" aria-label="Ayuda" onClick={() => setHelp(true)}>?</button>
       </div>
 
-      {/* Hueco siempre reservado: si apareciera al seleccionar, el muro se encogería y el siguiente toque fallaría */}
-      <div className="hold-controls">
-        {drawing && (<>
-          <p className="muted">Toca alrededor de la presa, punto a punto ({drawing.points.length}). Haz zoom con dos dedos; mantén para ver la lupa.</p>
-          <div className="row">
-            <button type="button" onClick={finishDrawing} disabled={drawing.points.length < 3}>Terminar presa</button>
-            <button type="button" className="secondary" disabled={drawing.points.length === 0}
-              onClick={() => setDrawing({ ...drawing, points: drawing.points.slice(0, -1) })}>Quitar punto</button>
-            <button type="button" className="link" onClick={() => setDrawing(null)}>Cancelar dibujo</button>
-          </div>
-        </>)}
-        {!selected && !drawing && <p className="muted">Toca un contorno para moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>}
-        {selected && (<>
+      {/* El muro ocupa todo; lo demás va por encima y solo cuando hace falta */}
+      <div className="hold-stage">
+        <div className="picker">
+          <WallViewer
+            data={{ ...data, holds: [...holds, ...sketch()] }}
+            roles={drawing ? { dibujo: 'top' } : selected ? { [selected.id]: 'hand' } : {}}
+            showAllHolds
+            loupe
+            drag={selected ? {
+              holdId: selected.id,
+              // Todo un arrastre cuenta como una sola acción para "Deshacer"
+              onDrag: (dx, dy) => act((all) => all.map((h) => (h.id === selected.id ? shift(h, dx, dy) : h)), `${selected.id}:drag`),
+              onDragEnd: endMerge,
+            } : undefined}
+            imageUrl={imageUrl}
+            tapRadiusPx={adding ? ADDING_TAP_RADIUS_PX : undefined}
+            onTap={onTap}
+          />
+        </div>
+        <span className="hold-count">{plural(holds.length, 'presa', 'presas')}</span>
+        <div className="hold-messages">
+          {computing && <p aria-live="polite">{computing}</p>}
+          {notice && <p role="status">{notice}</p>}
+          {error && <p role="alert" className="error">{error}</p>}
+        </div>
+        {(drawing || selected) && (
+          <div className="hold-controls">
+            {drawing && (<>
+              <p className="muted">Toca alrededor de la presa ({drawing.points.length} puntos)</p>
+              <div className="row">
+                <button type="button" onClick={finishDrawing} disabled={drawing.points.length < 3}>Terminar presa</button>
+                <button type="button" className="secondary" disabled={drawing.points.length === 0}
+                  onClick={() => setDrawing({ ...drawing, points: drawing.points.slice(0, -1) })}>Quitar punto</button>
+                <button type="button" className="link" onClick={() => setDrawing(null)}>Cancelar dibujo</button>
+              </div>
+            </>)}
+            {selected && (<>
           <p className="muted">Presa seleccionada{selectedPanel ? ` · ${selectedPanel.name}` : ''}</p>
           <div className="nudge" role="group" aria-label="Mover">
             <button type="button" className="secondary" aria-label="Mover a la izquierda" onClick={() => update(shift(selected, -NUDGE_UNITS, 0))}>←</button>
@@ -348,16 +351,20 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
               setSelectedId(null)
             }}>Borrar presa</button>
           </div>
-        </>)}
+            </>)}
+          </div>
+        )}
       </div>
 
-      <div className="wizard-actions">
-        <button type="button" disabled={busy || pending === 0} onClick={save}>
-          {pending === 0 ? 'Guardar' : `Guardar (${plural(pending, 'cambio', 'cambios')})`}
-        </button>
-      </div>
-      {notice && <p role="status" className="wizard-error muted">{notice}</p>}
-      {error && <p role="alert" className="error wizard-error">{error}</p>}
+      {help && (
+        <Sheet title="Cómo corregir las presas" onClose={() => setHelp(false)}>
+          <p>Con «Añadir», toca una presa sin contorno para añadirla. Toca un contorno para ajustarlo, moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>
+          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
+          <div className="sheet-actions">
+            <button type="button" onClick={() => setHelp(false)}>Entendido</button>
+          </div>
+        </Sheet>
+      )}
       {guard.tabs}
       {guard.dialog}
     </section>

@@ -93,7 +93,9 @@ test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas
   const { container } = renderAt()
   await found(/Travesía · .+ · ★4.2 · 12 rep/)
   await vi.waitFor(() => expect(container.querySelector('.wall-viewer')).toBeInTheDocument())
-  expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Detalle', '¡Hecho!', '♡ Guardar', 'Bloques', 'Crear', 'Perfil'])
+  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Información', '¡Hecho!', 'Guardar', 'Bloques', 'Crear', 'Perfil'])
+  // En la ficha son solo iconos
+  for (const name of ['Información', '¡Hecho!']) expect(screen.getByRole('link', { name }).textContent).toBe('')
   expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
 })
 
@@ -161,7 +163,7 @@ test('marcar otra pared suma sus bloques; al verlos sale la etiqueta para volver
   await user.click(screen.getByRole('button', { name: /Diedro/ }))
   expect(title()).toHaveTextContent('Diedro')
   expect(screen.queryByRole('link', { name: '¡Hecho!' })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Detalle' })).toHaveAttribute('href', '/bloques/z?paredes=v1%2Cv0')
+  expect(screen.getByRole('link', { name: 'Información' })).toHaveAttribute('href', '/bloques/z?paredes=v1%2Cv0')
   await user.click(button('Marzo ✕'))
   expect(await found(/Travesía/)).toBeInTheDocument()
 })
@@ -239,7 +241,7 @@ test('Borradores lista todos los propios: se editan los de la pared actual y se 
 test('sin cuenta, Guardar lleva a entrar y no hay carpetas', async () => {
   renderAt('/?ver=lista')
   await found(/Travesía/)
-  expect(screen.getByRole('link', { name: '♡ Guardar' })).toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a')}`)
+  expect(screen.getByRole('link', { name: 'Guardar' })).toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a')}`)
   expect(screen.queryByRole('group', { name: 'Carpetas' })).not.toBeInTheDocument()
 })
 

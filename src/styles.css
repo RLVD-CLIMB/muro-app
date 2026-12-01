@@ -388,3 +388,10 @@ button.switch:active:not(:disabled) { transform: none; }
 .pcard .problem-actions > a, .pcard .problem-actions .save { padding: 6px 9px; font-size: 0.82rem; white-space: nowrap; }
 .pcard .rule-icons { flex: 0 0 auto; gap: 2px; flex-wrap: nowrap; }
 .pcard .rule-icon { width: 19px; height: 19px; }
+/* Información, ¡Hecho! y Guardar: solo icono, con 44 px para el dedo */
+.card-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pcard .problem-actions { column-gap: 8px; }
+.pcard .problem-actions > a, .pcard .problem-actions .save { display: grid; place-content: center; width: 44px; height: 40px; min-height: 40px; padding: 0; color: var(--accent); }
+.pcard .save[aria-pressed='true'] .card-icon { fill: #ef4444; stroke: #ef4444; }
+.pcard .rule-icons { margin-right: 4px; }
+.pcard .rule-icon { width: 22px; height: 22px; }

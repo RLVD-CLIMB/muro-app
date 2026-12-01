@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import { folderNameError, type Folder } from '../data/folders.ts'
 import type { ProblemListItem } from '../data/problems.ts'
+import { HeartIcon } from '../ui/CardIcons.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import type { Folders } from './useFolders.ts'
 
@@ -12,23 +13,30 @@ type Props = {
   folders: Folders
   /** Adonde volver si antes hay que entrar o unirse */
   returnPath: string
+  /** En la ficha: solo el corazón */
+  compact?: boolean
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo guardar')
 
-/** «♡ Guardar»: en qué carpetas está el bloque. Los borradores no se guardan. */
-export function SaveButton({ problem, folders, returnPath }: Props) {
+/** «♡ Guardar» (o solo el corazón): en qué carpetas está el bloque. Los borradores no se guardan. */
+export function SaveButton({ problem, folders, returnPath, compact }: Props) {
   const { session, profile } = useAuth()
   const [open, setOpen] = useState(false)
   if (problem.is_draft) return null
+  const label = compact ? { 'aria-label': 'Guardar', title: 'Guardar' } : {}
   if (!profile) {
-    return <Link className="save" to={withReturn(session ? '/unirse' : '/login', returnPath)}>♡ Guardar</Link>
+    return (
+      <Link className="save" to={withReturn(session ? '/unirse' : '/login', returnPath)} {...label}>
+        {compact ? <HeartIcon /> : '♡ Guardar'}
+      </Link>
+    )
   }
   const saved = folders.folders?.some((f) => f.problemIds.includes(problem.id))
   return (
     <>
-      <button type="button" className="save" aria-pressed={Boolean(saved)} onClick={() => setOpen(true)}>
-        <span aria-hidden="true">{saved ? '♥' : '♡'}</span> Guardar
+      <button type="button" className="save" aria-pressed={Boolean(saved)} onClick={() => setOpen(true)} {...label}>
+        {compact ? <HeartIcon /> : <><span aria-hidden="true">{saved ? '♥' : '♡'}</span> Guardar</>}
       </button>
       {open && <SaveSheet problem={problem} folders={folders} onClose={() => setOpen(false)} />}
     </>

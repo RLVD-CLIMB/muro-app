@@ -6,6 +6,7 @@ import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/pro
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
+import { DoneIcon, InfoIcon } from '../ui/CardIcons.tsx'
 import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
@@ -141,11 +142,13 @@ export function HomePage() {
         {current && (
           <div className="problem-actions">
             <RuleIcons problem={current} />
-            <Link to={detailPath}>Detalle</Link>
+            <Link to={detailPath} aria-label="Información" title="Información"><InfoIcon /></Link>
             {/* Solo en la pared activa; en las demás todo es consulta */}
-            {shown?.is_active && <Link to={donePath} state={profile ? { hecho: true } : undefined}>¡Hecho!</Link>}
+            {shown?.is_active && (
+              <Link to={donePath} state={profile ? { hecho: true } : undefined} aria-label="¡Hecho!" title="¡Hecho!"><DoneIcon /></Link>
+            )}
             {/* La clave cierra la hoja si se cambia de bloque */}
-            <SaveButton key={current.id} problem={current} folders={folders} returnPath={detailPath} />
+            <SaveButton compact key={current.id} problem={current} folders={folders} returnPath={detailPath} />
             {profile && (profile.is_admin || current.setter_id === profile.id) && (
               <details className="more">
                 <summary aria-label="Más opciones">···</summary>

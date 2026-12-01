@@ -108,3 +108,21 @@ export async function myAscentIds(userId: string): Promise<Set<string>> {
     .eq('user_id', userId).order('id').range(from, to))
   return new Set(data.map((a) => a.problem_id))
 }
+
+export type MyDraft = {
+  id: string
+  name: string
+  /** Solo los de la pared activa se pueden editar */
+  editable: boolean
+  wallName: string
+}
+
+/** Todos mis borradores, de cualquier pared, el más reciente primero. */
+export async function listMyDrafts(userId: string): Promise<MyDraft[]> {
+  const data = await allRows((from, to) => supabase.from('problems').select('id, name, wall_versions(name, is_active)')
+    .eq('setter_id', userId).eq('is_draft', true).order('updated_at', { ascending: false }).order('id').range(from, to))
+  type Row = { id: string; name: string; wall_versions: { name: string; is_active: boolean } | null }
+  return (data as unknown as Row[]).map((r) => ({
+    id: r.id, name: r.name, editable: Boolean(r.wall_versions?.is_active), wallName: r.wall_versions?.name ?? '',
+  }))
+}

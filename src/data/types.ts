@@ -87,6 +87,21 @@ export type Database = {
           },
         ]
       }
+      folder_problems: {
+        Row: { added_at: string; folder_id: string; problem_id: string }
+        Insert: { added_at?: string; folder_id: string; problem_id: string }
+        Update: { added_at?: string; folder_id?: string; problem_id?: string }
+        Relationships: [
+          { foreignKeyName: "folder_problems_folder_id_fkey"; columns: ["folder_id"]; isOneToOne: false; referencedRelation: "folders"; referencedColumns: ["id"] },
+          { foreignKeyName: "folder_problems_problem_id_fkey"; columns: ["problem_id"]; isOneToOne: false; referencedRelation: "problems"; referencedColumns: ["id"] },
+        ]
+      }
+      folders: {
+        Row: { created_at: string; id: string; is_favorites: boolean; name: string; user_id: string }
+        Insert: { created_at?: string; id?: string; is_favorites?: boolean; name: string; user_id?: string }
+        Update: { created_at?: string; id?: string; is_favorites?: boolean; name?: string; user_id?: string }
+        Relationships: []
+      }
       group_settings: {
         Row: {
           attempts_window_start: string | null

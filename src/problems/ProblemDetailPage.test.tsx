@@ -16,6 +16,11 @@ const m = vi.hoisted(() => ({
   deleteAscent: vi.fn(),
   auth: { profile: null as null | { id: string; display_name: string; is_admin: boolean }, session: null as null | object, loading: false },
 }))
+const f = vi.hoisted(() => ({
+  listFolders: vi.fn(), createFolder: vi.fn(), createFavorites: vi.fn(), renameFolder: vi.fn(),
+  deleteFolder: vi.fn(), addToFolder: vi.fn(), removeFromFolder: vi.fn(),
+}))
+vi.mock('../data/folders.ts', async (original) => ({ ...(await original<object>()), ...f }))
 vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, listPublishedWalls: m.listPublishedWalls, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', () => ({
   loadProblem: m.loadProblem, listProblems: m.listProblems, myAscentIds: m.myAscentIds,
@@ -82,6 +87,7 @@ const done = () => screen.queryByRole('button', { name: '¡Hecho!' })
 const edit = () => screen.queryByRole('link', { name: 'Editar bloque' })
 
 beforeEach(() => {
+  f.listFolders.mockResolvedValue([])
   vi.clearAllMocks()
   m.auth.profile = null
   m.auth.session = null

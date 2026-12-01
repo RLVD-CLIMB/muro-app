@@ -6,6 +6,7 @@ import type { Panel, WallData } from '../data/walls.ts'
 
 const m = vi.hoisted(() => ({
   loadVersion: vi.fn(),
+  listMyDrafts: vi.fn(),
   listPublishedWalls: vi.fn(),
   listProblems: vi.fn(),
   myAscentIds: vi.fn(async (_u: string) => new Set<string>()),
@@ -16,9 +17,15 @@ const m = vi.hoisted(() => ({
   /** Con cuenta pero sin haberse unido al grupo */
   unjoined: false,
 }))
+const f = vi.hoisted(() => ({
+  listFolders: vi.fn(), createFolder: vi.fn(), createFavorites: vi.fn(), renameFolder: vi.fn(),
+  deleteFolder: vi.fn(), addToFolder: vi.fn(), removeFromFolder: vi.fn(),
+}))
+vi.mock('../data/folders.ts', async (original) => ({ ...(await original<object>()), ...f }))
 vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, listPublishedWalls: m.listPublishedWalls, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', () => ({
   listProblems: m.listProblems, myAscentIds: m.myAscentIds, deleteProblem: m.deleteProblem,
+  listMyDrafts: m.listMyDrafts,
   problemRepeats: m.problemRepeats,
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({
@@ -71,6 +78,7 @@ async function openCard(user: ReturnType<typeof userEvent.setup>, pane?: 'Filtro
 const listed = () => within(screen.getByRole('list', { name: 'Bloques' })).getAllByRole('button').map((b) => b.querySelector('strong')!.textContent)
 
 beforeEach(() => {
+  f.listFolders.mockResolvedValue([])
   vi.clearAllMocks()
   m.profile = null
   m.listPublishedWalls.mockResolvedValue([{ id: 'v1', name: 'Noviembre', is_active: true }, { id: 'v0', name: 'Marzo', is_active: false }])
@@ -85,7 +93,7 @@ test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas
   const { container } = renderAt()
   await found(/Travesía · .+ · ★4.2 · 12 rep/)
   await vi.waitFor(() => expect(container.querySelector('.wall-viewer')).toBeInTheDocument())
-  expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Detalle', '¡Hecho!', 'Bloques', 'Crear', 'Perfil'])
+  expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Detalle', '¡Hecho!', '♡ Guardar', 'Bloques', 'Crear', 'Perfil'])
   expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
 })
 
@@ -203,19 +211,121 @@ test('?ver=lista abre la lista directamente', async () => {
   expect(listed()).toEqual(['Travesía', 'Techo'])
 })
 
-test('tu borrador sale en la lista: se edita en la pared actual y se borra confirmando', async () => {
+const me = { id: 'u1', display_name: 'Yo', is_admin: false }
+const folder = (id: string, name: string, problemIds: string[] = [], isFavorites = false) => ({ id, name, isFavorites, problemIds })
+
+test('Borradores lista todos los propios: se editan los de la pared actual y se borran todos', async () => {
   const user = userEvent.setup()
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
+  m.profile = me
+  m.listMyDrafts.mockResolvedValue([
+    { id: 'd', name: 'A medias', editable: true, wallName: 'Noviembre' },
+    { id: 'e', name: 'Antiguo', editable: false, wallName: 'Marzo' },
+  ])
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
-  renderAt('/?ver=lista')
+  renderAt('/?ver=lista&carpeta=borradores')
   const drafts = await screen.findByRole('list', { name: 'Tus borradores' })
+  expect(m.listMyDrafts).toHaveBeenCalledWith('u1')
   expect(within(drafts).getByRole('link', { name: /A medias/ })).toHaveAttribute('href', '/bloques/d/editar')
-  await user.click(within(drafts).getByRole('button', { name: 'Borrar borrador' }))
+  expect(within(drafts).queryByRole('link', { name: /Antiguo/ })).not.toBeInTheDocument()
+  const [first] = within(drafts).getAllByRole('button', { name: 'Borrar borrador' })
+  await user.click(first!)
   expect(confirm).toHaveBeenCalledWith('¿Borrar el borrador «A medias»? No se puede deshacer.')
   expect(m.deleteProblem).not.toHaveBeenCalled()
-  await user.click(within(drafts).getByRole('button', { name: 'Borrar borrador' }))
+  await user.click(first!)
   expect(m.deleteProblem).toHaveBeenCalledWith('d')
   expect(screen.queryByText('A medias')).not.toBeInTheDocument()
+})
+
+test('sin cuenta, Guardar lleva a entrar y no hay carpetas', async () => {
+  renderAt('/?ver=lista')
+  await found(/Travesía/)
+  expect(screen.getByRole('link', { name: '♡ Guardar' })).toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a')}`)
+  expect(screen.queryByRole('group', { name: 'Carpetas' })).not.toBeInTheDocument()
+})
+
+test('guardar en Favoritos la crea la primera vez, y desmarcar quita', async () => {
+  const user = userEvent.setup()
+  m.profile = me
+  f.createFavorites.mockResolvedValue(folder('fav', 'Favoritos', [], true))
+  renderAt()
+  await found(/Travesía/)
+  await user.click(button(/Guardar/))
+  const box = await screen.findByRole('checkbox', { name: '♥ Favoritos' })
+  await user.click(box)
+  expect(f.createFavorites).toHaveBeenCalled()
+  expect(f.addToFolder).toHaveBeenCalledWith('fav', 'a')
+  expect(box).toBeChecked()
+  await user.click(box)
+  expect(f.removeFromFolder).toHaveBeenCalledWith('fav', 'a')
+  expect(box).not.toBeChecked()
+})
+
+test('si guardar falla, la casilla vuelve atrás y lo dice', async () => {
+  const user = userEvent.setup()
+  m.profile = me
+  f.listFolders.mockResolvedValue([folder('x', 'Calentar')])
+  f.addToFolder.mockRejectedValueOnce(new Error('No se pudo guardar'))
+  renderAt()
+  await found(/Travesía/)
+  await user.click(button(/Guardar/))
+  const box = await screen.findByRole('checkbox', { name: 'Calentar' })
+  await user.click(box)
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
+  expect(box).not.toBeChecked()
+})
+
+test('carpeta nueva desde Guardar mete el bloque; un nombre repetido no llega a la base', async () => {
+  const user = userEvent.setup()
+  m.profile = me
+  f.listFolders.mockResolvedValue([folder('x', 'Calentar')])
+  f.createFolder.mockResolvedValue(folder('y', 'Proyectos'))
+  renderAt()
+  await found(/Travesía/)
+  await user.click(button(/Guardar/))
+  const input = await screen.findByLabelText('Carpeta nueva')
+  await user.type(input, 'calentar')
+  await user.click(button('Crear'))
+  expect(screen.getByRole('alert')).toHaveTextContent('Ya tienes una carpeta con ese nombre')
+  expect(f.createFolder).not.toHaveBeenCalled()
+  await user.clear(input)
+  await user.type(input, 'Proyectos')
+  await user.click(button('Crear'))
+  expect(f.createFolder).toHaveBeenCalledWith('Proyectos')
+  expect(f.addToFolder).toHaveBeenCalledWith('y', 'a')
+})
+
+test('elegir una carpeta deja solo sus bloques; una que no existe muestra todo', async () => {
+  const user = userEvent.setup()
+  m.profile = me
+  f.listFolders.mockResolvedValue([folder('x', 'Calentar', ['b'])])
+  const { unmount } = renderAt('/?ver=lista')
+  await found(/Travesía/)
+  await user.click(await screen.findByRole('button', { name: 'Calentar' }))
+  expect(ruta()).toBe('/?carpeta=x&ver=lista')
+  expect(listed()).toEqual(['Techo'])
+  expect(title()).toHaveTextContent('Techo')
+  await user.click(button('♥ Favoritos'))
+  expect(screen.getAllByText('No hay bloques en esta carpeta').length).toBeGreaterThan(0)
+  unmount()
+  renderAt('/?ver=lista&carpeta=nada')
+  await found(/Travesía/)
+  expect(listed()).toEqual(['Travesía', 'Techo'])
+})
+
+test('la carpeta propia se renombra y se borra confirmando', async () => {
+  const user = userEvent.setup()
+  m.profile = me
+  f.listFolders.mockResolvedValue([folder('x', 'Calentar', ['b'])])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAt('/?ver=lista&carpeta=x')
+  await user.click(await screen.findByRole('button', { name: 'Renombrar' }))
+  await user.clear(screen.getByLabelText('Nombre de la carpeta'))
+  await user.type(screen.getByLabelText('Nombre de la carpeta'), 'Flojos')
+  await user.click(button('Guardar nombre'))
+  expect(f.renameFolder).toHaveBeenCalledWith('x', 'Flojos')
+  await user.click(await screen.findByRole('button', { name: 'Borrar carpeta' }))
+  expect(f.deleteFolder).toHaveBeenCalledWith('x')
+  await vi.waitFor(() => expect(ruta()).toBe('/?ver=lista'))
 })
 
 test('sin pared activa lo dice; solo al admin le ofrece Administración', async () => {

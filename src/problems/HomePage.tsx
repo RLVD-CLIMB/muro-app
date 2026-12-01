@@ -4,6 +4,8 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
+import { SaveButton } from '../folders/SaveButton.tsx'
+import { useFolders } from '../folders/useFolders.ts'
 import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
@@ -24,8 +26,15 @@ export function HomePage() {
   const { session, profile } = useAuth()
   const [params, setParams] = useSearchParams()
   const { walls, selected, problems, failed, remove } = useBrowse(params.get('paredes'))
+  const folders = useFolders()
+  // `?carpeta=`: la principal y la lista recorren solo lo de esa carpeta
+  const folder = profile ? params.get('carpeta') : null
+  const chosen = folders.folders?.find((f) => (folder === 'favoritos' ? f.isFavorites : f.id === folder))
+  // Favoritos puede no existir todavía: está vacía. Una carpeta que ya no existe no filtra
+  const inside = chosen?.problemIds ?? (folder === 'favoritos' && folders.folders ? [] : null)
   const all = problems ?? NONE
-  const { filter, filtered } = useFilteredProblems(all)
+  const shownProblems = inside ? all.filter((p) => inside.includes(p.id)) : all
+  const { filter, filtered } = useFilteredProblems(shownProblems)
   const [pane, setPane] = useState<Pane>(() => {
     const ver = params.get('ver')
     return ver === 'lista' || ver === 'filtros' ? ver : null
@@ -38,7 +47,9 @@ export function HomePage() {
     return () => { mounted.current = false }
   }, [])
 
-  const list = (problems && filtered) ?? NONE
+  // Con carpeta en la dirección, se espera a saber qué hay dentro
+  const waitingFolder = folder !== null && folder !== 'borradores' && !folders.folders && !folders.failed
+  const list = (problems && !waitingFolder && filtered) || NONE
   const index = Math.max(0, list.findIndex((p) => p.id === params.get('bloque')))
   const current: ProblemListItem | undefined = list[index]
 
@@ -115,8 +126,9 @@ export function HomePage() {
     setBusy(false)
   }
 
-  const loading = !failed && (!walls || !problems || !filtered)
+  const loading = !failed && (!walls || !problems || !filtered || waitingFolder)
   const emptyText = loading ? 'Cargando…'
+    : inside && !shownProblems.length ? 'No hay bloques en esta carpeta'
     : all.some((p) => !p.is_draft) ? 'Ningún bloque con esos filtros'
     : 'Aún no hay bloques en esta pared'
 
@@ -132,6 +144,8 @@ export function HomePage() {
             <Link to={detailPath}>Detalle</Link>
             {/* Solo en la pared activa; en las demás todo es consulta */}
             {shown?.is_active && <Link to={donePath} state={profile ? { hecho: true } : undefined}>¡Hecho!</Link>}
+            {/* La clave cierra la hoja si se cambia de bloque */}
+            <SaveButton key={current.id} problem={current} folders={folders} returnPath={detailPath} />
             {profile && (profile.is_admin || current.setter_id === profile.id) && (
               <details className="more">
                 <summary aria-label="Más opciones">···</summary>
@@ -179,7 +193,14 @@ export function HomePage() {
               problems={all} onClear={() => setParams(withFilter(params, { sort: 'newest' }), { replace: true })} />
           )}
           {pane === 'lista' && (
-            <ProblemList problems={all} filtered={problems ? filtered : null} walls={walls ?? []}
+            <ProblemList problems={shownProblems} filtered={problems && !waitingFolder ? filtered : null} walls={walls ?? []}
+              folders={folders} folder={folder === 'borradores' || folder === 'favoritos' || chosen ? folder : null}
+              onFolder={(id) => set((p) => {
+                if (id) p.set('carpeta', id)
+                else p.delete('carpeta')
+                p.delete('bloque')
+                p.set('ver', 'lista')
+              })}
               onDeleted={remove} onPick={(p) => { show(p); setPane(null) }} />
           )}
         </ProblemCard>

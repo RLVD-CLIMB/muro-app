@@ -6,6 +6,8 @@ import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteAscent, listAscents, logAscent, type Ascent } from '../data/ascents.ts'
 import { loadProblem, type ProblemListItem } from '../data/problems.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
+import { SaveButton } from '../folders/SaveButton.tsx'
+import { useFolders } from '../folders/useFolders.ts'
 import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
@@ -57,6 +59,7 @@ export function ProblemDetailPage() {
     Boolean((location.state as { hecho?: boolean } | null)?.hecho) || params.get('hecho') === '1')
   // Lo último que se ha guardado, para decirlo si luego no se puede recargar
   const [saved, setSaved] = useState<'apuntada' | 'borrada' | null>(null)
+  const folders = useFolders()
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -144,6 +147,7 @@ export function ProblemDetailPage() {
         {canLog && (profile
           ? <button type="button" onClick={() => setLogging(true)}>¡Hecho!</button>
           : <Link className="button" to={withReturn(session ? '/unirse' : '/login', returnPath)}>¡Hecho!</Link>)}
+        <SaveButton problem={problem} folders={folders} returnPath={`${location.pathname}?${own}`} />
         {canEdit && <Link className="button secondary" to={`/bloques/${problem.id}/editar`}>Editar bloque</Link>}
       </div>
 

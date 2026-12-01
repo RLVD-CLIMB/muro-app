@@ -400,7 +400,7 @@ button.switch:active:not(:disabled) { transform: none; }
 .wall-header { position: absolute; top: 0; left: 0; right: 0; height: 48px; z-index: 4; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; color: #fff; pointer-events: none; }
 .wall-header h1 { margin: 0; font-size: 1.15rem; }
 .wall-header a { pointer-events: auto; color: #fff; font-size: 0.92rem; min-height: 44px; display: flex; align-items: center; }
-.wall-tag.below { top: 52px; }
+.wall-tag.below { top: 68px; }
 
 /* ── Crear bloque: muro grande, tipos de presa abajo ── */
 .editor-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: env(safe-area-inset-top) 12px 0; }
@@ -487,4 +487,7 @@ details.group section > h2 { display: none; }
 /* En la principal el muro queda bajo (ver wallGap) y deja libre la franja. El hueco va dentro de lo que se
    amplía, así que al hacer zoom el muro ocupa también arriba. Aquí no se tocan presas, así que el
    relleno no afecta a las coordenadas. */
-.home .browser-wall .wall-svg { padding: 48px 0 var(--wall-gap, 4px); box-sizing: border-box; }
+.home .browser-wall .wall-svg { padding: 64px 0 var(--wall-gap, 4px); box-sizing: border-box; }
+/* iOS difumina lo que queda justo bajo la barra de estado: el nombre va más abajo, fuera de esa zona */
+.wall-header { height: 64px; align-items: flex-end; padding-bottom: 2px; }
+.wall-header h1 { line-height: 44px; }

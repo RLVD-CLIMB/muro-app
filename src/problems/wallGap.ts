@@ -1,5 +1,5 @@
 /** Alto de la franja de arriba (px); el mismo que reserva el CSS. */
-const HEADER_PX = 48
+const HEADER_PX = 64
 const MIN_GAP = 4
 
 /**

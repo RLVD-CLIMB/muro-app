@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { MyAscent } from '../data/ascents.ts'
 import { gradeLabel } from '../lib/grades.ts'
 import { gradeCounts, level, monthlyProgress, type Month } from '../lib/progress.ts'
@@ -7,61 +7,77 @@ const label = (g: number | null) => (g === null ? '–' : gradeLabel(Math.round(
 const monthName = (m: string, long = false) =>
   new Date(`${m}-15T12:00:00`).toLocaleDateString('es-ES', long ? { month: 'long', year: 'numeric' } : { month: 'short' })
 
-const W = 340
-const H = 180
-const LEFT = 30
-const BOTTOM = 20
+const H = 190
+const BOTTOM = 30
+const TOP_PAD = 16
+/** Ancho de cada mes: con muchos, la gráfica se desliza en horizontal */
+const MONTH_W = 44
+const PLOT_MIN = 296
+const AXIS_W = 30
 const SERIES = [
-  { key: 'max', name: 'Máximo', css: 'serie-1' },
-  { key: 'top', name: 'Media top 5', css: 'serie-2' },
+  { key: 'max', name: 'Máximo', css: 'serie-1', labelDy: -8 },
+  { key: 'top', name: 'Media top 5', css: 'serie-2', labelDy: 15 },
 ] as const
 
-/** Dos líneas (máximo y media top 5) por mes, sobre la misma escala de grados. */
+/** Dos líneas (máximo y media top 5) por mes, con su grado marcado, sobre la misma escala. */
 function Chart({ months }: { months: Month[] }) {
   const [chosen, setChosen] = useState<number | null>(null)
+  // Al abrirse enseña lo más reciente
+  const toEnd = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollLeft = el.scrollWidth }, [])
   const values = months.flatMap((m) => [m.max, m.top]).filter((v): v is number => v !== null)
   const lo = Math.max(0, Math.floor(Math.min(...values)) - 1)
   const hi = Math.min(21, Math.ceil(Math.max(...values)) + 1)
-  const x = (i: number) => LEFT + ((i + 0.5) * (W - LEFT)) / months.length
-  const y = (g: number) => 8 + ((hi - g) * (H - BOTTOM - 8)) / Math.max(1, hi - lo)
+  const width = Math.max(PLOT_MIN, months.length * MONTH_W)
+  const column = width / months.length
+  const x = (i: number) => (i + 0.5) * column
+  const y = (g: number) => TOP_PAD + ((hi - g) * (H - BOTTOM - TOP_PAD)) / Math.max(1, hi - lo)
   const step = Math.max(1, Math.ceil((hi - lo) / 5))
   const ticks = Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => lo + i * step)
-  const shown = months[chosen ?? months.length - 1]!
+  // Por defecto, el último mes con algo: el actual puede estar vacío todavía
+  const shown = chosen === null ? months.findLast((m) => m.count > 0)! : months[chosen]!
 
   return (
     <figure className="progress-chart">
       <figcaption className="legend">
         {SERIES.map((s) => <span key={s.key}><i className={s.css} aria-hidden="true" />{s.name}</span>)}
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Grado máximo y media top 5 de cada mes">
-        {ticks.map((g) => (
-          <g key={g}>
-            <line className="grid" x1={LEFT} x2={W} y1={y(g)} y2={y(g)} />
-            <text x={LEFT - 6} y={y(g) + 4} textAnchor="end">{gradeLabel(g)}</text>
-          </g>
-        ))}
-        {months.map((m, i) => (
-          // Con muchos meses, un nombre sí y otro no
-          (months.length <= 7 || (months.length - 1 - i) % 2 === 0) && (
-            <text key={m.month} x={x(i)} y={H - 4} textAnchor="middle">{monthName(m.month)}</text>
-          )
-        ))}
-        {chosen !== null && <line className="cursor" x1={x(chosen)} x2={x(chosen)} y1={8} y2={H - BOTTOM} />}
-        {SERIES.map((s) => {
-          const points = months.flatMap((m, i) => (m[s.key] === null ? [] : [[x(i), y(m[s.key]!)] as const]))
-          return (
-            <g key={s.key} className={s.css}>
-              <polyline points={points.map((p) => p.join(',')).join(' ')} />
-              {points.map(([px, py]) => <circle key={px} cx={px} cy={py} r={4} />)}
-            </g>
-          )
-        })}
-        {/* Zona de toque: toda la columna del mes */}
-        {months.map((m, i) => (
-          <rect key={m.month} className="hit" x={x(i) - (W - LEFT) / months.length / 2} y={0}
-            width={(W - LEFT) / months.length} height={H} onPointerEnter={() => setChosen(i)} onClick={() => setChosen(i)} />
-        ))}
-      </svg>
+      <div className="plot">
+        {/* El eje no se desliza */}
+        <svg width={AXIS_W} height={H} aria-hidden="true">
+          {ticks.map((g) => <text key={g} x={AXIS_W - 6} y={y(g) + 4} textAnchor="end">{gradeLabel(g)}</text>)}
+        </svg>
+        <div className="scroll" ref={toEnd}>
+          <svg width={width} height={H} role="img" aria-label="Grado máximo y media top 5 de cada mes">
+            {ticks.map((g) => <line key={g} className="grid" x1={0} x2={width} y1={y(g)} y2={y(g)} />)}
+            {months.map((m, i) => (
+              <g key={m.month}>
+                <text x={x(i)} y={H - 16} textAnchor="middle">{monthName(m.month)}</text>
+                {(i === 0 || m.month.endsWith('-01')) && <text x={x(i)} y={H - 4} textAnchor="middle">{m.month.slice(0, 4)}</text>}
+              </g>
+            ))}
+            {chosen !== null && <line className="cursor" x1={x(chosen)} x2={x(chosen)} y1={TOP_PAD} y2={H - BOTTOM} />}
+            {SERIES.map((s) => {
+              const points = months.flatMap((m, i) => (m[s.key] === null ? [] : [{ x: x(i), y: y(m[s.key]!), value: m[s.key]! }]))
+              return (
+                <g key={s.key} className={s.css}>
+                  <polyline points={points.map((p) => `${p.x},${p.y}`).join(' ')} />
+                  {points.map((p) => (
+                    <g key={p.x}>
+                      <circle cx={p.x} cy={p.y} r={4} />
+                      <text className={`value ${s.css}`} x={p.x} y={p.y + s.labelDy} textAnchor="middle">{label(p.value)}</text>
+                    </g>
+                  ))}
+                </g>
+              )
+            })}
+            {/* Zona de toque: toda la columna del mes */}
+            {months.map((m, i) => (
+              <rect key={m.month} className="hit" x={i * column} y={0} width={column} height={H}
+                onPointerEnter={() => setChosen(i)} onClick={() => setChosen(i)} />
+            ))}
+          </svg>
+        </div>
+      </div>
       <p className="muted" role="status">
         {monthName(shown.month, true)}: máximo {label(shown.max)} · media top 5 {label(shown.top)} · {shown.count}{' '}
         {shown.count === 1 ? 'bloque' : 'bloques'}
@@ -96,7 +112,7 @@ export function Progress({ ascents, today = new Date().toISOString().slice(0, 10
         <div><dt>Máximo</dt><dd>{label(now.best)}</dd></div>
         <div><dt>Bloques</dt><dd>{now.problems}</dd></div>
       </dl>
-      {months.some((m) => m.count) ? <Chart months={months} /> : <p className="muted">Sin ascensiones en el último año</p>}
+      <Chart months={months} />
       <h3>Bloques por grado</h3>
       <ul className="pyramid" aria-label="Bloques por grado">
         {pyramid.map((p) => (

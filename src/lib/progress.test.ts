@@ -15,10 +15,10 @@ test('por mes: el máximo y la media de los 5 mejores bloques distintos', () => 
   ])
 })
 
-test('como mucho los últimos 12 meses, hasta hoy; sin ascensiones, nada', () => {
-  const months = monthlyProgress([a('p', '2024-05-01', 3)], '2026-02-01')
-  expect(months).toHaveLength(12)
-  expect(months[0]!.month).toBe('2025-03')
+test('todo el histórico, desde la primera ascensión hasta hoy; sin ascensiones, nada', () => {
+  const months = monthlyProgress([a('p', '2023-03-01', 3)], '2026-02-01')
+  expect(months).toHaveLength(36)
+  expect(months[0]).toMatchObject({ month: '2023-03', max: 3, top: 3 })
   expect(months.at(-1)!.month).toBe('2026-02')
   expect(monthlyProgress([], '2026-02-01')).toEqual([])
 })

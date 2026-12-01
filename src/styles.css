@@ -438,7 +438,9 @@ details.group section > h2 { display: none; }
 .tiles dd { margin: 0; font-size: 1.35rem; font-weight: 700; }
 .progress-chart { margin: 0 0 12px; --s1: #3987e5; --s2: #d95926; }
 @media (prefers-color-scheme: light) { .progress-chart, .pyramid { --s1: #2a78d6; --s2: #eb6834; } }
-.progress-chart svg { width: 100%; display: block; touch-action: pan-y; }
+.progress-chart svg { display: block; flex: 0 0 auto; }
+.progress-chart .plot { display: flex; }
+.progress-chart .scroll { flex: 1; min-width: 0; overflow-x: auto; }
 .progress-chart text { font-size: 10px; fill: var(--muted); }
 .progress-chart .grid { stroke: var(--sep); stroke-width: 0.5; }
 .progress-chart .cursor { stroke: var(--muted); stroke-width: 1; }
@@ -459,3 +461,5 @@ details.group section > h2 { display: none; }
 .pyramid strong { text-align: right; }
 .folder-actions { row-gap: 0; }
 @media (pointer: fine) { .pcard .card-head { cursor: pointer; } }
+/* El grado de cada mes va en tinta normal: el color lo lleva el punto de al lado */
+.progress-chart g text.value { fill: var(--text); stroke: none; font-size: 10px; font-weight: 600; }

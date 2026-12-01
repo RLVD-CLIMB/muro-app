@@ -10,7 +10,6 @@ export type Month = {
   count: number
 }
 
-const MONTHS = 12
 const RECENT_DAYS = 90
 
 /** Los grados de los bloques distintos: repetir un bloque no sube el nivel. */
@@ -23,12 +22,12 @@ const topAverage = (sorted: number[]) => {
   return best.length ? best.reduce((s, g) => s + g, 0) / best.length : null
 }
 
-/** Un punto por mes, desde la primera ascensión (como mucho 12 meses) hasta hoy. */
+/** Un punto por mes, desde la primera ascensión hasta hoy: todo el histórico. */
 export function monthlyProgress(climbs: Climb[], today: string): Month[] {
   if (!climbs.length) return []
   const index = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1
   const last = index(today)
-  const first = Math.max(last - MONTHS + 1, Math.min(...climbs.map((c) => index(c.climbedOn))))
+  const first = Math.min(...climbs.map((c) => index(c.climbedOn)))
   return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => {
     const n = first + i
     const sorted = grades(climbs.filter((c) => index(c.climbedOn) === n))

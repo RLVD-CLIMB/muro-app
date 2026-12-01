@@ -91,4 +91,6 @@ Before pushing a new migration, test it in a rolled-back transaction: concatenat
 - **Scale:** each panel stores `px_per_step`. Wall units are 100 per grid step.
 - **Permissions** are enforced in the database, through RLS, triggers and the RPCs `join_group`, `check_invite_code`, `publish_version`, `rotate_invite_code` and `save_problem`.
 - **New RPCs** (admin only, SECURITY DEFINER, in migration `20261201100000_activar_y_borrar.sql`): `set_version_active(v, active)`, `wall_deletion_summary(v)`, `delete_wall(v)` (returns the photo paths for Storage) and `delete_problem(p)`. The same migration adds a Storage SELECT policy so the admin can read wall photos.
+- **Deleting problems:** the author or the admin, any wall, even with other people's ascents, always through `delete_problem` (migration `20261205100000_borrar_propios.sql`, **not applied yet**). Direct `delete` stays limited to your own drafts on the active wall.
+- **Long lists** are read in pages of 1,000 with `src/data/allRows.ts`.
 - **Activation rule:** at most one active wall. Turning off the active wall leaves none; this replaces the old "never zero active walls" rule.

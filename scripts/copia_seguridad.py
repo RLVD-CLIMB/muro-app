@@ -18,11 +18,12 @@ accounts = '--sin-cuentas' not in sys.argv
 
 
 def query(sql):
-    r = subprocess.run(['npx', 'supabase', 'db', 'query', '--remote', '--read-only', '--output-format', 'json', sql],
+    # --agent no: la salida es siempre la lista de filas, se lance desde donde se lance
+    r = subprocess.run(['npx', 'supabase', 'db', 'query', '--remote', '--read-only', '--agent', 'no', '--output-format', 'json', sql],
                        capture_output=True, text=True)
     if r.returncode:
         sys.exit('No se pudo leer la base de datos:\n' + r.stderr[-2000:])
-    return json.loads(r.stdout[r.stdout.index('{'):])['rows']
+    return json.loads(r.stdout[r.stdout.index('['):])
 
 
 # Todas las tablas propias, las que haya: así la copia sigue valiendo cuando se añadan más

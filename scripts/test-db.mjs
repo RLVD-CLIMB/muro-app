@@ -31,25 +31,22 @@ for (const f of files) {
   const file = join(tmp, f)
   writeFileSync(file, sql)
   console.log(`\n=== ${join(dir, f)}`)
-  const r = spawnSync('npx', ['supabase', 'db', 'query', '--remote', '--yes', '--output-format', 'json', '-f', file], {
+  const r = spawnSync('npx', ['supabase', 'db', 'query', '--remote', '--yes', '--agent', 'no', '--output-format', 'json', '-f', file], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const out = r.stdout ?? ''
-  let json
+  // Con --agent no, la salida es la lista de filas; los errores van por stderr
+  let rows
   try {
-    json = JSON.parse(out.slice(out.indexOf('{')))
+    if (r.status !== 0) throw new Error()
+    rows = JSON.parse(out.slice(out.indexOf('[')))
   } catch {
-    console.error(r.stderr || out)
+    console.error('ERROR:', r.stderr || out)
     failed = true
     continue
   }
-  if (json.error || r.status !== 0) {
-    console.error('ERROR:', JSON.stringify(json.error ?? json, null, 2))
-    failed = true
-    continue
-  }
-  const lines = (json.rows ?? []).map((row) => String(Object.values(row)[0]))
+  const lines = rows.map((row) => String(Object.values(row)[0]))
   for (const l of lines) console.log(l)
   if (lines.length === 0 || lines.some((l) => /^\s*not ok/.test(l) || /^\s*# Looks like/.test(l))) failed = true
 }

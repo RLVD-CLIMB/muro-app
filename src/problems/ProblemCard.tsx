@@ -88,22 +88,24 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
     }
   }
 
+  function onPointerDown(e: React.PointerEvent) {
+    dragged.current = false
+    mouse.current = e.pointerType === 'mouse'
+    // Filtros y lista se desplazan por dentro: ahí un arrastre no es de la ficha
+    const target = e.target as Element
+    from.current = target.closest('.card-more') && !target.closest('.card-buttons') ? null : { x: e.clientX, y: e.clientY }
+  }
+
   return (
-    <div ref={card} className={shown ? 'pcard open' : 'pcard'}>
+    <div ref={card} className={shown ? 'pcard open' : 'pcard'}
+      onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { from.current = null }}>
       <div
         className="card-head"
-        onPointerDown={(e) => {
-          dragged.current = false
-          mouse.current = e.pointerType === 'mouse'
-          from.current = { x: e.clientX, y: e.clientY }
-        }}
         onClick={(e) => {
           // El resto de la cabecera, solo con ratón; los botones y enlaces hacen lo suyo
           if (!mouse.current || dragged.current || (e.target as Element).closest('button, a, summary, details')) return
           onOpen(!open)
         }}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => { from.current = null }}
       >
         <button type="button" className="grip" aria-expanded={open} aria-label={open ? 'Bajar la tarjeta' : 'Más opciones de bloques'}
           // Con el dedo, para abrir hay que arrastrar; con ratón o teclado (`detail` 0) basta pulsar.

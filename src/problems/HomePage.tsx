@@ -206,7 +206,9 @@ export function HomePage() {
           )}
         </div>
         {error && <p role="alert" className="error browser-error">{error}</p>}
-        <ProblemCard open={pane !== null} onOpen={(open) => setPane(open ? 'menu' : null)} onStep={step} head={head}>
+        {/* Arrastrar hacia arriba abre; otra vez, ya abierta, saca los filtros */}
+        <ProblemCard open={pane !== null} onStep={step} head={head}
+          onOpen={(open) => setPane(!open ? null : pane === null ? 'menu' : pane === 'menu' ? 'filtros' : pane)}>
           <div className="card-buttons">
             <button type="button" aria-pressed={pane === 'filtros'} onClick={() => setPane(pane === 'filtros' ? 'menu' : 'filtros')}>Filtros</button>
             <button type="button" aria-pressed={filter.random !== undefined} onClick={shuffle}>Aleatorio</button>

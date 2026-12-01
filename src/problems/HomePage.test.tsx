@@ -140,6 +140,36 @@ test('con el ratón, un clic en la tarjeta o en el asa la abre y la cierra; en s
   expect(button('Filtros')).toBeInTheDocument()
 })
 
+test('un segundo arrastre hacia arriba abre Filtros; el botón sigue funcionando', async () => {
+  const user = userEvent.setup()
+  renderAt()
+  await found(/Travesía/)
+  const filters = () => screen.queryByRole('group', { name: 'Pared' })
+  swipeCard('up')
+  expect(button('Filtros')).toHaveAttribute('aria-pressed', 'false')
+  expect(filters()).not.toBeInTheDocument()
+  swipeCard('up')
+  expect(button('Filtros')).toHaveAttribute('aria-pressed', 'true')
+  expect(filters()).toBeInTheDocument()
+  swipeCard('up')
+  expect(filters()).toBeInTheDocument()
+  await user.click(button('Filtros'))
+  expect(filters()).not.toBeInTheDocument()
+  await user.click(button('Filtros'))
+  expect(filters()).toBeInTheDocument()
+  swipeCard('down')
+  expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
+})
+
+test('el segundo arrastre vale también empezando en la fila de botones', async () => {
+  renderAt()
+  await found(/Travesía/)
+  swipeCard('up')
+  fireEvent.pointerDown(button('Aleatorio'), { clientX: 100, clientY: 300 })
+  fireEvent.pointerUp(button('Aleatorio'), { clientX: 100, clientY: 240 })
+  expect(screen.getByRole('group', { name: 'Pared' })).toBeInTheDocument()
+})
+
 test('arrastrar hacia arriba abre; hacia abajo o tocar el asa cierra', async () => {
   const user = userEvent.setup()
   renderAt()

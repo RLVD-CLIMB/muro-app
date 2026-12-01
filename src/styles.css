@@ -484,3 +484,7 @@ details.group section > h2 { display: none; }
 .challenge input { width: 100%; }
 .challenge progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .tab-bar a { max-width: none; }
+/* En la principal el muro se apoya abajo y deja libre la franja. El hueco va dentro de lo que se
+   amplía, así que al hacer zoom el muro ocupa también arriba. Aquí no se tocan presas, así que el
+   relleno no afecta a las coordenadas. */
+.home .browser-wall .wall-svg { padding: 48px 0 4px; box-sizing: border-box; }

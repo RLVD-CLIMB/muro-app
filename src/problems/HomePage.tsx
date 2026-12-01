@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
-import { wallBounds } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
@@ -12,7 +11,7 @@ import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { FilterPanel } from './FilterPanel.tsx'
-import { headerFits, HomeHeader } from './HomeHeader.tsx'
+import { HomeHeader } from './HomeHeader.tsx'
 import { problemSummary, withFilter, type ProblemFilter } from './filters.ts'
 import { ProblemCard } from './ProblemCard.tsx'
 import { ProblemList } from './ProblemList.tsx'
@@ -45,17 +44,6 @@ export function HomePage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [zoomed, setZoomed] = useState(false)
-  const [box, setBox] = useState({ w: 0, h: 0 })
-  // El hueco del muro: cambia al girar el móvil o al aparecer las barras del navegador
-  const measure = useCallback((el: HTMLDivElement | null) => {
-    if (!el) return
-    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight })
-    read()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(read)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -177,16 +165,17 @@ export function HomePage() {
     </div>
   )
 
-  const header = Boolean(wall) && !zoomed && headerFits(wallBounds(wall!.panels), box.w, box.h)
+  // La franja solo se quita al ampliar el muro, para que no tape presas
+  const header = !wall || !zoomed
 
   return (
     <main className="full home" data-miembro={profile?.display_name}>
       {!header && <h1 className="sr-only">Spraywall</h1>}
       <div className="stage">
-        <div className="browser-wall" ref={measure}>
+        <div className="browser-wall">
           {header && <HomeHeader />}
           {wall ? <WallViewer key={wall.version.id} data={wall} roles={current?.roles ?? {}} focus={Boolean(current)}
-            imageUrl={panelImageUrl} onZoomChange={setZoomed} />
+            imageUrl={panelImageUrl} onZoomChange={setZoomed} alignBottom />
             : (
               <div className="home-message">
                 {failed || wallFailed ? <p role="alert" className="error">No se pudo cargar el muro</p>

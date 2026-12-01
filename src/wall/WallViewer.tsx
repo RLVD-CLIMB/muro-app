@@ -36,6 +36,8 @@ type Props = {
   onTap?: (wallPoint: Point, hold: Hold | null) => void
   /** Avisa al pasar de la vista entera a ampliada, y al volver */
   onZoomChange?: (zoomed: boolean) => void
+  /** Apoyar el muro abajo en vez de centrarlo */
+  alignBottom?: boolean
 }
 
 type Press = { x: number; y: number; timer?: ReturnType<typeof setTimeout> }
@@ -53,7 +55,7 @@ export function zoomOptions(selectingHolds: boolean) {
   }
 }
 
-export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange }: Props) {
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange, alignBottom }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const press = useRef<Press | null>(null)
   /** Arrastre de una presa: último punto en px y si ya ha pasado de un simple toque */
@@ -134,7 +136,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
             ref={svgRef}
             className="wall-svg"
             viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
-            preserveAspectRatio="xMidYMid meet"
+            preserveAspectRatio={alignBottom ? 'xMidYMax meet' : 'xMidYMid meet'}
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
             onPointerMove={onPointerMove}

@@ -99,10 +99,19 @@ test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas
   const { container } = renderAt()
   await found(/Travesía · .+ · ★4.2 · 12 rep/)
   await vi.waitFor(() => expect(container.querySelector('.wall-viewer')).toBeInTheDocument())
-  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Información', '¡Hecho!', 'Guardar', 'Bloques', 'Crear', 'Comunidad', 'Perfil'])
+  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Entrar', 'Información', '¡Hecho!', 'Guardar', 'Bloques', 'Crear', 'Comunidad', 'Perfil'])
   // En la ficha son solo iconos
   for (const name of ['Información', '¡Hecho!']) expect(screen.getByRole('link', { name }).textContent).toBe('')
   expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
+})
+
+test('arriba, fijos, el nombre de la app y el de quien está dentro; el muro se apoya abajo', async () => {
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
+  const { container } = renderAt()
+  await vi.waitFor(() => expect(container.querySelector('.wall-svg')).toBeInTheDocument())
+  expect(screen.getByRole('heading', { level: 1, name: 'Spraywall' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Yo' })).toHaveAttribute('href', '/perfil')
+  expect(container.querySelector('.wall-svg')).toHaveAttribute('preserveAspectRatio', 'xMidYMax meet')
 })
 
 test('con el dedo, un toque no abre la tarjeta: hay que arrastrarla (o usar el teclado)', async () => {

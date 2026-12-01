@@ -488,3 +488,8 @@ details.group section > h2 { display: none; }
    amplía, así que al hacer zoom el muro ocupa también arriba. Aquí no se tocan presas, así que el
    relleno no afecta a las coordenadas. */
 .home .browser-wall .wall-svg { padding: 48px 0 var(--wall-gap, 4px); box-sizing: border-box; }
+/* En modo claro, Safari del iPhone difumina el borde de arriba con el color de fondo de la página
+   y apagaba el nombre: en la principal el fondo es negro, como el muro */
+html:has(main.home), body:has(main.home) { background: #000; }
+.home .tab-bar { background: var(--surface); }
+.wall-header { text-shadow: 0 1px 3px #000; }

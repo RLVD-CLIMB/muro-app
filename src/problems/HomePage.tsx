@@ -10,6 +10,7 @@ import { useFolders } from '../folders/useFolders.ts'
 import { DoneIcon, InfoIcon } from '../ui/CardIcons.tsx'
 import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
+import { useDarkTop } from '../ui/useDarkTop.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { FilterPanel } from './FilterPanel.tsx'
 import { HomeHeader } from './HomeHeader.tsx'
@@ -28,6 +29,7 @@ const NONE: ProblemListItem[] = []
 /** La principal: el muro con un bloque pintado, y la tarjeta para elegirlo. Pública. */
 export function HomePage() {
   const { session, profile } = useAuth()
+  useDarkTop()
   const [params, setParams] = useSearchParams()
   const { walls, selected, problems, failed, remove } = useBrowse(params.get('paredes'))
   const folders = useFolders()

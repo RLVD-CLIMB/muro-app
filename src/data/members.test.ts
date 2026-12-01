@@ -13,26 +13,37 @@ const mock = vi.hoisted(() => {
 })
 vi.mock('./supabase.ts', () => ({ supabase: { from: mock.from, rpc: mock.rpc } }))
 
-const { listMembers, deleteUser } = await import('./members.ts')
+const { listMembers, deleteUser, createGenericUser, setAdmin } = await import('./members.ts')
 
-test('los miembros salen por nombre, con cuántos bloques han publicado', async () => {
+test('los miembros salen por nombre, con su tipo y cuántos bloques han publicado', async () => {
   mock.tables.profiles = [
-    { id: 'z', display_name: 'Zoe', is_admin: false, created_at: '2026-02-01T00:00:00Z' },
-    { id: 'a', display_name: 'Ana', is_admin: true, created_at: '2026-01-01T00:00:00Z' },
+    { id: 'z', display_name: 'Zoe', is_admin: false, is_generic: true, is_owner: false, created_at: '2026-02-01T00:00:00Z' },
+    { id: 'a', display_name: 'Ana', is_admin: true, is_generic: false, is_owner: true, created_at: '2026-01-01T00:00:00Z' },
   ]
   mock.tables.problems = [{ setter_id: 'z' }, { setter_id: 'z' }]
   expect(await listMembers()).toEqual([
-    { id: 'a', name: 'Ana', isAdmin: true, joinedAt: '2026-01-01T00:00:00Z', problems: 0 },
-    { id: 'z', name: 'Zoe', isAdmin: false, joinedAt: '2026-02-01T00:00:00Z', problems: 2 },
+    { id: 'a', name: 'Ana', isAdmin: true, isGeneric: false, isOwner: true, joinedAt: '2026-01-01T00:00:00Z', problems: 0 },
+    { id: 'z', name: 'Zoe', isAdmin: false, isGeneric: true, isOwner: false, joinedAt: '2026-02-01T00:00:00Z', problems: 2 },
   ])
 })
 
-test('eliminar usa delete_user y enseña solo los motivos conocidos', async () => {
+test('eliminar, crear genéricos y dar permisos usan sus funciones', async () => {
   mock.rpc.mockResolvedValue({ error: null })
-  await deleteUser('z')
+  await deleteUser('z', 'g')
+  expect(mock.rpc).toHaveBeenCalledWith('delete_user', { u: 'z', heir: 'g' })
+  await deleteUser('z', null)
   expect(mock.rpc).toHaveBeenCalledWith('delete_user', { u: 'z' })
-  mock.rpc.mockResolvedValue({ error: { message: 'Ese usuario no existe' } })
-  await expect(deleteUser('z')).rejects.toThrow('Ese usuario no existe')
+  await createGenericUser(' Antiguos ')
+  expect(mock.rpc).toHaveBeenCalledWith('create_generic_user', { name: 'Antiguos' })
+  await setAdmin('z', true)
+  expect(mock.rpc).toHaveBeenCalledWith('set_admin', { u: 'z', value: true })
+})
+
+test('solo se enseñan los motivos conocidos', async () => {
+  mock.rpc.mockResolvedValue({ error: { message: 'Elige el usuario genérico que se queda sus bloques' } })
+  await expect(deleteUser('z', null)).rejects.toThrow('Elige el usuario genérico que se queda sus bloques')
   mock.rpc.mockResolvedValue({ error: { message: 'detalle interno' } })
-  await expect(deleteUser('z')).rejects.toThrow('No se pudo eliminar el usuario')
+  await expect(deleteUser('z', null)).rejects.toThrow('No se pudo eliminar el usuario')
+  await expect(createGenericUser('x')).rejects.toThrow('No se pudo crear el usuario')
+  await expect(setAdmin('z', true)).rejects.toThrow('No se pudo cambiar el permiso')
 })

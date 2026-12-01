@@ -5,6 +5,10 @@ export type Member = {
   id: string
   name: string
   isAdmin: boolean
+  /** Sin cuenta: solo un nombre */
+  isGeneric: boolean
+  /** El administrador principal, el único que da y quita permisos */
+  isOwner: boolean
   joinedAt: string
   /** Bloques publicados */
   problems: number
@@ -12,20 +16,42 @@ export type Member = {
 
 export async function listMembers(): Promise<Member[]> {
   const profiles = await allRows((from, to) => supabase.from('profiles')
-    .select('id, display_name, is_admin, created_at').order('id').range(from, to))
+    .select('id, display_name, is_admin, is_generic, is_owner, created_at').order('id').range(from, to))
   const published = await allRows((from, to) => supabase.from('problems')
     .select('setter_id').eq('is_draft', false).order('id').range(from, to))
   const count = new Map<string, number>()
   for (const p of published) count.set(p.setter_id, (count.get(p.setter_id) ?? 0) + 1)
   return profiles
-    .map((p) => ({ id: p.id, name: p.display_name, isAdmin: p.is_admin, joinedAt: p.created_at, problems: count.get(p.id) ?? 0 }))
+    .map((p) => ({ id: p.id, name: p.display_name, isAdmin: p.is_admin, isGeneric: p.is_generic, isOwner: p.is_owner, joinedAt: p.created_at, problems: count.get(p.id) ?? 0 }))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
 }
 
-const KNOWN = ['Ese usuario no existe', 'No se puede eliminar a un administrador']
+const KNOWN = [
+  'Ese usuario no existe',
+  'No se puede eliminar a un administrador',
+  'Los bloques solo pueden pasar a un usuario genérico',
+  'Elige el usuario genérico que se queda sus bloques',
+  'El administrador principal no se puede cambiar',
+  'Un usuario genérico no puede ser administrador',
+]
 
-/** Borra la cuenta. Sus bloques publicados pasan al admin; el resto de lo suyo desaparece. */
-export async function deleteUser(id: string): Promise<void> {
-  const { error } = await supabase.rpc('delete_user', { u: id })
-  if (error) throw new Error(KNOWN.find((m) => error.message.includes(m)) ?? 'No se pudo eliminar el usuario')
+function check(error: { message: string } | null, otherwise: string) {
+  if (error) throw new Error(KNOWN.find((m) => error.message.includes(m)) ?? otherwise)
+}
+
+/** Borra el usuario. Sus bloques publicados pasan a `heir`, un genérico; el resto de lo suyo desaparece. */
+export async function deleteUser(id: string, heir: string | null): Promise<void> {
+  const { error } = await supabase.rpc('delete_user', heir ? { u: id, heir } : { u: id })
+  check(error, 'No se pudo eliminar el usuario')
+}
+
+/** Un autor sin cuenta: nadie entra con él, solo guarda bloques. */
+export async function createGenericUser(name: string): Promise<void> {
+  const { error } = await supabase.rpc('create_generic_user', { name: name.trim() })
+  check(error, 'No se pudo crear el usuario')
+}
+
+export async function setAdmin(id: string, value: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_admin', { u: id, value })
+  check(error, 'No se pudo cambiar el permiso')
 }

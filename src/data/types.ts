@@ -319,18 +319,24 @@ export type Database = {
           display_name: string
           id: string
           is_admin: boolean
+          is_generic: boolean
+          is_owner: boolean
         }
         Insert: {
           created_at?: string
           display_name: string
           id: string
           is_admin?: boolean
+          is_generic?: boolean
+          is_owner?: boolean
         }
         Update: {
           created_at?: string
           display_name?: string
           id?: string
           is_admin?: boolean
+          is_generic?: boolean
+          is_owner?: boolean
         }
         Relationships: []
       }
@@ -365,7 +371,9 @@ export type Database = {
     Functions: {
       check_invite_code: { Args: { code: string }; Returns: boolean }
       delete_problem: { Args: { p: string }; Returns: undefined }
-      delete_user: { Args: { u: string }; Returns: undefined }
+      create_generic_user: { Args: { name: string }; Returns: string }
+      delete_user: { Args: { u: string; heir?: string }; Returns: undefined }
+      set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
       delete_wall: { Args: { v: string }; Returns: string[] }
       join_group: {
         Args: { code: string; name: string }

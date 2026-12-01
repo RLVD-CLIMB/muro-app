@@ -290,54 +290,24 @@ describe('VersionsPage: borrar muro', () => {
       'Se borrarán para siempre 1 bloque (de ellos, 1 borrador, también de otras personas) y 1 repetición.')
   })
 
-  test('solo se puede borrar escribiendo el nombre exacto', async () => {
+  test('avisa y borra al aceptar, sin escribir nada', async () => {
     const user = userEvent.setup()
     const dialog = await openSheet(user)
-    const button = within(dialog).getByRole('button', { name: 'Borrar para siempre' })
-    const field = within(dialog).getByLabelText('Escribe el nombre del muro')
-    expect(button).toBeDisabled()
-    await user.type(field, 'muro de noviembre')
-    expect(button).toBeDisabled()
-    await user.clear(field)
-    await user.type(field, 'Muro de noviembre')
-    expect(button).toBeEnabled()
-    await user.click(button)
+    expect(dialog).toHaveAccessibleName('¿Borrar «Muro de noviembre»?')
+    expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
     expect(api.deleteWall).toHaveBeenCalledWith('v2')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(api.listVersions).toHaveBeenCalledTimes(2)
     expect(screen.queryByText(/Muro borrado/)).not.toBeInTheDocument()
   })
 
-  test('el campo del nombre no pone mayúsculas ni corrige', async () => {
-    const dialog = await openSheet(userEvent.setup())
-    const field = within(dialog).getByLabelText('Escribe el nombre del muro')
-    expect(field).toHaveAttribute('autocapitalize', 'off')
-    expect(field).toHaveAttribute('autocorrect', 'off')
-    expect(field).toHaveAttribute('spellcheck', 'false')
-  })
-
-  test.each([
-    ['Muro "de" Pau\'s', 'Muro “de” Pau’s'],
-    ['Muro “de” Pau’s', 'Muro "de" Pau\'s'],
-  ])('las comillas tipográficas valen como las rectas (%s)', async (name, typed) => {
-    const user = userEvent.setup()
-    api.listVersions.mockResolvedValue([{ ...active, name }])
-    const dialog = await openSheet(user)
-    await user.type(within(dialog).getByLabelText('Escribe el nombre del muro'), typed)
-    expect(within(dialog).getByRole('button', { name: 'Borrar para siempre' })).toBeEnabled()
-    await user.click(within(dialog).getByRole('button', { name: 'Borrar para siempre' }))
-    expect(api.deleteWall).toHaveBeenCalledWith('v2')
-  })
-
-  test('cancelar cierra la hoja sin borrar, y al reabrirla el campo está vacío', async () => {
+  test('cancelar cierra el aviso sin borrar', async () => {
     const user = userEvent.setup()
     const dialog = await openSheet(user)
-    await user.type(within(dialog).getByLabelText('Escribe el nombre del muro'), 'Muro')
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(api.deleteWall).not.toHaveBeenCalled()
-    await user.click(screen.getAllByRole('button', { name: 'Borrar muro' })[0]!)
-    expect(await screen.findByLabelText('Escribe el nombre del muro')).toHaveValue('')
   })
 
   test.each([
@@ -347,8 +317,7 @@ describe('VersionsPage: borrar muro', () => {
     const user = userEvent.setup()
     api.deleteWall.mockResolvedValueOnce({ photosLeft })
     const dialog = await openSheet(user)
-    await user.type(within(dialog).getByLabelText('Escribe el nombre del muro'), 'Muro de noviembre')
-    await user.click(within(dialog).getByRole('button', { name: 'Borrar para siempre' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
 
@@ -365,8 +334,7 @@ describe('VersionsPage: borrar muro', () => {
     const user = userEvent.setup()
     api.deleteWall.mockRejectedValueOnce(new Error('No se pudo borrar el muro'))
     const dialog = await openSheet(user)
-    await user.type(within(dialog).getByLabelText('Escribe el nombre del muro'), 'Muro de noviembre')
-    await user.click(within(dialog).getByRole('button', { name: 'Borrar para siempre' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('No se pudo borrar el muro')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
   })

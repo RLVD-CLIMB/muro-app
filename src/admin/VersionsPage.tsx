@@ -30,10 +30,6 @@ function photosLeftMessage(deleted: string, n: number): string {
   return `${deleted}, pero ${n === 1 ? '1 foto no se pudo' : `${n} fotos no se pudieron`} eliminar.`
 }
 
-/** Para comparar el nombre escrito: el teclado del móvil cambia las comillas rectas por tipográficas */
-const straightQuotes = (s: string) => s.replace(/[‘’‚‛′]/g, "'").replace(/[“”„‟″«»]/g, '"')
-const sameName = (typed: string, name: string) => straightQuotes(typed) === straightQuotes(name)
-
 type WallToDelete = { wall: VersionWithPanels; summary: WallDeletionSummary }
 
 export function VersionsPage() {
@@ -59,7 +55,6 @@ export function VersionsPage() {
   }
   const [confirmPublish, setConfirmPublish] = useState(false)
   const [deleting, setDeleting] = useState<WallToDelete | null>(null)
-  const [typedName, setTypedName] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
@@ -113,7 +108,6 @@ export function VersionsPage() {
     setNotice(null)
     try {
       const summary = await wallDeletionSummary(wall.id)
-      setTypedName('')
       setDeleting({ wall, summary })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Algo ha fallado')
@@ -128,9 +122,8 @@ export function VersionsPage() {
     setError(null)
   }
 
-  function confirmDeleteWall(e: FormEvent) {
-    e.preventDefault()
-    if (!deleting || busy || !sameName(typedName, deleting.wall.name)) return
+  function confirmDeleteWall() {
+    if (!deleting || busy) return
     const { id } = deleting.wall
     run(async () => {
       const { photosLeft } = await deleteWall(id)
@@ -275,24 +268,17 @@ export function VersionsPage() {
       {error && !deleting && <p role="alert" className="error">{error}</p>}
 
       {deleting && (
-        <Sheet title={`Borrar «${deleting.wall.name}»`} onClose={closeDeleteSheet}>
-          <form className="sheet-form" onSubmit={confirmDeleteWall}>
-            <p>
-              Se borrarán para siempre {count(deleting.summary.problems, 'bloque', 'bloques')} (de ellos,{' '}
-              {count(deleting.summary.drafts, 'borrador', 'borradores')}, también de otras personas) y{' '}
-              {count(deleting.summary.ascents, 'repetición', 'repeticiones')}.
-            </p>
-            <label>
-              Escribe el nombre del muro
-              <input autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder={deleting.wall.name}
-                value={typedName} onChange={(e) => setTypedName(e.target.value)} />
-            </label>
-            {error && <p role="alert" className="error">{error}</p>}
-            <button type="submit" className="secondary danger" disabled={busy || !sameName(typedName, deleting.wall.name)}>
-              Borrar para siempre
-            </button>
+        <Sheet title={`¿Borrar «${deleting.wall.name}»?`} onClose={closeDeleteSheet}>
+          <p>
+            Se borrarán para siempre {count(deleting.summary.problems, 'bloque', 'bloques')} (de ellos,{' '}
+            {count(deleting.summary.drafts, 'borrador', 'borradores')}, también de otras personas) y{' '}
+            {count(deleting.summary.ascents, 'repetición', 'repeticiones')}.
+          </p>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="sheet-actions">
+            <button type="button" className="secondary danger" disabled={busy} onClick={confirmDeleteWall}>Aceptar</button>
             <button type="button" className="link" disabled={busy} onClick={closeDeleteSheet}>Cancelar</button>
-          </form>
+          </div>
         </Sheet>
       )}
     </main>

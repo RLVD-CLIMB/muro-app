@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { deleteUser, listMembers, type Member } from '../data/members.ts'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -9,7 +9,6 @@ export function UsersPage() {
   const [members, setMembers] = useState<Member[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<Member | null>(null)
-  const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
 
   const reload = useCallback(
@@ -24,9 +23,8 @@ export function UsersPage() {
     setError(null)
   }
 
-  async function confirm(e: FormEvent) {
-    e.preventDefault()
-    if (!removing || busy || typed.trim() !== removing.name.trim()) return
+  async function confirm() {
+    if (!removing || busy) return
     setBusy(true)
     setError(null)
     try {
@@ -55,7 +53,7 @@ export function UsersPage() {
               </div>
               {!m.isAdmin && (
                 <button type="button" className="link danger" aria-label={`Eliminar a ${m.name}`}
-                  onClick={() => { setTyped(''); setError(null); setRemoving(m) }}>Eliminar</button>
+                  onClick={() => { setError(null); setRemoving(m) }}>Eliminar</button>
               )}
             </li>
           ))}
@@ -63,23 +61,16 @@ export function UsersPage() {
       )}
 
       {removing && (
-        <Sheet title={`Eliminar a «${removing.name}»`} onClose={close}>
-          <form className="sheet-form" onSubmit={confirm}>
-            <p>
-              Se borra su cuenta para siempre, con sus repeticiones, carpetas y borradores. Sus bloques publicados
-              pasan a tu nombre. Para volver tendría que registrarse otra vez con el código de invitación.
-            </p>
-            <label>
-              Escribe su nombre
-              <input autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder={removing.name}
-                value={typed} onChange={(e) => setTyped(e.target.value)} />
-            </label>
-            {error && <p role="alert" className="error">{error}</p>}
-            <button type="submit" className="secondary danger" disabled={busy || typed.trim() !== removing.name.trim()}>
-              Eliminar para siempre
-            </button>
+        <Sheet title={`¿Eliminar a «${removing.name}»?`} onClose={close}>
+          <p>
+            Se borra su cuenta para siempre, con sus repeticiones, carpetas y borradores. Sus bloques publicados
+            pasan a tu nombre. Para volver tendría que registrarse otra vez con el código de invitación.
+          </p>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="sheet-actions">
+            <button type="button" className="secondary danger" disabled={busy} onClick={confirm}>Aceptar</button>
             <button type="button" className="link" disabled={busy} onClick={close}>Cancelar</button>
-          </form>
+          </div>
         </Sheet>
       )}
     </main>

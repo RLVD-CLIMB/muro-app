@@ -72,3 +72,14 @@ test('la animación de bajar no se suelta hasta que lo de dentro ya no está: si
   act(() => running.at(-1)!.onfinish?.())
   expect(cancelledWith).toEqual([false])
 })
+
+test('la ficha se mueve entera (transform), sin cambiar de alto en cada fotograma', () => {
+  const restore = changingHeight()
+  const view = render(card(false))
+  view.rerender(card(true))
+  view.rerender(card(false))
+  const keyframes = (animate.mock.calls as unknown as [Keyframe[]][]).flatMap(([frames]) => frames)
+  expect(keyframes.length).toBeGreaterThan(2)
+  for (const frame of keyframes) expect(Object.keys(frame)).toEqual(['transform'])
+  restore()
+})

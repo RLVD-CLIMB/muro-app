@@ -492,8 +492,6 @@ details.group section > h2 { display: none; }
 /* --alto-nombre: del borde seguro de arriba al centro del texto */
 .wall-header { height: calc(var(--alto-nombre, 28px) + 24px); align-items: flex-end; padding-bottom: 2px; }
 .wall-header h1 { line-height: 44px; }
-.pcard { overflow: hidden; }
-.pcard:not(.open) { overflow: visible; }
 /* ── Filtros con separaciones claras: cada grupo en su franja y cada campo en su caja ── */
 .pcard .card-buttons { margin: 0 -12px; padding: 0 12px 10px; border-bottom: 1px solid var(--sep); }
 .pcard .card-more .chips[aria-label='Pared'] { margin: 0 -12px; padding: 10px 12px; border-bottom: 1px solid var(--sep); }
@@ -505,3 +503,11 @@ details.group section > h2 { display: none; }
 .pcard .rule-filters button { background: var(--fill); }
 /* La ficha cerrada mide lo que su contenido: que el muro no la apriete */
 .pcard:not(.open) { flex: 0 0 auto; }
+/* La ficha entra y sale desplazándose: lo que queda por debajo no se ve, y el hueco que pueda
+   quedar al encoger lo tapa su propio fondo */
+.home .stage { overflow: hidden; }
+.pcard.open { will-change: transform; }
+.pcard.open::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--surface); }
+
+/* ── Abajo se aprovecha parte del margen del iPhone ── */
+.tab-bar, .role-bar { padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - var(--bajar, 20px))); }

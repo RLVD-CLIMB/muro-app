@@ -3,7 +3,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 /** Deslizamiento mínimo (px): en horizontal cambia de bloque, en vertical abre o cierra. */
 const SWIPE_PX = 50
 const DRAG_PX = 25
-const SLIDE: KeyframeAnimationOptions = { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+/** Se mueve entera con `transform`, que el móvil anima sin recalcular nada: va fluida */
+const SLIDE: KeyframeAnimationOptions = { duration: 420, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+const down = (px: number) => ({ transform: `translate3d(0, ${px}px, 0)` })
 
 /** Sin esa función (o si se pide menos movimiento), abrir y cerrar son instantáneos. */
 const canAnimate = () => typeof Element.prototype.animate === 'function'
@@ -39,7 +41,7 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
   /** La animación de crecer en marcha: mientras dura, la altura medida no es la de verdad */
   const growing = useRef<Animation | null>(null)
 
-  // Abierta, cada vez que cambia de alto (abrir, filtros, lista) crece o mengua desde donde estaba
+  // Abierta, cada vez que cambia de alto (abrir, filtros, lista) se desliza desde donde estaba
   useLayoutEffect(() => {
     const el = card.current!
     // Al abrirse deja de ocupar sitio: la pantalla guarda su alto cerrado para que el muro no salte
@@ -49,7 +51,7 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
     height.current = el.offsetHeight
     // Cerrada está en el flujo: animarla movería el muro, que volvería a pintar y a animar (temblaba)
     if (!open || !before || before === height.current || !canAnimate()) return
-    const grow = el.animate([{ height: `${before}px` }, { height: `${height.current}px` }], SLIDE)
+    const grow = el.animate([down(height.current - before), down(0)], SLIDE)
     growing.current = grow
     grow.onfinish = () => { growing.current = null }
   })
@@ -60,7 +62,7 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
     growing.current?.cancel()
     growing.current = null
     const closed = el.querySelector<HTMLElement>('.card-head')!.offsetHeight
-    const slide = el.animate([{ height: `${el.offsetHeight}px` }, { height: `${closed}px` }], { ...SLIDE, fill: 'forwards' })
+    const slide = el.animate([down(0), down(el.offsetHeight - closed)], { ...SLIDE, fill: 'forwards' })
     slide.onfinish = () => {
       height.current = closed
       // No se cancela aquí: la ficha volvería un instante a su alto abierto antes de repintarse.

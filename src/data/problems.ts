@@ -1,4 +1,5 @@
 import type { HoldRole } from '../lib/roles.ts'
+import { allRows } from './allRows.ts'
 import { supabase } from './supabase.ts'
 import type { Database } from './types.ts'
 
@@ -96,14 +97,14 @@ export async function loadProblem(id: string): Promise<ProblemListItem | null> {
 
 /** Bloques de una versión. La base solo deja ver los borradores a su autor. */
 export async function listProblems(versionId: string): Promise<ProblemListItem[]> {
-  const { data, error } = await supabase.from('problems').select(WITH_HOLDS_AND_SETTER).eq('version_id', versionId)
-  if (error) throw error
-  return ((data ?? []) as unknown as ListRow[]).map(toItem)
+  const data = await allRows((from, to) => supabase.from('problems').select(WITH_HOLDS_AND_SETTER)
+    .eq('version_id', versionId).order('id').range(from, to))
+  return (data as unknown as ListRow[]).map(toItem)
 }
 
 /** Ids de los bloques que el usuario ya ha subido */
 export async function myAscentIds(userId: string): Promise<Set<string>> {
-  const { data, error } = await supabase.from('ascents').select('problem_id').eq('user_id', userId)
-  if (error) throw error
-  return new Set((data ?? []).map((a) => a.problem_id))
+  const data = await allRows((from, to) => supabase.from('ascents').select('problem_id')
+    .eq('user_id', userId).order('id').range(from, to))
+  return new Set(data.map((a) => a.problem_id))
 }

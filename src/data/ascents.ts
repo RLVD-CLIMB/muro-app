@@ -1,3 +1,4 @@
+import { allRows } from './allRows.ts'
 import { supabase } from './supabase.ts'
 
 export type Ascent = {
@@ -52,15 +53,16 @@ export async function deleteAscent(id: string): Promise<void> {
 
 /** Quién ha hecho un bloque, lo más reciente primero. Solo lo pueden leer los miembros. */
 export async function listAscents(problemId: string): Promise<Ascent[]> {
-  const { data, error } = await supabase
+  const data = await allRows((from, to) => supabase
     .from('ascents')
     .select('id, user_id, climbed_on, stars, grade, profiles!ascents_user_id_fkey(display_name)')
     .eq('problem_id', problemId)
     .order('climbed_on', { ascending: false })
     .order('created_at', { ascending: false })
-  if (error) throw error
+    .order('id')
+    .range(from, to))
   type Row = { id: string; user_id: string; climbed_on: string; stars: number; grade: number; profiles: { display_name: string } | null }
-  return ((data ?? []) as unknown as Row[]).map((r) => ({
+  return (data as unknown as Row[]).map((r) => ({
     id: r.id,
     userId: r.user_id,
     name: r.profiles?.display_name ?? '',
@@ -82,15 +84,16 @@ export type MyAscent = {
 
 /** Mis ascensiones, la más reciente primero. */
 export async function listMyAscents(userId: string): Promise<MyAscent[]> {
-  const { data, error } = await supabase
+  const data = await allRows((from, to) => supabase
     .from('ascents')
     .select('id, problem_id, climbed_on, stars, grade, problems!ascents_problem_id_fkey(name)')
     .eq('user_id', userId)
     .order('climbed_on', { ascending: false })
     .order('created_at', { ascending: false })
-  if (error) throw error
+    .order('id')
+    .range(from, to))
   type Row = { id: string; problem_id: string; climbed_on: string; stars: number; grade: number; problems: { name: string } | null }
-  return ((data ?? []) as unknown as Row[]).map((r) => ({
+  return (data as unknown as Row[]).map((r) => ({
     id: r.id,
     problemId: r.problem_id,
     problemName: r.problems?.name ?? '',

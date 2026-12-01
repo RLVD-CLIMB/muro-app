@@ -1,3 +1,4 @@
+import { allRows } from './allRows.ts'
 import { supabase } from './supabase.ts'
 import { toHold, type Panel, type WallData } from './walls.ts'
 
@@ -24,12 +25,11 @@ export async function loadVersion(versionId?: string): Promise<WallData | null> 
   if (panelsError) throw panelsError
 
   const panelIds = (panels ?? []).map((p) => p.id)
-  const { data: holds, error: holdsError } = panelIds.length
-    ? await supabase.from('holds').select('*').in('panel_id', panelIds)
-    : { data: [], error: null }
-  if (holdsError) throw holdsError
+  const holds = panelIds.length
+    ? await allRows((from, to) => supabase.from('holds').select('*').in('panel_id', panelIds).order('id').range(from, to))
+    : []
 
-  return { version, panels: panels ?? [], holds: (holds ?? []).map(toHold) }
+  return { version, panels: panels ?? [], holds: holds.map(toHold) }
 }
 
 export type ArchivedWall = {

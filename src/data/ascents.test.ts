@@ -2,14 +2,17 @@ export {}
 
 const mock = vi.hoisted(() => {
   const insert = vi.fn()
-  const order2 = vi.fn()
-  const order1 = vi.fn(() => ({ order: order2 }))
+  const result = vi.fn()
+  // .order('climbed_on').order('created_at').order('id').range()
+  const range = vi.fn((_from: number, _to: number) => result())
+  const order2 = vi.fn((_c: string, _o: unknown) => ({ order: () => ({ range }) }))
+  const order1 = vi.fn((_c: string, _o: unknown) => ({ order: order2 }))
   const eq = vi.fn(() => ({ order: order1 }))
   const select = vi.fn(() => ({ eq }))
   const deleteSelect = vi.fn()
   const deleteEq = vi.fn((_c: string, _v: string) => ({ select: () => deleteSelect() }))
   const from = vi.fn(() => ({ insert, select, delete: () => ({ eq: deleteEq }) }))
-  return { insert, select, eq, order1, order2, deleteSelect, deleteEq, from }
+  return { insert, select, eq, order1, order2, result, deleteSelect, deleteEq, from }
 })
 vi.mock('./supabase.ts', () => ({ supabase: { from: mock.from } }))
 
@@ -59,7 +62,7 @@ describe('deleteAscent', () => {
 
 describe('listAscents', () => {
   test('las más recientes primero, con el nombre de quien la hizo', async () => {
-    mock.order2.mockResolvedValue({
+    mock.result.mockResolvedValue({
       data: [{ id: 'a1', user_id: 'u1', climbed_on: '2026-11-30', stars: 4, grade: 10, profiles: { display_name: 'Ana' } }],
       error: null,
     })
@@ -72,14 +75,14 @@ describe('listAscents', () => {
   })
 
   test('si la base da error, lo lanza', async () => {
-    mock.order2.mockResolvedValue({ data: null, error: { message: 'x' } })
+    mock.result.mockResolvedValue({ data: null, error: { message: 'x' } })
     await expect(listAscents('p1')).rejects.toBeDefined()
   })
 })
 
 describe('listMyAscents', () => {
   test('mis ascensiones, las más recientes primero, con el nombre del bloque', async () => {
-    mock.order2.mockResolvedValue({
+    mock.result.mockResolvedValue({
       data: [{ id: 'a1', problem_id: 'p1', climbed_on: '2026-11-30', stars: 4, grade: 10, problems: { name: 'Travesía' } }],
       error: null,
     })
@@ -92,7 +95,7 @@ describe('listMyAscents', () => {
   })
 
   test('si la base da error, lo lanza', async () => {
-    mock.order2.mockResolvedValue({ data: null, error: { message: 'x' } })
+    mock.result.mockResolvedValue({ data: null, error: { message: 'x' } })
     await expect(listMyAscents('u1')).rejects.toBeDefined()
   })
 })

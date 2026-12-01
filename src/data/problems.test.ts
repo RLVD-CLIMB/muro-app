@@ -89,11 +89,16 @@ describe('deleteProblem', () => {
   })
 })
 
+/** .eq().order('id').range(): responde `result` */
+function paged(result: unknown) {
+  return { eq: vi.fn((_c: string, _v: string) => ({ order: () => ({ range: async () => result }) })) }
+}
+
 describe('listProblems', () => {
   const SELECT = '*, problem_holds(hold_id, role), profiles!problems_setter_id_fkey(display_name)'
 
   test('pide el select con el nombre del autor y devuelve roles y setterName', async () => {
-    const eq = vi.fn().mockResolvedValue({
+    const { eq } = paged({
       data: [
         { id: 'p1', name: 'Uno', version_id: 'v1', setter_id: 'u1', setter_grade: 10, problem_holds: [{ hold_id: 'h1', role: 'start' }], profiles: { display_name: 'Ana' } },
         { id: 'p2', name: 'Dos', version_id: 'v1', setter_id: 'u2', setter_grade: 12, problem_holds: null, profiles: null },
@@ -113,7 +118,7 @@ describe('listProblems', () => {
   })
 
   test('si el autor oculta su nombre, setterName es cadena vacía', async () => {
-    const eq = vi.fn().mockResolvedValue({
+    const { eq } = paged({
       data: [{ id: 'p3', setter_id: 'u3', problem_holds: [], profiles: { display_name: '' } }],
       error: null,
     })
@@ -123,7 +128,7 @@ describe('listProblems', () => {
   })
 
   test('si la base da error, lo lanza', async () => {
-    const eq = vi.fn().mockResolvedValue({ data: null, error: { message: 'x' } })
+    const { eq } = paged({ data: null, error: { message: 'x' } })
     mock.from.mockReturnValueOnce({ select: () => ({ eq }) } as never)
     await expect(listProblems('v1')).rejects.toBeDefined()
   })
@@ -131,7 +136,7 @@ describe('listProblems', () => {
 
 describe('myAscentIds', () => {
   test('devuelve el conjunto de bloques que el usuario ha subido', async () => {
-    const eq = vi.fn().mockResolvedValue({ data: [{ problem_id: 'p1' }, { problem_id: 'p4' }], error: null })
+    const { eq } = paged({ data: [{ problem_id: 'p1' }, { problem_id: 'p4' }], error: null })
     const select = vi.fn(() => ({ eq }))
     mock.from.mockReturnValueOnce({ select } as never)
     const ids = await myAscentIds('u1')

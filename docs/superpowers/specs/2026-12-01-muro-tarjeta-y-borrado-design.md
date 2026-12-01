@@ -1,6 +1,6 @@
 # Pantalla principal con tarjeta, y borrado de bloques
 
-Estado: pantalla aprobada sobre maqueta el 2026-12-01; borrado confirmado; lectura por páginas, pendiente de aprobación.
+Estado: pantalla aprobada sobre maqueta el 2026-12-01; borrado confirmado; programado; falta aplicar las migraciones y probar en el móvil.
 
 ## Para qué
 Que el muro tenga el mayor protagonismo, con las opciones a mano, y que cada uno gestione solo sus bloques.

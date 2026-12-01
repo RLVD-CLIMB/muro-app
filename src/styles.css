@@ -381,3 +381,10 @@ button.switch:active:not(:disabled) { transform: none; }
 .new-folder { display: flex; gap: 8px; margin: 10px 0; }
 .new-folder input { flex: 1; min-width: 0; }
 .folder-actions { display: flex; gap: 20px; margin: 0 0 8px; }
+/* Detalle, ¡Hecho! y Guardar en una sola línea en un móvil de 375 px */
+.pcard .card-row { gap: 4px; padding: 0 4px 8px; }
+.pcard .card-row > .arrow { flex-basis: 34px; min-height: 40px; }
+.pcard .problem-actions { column-gap: 4px; }
+.pcard .problem-actions > a, .pcard .problem-actions .save { padding: 6px 9px; font-size: 0.82rem; white-space: nowrap; }
+.pcard .rule-icons { flex: 0 0 auto; gap: 2px; flex-wrap: nowrap; }
+.pcard .rule-icon { width: 19px; height: 19px; }

@@ -7,16 +7,14 @@ export type RoleStyle = {
   strokeWidth: number
   /** Patrón de `stroke-dasharray` para trazo discontinuo. */
   dash?: string
-  /** Doble contorno separado 3 px. */
-  double?: boolean
 }
 
-/** Cada rol se distingue por color y además por forma del trazo. */
+/** Línea fina y simple para no tapar las presas pequeñas; el rol se ve por el color (el pie, además, discontinuo). */
 export const ROLE_STYLE: Record<HoldRole, RoleStyle> = {
-  start: { color: '#22c55e', strokeWidth: 4 },
-  hand: { color: '#3b82f6', strokeWidth: 3 },
-  foot: { color: '#eab308', strokeWidth: 3, dash: '6 4' },
-  top: { color: '#ef4444', strokeWidth: 3, double: true },
+  start: { color: '#22c55e', strokeWidth: 2 },
+  hand: { color: '#3b82f6', strokeWidth: 2 },
+  foot: { color: '#eab308', strokeWidth: 2, dash: '5 3' },
+  top: { color: '#ef4444', strokeWidth: 2 },
 }
 
 export const ROLE_LABEL: Record<HoldRole, string> = {

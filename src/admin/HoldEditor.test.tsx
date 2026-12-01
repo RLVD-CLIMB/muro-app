@@ -454,3 +454,18 @@ test('la presa seleccionada se mueve arrastrándola, y un arrastre se deshace de
   const changes = onSave.mock.calls[0]![0] as unknown as { updated: Hold[] }
   expect(changes.updated[0]!.shape).toMatchObject({ cx: 260, cy: 230 })
 })
+
+test('dibujar a mano añade una presa aunque caiga encima de otra', async () => {
+  const user = userEvent.setup()
+  const { tap, onSave } = setup()
+  await user.click(screen.getByRole('button', { name: 'Dibujar a mano' }))
+  tap(195, 195)
+  tap(205, 195)
+  expect(screen.getByRole('button', { name: 'Terminar presa' })).toBeDisabled()
+  tap(200, 205)
+  await user.click(screen.getByRole('button', { name: 'Terminar presa' }))
+  await user.click(screen.getByRole('button', { name: /^Guardar/ }))
+  const changes = onSave.mock.calls[0]![0] as unknown as { created: Hold[]; updated: Hold[] }
+  expect(changes.updated).toHaveLength(0)
+  expect(changes.created[0]!.shape).toEqual({ type: 'polygon', points: [{ x: 195, y: 195 }, { x: 205, y: 195 }, { x: 200, y: 205 }] })
+})

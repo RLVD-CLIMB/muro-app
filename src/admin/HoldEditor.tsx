@@ -35,6 +35,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const [{ holds, past }, setEdit] = useState<Edit>({ holds: data.holds, past: [], merge: null })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [adding, setAdding] = useState(true)
+  /** Contorno que se está dibujando a mano (px de la foto de su panel), o null */
+  const [drawing, setDrawing] = useState<{ panel: Panel | null; points: Point[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -180,6 +182,12 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
 
   function onTap(point: Point, hit: Hold | null) {
     setError(null)
+    // Dibujando, cada toque es un vértice aunque caiga sobre otra presa (así se marca una encima de otra)
+    if (drawing) {
+      const panel = drawing.panel ?? panelAt(point, data.panels)
+      if (panel) setDrawing({ panel, points: [...drawing.points, wallToPanel(point, panelPlacement(panel))] })
+      return
+    }
     if (hit) {
       setSelectedId(hit.id)
       return
@@ -198,6 +206,25 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       return
     }
     void addAt(point, panel)
+  }
+
+  function finishDrawing() {
+    if (!drawing?.panel) return
+    const h: Hold = { id: crypto.randomUUID(), panelId: drawing.panel.id, kind: 'hold', shape: { type: 'polygon', points: drawing.points } }
+    act((all) => [...all, h])
+    setDrawing(null)
+    setSelectedId(h.id)
+  }
+
+  /** Lo dibujado hasta ahora, para verlo sobre el muro */
+  function sketch(): Hold[] {
+    if (!drawing?.panel || drawing.points.length === 0) return []
+    const [first] = drawing.points
+    const dot = 4 / panelPlacement(drawing.panel).scale
+    const shape: Hold['shape'] = drawing.points.length === 1
+      ? { type: 'ellipse', cx: first!.x, cy: first!.y, rx: dot, ry: dot, rot: 0 }
+      : { type: 'polygon', points: drawing.points }
+    return [{ id: 'dibujo', panelId: drawing.panel.id, kind: 'hold', shape }]
   }
 
   async function save() {
@@ -236,15 +263,20 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         <button type="button" className={adding ? '' : 'secondary'} aria-pressed={adding} onClick={() => setAdding((a) => !a)}>
           Añadir presas
         </button>
+        <button type="button" className={drawing ? '' : 'secondary'} aria-pressed={drawing !== null}
+          onClick={() => { setSelectedId(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) }}>
+          Dibujar a mano
+        </button>
       </div>
-      <p className="wizard-hint" aria-live="polite">
+      {/* Dibujando, las instrucciones van abajo */}
+      <p className="wizard-hint" aria-live="polite" hidden={drawing !== null}>
         {computing ?? `${adding ? 'Toca una presa sin contorno para añadirla. ' : ''}Toca un contorno para ajustarlo y arrástralo para moverlo. Mantén el dedo para ver la lupa.`}
       </p>
 
       <div className="picker">
         <WallViewer
-          data={{ ...data, holds }}
-          roles={selected ? { [selected.id]: 'hand' } : {}}
+          data={{ ...data, holds: [...holds, ...sketch()] }}
+          roles={drawing ? { dibujo: 'top' } : selected ? { [selected.id]: 'hand' } : {}}
           showAllHolds
           loupe
           drag={selected ? {
@@ -261,7 +293,16 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
 
       {/* Hueco siempre reservado: si apareciera al seleccionar, el muro se encogería y el siguiente toque fallaría */}
       <div className="hold-controls">
-        {!selected && <p className="muted">Toca un contorno para moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>}
+        {drawing && (<>
+          <p className="muted">Toca alrededor de la presa, punto a punto ({drawing.points.length}). Haz zoom con dos dedos; mantén para ver la lupa.</p>
+          <div className="row">
+            <button type="button" onClick={finishDrawing} disabled={drawing.points.length < 3}>Terminar presa</button>
+            <button type="button" className="secondary" disabled={drawing.points.length === 0}
+              onClick={() => setDrawing({ ...drawing, points: drawing.points.slice(0, -1) })}>Quitar punto</button>
+            <button type="button" className="link" onClick={() => setDrawing(null)}>Cancelar dibujo</button>
+          </div>
+        </>)}
+        {!selected && !drawing && <p className="muted">Toca un contorno para moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>}
         {selected && (<>
           <p className="muted">Presa seleccionada{selectedPanel ? ` · ${selectedPanel.name}` : ''}</p>
           <div className="nudge" role="group" aria-label="Mover">

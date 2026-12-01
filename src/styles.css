@@ -149,9 +149,7 @@ a.button { display: inline-block; background: var(--accent); color: white; text-
 .role-palette button.active { border-color: var(--role); background: rgba(28, 28, 30, 0.96); }
 .role-palette strong { font-size: 0.85rem; }
 .role-swatch { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--role); }
-.role-swatch.role-start { border-width: 4px; }
 .role-swatch.role-foot { border-style: dashed; }
-.role-swatch.role-top { box-shadow: 0 0 0 2px #1c1c1e, 0 0 0 4px var(--role); }
 
 /* ── Ventana flotante (hoja) ── */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }

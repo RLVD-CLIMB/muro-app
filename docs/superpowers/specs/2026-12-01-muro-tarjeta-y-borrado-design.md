@@ -1,6 +1,6 @@
 # Pantalla principal con tarjeta, y borrado de bloques
 
-Estado: pantalla aprobada sobre maqueta el 2026-12-01; borrado y límites, pendientes de aprobación.
+Estado: pantalla aprobada sobre maqueta el 2026-12-01; borrado confirmado; lectura por páginas, pendiente de aprobación.
 
 ## Para qué
 Que el muro tenga el mayor protagonismo, con las opciones a mano, y que cada uno gestione solo sus bloques.
@@ -16,11 +16,11 @@ Que el muro tenga el mayor protagonismo, con las opciones a mano, y que cada uno
 
 ## Borrado
 - Cada usuario borra sus bloques (publicados o borradores, de cualquier pared). El administrador borra cualquiera.
-- Si otros lo han repetido, se avisa de cuántas repeticiones se pierden. (Supuesto a confirmar.)
+- Si otros lo han repetido, se avisa de cuántas repeticiones se pierden.
 - Lo hace cumplir la base: `delete_problem` admite al autor además del administrador.
 
 ## Crecimiento
 Supabase devuelve como máximo 1.000 filas por consulta: los bloques, las ascensiones y las presas se leen por páginas.
 
 ## Fuera
-Cola compartida, intentos, borrado automático de paredes antiguas.
+Cola compartida, intentos, borrado automático de paredes antiguas. Para una fase posterior: que el sistema proponga bloques nuevos de un grado.

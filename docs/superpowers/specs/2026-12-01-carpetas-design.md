@@ -1,6 +1,6 @@
 # Favoritos y carpetas
 
-Estado: pendiente de aprobación.
+Estado: aprobado con cambios el 2026-12-01. La fila de carpetas puede moverse según lo que se decida del modo aleatorio.
 
 ## Para qué
 Que cada miembro guarde bloques y los agrupe como quiera (calentamiento, proyectos…).
@@ -9,6 +9,7 @@ Que cada miembro guarde bloques y los agrupe como quiera (calentamiento, proyect
 - Solo miembros (con cuenta y dentro del grupo).
 - Una carpeta «Favoritos» fija: no se borra ni se renombra, y no cuenta en el límite.
 - Hasta 20 carpetas propias por usuario. Un bloque puede estar en varias.
+- Una carpeta «Borradores» fija y automática: lista todos los borradores propios, de cualquier pared. Sustituye a la lista «Tus borradores». Tampoco cuenta en el límite.
 - Privadas: solo las ve su dueño, tampoco el administrador.
 - Fuera: compartir carpetas, ordenar a mano, intentos y flash.
 
@@ -20,15 +21,15 @@ Que cada miembro guarde bloques y los agrupe como quiera (calentamiento, proyect
 ## Cómo se usa
 **Guardar.** Botón ♡ «Guardar» en la mini barra del muro y en el detalle del bloque (♥ si está en alguna carpeta). Abre una hoja con una casilla por carpeta, «Favoritos» la primera, y «Carpeta nueva». Cada casilla guarda al marcarla; «Listo» cierra.
 
-**Ver.** En la pestaña Bloques, una fila «Todos · ♥ Favoritos · tus carpetas». Al elegir una:
+**Ver.** En la pestaña Bloques, una fila «Todos · ♥ Favoritos · Borradores · tus carpetas». Al elegir una:
 - salen sus bloques de la pared que se está viendo, con los filtros de siempre;
 - debajo, «De otras paredes», solo para consulta;
 - al abrir uno, anterior y siguiente se mueven dentro de la carpeta;
 - las carpetas propias se renombran o se borran ahí. Borrar una carpeta no borra bloques.
 
 ## Reglas
-- Nombre de 1 a 30 letras, sin repetir entre las carpetas de un usuario.
-- Los borradores no se guardan en carpetas.
+- Nombre de 1 a 40 caracteres (letras, números y símbolos), sin repetir entre las carpetas de un usuario. Mayúsculas y minúsculas cuentan como iguales, y «Favoritos» y «Borradores» están reservados.
+- Los borradores no se meten a mano en carpetas: salen solos en «Borradores». Los de la pared activa se editan o borran; los de otras paredes son de consulta.
 - Sin sesión, ♡ lleva a entrar (como «¡Hecho!»); la fila de carpetas no aparece.
 - Si se borra un bloque, desaparece de todas las carpetas.
 - Con 20 carpetas, «Carpeta nueva» avisa del límite.

@@ -10,12 +10,13 @@ const m = vi.hoisted(() => ({
   listProblems: vi.fn(),
   myAscentIds: vi.fn(),
   loadVersion: vi.fn(),
+  listPublishedWalls: vi.fn(async () => [{ id: 'v1', name: 'Noviembre', is_active: true }]),
   listAscents: vi.fn(),
   logAscent: vi.fn(),
   deleteAscent: vi.fn(),
   auth: { profile: null as null | { id: string; display_name: string; is_admin: boolean }, session: null as null | object, loading: false },
 }))
-vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
+vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, listPublishedWalls: m.listPublishedWalls, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', () => ({
   loadProblem: m.loadProblem, listProblems: m.listProblems, myAscentIds: m.myAscentIds,
 }))
@@ -238,7 +239,7 @@ test('en una pared apagada o archivada no hay ¡Hecho!, ni Borrar, ni Editar', a
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
   expect(edit()).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/paredes/v1?bloque=a')
+  expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/?bloque=a&paredes=v1')
 })
 
 test.each([

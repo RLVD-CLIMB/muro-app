@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { VersionsPage } from './admin/VersionsPage.tsx'
 import { RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
@@ -7,20 +7,28 @@ import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
 import { ProblemDetailPage } from './problems/ProblemDetailPage.tsx'
 import { ProblemEditorPage } from './problems/ProblemEditorPage.tsx'
-import { ProblemListPage } from './problems/ProblemListPage.tsx'
-import { ArchivedWallPage } from './profile/ArchivedWallPage.tsx'
-import { ArchivePage } from './profile/ArchivePage.tsx'
 import { ProfilePage } from './profile/ProfilePage.tsx'
+
+/** Las direcciones de antes (lista y paredes anteriores) llevan a la principal. */
+function Old({ ver }: { ver: 'lista' | 'filtros' }) {
+  const { id } = useParams()
+  const params = new URLSearchParams(useLocation().search)
+  const wall = id ?? params.get('pared')
+  params.delete('pared')
+  if (wall) params.set('paredes', wall)
+  if (!id) params.set('ver', ver)
+  return <Navigate to={{ pathname: '/', search: params.toString() }} replace />
+}
 
 export function AppRoutes() {
   return (
     <Routes>
       {/* Públicas */}
       <Route path="/" element={<HomePage />} />
-      <Route path="/bloques" element={<ProblemListPage />} />
+      <Route path="/bloques" element={<Old ver="lista" />} />
       <Route path="/bloques/:id" element={<ProblemDetailPage />} />
-      <Route path="/paredes" element={<ArchivePage />} />
-      <Route path="/paredes/:id" element={<ArchivedWallPage />} />
+      <Route path="/paredes" element={<Old ver="filtros" />} />
+      <Route path="/paredes/:id" element={<Old ver="lista" />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/restablecer" element={<ResetPasswordPage />} />
       {/* Cuenta sin unirse todavía al grupo */}

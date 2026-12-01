@@ -10,9 +10,9 @@ vi.mock('./data/supabase.ts', () => ({
 
 const { default: App } = await import('./App.tsx')
 
-test('sin sesión, la app arranca en el muro público con opción de entrar', async () => {
+test('sin sesión, la app arranca en el muro público con las pestañas', async () => {
   fake.current = createFakeSupabase()
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'Spraywall' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Perfil' })).toBeInTheDocument()
 })

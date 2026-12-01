@@ -86,10 +86,11 @@ export function ProblemDetailPage() {
   own.delete('hecho')
   const back = new URLSearchParams(own)
   back.set('bloque', problem.id)
+  // De una pared anterior se vuelve con ella marcada, o el bloque no saldría
+  if (wall && !wall.version.is_active && !back.get('paredes')) back.set('paredes', wall.version.id)
   const returnParams = new URLSearchParams(own)
   returnParams.set('hecho', '1')
   const returnPath = `${location.pathname}?${returnParams}`
-  const wallPath = wall && !wall.version.is_active ? `/paredes/${wall.version.id}` : '/'
   // En una pared que no está activa todo es consulta; un borrador no se apunta
   const active = Boolean(wall?.version.is_active)
   const canLog = active && !problem.is_draft
@@ -130,7 +131,7 @@ export function ProblemDetailPage() {
 
   return (
     <main className="narrow">
-      <p><Link to={`${wallPath}?${back}`}>Volver al muro</Link></p>
+      <p><Link to={`/?${back}`}>Volver al muro</Link></p>
       <h1>{problem.name}{problem.is_draft && <> <span className="badge">Borrador</span></>}</h1>
 
       <div className="detail-wall">

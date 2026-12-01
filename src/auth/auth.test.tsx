@@ -37,18 +37,22 @@ beforeEach(() => {
   vi.unstubAllEnvs()
 })
 
+/** En la principal, con la sesión de ese miembro */
+const atHomeAs = (name: string) =>
+  waitFor(() => expect(document.querySelector('main.home')).toHaveAttribute('data-miembro', name))
+
 describe('qué pantalla ve cada uno', () => {
   test('sin sesión se ve la pantalla principal, sin pedir cuenta', async () => {
     renderAt('/')
     expect(await screen.findByRole('heading', { name: 'Spraywall' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument()
+    expect(document.querySelector('main')).not.toHaveAttribute('data-miembro')
   })
 
   test('miembro del grupo, ve su nombre', async () => {
     fake.current!.state.session = fakeSession()
     fake.current!.state.profile = fakeProfile()
     renderAt('/')
-    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
+    await atHomeAs('Yo')
   })
 
   test('Nuevo Bloque sin sesión lleva a entrar y recuerda volver a crear el bloque', async () => {
@@ -75,7 +79,7 @@ describe('qué pantalla ve cada uno', () => {
     fake.current!.state.session = fakeSession()
     fake.current!.state.profile = fakeProfile({ is_admin: false })
     renderAt('/admin')
-    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
+    await atHomeAs('Yo')
     expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument()
   })
 
@@ -90,7 +94,7 @@ describe('qué pantalla ve cada uno', () => {
     fake.current!.state.session = fakeSession()
     fake.current!.state.profile = fakeProfile()
     renderAt('/login')
-    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
+    await atHomeAs('Yo')
   })
 
   test('cerrar sesión (desde el perfil) deja en la principal como visitante', async () => {
@@ -101,7 +105,7 @@ describe('qué pantalla ve cada uno', () => {
     expect(fake.current!.client.auth.signOut).toHaveBeenCalled()
     fake.current!.state.profile = null
     fake.current!.emitAuth('SIGNED_OUT', null)
-    expect(await screen.findByRole('link', { name: 'Entrar' })).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('main.home')).not.toHaveAttribute('data-miembro'))
   })
 })
 
@@ -179,7 +183,7 @@ describe('crear cuenta', () => {
     await fillSignup(user)
     expect(fake.current!.client.auth.signUp).toHaveBeenCalledWith({ email: 'ana@test.invalid', password: 'secreta123' })
     expect(fake.current!.client.rpc).toHaveBeenCalledWith('join_group', { code: '123456', name: 'Ana' })
-    await waitFor(() => expect(screen.getByText('Hola, Ana')).toBeInTheDocument())
+    await atHomeAs('Ana')
   })
 
   test('si el email ya tiene cuenta, lo dice', async () => {
@@ -292,13 +296,13 @@ describe('unirse al grupo (cuenta sin perfil)', () => {
     await user.type(screen.getByLabelText('Tu nombre'), ' Ana ')
     await user.click(screen.getByRole('button', { name: 'Unirme' }))
     expect(fake.current!.client.rpc).toHaveBeenCalledWith('join_group', { code: '123456', name: 'Ana' })
-    await waitFor(() => expect(screen.getByText('Hola, Ana')).toBeInTheDocument())
+    await atHomeAs('Ana')
   })
 
   test('quien ya es miembro no ve la pantalla de unirse', async () => {
     fake.current!.state.profile = fakeProfile()
     renderAt('/unirse')
-    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
+    await atHomeAs('Yo')
   })
 })
 
@@ -331,7 +335,7 @@ describe('volver adonde se iba tras entrar o unirse', () => {
     fake.current!.state.session = fakeSession()
     fake.current!.state.profile = fakeProfile()
     renderAt(`/unirse?volver=${encodeURIComponent('//otra.invalid')}`)
-    expect(await screen.findByText('Hola, Yo')).toBeInTheDocument()
+    await atHomeAs('Yo')
     expect(ruta()).toBe('/')
   })
 

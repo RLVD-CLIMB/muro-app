@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { ProblemListItem } from '../data/problems.ts'
@@ -6,6 +6,7 @@ import type { Panel, WallData } from '../data/walls.ts'
 
 const m = vi.hoisted(() => ({
   loadVersion: vi.fn(),
+  listPublishedWalls: vi.fn(),
   listProblems: vi.fn(),
   myAscentIds: vi.fn(async (_u: string) => new Set<string>()),
   deleteProblem: vi.fn(async (_id: string) => {}),
@@ -15,7 +16,7 @@ const m = vi.hoisted(() => ({
   /** Con cuenta pero sin haberse unido al grupo */
   unjoined: false,
 }))
-vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
+vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, listPublishedWalls: m.listPublishedWalls, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', () => ({
   listProblems: m.listProblems, myAscentIds: m.myAscentIds, deleteProblem: m.deleteProblem,
   problemRepeats: m.problemRepeats,
@@ -49,6 +50,8 @@ const rows = [
   problem({ id: 'd', name: 'A medias', is_draft: true, setter_id: 'u1', created_at: '2026-04-01T00:00:00Z' }),
 ]
 
+const old = problem({ id: 'z', name: 'Diedro', version_id: 'v0', repeats: 2, created_at: '2025-01-01T00:00:00Z' })
+
 function Where() {
   const loc = useLocation()
   return <output data-testid="ruta">{loc.pathname + loc.search}</output>
@@ -59,130 +62,185 @@ function renderAt(path = '/') {
 const title = () => screen.getByRole('heading', { level: 2 })
 const ruta = () => screen.getByTestId('ruta').textContent
 const found = (name: RegExp) => screen.findByRole('heading', { level: 2, name })
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+/** Abre la tarjeta y, si se pide, uno de sus apartados */
+async function openCard(user: ReturnType<typeof userEvent.setup>, pane?: 'Filtros' | 'Lista') {
+  await user.click(button('Más opciones de bloques'))
+  if (pane) await user.click(button(pane))
+}
+const listed = () => within(screen.getByRole('list', { name: 'Bloques' })).getAllByRole('button').map((b) => b.querySelector('strong')!.textContent)
 
 beforeEach(() => {
   vi.clearAllMocks()
   m.profile = null
-  m.loadVersion.mockResolvedValue(wall)
-  m.listProblems.mockResolvedValue(rows)
+  m.listPublishedWalls.mockResolvedValue([{ id: 'v1', name: 'Noviembre', is_active: true }, { id: 'v0', name: 'Marzo', is_active: false }])
+  m.loadVersion.mockImplementation(async (id: string) => ({ ...wall, version: { ...wall.version, id, is_active: id === 'v1' } }))
+  m.listProblems.mockImplementation(async (id: string) => (id === 'v1' ? rows : [old]))
   m.myAscentIds.mockResolvedValue(new Set())
   m.problemRepeats.mockResolvedValue(12)
 })
 afterEach(() => vi.restoreAllMocks())
 
-test('están las pestañas y el enlace a Paredes Anteriores', async () => {
-  renderAt('/?orden=grade')
-  await found(/Techo/)
-  expect(screen.getByRole('link', { name: 'Crear' })).toHaveAttribute('href', '/bloques/nuevo')
-  expect(screen.getByRole('link', { name: 'Bloques' })).toHaveAttribute('href', '/bloques?orden=grade')
-  expect(screen.getByRole('link', { name: 'Paredes Anteriores' })).toHaveAttribute('href', '/paredes')
-})
-
-test('la cabecera resume el bloque y el muro está en modo foco', async () => {
+test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas son tres', async () => {
   const { container } = renderAt()
-  await found(/Travesía/)
-  expect(title()).toHaveTextContent('Travesía · 7A · ★4.2 · 12 rep.')
-  expect(container.querySelector('image[data-layer="color"]')).toBeInTheDocument()
+  await found(/Travesía · .+ · ★4.2 · 12 rep/)
+  await vi.waitFor(() => expect(container.querySelector('.wall-viewer')).toBeInTheDocument())
+  expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Detalle', '¡Hecho!', 'Bloques', 'Crear', 'Perfil'])
+  expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
 })
 
-test('sin pared activa lo dice; solo al admin le ofrece Administración', async () => {
-  m.loadVersion.mockResolvedValue(null)
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
-  const { unmount } = renderAt()
-  expect(await screen.findByText('No hay ninguna pared activa')).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: /Administración/ })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Paredes Anteriores' })).toBeInTheDocument()
-  unmount()
-  m.profile = { ...m.profile, is_admin: true }
-  renderAt()
-  expect(await screen.findByRole('link', { name: 'Ir a Administración' })).toHaveAttribute('href', '/admin')
-})
-
-test('siguiente y anterior recorren la lista filtrada, sin borradores', async () => {
+test('el asa abre y cierra; arrastrar hacia arriba abre y hacia abajo cierra', async () => {
   const user = userEvent.setup()
   renderAt()
   await found(/Travesía/)
-  expect(screen.getByRole('button', { name: 'Bloque anterior' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Bloque siguiente' }))
-  expect(title()).toHaveTextContent('Techo')
-  expect(ruta()).toBe('/?bloque=b')
-  expect(screen.getByRole('button', { name: 'Bloque siguiente' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Bloque anterior' }))
-  expect(title()).toHaveTextContent('Travesía')
+  await openCard(user)
+  expect(button('Filtros')).toBeInTheDocument()
+  expect(button('Aleatorio')).toBeInTheDocument()
+  expect(button('Lista')).toBeInTheDocument()
+  await user.click(button('Bajar la tarjeta'))
+  expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
+  const drag = (from: number, to: number) => {
+    fireEvent.pointerDown(title(), { clientX: 100, clientY: from })
+    fireEvent.pointerUp(title(), { clientX: 100, clientY: to })
+  }
+  drag(300, 240)
+  expect(button('Filtros')).toBeInTheDocument()
+  drag(240, 300)
+  expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
 })
 
-test('deslizar 50 px o más sobre la cabecera cambia de bloque; menos, no', async () => {
+test('siguiente, anterior y deslizar recorren la lista, sin borradores', async () => {
+  const user = userEvent.setup()
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
   renderAt()
   await found(/Travesía/)
-  const swipe = (from: number, to: number) => {
-    fireEvent.pointerDown(title(), { clientX: from, clientY: 10 })
-    fireEvent.pointerUp(title(), { clientX: to, clientY: 12 })
-  }
-  swipe(200, 160)
-  expect(title()).toHaveTextContent('Travesía')
-  swipe(200, 150)
+  expect(button('Bloque anterior')).toBeDisabled()
+  await user.click(button('Bloque siguiente'))
   expect(title()).toHaveTextContent('Techo')
-  swipe(100, 180)
+  expect(button('Bloque siguiente')).toBeDisabled()
+  fireEvent.pointerDown(title(), { clientX: 100, clientY: 10 })
+  fireEvent.pointerUp(title(), { clientX: 200, clientY: 10 })
+  expect(title()).toHaveTextContent('Travesía')
+  fireEvent.pointerDown(title(), { clientX: 100, clientY: 10 })
+  fireEvent.pointerUp(title(), { clientX: 70, clientY: 10 })
   expect(title()).toHaveTextContent('Travesía')
 })
 
-test('?bloque= de uno que ya no existe muestra el primero', async () => {
-  renderAt('/?bloque=borrado')
-  expect(await found(/Travesía/)).toBeInTheDocument()
-})
-
-test('con filtros sin resultados lo dice y sigue el muro', async () => {
-  renderAt('/?gmin=20')
-  expect(await screen.findByText('Ningún bloque con esos filtros')).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'Muro Noviembre' })).toBeInTheDocument()
-})
-
-test('sin bloques publicados lo dice', async () => {
-  m.listProblems.mockResolvedValue([])
+test('la lista elige un bloque, cierra la tarjeta y guarda la elección en la dirección', async () => {
+  const user = userEvent.setup()
   renderAt()
-  expect(await screen.findByText('Aún no hay bloques en esta pared')).toBeInTheDocument()
+  await found(/Travesía/)
+  await openCard(user, 'Lista')
+  expect(listed()).toEqual(['Travesía', 'Techo'])
+  await user.click(within(screen.getByRole('list', { name: 'Bloques' })).getByRole('button', { name: /Techo/ }))
+  expect(title()).toHaveTextContent('Techo')
+  expect(ruta()).toBe('/?bloque=b')
+  expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
 })
 
-test('el filtro de hechos se aplica con cuenta y se ignora sin ella', async () => {
-  m.myAscentIds.mockResolvedValue(new Set(['a']))
-  const { unmount } = renderAt('/?hechos=notMine')
+test('marcar otra pared suma sus bloques; al verlos sale la etiqueta para volver y no hay ¡Hecho!', async () => {
+  const user = userEvent.setup()
+  renderAt()
+  await found(/Travesía/)
+  expect(m.listProblems).toHaveBeenCalledTimes(1)
+  await openCard(user, 'Filtros')
+  const walls = screen.getByRole('group', { name: 'Pared' })
+  expect(within(walls).getByRole('button', { name: 'Actual' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(within(walls).getByRole('button', { name: 'Marzo' }))
+  expect(ruta()).toBe('/?paredes=v1%2Cv0')
+  await user.click(await screen.findByRole('button', { name: 'Lista' }))
+  await vi.waitFor(() => expect(listed()).toEqual(['Travesía', 'Techo', 'Diedro']))
+  await user.click(screen.getByRole('button', { name: /Diedro/ }))
+  expect(title()).toHaveTextContent('Diedro')
+  expect(screen.queryByRole('link', { name: '¡Hecho!' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Detalle' })).toHaveAttribute('href', '/bloques/z?paredes=v1%2Cv0')
+  await user.click(button('Marzo ✕'))
   expect(await found(/Travesía/)).toBeInTheDocument()
-  unmount()
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
-  renderAt('/?hechos=notMine')
-  expect(await found(/Techo/)).toBeInTheDocument()
 })
 
-test('la cabecera lleva al detalle y a ¡Hecho! del bloque actual, conservando los filtros', async () => {
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
-  renderAt('/?orden=grade')
+test('la última pared marcada no se puede desmarcar', async () => {
+  const user = userEvent.setup()
+  renderAt()
+  await found(/Travesía/)
+  await openCard(user, 'Filtros')
+  await user.click(within(screen.getByRole('group', { name: 'Pared' })).getByRole('button', { name: 'Actual' }))
+  expect(ruta()).toBe('/')
+  expect(title()).toHaveTextContent('Travesía')
+})
+
+test('Aleatorio baraja, cierra la tarjeta y al tocarlo otra vez vuelve al orden normal', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  renderAt('/?bloque=b')
   await found(/Techo/)
-  expect(screen.getByRole('link', { name: 'Ver detalle' })).toHaveAttribute('href', '/bloques/b?orden=grade')
-  expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', '/bloques/b?orden=grade')
+  await openCard(user)
+  await user.click(button('Aleatorio'))
+  expect(ruta()).toBe('/?azar=500000')
+  expect(screen.queryByRole('button', { name: 'Lista' })).not.toBeInTheDocument()
+  expect(button('Bloque anterior')).toBeDisabled()
+  await openCard(user)
+  expect(button('Aleatorio')).toHaveAttribute('aria-pressed', 'true')
+  await user.click(button('Aleatorio'))
+  expect(ruta()).toBe('/')
+})
+
+test('los filtros se aplican al muro y «Quitar filtros» conserva la pared', async () => {
+  const user = userEvent.setup()
+  renderAt('/?paredes=v0')
+  await found(/Diedro/)
+  await openCard(user, 'Filtros')
+  await user.selectOptions(screen.getByLabelText('Repeticiones'), '5 o más')
+  expect(title).toThrow()
+  expect(screen.getByText('Ningún bloque con esos filtros')).toBeInTheDocument()
+  await user.click(button('Quitar filtros'))
+  expect(ruta()).toBe('/?paredes=v0')
+  expect(title()).toHaveTextContent('Diedro')
+})
+
+test('?ver=lista abre la lista directamente', async () => {
+  renderAt('/?ver=lista')
+  await found(/Travesía/)
+  expect(listed()).toEqual(['Travesía', 'Techo'])
+})
+
+test('tu borrador sale en la lista: se edita en la pared actual y se borra confirmando', async () => {
+  const user = userEvent.setup()
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+  renderAt('/?ver=lista')
+  const drafts = await screen.findByRole('list', { name: 'Tus borradores' })
+  expect(within(drafts).getByRole('link', { name: /A medias/ })).toHaveAttribute('href', '/bloques/d/editar')
+  await user.click(within(drafts).getByRole('button', { name: 'Borrar borrador' }))
+  expect(confirm).toHaveBeenCalledWith('¿Borrar el borrador «A medias»? No se puede deshacer.')
+  expect(m.deleteProblem).not.toHaveBeenCalled()
+  await user.click(within(drafts).getByRole('button', { name: 'Borrar borrador' }))
+  expect(m.deleteProblem).toHaveBeenCalledWith('d')
+  expect(screen.queryByText('A medias')).not.toBeInTheDocument()
+})
+
+test('sin pared activa lo dice; solo al admin le ofrece Administración', async () => {
+  m.listPublishedWalls.mockResolvedValue([])
+  const { unmount } = renderAt()
+  expect(await screen.findByText('No hay ninguna pared activa')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Administración/ })).not.toBeInTheDocument()
+  unmount()
+  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
+  renderAt()
+  expect(await screen.findByRole('link', { name: 'Ir a Administración' })).toBeInTheDocument()
 })
 
 test('sin cuenta, ¡Hecho! lleva a entrar y vuelve al detalle', async () => {
   renderAt()
   await found(/Travesía/)
-  expect(screen.getByRole('link', { name: '¡Hecho!' }))
-    .toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
+  expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
 })
 
 test('con cuenta sin unirse, ¡Hecho! lleva a unirse y vuelve al detalle', async () => {
   m.unjoined = true
   renderAt()
   await found(/Travesía/)
-  expect(screen.getByRole('link', { name: '¡Hecho!' }))
-    .toHaveAttribute('href', `/unirse?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
+  expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', `/unirse?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
   m.unjoined = false
-})
-
-test('en una pared que no está activa no hay ¡Hecho!, pero sí Ver detalle', async () => {
-  m.loadVersion.mockResolvedValue({ ...wall, version: { ...wall.version, is_active: false } })
-  renderAt()
-  await found(/Travesía/)
-  expect(screen.queryByRole('link', { name: '¡Hecho!' })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Ver detalle' })).toBeInTheDocument()
 })
 
 test('un miembro no ve Borrar bloque en el de otro', async () => {
@@ -283,15 +341,15 @@ test('si se sale de la pantalla durante el borrado, al terminar no vuelve a ella
     <MemoryRouter>
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/bloques" element={<p>la lista</p>} />
+        <Route path="/bloques/nuevo" element={<p>crear</p>} />
       </Routes>
       <Where />
     </MemoryRouter>,
   )
   await found(/Travesía/)
   await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  await user.click(screen.getByRole('link', { name: 'Bloques' }))
+  await user.click(screen.getByRole('link', { name: 'Crear' }))
   await act(async () => finish())
-  expect(ruta()).toBe('/bloques')
-  expect(screen.getByText('la lista')).toBeInTheDocument()
+  expect(ruta()).toBe('/bloques/nuevo')
+  expect(screen.getByText('crear')).toBeInTheDocument()
 })

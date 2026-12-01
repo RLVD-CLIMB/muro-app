@@ -1,42 +1,190 @@
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { withReturn } from '../auth/LoginPage.tsx'
+import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
+import { panelImageUrl } from '../data/wallsApi.ts'
+import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
-import { ProblemBrowser } from './ProblemBrowser.tsx'
-import { useWallProblems } from './useWallProblems.ts'
+import { WallViewer } from '../wall/WallViewer.tsx'
+import { FilterPanel } from './FilterPanel.tsx'
+import { problemSummary, withFilter, type ProblemFilter } from './filters.ts'
+import { ProblemCard } from './ProblemCard.tsx'
+import { ProblemList } from './ProblemList.tsx'
+import { useBrowse, useWallData } from './useBrowse.ts'
+import { useFilteredProblems } from './useFilteredProblems.ts'
 
-/** La principal: la pared activa, pública. La cuenta solo hace falta para crear. */
+/** Qué hay abierto en la tarjeta: nada (cerrada), solo los botones, filtros o la lista. */
+type Pane = null | 'menu' | 'filtros' | 'lista'
+
+const NONE: ProblemListItem[] = []
+
+/** La principal: el muro con un bloque pintado, y la tarjeta para elegirlo. Pública. */
 export function HomePage() {
-  const { profile } = useAuth()
-  const { data, remove } = useWallProblems()
+  const { session, profile } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const { walls, selected, problems, failed, remove } = useBrowse(params.get('paredes'))
+  const all = problems ?? NONE
+  const { filter, filtered } = useFilteredProblems(all)
+  const [pane, setPane] = useState<Pane>(() => {
+    const ver = params.get('ver')
+    return ver === 'lista' || ver === 'filtros' ? ver : null
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
-  return (
-    <main className="full home">
-      <header className="home-head">
-        <h1>Spraywall</h1>
-        <div className="home-account">
-          <Link to="/paredes">Paredes Anteriores</Link>
-          {profile ? <Link to="/perfil">Hola, {profile.display_name}</Link> : <Link to="/login">Entrar</Link>}
-        </div>
-      </header>
+  const list = (problems && filtered) ?? NONE
+  const index = Math.max(0, list.findIndex((p) => p.id === params.get('bloque')))
+  const current: ProblemListItem | undefined = list[index]
 
-      {data.state === 'listo' ? (
-        <ProblemBrowser wall={data.wall} problems={data.problems} isAdmin={Boolean(profile?.is_admin)}
-          listPath="/bloques" onDeleted={remove} renderActions={(to) => <TabBar bloques={to} />} />
-      ) : (
-        <>
-          <div className="home-message">
-            {data.state === 'cargando' && <p className="muted" aria-busy="true">Cargando el muro…</p>}
-            {data.state === 'error' && <p role="alert" className="error">No se pudo cargar el muro</p>}
-            {data.state === 'sin-pared' && (
-              <>
-                <p>No hay ninguna pared activa</p>
-                {profile?.is_admin && <p><Link to="/admin">Ir a Administración</Link></p>}
-              </>
+  const wallId = current?.version_id ?? selected[0]?.id
+  const { wall, failed: wallFailed } = useWallData(wallId)
+  const shown = walls?.find((w) => w.id === wallId)
+
+  // Filtros y pared viajan al detalle para que al volver sigan puestos
+  const extra = new URLSearchParams(params)
+  extra.delete('bloque')
+  extra.delete('ver')
+  const query = extra.toString()
+  const detailPath = current ? `/bloques/${current.id}${query ? `?${query}` : ''}` : ''
+  // Si antes hay que entrar o unirse, ?hecho=1 hace que al volver se abra el formulario
+  const returnPath = current ? `/bloques/${current.id}?${new URLSearchParams([...extra, ['hecho', '1']])}` : ''
+  const donePath = !session ? withReturn('/login', returnPath)
+    : !profile ? withReturn('/unirse', returnPath)
+    : detailPath
+
+  function set(edit: (p: URLSearchParams) => void) {
+    setError(null)
+    setParams((p) => {
+      const next = new URLSearchParams(p)
+      next.delete('ver')
+      edit(next)
+      return next
+    }, { replace: true })
+  }
+  function show(problem: ProblemListItem | undefined) {
+    if (problem) set((p) => p.set('bloque', problem.id))
+  }
+  const step = (d: 1 | -1) => { if (!busy) show(list[index + d]) }
+  const change = (patch: Partial<ProblemFilter>) => setParams(withFilter(params, { ...filter, ...patch }), { replace: true })
+
+  function toggleWall(id: string) {
+    const ids = selected.map((w) => w.id)
+    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
+    if (!next.length) return
+    set((p) => {
+      const onlyActive = next.length === 1 && walls?.find((w) => w.id === next[0])?.is_active
+      if (onlyActive) p.delete('paredes')
+      else p.set('paredes', next.join(','))
+    })
+  }
+
+  function shuffle() {
+    const on = filter.random === undefined
+    set((p) => {
+      if (!on) return p.delete('azar')
+      p.set('azar', String(1 + Math.floor(Math.random() * 999_999)))
+      p.delete('bloque')
+    })
+    setPane(null)
+  }
+
+  async function removeProblem(problem: ProblemListItem) {
+    // Mientras dura no se cambia de bloque: al terminar se salta al de al lado de este
+    setBusy(true)
+    setError(null)
+    try {
+      const repeats = await problemRepeats(problem.id)
+      // Si ya se ha salido de la pantalla, ni se pregunta
+      if (!mounted.current) return
+      const lost = repeats === 1 ? 'Se perderá 1 repetición' : `Se perderán ${repeats} repeticiones`
+      if (window.confirm(`¿Borrar «${problem.name}»? ${repeats ? `${lost}.` : 'No se puede deshacer.'}`)) {
+        await deleteProblem(problem.id)
+        // Navegar desde una pantalla ya cerrada devolvería a ella
+        if (mounted.current) show(list[index + 1] ?? list[index - 1])
+        remove(problem.id)
+      }
+    } catch {
+      setError('No se pudo borrar el bloque')
+    }
+    setBusy(false)
+  }
+
+  const loading = !failed && (!walls || !problems || !filtered)
+  const emptyText = loading ? 'Cargando…'
+    : all.some((p) => !p.is_draft) ? 'Ningún bloque con esos filtros'
+    : 'Aún no hay bloques en esta pared'
+
+  const head = (
+    <div className="card-row">
+      <button type="button" className="secondary arrow" aria-label="Bloque anterior"
+        disabled={busy || !current || index === 0} onClick={() => step(-1)}>‹</button>
+      <div className="problem-title" aria-live="polite">
+        {current ? <h2>{current.name} · {problemSummary(current)}</h2> : <p className="muted">{emptyText}</p>}
+        {current && (
+          <div className="problem-actions">
+            <RuleIcons problem={current} />
+            <Link to={detailPath}>Detalle</Link>
+            {/* Solo en la pared activa; en las demás todo es consulta */}
+            {shown?.is_active && <Link to={donePath} state={profile ? { hecho: true } : undefined}>¡Hecho!</Link>}
+            {profile && (profile.is_admin || current.setter_id === profile.id) && (
+              <details className="more">
+                <summary aria-label="Más opciones">···</summary>
+                <button type="button" className="link danger" disabled={busy} onClick={() => removeProblem(current)}>Borrar bloque</button>
+              </details>
             )}
           </div>
-          <TabBar />
-        </>
-      )}
+        )}
+      </div>
+      <button type="button" className="secondary arrow" aria-label="Bloque siguiente"
+        disabled={busy || !current || index === list.length - 1} onClick={() => step(1)}>›</button>
+    </div>
+  )
+
+  return (
+    <main className="full home" data-miembro={profile?.display_name}>
+      <h1 className="sr-only">Spraywall</h1>
+      <div className="stage">
+        <div className="browser-wall">
+          {wall ? <WallViewer data={wall} roles={current?.roles ?? {}} focus={Boolean(current)} imageUrl={panelImageUrl} />
+            : (
+              <div className="home-message">
+                {failed || wallFailed ? <p role="alert" className="error">No se pudo cargar el muro</p>
+                  : walls && !wallId ? (
+                    <>
+                      <p>No hay ninguna pared activa</p>
+                      {profile?.is_admin && <p><Link to="/admin">Ir a Administración</Link></p>}
+                    </>
+                  ) : <p className="muted" aria-busy="true">Cargando el muro…</p>}
+              </div>
+            )}
+          {shown && !shown.is_active && (
+            <button type="button" className="wall-tag" onClick={() => set((p) => p.delete('paredes'))}>{shown.name} ✕</button>
+          )}
+        </div>
+        {error && <p role="alert" className="error browser-error">{error}</p>}
+        <ProblemCard open={pane !== null} onOpen={(open) => setPane(open ? 'menu' : null)} onStep={step} head={head}>
+          <div className="card-buttons">
+            <button type="button" aria-pressed={pane === 'filtros'} onClick={() => setPane(pane === 'filtros' ? 'menu' : 'filtros')}>Filtros</button>
+            <button type="button" aria-pressed={filter.random !== undefined} onClick={shuffle}>Aleatorio</button>
+            <button type="button" aria-pressed={pane === 'lista'} onClick={() => setPane(pane === 'lista' ? 'menu' : 'lista')}>Lista</button>
+          </div>
+          {pane === 'filtros' && (
+            <FilterPanel filter={filter} onChange={change} walls={walls ?? []} selected={selected} onWall={toggleWall}
+              problems={all} onClear={() => setParams(withFilter(params, { sort: 'newest' }), { replace: true })} />
+          )}
+          {pane === 'lista' && (
+            <ProblemList problems={all} filtered={problems ? filtered : null} walls={walls ?? []}
+              onDeleted={remove} onPick={(p) => { show(p); setPane(null) }} />
+          )}
+        </ProblemCard>
+      </div>
+      <TabBar />
     </main>
   )
 }

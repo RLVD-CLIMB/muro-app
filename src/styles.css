@@ -324,3 +324,51 @@ button.switch:active:not(:disabled) { transform: none; }
 .rule-filters button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; }
 .rule-filters .rule-icon { width: 24px; height: 24px; }
 .sheet .filters { margin: 0; }
+
+/* ── Principal: muro a toda la pantalla y tarjeta que sube ── */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.home .stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: #000; padding-top: env(safe-area-inset-top); }
+.home .browser-wall { position: relative; flex: 1; min-height: 0; }
+/* La tarjeta cerrada ocupa su sitio (ninguna presa queda debajo); abierta crece hacia arriba sin mover el muro */
+.pcard { position: relative; background: var(--surface); border-radius: 16px 16px 0 0; display: flex; flex-direction: column; }
+.card-head { touch-action: none; user-select: none; -webkit-user-select: none; }
+.pcard .grip { display: block; width: 100%; min-height: 20px; padding: 0; background: none; }
+.pcard .grip::before { content: ''; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--sep); margin: 0 auto; }
+.card-row { display: flex; align-items: center; gap: 6px; padding: 0 8px 6px; }
+.card-row > .arrow { flex: 0 0 40px; min-height: 40px; padding: 0; border-radius: 50%; color: var(--accent); font-size: 1.4rem; }
+.pcard .problem-title h2 { margin: 0; font-size: 0.98rem; font-weight: 700; }
+.pcard .problem-actions { column-gap: 8px; }
+.pcard .rule-icons { margin: 0; }
+.pcard .rule-icon { width: 22px; height: 22px; }
+.card-more { max-height: 0; }
+.pcard.open { position: absolute; left: 0; right: 0; bottom: 0; max-height: 100%; z-index: 6; box-shadow: 0 -8px 32px rgba(0,0,0,0.3); }
+.pcard.open .card-more { max-height: none; min-height: 0; overflow-y: auto; padding: 8px 12px 12px; border-top: 0.5px solid var(--sep); }
+/* Abierta deja de ocupar sitio en el flujo: este hueco evita que el muro dé un salto */
+.stage:has(> .pcard.open) { padding-bottom: var(--card-closed, 108px); }
+.card-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.card-buttons button, .chips button { background: var(--fill); color: var(--text); border: 2px solid transparent; }
+.card-buttons button[aria-pressed='true'], .chips button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.chips button { min-height: 40px; padding: 4px 14px; border-radius: 999px; font-size: 0.85rem; }
+.pcard .filters { margin: 0 0 10px; }
+.pcard .rule-filters { margin: 0 0 4px; }
+.pcard button.problem-item { width: 100%; text-align: left; justify-items: start; background: none; color: var(--text); padding: 8px 0; }
+.wall-tag { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4; min-height: 36px; padding: 4px 14px; border-radius: 999px; background: var(--surface); color: var(--text); font-size: 0.85rem; white-space: nowrap; }
+.pcard .card-row { padding: 0 6px 8px; }
+.pcard .problem-actions { flex-wrap: nowrap; column-gap: 6px; }
+.pcard .problem-actions > a { padding: 6px 12px; }
+/* «···» (solo autor y admin) arriba a la derecha, para que los botones quepan en una línea */
+.pcard .more { position: absolute; top: 2px; right: 8px; }
+.pcard .more summary { min-width: 44px; padding: 0 10px; background: none; text-align: center; line-height: 24px; }
+.pcard .more button.link.danger { top: 100%; bottom: auto; }
+/* Filtros apretados: el muro tiene que seguir viéndose por encima */
+.pcard.open { max-height: 72%; }
+.pcard.open:has(.card-list) { max-height: 100%; height: 100%; }
+.pcard .card-buttons button { min-height: 40px; padding: 4px; }
+.pcard .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pcard .filters label { font-size: 0.72rem; }
+.pcard .filters select { min-height: 34px; padding: 4px 6px; font-size: 0.85rem; }
+.pcard .rule-filters button { min-height: 36px; padding: 4px 10px; }
+.pcard .chips { margin-bottom: 8px; }
+.pcard .chips button { min-height: 34px; }
+.pcard button.link { min-height: 32px; padding: 2px 0; }

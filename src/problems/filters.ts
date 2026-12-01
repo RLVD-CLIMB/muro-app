@@ -10,6 +10,9 @@ export type ProblemFilter = {
   feet?: 'free' | 'marked'
   sharing?: 'allowed' | 'forbidden'
   sort: 'newest' | 'popular' | 'grade'
+  minRepeats?: number
+  /** Semilla del modo aleatorio: manda sobre `sort` */
+  random?: number
 }
 
 const SORTS = ['newest', 'popular', 'grade'] as const
@@ -33,6 +36,10 @@ export function filterFromParams(p: URLSearchParams): ProblemFilter {
   const sort = p.get('orden')
   const feet = p.get('pies')
   const sharing = p.get('compartir')
+  const minRepeats = parseInteger(p.get('rep'), 1, 1_000_000)
+  const random = parseInteger(p.get('azar'), 1, 1_000_000)
+  if (minRepeats !== undefined) f.minRepeats = minRepeats
+  if (random !== undefined) f.random = random
   if (gradeMin !== undefined) f.gradeMin = gradeMin
   if (gradeMax !== undefined) f.gradeMax = gradeMax
   if (minStars !== undefined) f.minStars = minStars
@@ -57,6 +64,8 @@ export function filterToParams(f: ProblemFilter): URLSearchParams {
   if (f.feet) p.set('pies', f.feet === 'free' ? 'libres' : 'marcados')
   if (f.sharing) p.set('compartir', f.sharing === 'allowed' ? 'si' : 'no')
   if (f.sort !== 'newest') p.set('orden', f.sort)
+  if (f.minRepeats !== undefined) p.set('rep', String(f.minRepeats))
+  if (f.random !== undefined) p.set('azar', String(f.random))
   return p
 }
 
@@ -69,7 +78,7 @@ export function problemSummary(r: ProblemListItem): string {
   return `${gradeLabel(problemGrade(r))} · ★${stars} · ${r.repeats} rep.`
 }
 
-const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'hechos', 'orden', 'pies', 'compartir']
+const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'hechos', 'orden', 'pies', 'compartir', 'rep', 'azar']
 
 /** Cambia los filtros de una URL sin tocar el resto de sus parámetros. */
 export function withFilter(current: URLSearchParams, f: ProblemFilter): URLSearchParams {
@@ -77,6 +86,13 @@ export function withFilter(current: URLSearchParams, f: ProblemFilter): URLSearc
   for (const k of FILTER_KEYS) p.delete(k)
   for (const [k, v] of filterToParams(f)) p.set(k, v)
   return p
+}
+
+/** Un número fijo por semilla e id (FNV-1a): ordenar por él baraja sin repetir. */
+function shuffleKey(seed: number, id: string): number {
+  let h = 2166136261
+  for (const c of `${seed}:${id}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return h >>> 0
 }
 
 /** Filtra y ordena la lista. Los borradores nunca entran: la lista pinta los propios aparte. */
@@ -89,6 +105,7 @@ export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents
     if (f.gradeMin !== undefined && problemGrade(r) < f.gradeMin) return false
     if (f.gradeMax !== undefined && problemGrade(r) > f.gradeMax) return false
     if (f.minStars !== undefined && (r.avg_stars ?? 0) < f.minStars) return false
+    if (f.minRepeats !== undefined && r.repeats < f.minRepeats) return false
     if (f.setterId !== undefined && r.setter_id !== f.setterId) return false
     if (f.done === 'mine' && !myAscents.has(r.id)) return false
     if (f.done === 'notMine' && myAscents.has(r.id)) return false
@@ -96,6 +113,9 @@ export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents
     if (f.sharing && Boolean(r.no_sharing) !== (f.sharing === 'forbidden')) return false
     return true
   })
+
+  const seed = f.random
+  if (seed !== undefined) return kept.sort((a, b) => shuffleKey(seed, a.id) - shuffleKey(seed, b.id))
 
   const compare: (a: ProblemListItem, b: ProblemListItem) => number =
     f.sort === 'popular' ? (a, b) => b.repeats - a.repeats || newestFirst(a, b)

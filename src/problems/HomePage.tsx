@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
+import { wallBounds } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
@@ -17,6 +18,7 @@ import { ProblemCard } from './ProblemCard.tsx'
 import { ProblemList } from './ProblemList.tsx'
 import { useBrowse, useWallData } from './useBrowse.ts'
 import { useFilteredProblems } from './useFilteredProblems.ts'
+import { wallGap } from './wallGap.ts'
 
 /** Qué hay abierto en la tarjeta: nada (cerrada), solo los botones, filtros o la lista. */
 type Pane = null | 'menu' | 'filtros' | 'lista'
@@ -44,6 +46,17 @@ export function HomePage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [zoomed, setZoomed] = useState(false)
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  // El hueco del muro: cambia al girar el móvil o al aparecer las barras del navegador
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight })
+    read()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(read)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -167,12 +180,13 @@ export function HomePage() {
 
   // La franja solo se quita al ampliar el muro, para que no tape presas
   const header = !wall || !zoomed
+  const gap = wall ? wallGap(wallBounds(wall.panels), box.w, box.h) : 0
 
   return (
     <main className="full home" data-miembro={profile?.display_name}>
       {!header && <h1 className="sr-only">Spraywall</h1>}
       <div className="stage">
-        <div className="browser-wall">
+        <div className="browser-wall" ref={measure} style={{ '--wall-gap': `${gap}px` } as React.CSSProperties}>
           {header && <HomeHeader />}
           {wall ? <WallViewer key={wall.version.id} data={wall} roles={current?.roles ?? {}} focus={Boolean(current)}
             imageUrl={panelImageUrl} onZoomChange={setZoomed} alignBottom />

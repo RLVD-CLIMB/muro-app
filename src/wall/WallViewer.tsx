@@ -34,6 +34,8 @@ type Props = {
   drag?: { holdId: string; onDrag: (dx: number, dy: number) => void; onDragEnd: () => void }
   /** Cada toque, con la presa elegida o null si no hay ninguna cerca */
   onTap?: (wallPoint: Point, hold: Hold | null) => void
+  /** Avisa al pasar de la vista entera a ampliada, y al volver */
+  onZoomChange?: (zoomed: boolean) => void
 }
 
 type Press = { x: number; y: number; timer?: ReturnType<typeof setTimeout> }
@@ -51,7 +53,7 @@ export function zoomOptions(selectingHolds: boolean) {
   }
 }
 
-export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag }: Props) {
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const press = useRef<Press | null>(null)
   /** Arrastre de una presa: último punto en px y si ya ha pasado de un simple toque */
@@ -125,7 +127,8 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
 
   return (
     <div className="wall-viewer">
-      <TransformWrapper {...zoomOptions(Boolean(onHoldTap || onTap))} panning={{ excluded: ['hold-drag'] }}>
+      <TransformWrapper {...zoomOptions(Boolean(onHoldTap || onTap))} panning={{ excluded: ['hold-drag'] }}
+        onTransformed={(_ref, state) => onZoomChange?.(state.scale > 1.01)}>
         <TransformComponent wrapperClass="wall-viewport" contentClass="wall-content">
           <svg
             ref={svgRef}

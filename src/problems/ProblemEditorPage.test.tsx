@@ -60,6 +60,7 @@ const role = (name: string) => within(palette()).getByRole('button', { name: new
 const count = (r: string) => screen.getByTestId(`cuenta-${r}`).textContent
 
 beforeEach(() => {
+  localStorage.setItem('aviso-crear-oculto', '1')
   vi.clearAllMocks()
   m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
   m.loadVersion.mockResolvedValue(wall)
@@ -278,4 +279,28 @@ describe('editar', () => {
     renderAt('/bloques/pr1/editar')
     expect(await screen.findByText(/pared anterior/)).toBeInTheDocument()
   })
+})
+
+test('al entrar explica cómo se hace; con la casilla marcada no vuelve a salir', async () => {
+  localStorage.removeItem('aviso-crear-oculto')
+  const user = userEvent.setup()
+  const first = renderAt('/bloques/nuevo')
+  const dialog = await screen.findByRole('dialog', { name: 'Cómo crear un bloque' })
+  await user.click(screen.getByRole('checkbox', { name: 'No volver a mostrar este mensaje' }))
+  await user.click(screen.getByRole('button', { name: 'Entendido' }))
+  expect(dialog).not.toBeInTheDocument()
+  first.unmount()
+  renderAt('/bloques/nuevo')
+  await screen.findByRole('group', { name: 'Tipo de presa' })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('sin marcar la casilla, el aviso vuelve a salir la próxima vez', async () => {
+  localStorage.removeItem('aviso-crear-oculto')
+  const user = userEvent.setup()
+  const first = renderAt('/bloques/nuevo')
+  await user.click(await screen.findByRole('button', { name: 'Entendido' }))
+  first.unmount()
+  renderAt('/bloques/nuevo')
+  expect(await screen.findByRole('dialog', { name: 'Cómo crear un bloque' })).toBeInTheDocument()
 })

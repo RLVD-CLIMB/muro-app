@@ -14,6 +14,12 @@ const DEFAULT_GRADE = 4 // 6A
 /** Nombre que pone save_problem a un borrador guardado sin nombre */
 const AUTO_DRAFT_NAME = 'Borrador'
 const PICK_ROLE_FIRST = 'Elige primero Salida, Mano, Pie o Top'
+/** Guarda en el móvil que no se quiere volver a ver cómo se crea un bloque */
+const HIDE_HELP_KEY = 'aviso-crear-oculto'
+
+function helpHidden() {
+  try { return localStorage.getItem(HIDE_HELP_KEY) === '1' } catch { return false }
+}
 
 type Loaded =
   | { state: 'cargando' }
@@ -57,6 +63,14 @@ export function ProblemEditorPage() {
   const [noSharing, setNoSharing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [help, setHelp] = useState(() => !helpHidden())
+  const [neverAgain, setNeverAgain] = useState(false)
+
+  function closeHelp() {
+    setHelp(false)
+    // Sin almacenamiento (modo privado) simplemente vuelve a salir
+    if (neverAgain) try { localStorage.setItem(HIDE_HELP_KEY, '1') } catch { /* nada */ }
+  }
 
   useEffect(() => {
     let alive = true
@@ -161,41 +175,50 @@ export function ProblemEditorPage() {
 
   return (
     <main className="full">
-      <section className="wizard">
-        <header className="wizard-head">
-          <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>
+      <section className="wizard editor">
+        <header className="editor-head">
           <button type="button" className="link" onClick={() => navigate(-1)}>Cancelar</button>
+          <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>
+          <button type="button" className="link strong" aria-label="Guardar Bloque" onClick={() => { setError(null); setSaving(true) }}>Guardar</button>
         </header>
-        <p className="wizard-hint" role="status">
-          {hint ?? (active ? `Toca las presas de ${ROLE_LABEL[active].toLowerCase()}. Tocar otra vez la desmarca.` : PICK_ROLE_FIRST)}
-        </p>
 
         <div className="editor-stage">
           <div className="picker">
             <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={onHoldTap} />
           </div>
-          <div className="role-palette" role="group" aria-label="Tipo de presa">
-            {HOLD_ROLES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={active === r}
-                className={active === r ? 'active' : ''}
-                style={{ '--role': ROLE_STYLE[r].color } as React.CSSProperties}
-                onClick={() => { setActive(r); setHint(null) }}
-              >
-                <span className={`role-swatch role-${r}`} aria-hidden="true" />
-                {ROLE_LABEL[r]}
-                <strong data-testid={`cuenta-${r}`}>{counts[r]}</strong>
-              </button>
-            ))}
-          </div>
+          {hint && <p className="editor-toast" role="status">{hint}</p>}
         </div>
 
-        <div className="wizard-actions">
-          <button type="button" onClick={() => { setError(null); setSaving(true) }}>Guardar Bloque</button>
+        <div className="role-bar" role="group" aria-label="Tipo de presa">
+          {HOLD_ROLES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={active === r}
+              className={active === r ? 'active' : ''}
+              style={{ '--role': ROLE_STYLE[r].color } as React.CSSProperties}
+              onClick={() => { setActive(r); setHint(null) }}
+            >
+              <span className={`role-swatch role-${r}`} aria-hidden="true" />
+              {ROLE_LABEL[r]}
+              <strong data-testid={`cuenta-${r}`}>{counts[r]}</strong>
+            </button>
+          ))}
         </div>
       </section>
+
+      {help && (
+        <Sheet title="Cómo crear un bloque" onClose={closeHelp}>
+          <p>Elige abajo Salida, Mano, Pie o Top y toca las presas del muro. Tocar otra vez una presa la desmarca.</p>
+          <p>Pellizca para ampliar y mantén el dedo para ver la lupa. Al terminar, pulsa Guardar.</p>
+          <label className="check-row">
+            <input type="checkbox" checked={neverAgain} onChange={(e) => setNeverAgain(e.target.checked)} /> No volver a mostrar este mensaje
+          </label>
+          <div className="sheet-actions">
+            <button type="button" onClick={closeHelp}>Entendido</button>
+          </div>
+        </Sheet>
+      )}
 
       {saving && (
         <Sheet title="Guardar bloque" onClose={() => setSaving(false)}>

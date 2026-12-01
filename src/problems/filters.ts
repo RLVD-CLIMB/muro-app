@@ -9,13 +9,13 @@ export type ProblemFilter = {
   done?: 'mine' | 'notMine'
   feet?: 'free' | 'marked'
   sharing?: 'allowed' | 'forbidden'
-  sort: 'newest' | 'popular' | 'grade'
+  sort: 'newest' | 'popular' | 'grade' | 'gradeDesc'
   minRepeats?: number
   /** Semilla del modo aleatorio: manda sobre `sort` */
   random?: number
 }
 
-const SORTS = ['newest', 'popular', 'grade'] as const
+const SORTS = ['newest', 'popular', 'grade', 'gradeDesc'] as const
 
 /** Un entero dentro del rango, o undefined */
 function parseInteger(v: string | null, min: number, max: number): number | undefined {
@@ -120,6 +120,7 @@ export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents
   const compare: (a: ProblemListItem, b: ProblemListItem) => number =
     f.sort === 'popular' ? (a, b) => b.repeats - a.repeats || newestFirst(a, b)
     : f.sort === 'grade' ? (a, b) => problemGrade(a) - problemGrade(b) || newestFirst(a, b)
+    : f.sort === 'gradeDesc' ? (a, b) => problemGrade(b) - problemGrade(a) || newestFirst(a, b)
     : newestFirst
   return kept.sort(compare)
 }

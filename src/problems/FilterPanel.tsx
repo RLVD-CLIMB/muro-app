@@ -107,7 +107,8 @@ export function FilterPanel({ filter, onChange, onClear, walls, selected, onWall
           <select value={filter.sort} onChange={(e) => onChange({ sort: e.target.value as ProblemFilter['sort'], random: undefined })}>
             <option value="newest">Recientes</option>
             <option value="popular">Populares</option>
-            <option value="grade">Grado</option>
+            <option value="grade">Grado: menor a mayor</option>
+            <option value="gradeDesc">Grado: mayor a menor</option>
           </select>
         </label>
       </div>

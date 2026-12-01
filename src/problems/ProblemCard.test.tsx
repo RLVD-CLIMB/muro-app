@@ -7,10 +7,17 @@ const card = (open: boolean) => (
 
 type Animation = { onfinish: (() => void) | null; cancel: () => void }
 let running: Animation[] = []
-const animate = vi.fn(() => { const a: Animation = { onfinish: null, cancel: () => {} }; running.push(a); return a })
+/** Qué había en la ficha en el momento de cancelar cada animación */
+let cancelledWith: boolean[] = []
+const animate = vi.fn(() => {
+  const a: Animation = { onfinish: null, cancel: () => { cancelledWith.push(document.body.textContent!.includes('Contenido')) } }
+  running.push(a)
+  return a
+})
 
 beforeEach(() => {
   running = []
+  cancelledWith = []
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, writable: true, value: animate })
 })
 afterEach(() => { delete (Element.prototype as unknown as { animate?: unknown }).animate })
@@ -57,4 +64,11 @@ test('abierta, mientras una animación sigue en marcha no se encadena otra', () 
   view.rerender(card(true))
   expect(animate).toHaveBeenCalledTimes(2)
   restore()
+})
+
+test('la animación de bajar no se suelta hasta que lo de dentro ya no está: si no, reaparecería un instante', () => {
+  const view = render(card(true))
+  view.rerender(card(false))
+  act(() => running.at(-1)!.onfinish?.())
+  expect(cancelledWith).toEqual([false])
 })

@@ -63,8 +63,9 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
     const slide = el.animate([{ height: `${el.offsetHeight}px` }, { height: `${closed}px` }], { ...SLIDE, fill: 'forwards' })
     slide.onfinish = () => {
       height.current = closed
+      // No se cancela aquí: la ficha volvería un instante a su alto abierto antes de repintarse.
+      // La suelta la limpieza de este efecto, ya con la ficha cerrada
       setClosing(false)
-      slide.cancel()
     }
     return () => slide.cancel()
   }, [closing])

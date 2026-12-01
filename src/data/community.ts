@@ -49,6 +49,6 @@ export type Challenges = Partial<Record<Period, Challenge>>
 
 export async function savePreferences(userId: string, patch: { hide_ranking?: boolean; challenges?: Challenges }): Promise<void> {
   const { data, error } = await supabase.from('profiles')
-    .update(patch as { hide_ranking?: boolean; challenges?: Json }).eq('id', userId).select('id')
+    .update(patch as { hide_ranking?: boolean; challenges?: NonNullable<Json> }).eq('id', userId).select('id')
   if (error || !data?.length) throw new Error('No se pudo guardar')
 }

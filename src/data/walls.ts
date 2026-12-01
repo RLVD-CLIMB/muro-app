@@ -7,7 +7,8 @@ import type { Rect } from '../lib/image/rectify.ts'
 import type { Database } from './types.ts'
 
 type Tables = Database['public']['Tables']
-export type Panel = Tables['panels']['Row']
+/** `joint` puede faltar: solo lo tienen los paneles girados */
+export type Panel = Omit<Tables['panels']['Row'], 'joint'> & { joint?: Tables['panels']['Row']['joint'] }
 export type WallVersion = Tables['wall_versions']['Row']
 export type HoldKind = 'hold' | 'volume'
 

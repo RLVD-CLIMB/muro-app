@@ -50,6 +50,7 @@ export type Database = {
           stars: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           climbed_on?: string
           created_at?: string
@@ -88,19 +89,71 @@ export type Database = {
         ]
       }
       folder_problems: {
-        Row: { added_at: string; folder_id: string; problem_id: string }
-        Insert: { added_at?: string; folder_id: string; problem_id: string }
-        Update: { added_at?: string; folder_id?: string; problem_id?: string }
+        Row: {
+          added_at: string
+          folder_id: string
+          problem_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          folder_id: string
+          problem_id: string
+        }
+        Update: {
+          added_at?: string
+          folder_id?: string
+          problem_id?: string
+        }
         Relationships: [
-          { foreignKeyName: "folder_problems_folder_id_fkey"; columns: ["folder_id"]; isOneToOne: false; referencedRelation: "folders"; referencedColumns: ["id"] },
-          { foreignKeyName: "folder_problems_problem_id_fkey"; columns: ["problem_id"]; isOneToOne: false; referencedRelation: "problems"; referencedColumns: ["id"] },
+          {
+            foreignKeyName: "folder_problems_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "folder_problems_problem_id_fkey"
+            columns: ["problem_id"]
+            isOneToOne: false
+            referencedRelation: "problems"
+            referencedColumns: ["id"]
+          },
         ]
       }
       folders: {
-        Row: { created_at: string; id: string; is_favorites: boolean; name: string; user_id: string }
-        Insert: { created_at?: string; id?: string; is_favorites?: boolean; name: string; user_id?: string }
-        Update: { created_at?: string; id?: string; is_favorites?: boolean; name?: string; user_id?: string }
-        Relationships: []
+        Row: {
+          created_at: string
+          id: string
+          is_favorites: boolean
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_favorites?: boolean
+          name: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_favorites?: boolean
+          name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "folders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       group_settings: {
         Row: {
@@ -109,6 +162,7 @@ export type Database = {
           id: number
           invite_code: string
         }
+        ComputedFields: never
         Insert: {
           attempts_window_start?: string | null
           failed_attempts?: number
@@ -128,19 +182,20 @@ export type Database = {
           id: string
           kind: string
           panel_id: string
-          shape: Json
+          shape: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           id?: string
           kind?: string
           panel_id: string
-          shape: Json
+          shape: NonNullable<Json>
         }
         Update: {
           id?: string
           kind?: string
           panel_id?: string
-          shape?: Json
+          shape?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -159,29 +214,30 @@ export type Database = {
           grid_rows: number
           height_px: number
           id: string
-          joint?: Json | null
           image_path: string
+          joint: Json | null
           name: string
           offset_x: number
           offset_y: number
-          outline: Json
+          outline: NonNullable<Json>
           position: number
           px_per_step: number
           version_id: string
           width_px: number
         }
+        ComputedFields: never
         Insert: {
           angle_deg?: number
           grid_cols: number
           grid_rows: number
           height_px: number
           id?: string
-          joint?: Json | null
           image_path: string
+          joint?: Json | null
           name: string
           offset_x?: number
           offset_y?: number
-          outline: Json
+          outline: NonNullable<Json>
           position: number
           px_per_step: number
           version_id: string
@@ -193,12 +249,12 @@ export type Database = {
           grid_rows?: number
           height_px?: number
           id?: string
-          joint?: Json | null
           image_path?: string
+          joint?: Json | null
           name?: string
           offset_x?: number
           offset_y?: number
-          outline?: Json
+          outline?: NonNullable<Json>
           position?: number
           px_per_step?: number
           version_id?: string
@@ -220,6 +276,7 @@ export type Database = {
           problem_id: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           hold_id: string
           problem_id: string
@@ -256,14 +313,15 @@ export type Database = {
           feet_rule: string
           id: string
           is_draft: boolean
-          no_sharing: boolean
           name: string
+          no_sharing: boolean
           repeats: number
           setter_grade: number
           setter_id: string
           updated_at: string
           version_id: string
         }
+        ComputedFields: never
         Insert: {
           avg_stars?: number | null
           consensus_grade?: number | null
@@ -272,8 +330,8 @@ export type Database = {
           feet_rule?: string
           id?: string
           is_draft?: boolean
-          no_sharing?: boolean
           name: string
+          no_sharing?: boolean
           repeats?: number
           setter_grade: number
           setter_id?: string
@@ -288,8 +346,8 @@ export type Database = {
           feet_rule?: string
           id?: string
           is_draft?: boolean
-          no_sharing?: boolean
           name?: string
+          no_sharing?: boolean
           repeats?: number
           setter_grade?: number
           setter_id?: string
@@ -315,36 +373,37 @@ export type Database = {
       }
       profiles: {
         Row: {
+          challenges: NonNullable<Json>
           created_at: string
           display_name: string
+          hide_ranking: boolean
           id: string
           is_admin: boolean
           is_generic: boolean
           is_owner: boolean
-          challenges: Json
-          hide_ranking: boolean
           must_change_password: boolean
         }
+        ComputedFields: never
         Insert: {
+          challenges?: NonNullable<Json>
           created_at?: string
           display_name: string
+          hide_ranking?: boolean
           id: string
           is_admin?: boolean
           is_generic?: boolean
           is_owner?: boolean
-          challenges?: Json
-          hide_ranking?: boolean
           must_change_password?: boolean
         }
         Update: {
+          challenges?: NonNullable<Json>
           created_at?: string
           display_name?: string
+          hide_ranking?: boolean
           id?: string
           is_admin?: boolean
           is_generic?: boolean
           is_owner?: boolean
-          challenges?: Json
-          hide_ranking?: boolean
           must_change_password?: boolean
         }
         Relationships: []
@@ -357,6 +416,7 @@ export type Database = {
           name: string
           published_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -379,19 +439,22 @@ export type Database = {
     }
     Functions: {
       check_invite_code: { Args: { code: string }; Returns: boolean }
-      delete_problem: { Args: { p: string }; Returns: undefined }
       create_generic_user: { Args: { name: string }; Returns: string }
-      delete_user: { Args: { u: string; heir?: string }; Returns: undefined }
-      reset_password: { Args: { u: string; new_password: string }; Returns: undefined }
-      set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
+      delete_problem: { Args: { p: string }; Returns: undefined }
+      delete_user: { Args: { heir?: string; u: string }; Returns: undefined }
       delete_wall: { Args: { v: string }; Returns: string[] }
       join_group: {
         Args: { code: string; name: string }
         Returns: {
+          challenges: NonNullable<Json>
           created_at: string
           display_name: string
+          hide_ranking: boolean
           id: string
           is_admin: boolean
+          is_generic: boolean
+          is_owner: boolean
+          must_change_password: boolean
         }
         SetofOptions: {
           from: "*"
@@ -401,7 +464,11 @@ export type Database = {
         }
       }
       publish_version: { Args: { v: string }; Returns: undefined }
-      rotate_invite_code: { Args: never; Returns: string }
+      reset_password: {
+        Args: { new_password: string; u: string }
+        Returns: undefined
+      }
+      rotate_invite_code: { Args: Record<PropertyKey, never>; Returns: string }
       save_problem: {
         Args: {
           p_description: string
@@ -415,6 +482,7 @@ export type Database = {
         }
         Returns: string
       }
+      set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
       set_version_active: {
         Args: { active: boolean; v: string }
         Returns: undefined

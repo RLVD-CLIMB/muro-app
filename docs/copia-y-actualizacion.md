@@ -26,7 +26,7 @@ Después:
 La web publicada hasta ahora sigue funcionando con la base ya cambiada. La nueva versión de la
 web no debe publicarse antes de aplicar los cambios.
 
-## Cambios pendientes a 2026-12-01
+## Aplicados el 2026-12-01
 
 | Migración | Qué hace |
 |---|---|

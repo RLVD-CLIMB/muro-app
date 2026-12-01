@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Copia de seguridad de solo lectura: tablas, cuentas y fotos del muro, en copias/<fecha>/.
+"""Copia de seguridad de solo lectura: tablas, cuentas y fotos del muro, en ~/Spraywall-copias/<fecha>/.
 
     python3 scripts/copia_seguridad.py                 # todo
     python3 scripts/copia_seguridad.py --sin-cuentas   # sin correos ni contraseñas
 
-No escribe nada en Supabase. La carpeta copias/ no se sube a Git: contiene correos y
-contraseñas cifradas, así que no hay que compartirla.
+No escribe nada en Supabase. La copia contiene correos y contraseñas cifradas: no la compartas.
+Se guarda fuera del proyecto a propósito: los servidores de desarrollo sirven la carpeta del
+proyecto a quien esté en la misma red.
 """
 import datetime
 import json
@@ -31,7 +32,8 @@ tables = ['public.' + r['tablename'] for r in query("select tablename from pg_ta
 if accounts:
     tables += ['auth.users', 'auth.identities']
 
-out = os.path.join('copias', datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S'))
+# Fuera del proyecto: nada de aquí lo puede servir Vite
+out = os.path.join(os.path.expanduser('~/Spraywall-copias'), datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S'))
 os.makedirs(os.path.join(out, 'fotos'), mode=0o700)
 os.chmod(out, 0o700)
 

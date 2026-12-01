@@ -6,9 +6,9 @@ El plan gratuito de Supabase no hace copias. Hazla antes de aplicar cambios y de
 
     python3 scripts/copia_seguridad.py
 
-Guarda en `copias/<fecha>/` las tablas, las cuentas y las fotos del muro. Solo lee.
-`copias/` no se sube a Git: contiene correos y contraseñas cifradas. No la compartas; conviene
-llevar una a un disco aparte.
+Guarda en `~/Spraywall-copias/<fecha>/` las tablas, las cuentas y las fotos del muro. Solo lee.
+Contiene correos y contraseñas cifradas: no la compartas, y no la dejes dentro del proyecto,
+porque los servidores de desarrollo sirven esa carpeta a quien esté en la misma red.
 
 Restaurar no es automático: los datos están en ficheros JSON, uno por tabla.
 

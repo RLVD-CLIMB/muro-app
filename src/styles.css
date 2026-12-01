@@ -463,3 +463,5 @@ details.group section > h2 { display: none; }
 @media (pointer: fine) { .pcard .card-head { cursor: pointer; } }
 /* El grado de cada mes va en tinta normal: el color lo lleva el punto de al lado */
 .progress-chart g text.value { fill: var(--text); stroke: none; font-size: 10px; font-weight: 600; }
+.periods { margin: 0 0 8px; }
+.periods button { min-height: 36px; padding: 4px 10px; font-size: 0.8rem; }

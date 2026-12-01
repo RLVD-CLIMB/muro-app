@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { Progress } from './Progress.tsx'
 
 const ascent = (problemId: string, climbedOn: string, problemGrade: number) =>
@@ -17,9 +17,32 @@ test('enseña el nivel, la progresión con su tabla y los bloques por grado', ()
 test('tres años de histórico: cada mes con ascensiones lleva marcados su máximo y su media', () => {
   const { container } = render(<Progress today="2026-03-10"
     ascents={[ascent('a', '2023-04-05', 4), ascent('b', '2023-04-06', 8), ascent('c', '2026-03-01', 10)]} />)
-  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(37)
+  const rows = () => within(screen.getByRole('table')).getAllByRole('row')
+  const period = screen.getByRole('group', { name: 'Periodo' })
+  // Con tres años se abre en el último año y se puede pedir todo o solo el mes
+  expect(within(period).getAllByRole('button').map((b) => b.textContent)).toEqual(['1 mes', '3 meses', '6 meses', '1 año', 'Todo'])
+  expect(rows()).toHaveLength(13)
+  fireEvent.click(within(period).getByRole('button', { name: '1 mes' }))
+  expect(rows()).toHaveLength(2)
+  fireEvent.click(within(period).getByRole('button', { name: 'Todo' }))
+  expect(rows()).toHaveLength(37)
   expect([...container.querySelectorAll('.value.serie-1')].map((t) => t.textContent)).toEqual(['6C', '7A'])
   expect([...container.querySelectorAll('.value.serie-2')].map((t) => t.textContent)).toEqual(['6B', '7A'])
+})
+
+test('solo se ofrecen los periodos más cortos que el histórico', () => {
+  const { unmount } = render(<Progress today="2026-04-02" ascents={[ascent('a', '2026-04-01', 4)]} />)
+  expect(screen.queryByRole('group', { name: 'Periodo' })).not.toBeInTheDocument()
+  unmount()
+  render(<Progress today="2026-04-02" ascents={[ascent('a', '2025-12-01', 4)]} />)
+  expect(within(screen.getByRole('group', { name: 'Periodo' })).getAllByRole('button').map((b) => b.textContent))
+    .toEqual(['1 mes', '3 meses', 'Todo'])
+})
+
+test('un periodo sin ascensiones lo dice', () => {
+  render(<Progress today="2026-04-02" ascents={[ascent('a', '2025-12-01', 4)]} />)
+  fireEvent.click(screen.getByRole('button', { name: '1 mes' }))
+  expect(screen.getByText('Sin ascensiones en este periodo')).toBeInTheDocument()
 })
 
 test('sin tocar nada, resume el último mes con ascensiones aunque este esté vacío', () => {

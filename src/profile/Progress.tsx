@@ -97,6 +97,33 @@ function Chart({ months }: { months: Month[] }) {
   )
 }
 
+const PERIODS = [
+  { months: 1, name: '1 mes' }, { months: 3, name: '3 meses' }, { months: 6, name: '6 meses' }, { months: 12, name: '1 año' },
+] as const
+
+/** La gráfica con su selector: solo se ofrece lo que es más corto que el histórico. */
+function Timeline({ months }: { months: Month[] }) {
+  const shorter = PERIODS.filter((p) => p.months < months.length)
+  // null = elegir solo: el último año si hay más, y si no todo
+  const [chosen, setChosen] = useState<number | null>(null)
+  const size = chosen ?? Math.min(12, months.length)
+  const visible = months.slice(-size)
+
+  return (
+    <>
+      {shorter.length > 0 && (
+        <div className="chips periods" role="group" aria-label="Periodo">
+          {[...shorter, { months: months.length, name: 'Todo' }].map((p) => (
+            <button key={p.name} type="button" aria-pressed={size === p.months} onClick={() => setChosen(p.months)}>{p.name}</button>
+          ))}
+        </div>
+      )}
+      {visible.some((m) => m.count) ? <Chart key={size} months={visible} />
+        : <p className="muted">Sin ascensiones en este periodo</p>}
+    </>
+  )
+}
+
 /** El histórico de un escalador: nivel, progresión por meses y cuántos bloques de cada grado. */
 export function Progress({ ascents, today = new Date().toISOString().slice(0, 10) }: { ascents: MyAscent[]; today?: string }) {
   if (!ascents.length) return <p className="muted">Cuando apuntes ascensiones, aquí verás tu progresión</p>
@@ -112,7 +139,7 @@ export function Progress({ ascents, today = new Date().toISOString().slice(0, 10
         <div><dt>Máximo</dt><dd>{label(now.best)}</dd></div>
         <div><dt>Bloques</dt><dd>{now.problems}</dd></div>
       </dl>
-      <Chart months={months} />
+      <Timeline months={months} />
       <h3>Bloques por grado</h3>
       <ul className="pyramid" aria-label="Bloques por grado">
         {pyramid.map((p) => (

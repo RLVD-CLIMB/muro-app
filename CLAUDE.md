@@ -95,5 +95,6 @@ Before pushing a new migration, test it in a rolled-back transaction: concatenat
 - **Main screen (2026-12-01):** the wall fills `/`; a bottom card (`ProblemCard`) holds the block, and swiping it up shows Filtros (with a multi-select **Pared**), Aleatorio (`?azar=seed`) and Lista. `/bloques` and `/paredes*` only redirect. Tabs: Bloques, Crear, Perfil.
 - **Folders:** `src/folders/*`, `?carpeta=`; tables `folders`, `folder_problems` (migration `20261206100000_carpetas.sql`, **not applied yet**; `src/data/types.ts` edited by hand until `db:types`).
 - **Local copy with real data:** `python3 dev-demo/copia.py` (read-only export), then preview `muro-copia` (port 5190, `?rol=admin|miembro|visitante`). It never writes to Supabase.
+- **Admin:** `/admin` has two folders, `/admin/paredes` (`VersionsPage`) and `/admin/usuarios` (`UsersPage`). RPC `delete_user` (migration `20261207100000_eliminar_usuarios.sql`, **not applied yet**) deletes the account; published problems move to the admin, drafts, ascents and folders are removed.
 - **Long lists** are read in pages of 1,000 with `src/data/allRows.ts`.
 - **Activation rule:** at most one active wall. Turning off the active wall leaves none; this replaces the old "never zero active walls" rule.

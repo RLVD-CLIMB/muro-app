@@ -1,6 +1,6 @@
 # Favoritos y carpetas
 
-Estado: aprobado con cambios el 2026-12-01. La fila de carpetas puede moverse según lo que se decida del modo aleatorio.
+Estado: aprobado con cambios el 2026-12-01. La fila de carpetas va en «Lista» de la pantalla principal (ver `2026-12-01-muro-tarjeta-y-borrado-design.md`).
 
 ## Para qué
 Que cada miembro guarde bloques y los agrupe como quiera (calentamiento, proyectos…).
@@ -21,15 +21,14 @@ Que cada miembro guarde bloques y los agrupe como quiera (calentamiento, proyect
 ## Cómo se usa
 **Guardar.** Botón ♡ «Guardar» en la mini barra del muro y en el detalle del bloque (♥ si está en alguna carpeta). Abre una hoja con una casilla por carpeta, «Favoritos» la primera, y «Carpeta nueva». Cada casilla guarda al marcarla; «Listo» cierra.
 
-**Ver.** En la pestaña Bloques, una fila «Todos · ♥ Favoritos · Borradores · tus carpetas». Al elegir una:
-- salen sus bloques de la pared que se está viendo, con los filtros de siempre;
-- debajo, «De otras paredes», solo para consulta;
+**Ver.** En «Lista», una fila «Todos · ♥ Favoritos · Borradores · tus carpetas». Al elegir una:
+- salen sus bloques de las paredes marcadas en Filtros;
 - al abrir uno, anterior y siguiente se mueven dentro de la carpeta;
 - las carpetas propias se renombran o se borran ahí. Borrar una carpeta no borra bloques.
 
 ## Reglas
 - Nombre de 1 a 40 caracteres (letras, números y símbolos), sin repetir entre las carpetas de un usuario. Mayúsculas y minúsculas cuentan como iguales, y «Favoritos» y «Borradores» están reservados.
-- Los borradores no se meten a mano en carpetas: salen solos en «Borradores». Los de la pared activa se editan o borran; los de otras paredes son de consulta.
+- Los borradores no se meten a mano en carpetas: salen solos en «Borradores». Los de la pared activa se editan o borran; los de otras paredes se ven y se borran.
 - Sin sesión, ♡ lleva a entrar (como «¡Hecho!»); la fila de carpetas no aparece.
 - Si se borra un bloque, desaparece de todas las carpetas.
 - Con 20 carpetas, «Carpeta nueva» avisa del límite.

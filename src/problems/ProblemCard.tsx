@@ -1,8 +1,13 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 /** Deslizamiento mínimo (px): en horizontal cambia de bloque, en vertical abre o cierra. */
 const SWIPE_PX = 50
 const DRAG_PX = 25
+const SLIDE: KeyframeAnimationOptions = { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+
+/** Sin esa función (o si se pide menos movimiento), abrir y cerrar son instantáneos. */
+const canAnimate = () => typeof Element.prototype.animate === 'function'
+  && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 type Props = {
   open: boolean
@@ -19,10 +24,43 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
   /** Con ratón arrastrar es incómodo: un clic basta. Con el dedo hay que arrastrar */
   const mouse = useRef(false)
   const card = useRef<HTMLDivElement>(null)
-  // Al abrirse deja de ocupar sitio: la pantalla guarda su alto cerrado para que el muro no salte
+  // Al cerrar, lo de dentro sigue pintado hasta que la ficha termina de bajar
+  const [wasOpen, setWasOpen] = useState(open)
+  const [closing, setClosing] = useState(false)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    setClosing(!open && canAnimate())
+  }
+  const shown = open || closing
+  const height = useRef(0)
+  const [last, setLast] = useState(children)
+  if (open && last !== children) setLast(children)
+
+  // Cada vez que cambia de alto (abrir, filtros, lista) crece o mengua desde donde estaba
   useLayoutEffect(() => {
-    if (!open) card.current?.parentElement?.style.setProperty('--card-closed', `${card.current.offsetHeight}px`)
+    const el = card.current!
+    // Al abrirse deja de ocupar sitio: la pantalla guarda su alto cerrado para que el muro no salte
+    if (!shown) el.parentElement?.style.setProperty('--card-closed', `${el.offsetHeight}px`)
+    if (closing) return
+    const before = height.current
+    height.current = el.offsetHeight
+    if (before && before !== height.current && canAnimate()) {
+      el.animate([{ height: `${before}px` }, { height: `${height.current}px` }], SLIDE)
+    }
   })
+
+  useLayoutEffect(() => {
+    if (!closing) return
+    const el = card.current!
+    const closed = el.querySelector<HTMLElement>('.card-head')!.offsetHeight
+    const slide = el.animate([{ height: `${el.offsetHeight}px` }, { height: `${closed}px` }], { ...SLIDE, fill: 'forwards' })
+    slide.onfinish = () => {
+      height.current = closed
+      setClosing(false)
+      slide.cancel()
+    }
+    return () => slide.cancel()
+  }, [closing])
 
   function onPointerUp(e: React.PointerEvent) {
     const start = from.current
@@ -41,7 +79,7 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
   }
 
   return (
-    <div ref={card} className={open ? 'pcard open' : 'pcard'}>
+    <div ref={card} className={shown ? 'pcard open' : 'pcard'}>
       <div
         className="card-head"
         onPointerDown={(e) => {
@@ -63,7 +101,7 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
           onClick={(e) => { if (!dragged.current && (open || mouse.current || e.detail === 0)) onOpen(!open); dragged.current = false }} />
         {head}
       </div>
-      {open && <div className="card-more">{children}</div>}
+      {shown && <div className="card-more">{open ? children : last}</div>}
     </div>
   )
 }

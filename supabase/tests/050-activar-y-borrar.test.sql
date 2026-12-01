@@ -74,8 +74,10 @@ begin
       '42501', 'Solo el admin puede borrar una pared', who || ' no ve el recuento');
     return next throws_ok(format($q$ select public.delete_wall(%L) $q$, tests.id('V1')),
       '42501', 'Solo el admin puede borrar una pared', who || ' no borra paredes');
-    return next throws_ok(format($q$ select public.delete_problem(%L) $q$, tests.id('PR1')),
-      '42501', 'Solo el admin puede borrar un bloque', who || ' no borra bloques con la función');
+    if who <> 'B' then
+      return next throws_ok(format($q$ select public.delete_problem(%L) $q$, tests.id('PR1')),
+        '42501', 'Solo el autor o el admin pueden borrar un bloque', who || ' no borra bloques ajenos');
+    end if;
   end loop;
   perform tests.as_anon();
   return next throws_ok(format($q$ select public.set_version_active(%L, true) $q$, tests.v3()),
@@ -123,8 +125,7 @@ begin
 
   perform tests.as_user('C');
   perform set_config('muro.admin_delete', 'on', true);
-  return next throws_ok(format($q$ delete from public.problems where id = %L $q$, tests.d1()),
-    'P0001', 'La versión está archivada y es de solo lectura', 'ni su borrador en una pared apagada');
+  -- Su propio bloque sí (ver 090); lo ajeno a su bloque, no
   return next throws_ok(format($q$ delete from public.ascents where problem_id = %L and user_id = auth.uid() $q$,
     tests.id('PR1')), 'P0001', 'La versión está archivada y es de solo lectura', 'ni su ascensión');
 

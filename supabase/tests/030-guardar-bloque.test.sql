@@ -39,6 +39,8 @@ begin
   return next throws_ok(format($q$ select public.save_problem(null, 'Mezcla', 10::smallint, '', 'marked',
     jsonb_build_array(jsonb_build_object('hold_id', %L, 'role', 'start'), jsonb_build_object('hold_id', %L, 'role', 'top'))) $q$,
     tests.id('H1'), tests.id('H3')), 'P0001', null, 'una presa de otra pared se rechaza');
+  -- Se cuenta como al principio: como C no se ven los borradores ajenos que ya hubiera
+  perform tests.as_owner();
   return next is((select count(*)::int from public.problems), antes, 'y no queda ningún bloque a medias');
 end $$;
 

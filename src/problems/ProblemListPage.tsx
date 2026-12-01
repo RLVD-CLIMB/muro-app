@@ -2,7 +2,7 @@ import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { deleteDraft, type ProblemListItem } from '../data/problems.ts'
+import { deleteProblem, type ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -88,7 +88,7 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
     if (!window.confirm(`¿Borrar el borrador «${p.name}»? No se puede deshacer.`)) return
     setError(null)
     try {
-      await deleteDraft(p.id)
+      await deleteProblem(p.id)
       onDeleted(p.id)
     } catch {
       setError('No se pudo borrar el borrador')
@@ -113,9 +113,7 @@ function Problems({ wall, problems, onDeleted }: ProblemsProps) {
                 {wall.version.is_active
                   ? <Link className="problem-item" to={`/bloques/${p.id}/editar`}>{info}</Link>
                   : <div className="problem-item">{info}</div>}
-                {wall.version.is_active && (
-                  <button type="button" className="link danger" onClick={() => removeDraft(p)}>Borrar borrador</button>
-                )}
+                <button type="button" className="link danger" onClick={() => removeDraft(p)}>Borrar borrador</button>
               </li>
             )
           })}

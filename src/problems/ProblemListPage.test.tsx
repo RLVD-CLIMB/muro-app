@@ -7,12 +7,12 @@ const m = vi.hoisted(() => ({
   loadVersion: vi.fn(),
   listProblems: vi.fn(),
   myAscentIds: vi.fn(async (_u: string) => new Set<string>()),
-  deleteDraft: vi.fn(async (_id: string) => {}),
+  deleteProblem: vi.fn(async (_id: string) => {}),
   profile: null as null | { id: string; display_name: string; is_admin: boolean },
 }))
 vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion }))
 vi.mock('../data/problems.ts', () => ({
-  listProblems: m.listProblems, myAscentIds: m.myAscentIds, deleteDraft: m.deleteDraft,
+  listProblems: m.listProblems, myAscentIds: m.myAscentIds, deleteProblem: m.deleteProblem,
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({
   useAuth: () => ({ profile: m.profile, session: m.profile && {}, loading: false }),
@@ -140,19 +140,19 @@ test('tu borrador sale arriba, marcado, con enlace a editar y borrado confirmado
   expect(within(drafts).getByRole('link', { name: /A medias/ })).toHaveAttribute('href', '/bloques/d/editar')
   await user.click(within(drafts).getByRole('button', { name: 'Borrar borrador' }))
   expect(confirm).toHaveBeenCalledWith('¿Borrar el borrador «A medias»? No se puede deshacer.')
-  expect(m.deleteDraft).not.toHaveBeenCalled()
+  expect(m.deleteProblem).not.toHaveBeenCalled()
   await user.click(within(drafts).getByRole('button', { name: 'Borrar borrador' }))
-  expect(m.deleteDraft).toHaveBeenCalledWith('d')
+  expect(m.deleteProblem).toHaveBeenCalledWith('d')
   expect(screen.queryByText('A medias')).not.toBeInTheDocument()
 })
 
-test('en una pared apagada los borradores no se editan ni se borran desde aquí', async () => {
+test('en una pared apagada los borradores no se editan, pero sí se borran', async () => {
   m.profile = me
   m.loadVersion.mockResolvedValue({ ...wall, version: { ...wall.version, is_active: false } })
   renderAt()
   await ready()
   expect(screen.getByText('A medias')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Borrar borrador' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /A medias/ })).not.toBeInTheDocument()
 })
 
@@ -171,7 +171,6 @@ test('con ?pared= lista esa pared y los enlaces vuelven a ella', async () => {
   expect(m.loadVersion).toHaveBeenCalledWith('v0')
   expect(m.listProblems).toHaveBeenCalledWith('v0')
   expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/paredes/v0?orden=popular')
-  expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /A medias|Nuevo Bloque/ })).not.toBeInTheDocument()
   openFilters()
   await user.selectOptions(screen.getByLabelText('Estrellas'), '4')

@@ -92,7 +92,7 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
       // Si ya se ha salido de la pantalla, ni se pregunta
       if (!mounted.current) return
       const lost = repeats === 1 ? 'Se perderá 1 repetición' : `Se perderán ${repeats} repeticiones`
-      if (window.confirm(`¿Borrar «${problem.name}»? ${lost}.`)) {
+      if (window.confirm(`¿Borrar «${problem.name}»? ${repeats ? `${lost}.` : 'No se puede deshacer.'}`)) {
         await deleteProblem(problem.id)
         // Navegar desde una pantalla ya cerrada devolvería a ella
         if (mounted.current) show(list[index + 1] ?? list[index - 1])
@@ -134,7 +134,7 @@ export function ProblemBrowser({ wall, problems, isAdmin, listPath, onDeleted, r
               {wall.version.is_active && (
                 <Link to={donePath} state={profile ? { hecho: true } : undefined}>¡Hecho!</Link>
               )}
-              {isAdmin && (
+              {(isAdmin || (profile && current.setter_id === profile.id)) && (
                 <details className="more">
                   <summary aria-label="Más opciones">···</summary>
                   <button type="button" className="link danger" disabled={busy} onClick={() => remove(current)}>Borrar bloque</button>

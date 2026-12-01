@@ -185,11 +185,23 @@ test('en una pared que no está activa no hay ¡Hecho!, pero sí Ver detalle', a
   expect(screen.getByRole('link', { name: 'Ver detalle' })).toBeInTheDocument()
 })
 
-test('un miembro no ve Borrar bloque', async () => {
+test('un miembro no ve Borrar bloque en el de otro', async () => {
   m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
   renderAt()
   await found(/Travesía/)
   expect(screen.queryByRole('button', { name: 'Borrar bloque' })).not.toBeInTheDocument()
+})
+
+test('el autor borra el suyo; sin repeticiones el aviso no las cuenta', async () => {
+  const user = userEvent.setup()
+  m.profile = { id: 'u9', display_name: 'Yo', is_admin: false }
+  m.problemRepeats.mockResolvedValueOnce(0)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAt()
+  await found(/Travesía/)
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  expect(confirm).toHaveBeenCalledWith('¿Borrar «Travesía»? No se puede deshacer.')
+  expect(m.deleteProblem).toHaveBeenCalledWith('a')
 })
 
 test('el admin borra tras confirmar, con aviso de las repeticiones que se pierden', async () => {

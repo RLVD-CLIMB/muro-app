@@ -65,7 +65,7 @@ export async function saveProblem(p: ProblemInput): Promise<string> {
   return data as string
 }
 
-/** Borra cualquier bloque (solo admin). La base registra el borrado aunque tenga ascensiones. */
+/** Borra un bloque, aunque tenga ascensiones. La base solo deja a su autor y al admin. */
 export async function deleteProblem(id: string): Promise<void> {
   const { error } = await supabase.rpc('delete_problem', { p: id })
   if (error) throw new Error('No se pudo borrar el bloque')
@@ -76,12 +76,6 @@ export async function problemRepeats(id: string): Promise<number> {
   const { data, error } = await supabase.from('problems').select('repeats').eq('id', id).maybeSingle()
   if (error || !data) throw new Error('No se pudo consultar el bloque')
   return data.repeats
-}
-
-/** Borra un borrador propio. Si no se borra ninguna fila (no es suyo o ya no existe), avisa. */
-export async function deleteDraft(id: string): Promise<void> {
-  const { data, error } = await supabase.from('problems').delete().eq('id', id).select('id')
-  if (error || !data || data.length === 0) throw new Error('No se pudo borrar el bloque')
 }
 
 const WITH_HOLDS_AND_SETTER = '*, problem_holds(hold_id, role), profiles!problems_setter_id_fkey(display_name)'

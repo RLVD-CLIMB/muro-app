@@ -1,8 +1,10 @@
 // Detector de presas en un Web Worker (para no congelar la pantalla mientras trabaja).
 import * as ort from 'onnxruntime-web'
 import type { Point } from '../geometry/homography.ts'
-import { boxesToShapes, decodeYolo, letterbox, nms } from './postprocess.ts'
-import { DEFAULT_INPUT_SIZE, MODEL_URL, ORT_VERSION, SCORE_THRESHOLD, IOU_THRESHOLD } from './config.ts'
+import { boxesToShapes, decodeYolo, letterbox, nms, splitCandidates } from './postprocess.ts'
+import {
+  DEFAULT_INPUT_SIZE, MODEL_URL, ORT_VERSION, SCORE_THRESHOLD, IOU_THRESHOLD, SUGGEST_MIN_SCORE, SUGGEST_MIN_SIDE,
+} from './config.ts'
 
 // Los ficheros .wasm de onnxruntime se cargan desde el CDN (no se empaquetan en la app)
 ort.env.wasm.wasmPaths = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`
@@ -67,9 +69,13 @@ ctx.onmessage = async (ev) => {
     const feeds = { [session.inputNames[0]!]: new ort.Tensor('float32', input, [1, 3, size, size]) }
     const results = await session.run(feeds)
     const out = results[session.outputNames[0]!]!
-    const boxes = nms(decodeYolo(out.data as Float32Array, out.dims, lb, SCORE_THRESHOLD), IOU_THRESHOLD)
-    const shapes = boxesToShapes(boxes, outline)
-    ctx.postMessage({ shapes, ms: Math.round(performance.now() - t0), provider, inputSize: size })
+    // Se decodifica con el umbral bajo; la supresión de no máximos no cambia qué cajas seguras quedan
+    const boxes = nms(decodeYolo(out.data as Float32Array, out.dims, lb, SUGGEST_MIN_SCORE), IOU_THRESHOLD)
+    const { accepted, candidates } = splitCandidates(boxes, SCORE_THRESHOLD, SUGGEST_MIN_SCORE, SUGGEST_MIN_SIDE)
+    ctx.postMessage({
+      shapes: boxesToShapes(accepted, outline), candidates: boxesToShapes(candidates, outline),
+      ms: Math.round(performance.now() - t0), provider, inputSize: size,
+    })
   } catch (err) {
     ctx.postMessage({ error: err instanceof Error ? err.message : String(err) })
   }

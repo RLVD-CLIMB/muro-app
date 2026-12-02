@@ -6,7 +6,8 @@ import { DEFAULT_HOLD_RADIUS } from './holdEdits.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { HoldEditor } from './HoldEditor.tsx'
 
-const mocks = vi.hoisted(() => ({ contourAt: vi.fn(), contourHolds: vi.fn() }))
+const mocks = vi.hoisted(() => ({ contourAt: vi.fn(), contourHolds: vi.fn(), detectHolds: vi.fn() }))
+vi.mock('../lib/detect/detectHolds.ts', () => ({ detectHolds: mocks.detectHolds }))
 vi.mock('../lib/detect/segmentHolds.ts', () => ({ contourAt: mocks.contourAt, contourHolds: mocks.contourHolds }))
 
 const POLYGON: HoldShape = { type: 'polygon', points: [{ x: 580, y: 580 }, { x: 620, y: 580 }, { x: 600, y: 620 }] }
@@ -18,6 +19,7 @@ const triangle = (s: HoldShape): HoldShape => {
 
 beforeEach(() => {
   mocks.contourAt.mockReset().mockResolvedValue(null)
+  mocks.detectHolds.mockReset().mockResolvedValue({ shapes: [], candidates: [], ms: 0, provider: 'wasm', inputSize: 1 })
   mocks.contourHolds.mockReset().mockImplementation(async (_image: Blob, shapes: HoldShape[]) => shapes.map(triangle))
   vi.stubGlobal('fetch', vi.fn(async () => new Response('foto')))
 })
@@ -480,4 +482,63 @@ test('el muro es lo principal: sin textos de ayuda fijos; la ayuda sale al pedir
   expect(screen.getByRole('dialog', { name: 'Cómo corregir las presas' })).toHaveTextContent('Mantén el dedo para ver la lupa')
   await user.click(screen.getByRole('button', { name: 'Entendido' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+describe('Sugerir presas', () => {
+  const candidate = (cx: number, cy: number): HoldShape => ({ type: 'ellipse', cx, cy, rx: 150, ry: 150, rot: 0 })
+  const found = (...candidates: HoldShape[]) => ({ shapes: [], candidates, ms: 0, provider: 'wasm', inputSize: 1 })
+
+  test('propone las dudosas sin añadirlas ni crear cambios', async () => {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockResolvedValueOnce(found(candidate(600, 600)))
+    setup()
+    await user.click(button('Sugerir presas'))
+    expect(await screen.findByText('1 sugerencia (punteadas). Toca una para añadirla.')).toBeInTheDocument()
+    expect(screen.getByText('1 presa')).toBeInTheDocument()
+    expect(button('Guardar')).toBeDisabled()
+  })
+
+  test('al tocar una sugerencia pasa a ser una presa más, pendiente de guardar', async () => {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockResolvedValueOnce(found(candidate(600, 600)))
+    const { tap, onSave } = setup()
+    await user.click(button('Sugerir presas'))
+    await screen.findByText(/1 sugerencia/)
+    tap(600, 598)
+    expect(await screen.findByText('2 presas')).toBeInTheDocument()
+    expect(screen.queryByText(/Descartar sugerencias/)).toBeNull()
+    await user.click(button('Guardar (1 cambio)'))
+    const created = (onSave.mock.calls[0]![0] as { created: Hold[] }).created
+    expect(created).toHaveLength(1)
+    expect(created[0]!.shape.type).toBe('polygon')
+    expect(created[0]!.id).not.toMatch(/^sug:/)
+  })
+
+  test('«Descartar sugerencias» las quita sin dejar rastro', async () => {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockResolvedValueOnce(found(candidate(600, 600)))
+    setup()
+    await user.click(button('Sugerir presas'))
+    await user.click(await screen.findByRole('button', { name: 'Descartar sugerencias (1)' }))
+    expect(screen.queryByRole('button', { name: /Descartar sugerencias/ })).toBeNull()
+    expect(screen.getByText('1 presa')).toBeInTheDocument()
+    expect(button('Guardar')).toBeDisabled()
+  })
+
+  test('no sugiere lo que ya tiene una presa encima', async () => {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockResolvedValueOnce(found(candidate(200, 200)))
+    setup()
+    await user.click(button('Sugerir presas'))
+    expect(await screen.findByText('No hay sugerencias nuevas')).toBeInTheDocument()
+  })
+
+  test('solo vale lo que el segmentador convierte en contorno', async () => {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockResolvedValueOnce(found(candidate(600, 600)))
+    mocks.contourHolds.mockImplementationOnce(async (_image: Blob, shapes: HoldShape[]) => structuredClone(shapes))
+    setup()
+    await user.click(button('Sugerir presas'))
+    expect(await screen.findByText('No hay sugerencias nuevas')).toBeInTheDocument()
+  })
 })

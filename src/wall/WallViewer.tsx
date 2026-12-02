@@ -23,6 +23,8 @@ type Props = {
   focus?: boolean
   /** Edición: mostrar todas las presas (contorno neutro las no marcadas) */
   showAllHolds?: boolean
+  /** Presas que se dibujan como sugerencia por confirmar (punteadas) */
+  ghostIds?: ReadonlySet<string>
   /** Mostrar la lupa al mantener el dedo (para elegir presas en un muro denso) */
   loupe?: boolean
   imageUrl: (p: Panel) => string
@@ -55,7 +57,7 @@ export function zoomOptions(selectingHolds: boolean) {
   }
 }
 
-export function WallViewer({ data, roles, focus = false, showAllHolds = false, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange, alignBottom }: Props) {
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, ghostIds, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange, alignBottom }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const press = useRef<Press | null>(null)
   /** Arrastre de una presa: último punto en px y si ya ha pasado de un simple toque */
@@ -204,7 +206,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
                   </g>
                   {visible.map((h) => (
                     <g key={h.id} data-hold={h.id}>
-                      <HoldShapeView shape={h.shape} role={roles[h.id] ?? null} badge={(10 * unitsPerPx) / placement.scale || undefined} />
+                      <HoldShapeView shape={h.shape} role={roles[h.id] ?? null} ghost={ghostIds?.has(h.id)} badge={(10 * unitsPerPx) / placement.scale || undefined} />
                       {drag?.holdId === h.id && (
                         // Zona de agarre invisible, algo más ancha que la presa para el dedo
                         <ShapeGeometry shape={h.shape} className="hold-drag" data-drag fill="transparent" stroke="transparent"

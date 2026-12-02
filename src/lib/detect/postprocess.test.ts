@@ -1,4 +1,4 @@
-import { boxesToShapes, decodeYolo, iou, letterbox, nms, type Box } from './postprocess.ts'
+import { boxesToShapes, decodeYolo, iou, letterbox, nms, splitCandidates, type Box } from './postprocess.ts'
 
 describe('letterbox', () => {
   test('escala para que el lado largo quepa y centra con relleno', () => {
@@ -82,5 +82,34 @@ describe('boxesToShapes', () => {
 
   test('sin contorno se conservan todas', () => {
     expect(boxesToShapes([{ cx: 600, cy: 100, w: 20, h: 20, score: 0.9 }], [])).toHaveLength(1)
+  })
+})
+
+describe('splitCandidates', () => {
+  const box = (cx: number, cy: number, w: number, h: number, score: number): Box => ({ cx, cy, w, h, score })
+  const split = (boxes: Box[]) => splitCandidates(boxes, 0.25, 0.1, 140)
+
+  test('las seguras pasan tal cual y las dudosas grandes son candidatas', () => {
+    const sure = box(50, 50, 40, 40, 0.9)
+    const big = box(500, 500, 300, 570, 0.17)
+    expect(split([sure, big])).toEqual({ accepted: [sure], candidates: [big] })
+  })
+
+  test('las dudosas pequeñas no se ofrecen (suelen ser ruido, como las letras del logo)', () => {
+    expect(split([box(100, 100, 120, 200, 0.2)]).candidates).toEqual([])
+  })
+
+  test('por debajo de la puntuación mínima no se ofrece nada', () => {
+    expect(split([box(100, 100, 300, 300, 0.05)]).candidates).toEqual([])
+  })
+
+  test('una dudosa cuyo centro cae dentro de una segura es la misma presa repetida', () => {
+    const sure = box(500, 500, 400, 400, 0.8)
+    expect(split([sure, box(520, 480, 200, 200, 0.2)]).candidates).toEqual([])
+  })
+
+  test('una segura dentro de una dudosa grande no la quita (un tornillo sobre una presa blanca)', () => {
+    const big = box(500, 500, 300, 570, 0.17)
+    expect(split([box(500, 700, 30, 30, 0.9), big]).candidates).toEqual([big])
   })
 })

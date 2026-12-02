@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { HoldChanges } from '../data/adminApi.ts'
 import { rotate } from '../lib/geometry/wall.ts'
 import { panelPlacement, panelRotation, type Hold, type Panel, type WallData } from '../data/walls.ts'
+import { detectHolds } from '../lib/detect/detectHolds.ts'
 import { contourAt, contourHolds } from '../lib/detect/segmentHolds.ts'
+import { distanceToShape } from '../lib/geometry/shapes.ts'
 import type { Point } from '../lib/geometry/homography.ts'
 import { wallToPanel } from '../lib/geometry/wall.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
@@ -19,6 +21,13 @@ type Props = {
   imageUrl: (p: Panel) => string
   onSave: (changes: HoldChanges) => Promise<void>
   onClose: () => void
+}
+
+/** ¿El centro de la forma `inner` cae dentro de `outer`? */
+function coversCentre(outer: Hold['shape'], inner: Hold['shape']): boolean {
+  const pts = inner.type === 'ellipse' ? [{ x: inner.cx, y: inner.cy }] : inner.points
+  const c = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length }
+  return distanceToShape(c, outer) === 0
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -43,6 +52,9 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** Presas dudosas que propone el detector; solo entran si se tocan (id con prefijo `sug:`) */
+  const [suggestions, setSuggestions] = useState<Hold[]>([])
+  const ghostIds = useMemo(() => new Set(suggestions.map((h) => h.id)), [suggestions])
   /** Texto mientras se calculan contornos, o null */
   const [computing, setComputing] = useState<string | null>(null)
   const computingRef = useRef(false)
@@ -183,6 +195,53 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     stopComputing()
   }
 
+  /** Busca presas grandes que el detector no se atreve a dar por buenas y las propone, sin añadirlas. */
+  async function suggest() {
+    if (computingRef.current) return
+    startComputing('Buscando presas dudosas…')
+    setError(null)
+    setNotice(null)
+    const found: Hold[] = []
+    let failed = false
+    try {
+      for (const [i, panel] of data.panels.entries()) {
+        const label = `Sugerencias: panel ${i + 1} de ${data.panels.length}`
+        setComputing(label)
+        const image = await panelImage(panel)
+        if (!mounted.current) return
+        const { candidates = [] } = await detectHolds(image, panel.outline as unknown as Point[])
+        if (!mounted.current) return
+        if (candidates.length === 0) continue
+        // Solo valen las que el segmentador confirma con un contorno: una elipse suelta es poco fiable
+        const contoured = await contourHolds(image, candidates)
+        if (!mounted.current) return
+        for (const shape of contoured) {
+          if (shape.type !== 'polygon') continue
+          found.push({ id: `sug:${crypto.randomUUID()}`, panelId: panel.id, kind: 'hold', shape })
+        }
+      }
+    } catch {
+      failed = true
+    }
+    if (!mounted.current) return
+    // No se sugiere lo que ya tiene una presa encima: su centro estaría dentro de una existente
+    const fresh = found.filter((c) => !holdsRef.current.some((h) => h.panelId === c.panelId && coversCentre(h.shape, c.shape)))
+    setSuggestions(fresh)
+    if (failed) setError('No se han podido buscar todas las sugerencias')
+    setNotice(failed ? null : fresh.length > 0
+      ? `${plural(fresh.length, 'sugerencia', 'sugerencias')} (punteadas). Toca una para añadirla.`
+      : 'No hay sugerencias nuevas')
+    stopComputing()
+  }
+
+  /** Acepta una sugerencia como presa y retira las que quedan dentro de ella */
+  function acceptSuggestion(s: Hold) {
+    const h: Hold = { ...s, id: crypto.randomUUID() }
+    act((all) => [...all, h])
+    setSuggestions((all) => all.filter((x) => x.id !== s.id && !(x.panelId === s.panelId && coversCentre(h.shape, x.shape))))
+    setSelectedId(h.id)
+  }
+
   function onTap(point: Point, hit: Hold | null) {
     setError(null)
     // Dibujando, cada toque es un vértice aunque caiga sobre otra presa (así se marca una encima de otra)
@@ -192,7 +251,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       return
     }
     if (hit) {
-      setSelectedId(hit.id)
+      if (ghostIds.has(hit.id)) acceptSuggestion(hit)
+      else setSelectedId(hit.id)
       return
     }
     if (!adding) {
@@ -274,6 +334,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           onClick={() => { setSelectedId(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) }}>A mano</button>
         <button type="button" className="secondary" onClick={adjustContours} aria-label="Ajustar contornos"
           disabled={computing !== null || !holds.some((h) => h.shape.type === 'ellipse')}>Contornos</button>
+        <button type="button" className="secondary" onClick={suggest} aria-label="Sugerir presas" disabled={computing !== null}>Sugerir</button>
         <button type="button" className="secondary" aria-label="Ayuda" onClick={() => setHelp(true)}>?</button>
       </div>
 
@@ -281,7 +342,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       <div className="hold-stage">
         <div className="picker">
           <WallViewer
-            data={{ ...data, holds: [...holds, ...sketch()] }}
+            data={{ ...data, holds: [...holds, ...suggestions, ...sketch()] }}
+            ghostIds={ghostIds}
             roles={drawing ? { dibujo: 'top' } : selected ? { [selected.id]: 'hand' } : {}}
             showAllHolds
             loupe
@@ -300,6 +362,9 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         <div className="hold-messages">
           {computing && <p aria-live="polite">{computing}</p>}
           {notice && <p role="status">{notice}</p>}
+          {suggestions.length > 0 && !computing && (
+            <p><button type="button" className="link" onClick={() => { setSuggestions([]); setNotice(null) }}>Descartar sugerencias ({suggestions.length})</button></p>
+          )}
           {error && <p role="alert" className="error">{error}</p>}
         </div>
         {(drawing || selected) && (
@@ -359,7 +424,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       {help && (
         <Sheet title="Cómo corregir las presas" onClose={() => setHelp(false)}>
           <p>Con «Añadir», toca una presa sin contorno para añadirla. Toca un contorno para ajustarlo, moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>
-          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
+          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con trazo punteado, presas grandes que el detector no da por seguras: toca una para añadirla o pulsa «Descartar sugerencias». Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
           <div className="sheet-actions">
             <button type="button" onClick={() => setHelp(false)}>Entendido</button>
           </div>

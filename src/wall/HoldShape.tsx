@@ -31,8 +31,21 @@ export function ShapeGeometry({ shape, ...rest }: { shape: HoldShape } & React.S
 const OUTER = 1.5
 const HALO = 1
 
-export function HoldShapeView({ shape, role, badge }: { shape: HoldShape; role: HoldRole | null; badge?: number }) {
+/** Sugerencia de presa por confirmar: trazo cian punteado, distinto de cualquier rol */
+const GHOST = '#22d3ee'
+
+export function HoldShapeView({ shape, role, badge, ghost }: { shape: HoldShape; role: HoldRole | null; badge?: number; ghost?: boolean }) {
   const maskId = useId()
+  if (ghost) {
+    return (
+      <g data-ghost>
+        <ShapeGeometry shape={shape} fill={GHOST} fillOpacity={0.12} stroke="rgba(0,0,0,0.55)" strokeWidth={3.5}
+          vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        <ShapeGeometry shape={shape} fill="none" stroke={GHOST} strokeWidth={2} strokeDasharray="7 5"
+          vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      </g>
+    )
+  }
   if (role) {
     const st = ROLE_STYLE[role]
     const dash = 'dash' in st ? `${OUTER * 7} ${OUTER * 5}` : undefined

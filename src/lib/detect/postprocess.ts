@@ -65,3 +65,18 @@ export function boxesToShapes(boxes: readonly Box[], outline: readonly Point[]):
     .filter((b) => !polygon || distanceToShape({ x: b.cx, y: b.cy }, polygon) === 0)
     .map((b) => ({ type: 'ellipse', cx: b.cx, cy: b.cy, rx: b.w / 2, ry: b.h / 2, rot: 0 }))
 }
+
+/**
+ * Separa las cajas seguras (puntuación >= `accept`) de las candidatas a sugerencia: de puntuación baja pero
+ * grandes y cuyo centro no cae dentro de una caja segura (serían la misma presa repetida).
+ */
+export function splitCandidates(
+  boxes: readonly Box[], accept: number, minScore: number, minSide: number,
+): { accepted: Box[]; candidates: Box[] } {
+  const accepted = boxes.filter((b) => b.score >= accept)
+  const inside = (b: Box, o: Box) => Math.abs(b.cx - o.cx) <= o.w / 2 && Math.abs(b.cy - o.cy) <= o.h / 2
+  const candidates = boxes.filter(
+    (b) => b.score < accept && b.score >= minScore && Math.min(b.w, b.h) >= minSide && !accepted.some((a) => inside(b, a)),
+  )
+  return { accepted, candidates }
+}

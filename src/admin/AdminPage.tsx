@@ -3,13 +3,14 @@ import { Link } from 'react-router'
 import { listVersions, wallDeletionSummary } from '../data/adminApi.ts'
 import { listBadgeDefs } from '../data/badges.ts'
 import { listMembers } from '../data/members.ts'
+import { panelImageUrl } from '../data/wallsApi.ts'
 import { loadInviteCode, rotateInviteCode } from '../data/profiles.ts'
 import { TabBar } from '../ui/TabBar.tsx'
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 type Status = {
-  wall?: { name: string; panels: number; problems: number | null } | null
+  wall?: { name: string; panels: number; problems: number | null; images: string[] } | null
   drafts?: number
   walls?: number
   members?: number
@@ -29,7 +30,7 @@ export function AdminPage() {
       const active = versions.find((v) => v.is_active)
       const problems = active ? await wallDeletionSummary(active.id).then((x) => x.problems, () => null) : null
       patch({
-        wall: active ? { name: active.name, panels: active.panels.length, problems } : null,
+        wall: active ? { name: active.name, panels: active.panels.length, problems, images: active.panels.map(panelImageUrl) } : null,
         drafts: versions.filter((v) => !v.published_at).length,
         walls: versions.length,
       })
@@ -61,7 +62,7 @@ export function AdminPage() {
       <p><Link to="/perfil">← Volver al perfil</Link></p>
       <h1>Administración</h1>
 
-      <section className="card admin-status" aria-labelledby="actual-titulo">
+      <section className={`card admin-status${s.wall?.images.length ? ' has-thumb' : ''}`} aria-labelledby="actual-titulo">
         <h2 id="actual-titulo" className="muted">Pared actual</h2>
         {s.wall === undefined ? null : s.wall ? (
           <>
@@ -72,6 +73,11 @@ export function AdminPage() {
           </>
         ) : <p className="muted">No hay ninguna pared activa.</p>}
         <Link to="/admin/paredes">Cambiar pared</Link>
+        {!!s.wall?.images.length && (
+          <div className="admin-thumb" aria-hidden="true">
+            {s.wall.images.map((src) => <img key={src} src={src} alt="" />)}
+          </div>
+        )}
       </section>
 
       <section className="card admin-status" aria-labelledby="codigo-titulo">

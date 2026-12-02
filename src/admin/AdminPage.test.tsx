@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../data/adminApi.ts', () => ({ listVersions: api.listVersions, wallDeletionSummary: api.wallDeletionSummary }))
 vi.mock('../data/badges.ts', () => ({ listBadgeDefs: api.listBadgeDefs }))
+vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: (p: { id: string }) => `/foto/${p.id}.jpg` }))
 vi.mock('../data/members.ts', () => ({ listMembers: api.listMembers }))
 vi.mock('../data/profiles.ts', () => ({ loadInviteCode: api.loadInviteCode, rotateInviteCode: api.rotateInviteCode }))
 
@@ -16,7 +17,7 @@ const page = () => render(<MemoryRouter><AdminPage /></MemoryRouter>)
 beforeEach(() => {
   vi.clearAllMocks()
   api.listVersions.mockResolvedValue([
-    { id: 'a', name: 'Test 3', published_at: '2026-11-30', is_active: true, panels: [{}, {}] },
+    { id: 'a', name: 'Test 3', published_at: '2026-11-30', is_active: true, panels: [{ id: 'p1' }, { id: 'p2' }] },
     { id: 'b', name: 'Borrador 1', published_at: null, is_active: false, panels: [] },
     { id: 'c', name: 'Borrador 2', published_at: null, is_active: false, panels: [] },
   ])
@@ -38,6 +39,8 @@ describe('AdminPage', () => {
     const actual = await screen.findByRole('region', { name: 'Pared actual' })
     expect(await within(actual).findByText('Test 3')).toBeInTheDocument()
     expect(within(actual).getByText('2 paneles · 30 bloques')).toBeInTheDocument()
+    expect(actual.querySelectorAll('.admin-thumb img')).toHaveLength(2)
+    expect(actual.querySelector('.admin-thumb img')).toHaveAttribute('src', '/foto/p1.jpg')
     expect(await screen.findByText('K7M2Q9XB')).toBeInTheDocument()
     const filas = screen.getByRole('list', { name: 'Secciones de administración' })
     expect(await within(filas).findByText('2 borradores')).toBeInTheDocument()

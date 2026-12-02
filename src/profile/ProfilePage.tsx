@@ -243,19 +243,43 @@ function useMyAscents(userId: string | undefined) {
   }
 }
 
-/** Arrastrar con el ratón desplaza la fila (con el dedo ya lo hace el navegador). */
+/** Arrastrar con el ratón desplaza la fila (con el dedo ya lo hace el navegador): al soltar sigue con inercia y se asienta en una insignia. */
 function dragScroll(e: PointerEvent<HTMLElement>) {
   if (e.pointerType !== 'mouse' || e.button !== 0) return
   const el = e.currentTarget
-  const x0 = e.clientX
-  const left0 = el.scrollLeft
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let last = { x: e.clientX, t: performance.now() }
+  let v = 0 // px/ms, hacia la derecha del contenido
   el.classList.add('dragging')
-  const move = (m: globalThis.PointerEvent) => { el.scrollLeft = left0 - (m.clientX - x0) }
+  const move = (m: globalThis.PointerEvent) => {
+    const now = performance.now()
+    const dt = Math.max(1, now - last.t)
+    v = 0.8 * v + 0.2 * ((last.x - m.clientX) / dt) // media móvil: ignora un pico suelto
+    el.scrollLeft += last.x - m.clientX
+    last = { x: m.clientX, t: now }
+  }
+  const settle = () => {
+    const first = el.firstElementChild as HTMLElement | null
+    const stops = [...el.children].map((c) => (c as HTMLElement).offsetLeft - (first?.offsetLeft ?? 0))
+    const to = stops.reduce((best, x) => (Math.abs(x - el.scrollLeft) < Math.abs(best - el.scrollLeft) ? x : best), 0)
+    el.scrollTo({ left: Math.min(to, el.scrollWidth - el.clientWidth), behavior: reduced ? 'auto' : 'smooth' })
+    setTimeout(() => el.classList.remove('dragging'), reduced ? 0 : 350)
+  }
+  const glide = (prev: number) => {
+    const now = performance.now()
+    const dt = Math.min(32, now - prev)
+    const before = el.scrollLeft
+    el.scrollLeft += v * dt
+    v *= Math.pow(0.95, dt / 16) // rozamiento tipo iOS
+    if (Math.abs(v) > 0.05 && el.scrollLeft !== before) requestAnimationFrame(() => glide(now))
+    else settle()
+  }
   const up = () => {
-    el.classList.remove('dragging')
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
     window.removeEventListener('pointercancel', up)
+    if (reduced || performance.now() - last.t > 80) v = 0 // soltó parado: sin lanzamiento
+    glide(performance.now())
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)

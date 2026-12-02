@@ -32,7 +32,7 @@ Para que cada pared corregida mejore el modelo. Archivos en `entrenamiento/`; la
 4. Abre `entrenar.ipynb` en Colab (GPU), ejecútalo entero con tu cuenta. Afina desde los pesos del autor, mide **antes y después** y guarda en Drive los `.onnx` (1280 px, fp16 y fp32) y `resultado.json`.
 5. Solo si el nuevo mejora, se cambia `config.ts` (modelo y tamaño de entrada) y se valida en el navegador con las fotos reales.
 
-**Pared de examen:** una pared que el modelo no ha visto se empaqueta con `--examen`: no se entrena, solo mide. Cuando el modelo esté pulido, se vuelve a empaquetar sin `--examen` para que entre en el entrenamiento. Mezclarla desde el principio quitaría la única prueba honesta.
+**Pared de examen:** una pared que el modelo no ha visto se empaqueta con `--examen`: no se entrena, solo mide. Cuando el modelo esté pulido, se vuelve a empaquetar sin `--examen` para que entre en el entrenamiento. Mezclarla desde el principio quitaría la única prueba honesta. Si la pared nueva es un panel extra de la versión actual, se aísla por nombre: `python3 entrenamiento/preparar.py NOMBRE --examen --paneles "Panel 3"` (sin `--paneles` iría toda la copia). Para que mida bien, el admin debe corregirla **entera** antes de exportar: las presas reales sin marcar contarían como fallos del modelo.
 
 **Límites:** con 2 paneles (~470 presas) el modelo puede aprender demasiado de esta pared; la validación es por zona del mismo panel, así que sobreestima. El examen con una pared nueva es lo que cuenta. Pesos y código de Ultralytics son AGPL-3.0: el modelo nuevo también.
 

@@ -3,6 +3,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { PasswordField } from '../auth/PasswordField.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '../auth/password.ts'
 import { listMyAscents, type MyAscent } from '../data/ascents.ts'
 import { loadInviteCode, rotateInviteCode, updateNames } from '../data/profiles.ts'
@@ -35,7 +36,7 @@ function NamesForm({ userId, profile, onSaved }: { userId: string; profile: Name
     setNotice(null)
     const clean = { first_name: names.first_name.trim(), last_name: names.last_name.trim(), nickname: names.nickname.trim() }
     if (!clean.first_name && !clean.nickname) {
-      setError('Pon el nombre o el apodo')
+      setError('Pon el nombre o el nombre de usuario')
       return
     }
     if (Object.values(clean).some((v) => v.length > MAX_NAME)) {
@@ -56,8 +57,7 @@ function NamesForm({ userId, profile, onSaved }: { userId: string; profile: Name
   }
 
   return (
-    <section aria-labelledby="perfil-nombre">
-      <h2 id="perfil-nombre">Nombre</h2>
+    <section aria-label="Nombre">
       <form onSubmit={save} className="profile-form">
         <label>
           Nombre
@@ -68,10 +68,10 @@ function NamesForm({ userId, profile, onSaved }: { userId: string; profile: Name
           <input type="text" autoComplete="family-name" value={names.last_name} onChange={set('last_name')} />
         </label>
         <label>
-          Apodo
+          Nombre de usuario
           <input type="text" autoComplete="nickname" value={names.nickname} onChange={set('nickname')} />
         </label>
-        <p className="muted">Se enseña el apodo y, si no hay, el nombre. Uno de los dos tiene que estar siempre.</p>
+        <p className="muted">Se enseña el nombre de usuario y, si no hay, el nombre. Uno de los dos tiene que estar siempre.</p>
         <button type="submit" disabled={busy}>Guardar nombres</button>
         {error && <p role="alert" className="error">{error}</p>}
         {notice && <p role="status">{notice}</p>}
@@ -81,6 +81,12 @@ function NamesForm({ userId, profile, onSaved }: { userId: string; profile: Name
 }
 
 function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { session } = useAuth()
+  const email = session?.user.email
+  // Quien entra solo con Google no tiene contraseña que confirmar
+  const providers = session?.user.app_metadata?.providers as string[] | undefined
+  const hasPassword = !providers || providers.includes('email')
+  const [current, setCurrent] = useState('')
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [busy, setBusy] = useState(false)
@@ -100,6 +106,19 @@ function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
       setError(`${weak} ${PASSWORD_HINT}`)
       return
     }
+    if (hasPassword && email) {
+      if (!current) {
+        setError('Escribe tu contraseña actual')
+        return
+      }
+      setBusy(true)
+      const { error: wrong } = await supabase.auth.signInWithPassword({ email, password: current })
+      if (wrong) {
+        setBusy(false)
+        setError('La contraseña actual no es correcta')
+        return
+      }
+    }
     setBusy(true)
     const { error } = await supabase.auth.updateUser({ password })
     setBusy(false)
@@ -107,6 +126,7 @@ function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
       setError(weakPasswordMessage(error) ?? 'No se pudo cambiar la contraseña. Prueba con otra.')
       return
     }
+    setCurrent('')
     setPassword('')
     setRepeat('')
     setNotice('Contraseña cambiada')
@@ -115,21 +135,31 @@ function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
   }
 
   return (
-    <section aria-labelledby="perfil-password">
-      <h2 id="perfil-password">Contraseña</h2>
+    <section aria-label="Contraseña">
       <form onSubmit={save} className="profile-form">
-        <label>
-          Contraseña nueva
-          <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <label>
-          Repite la contraseña
-          <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
-        </label>
+        {hasPassword
+          ? <PasswordField label="Contraseña actual" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          : <p className="muted">Tu cuenta no tiene contraseña. Si quieres, pon una para entrar también con tu email.</p>}
+        <PasswordField label="Contraseña nueva" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Repite la contraseña" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+        <p className="muted">{PASSWORD_HINT}</p>
         <button type="submit" disabled={busy}>Cambiar contraseña</button>
         {error && <p role="alert" className="error">{error}</p>}
         {notice && <p role="status">{notice}</p>}
       </form>
+    </section>
+  )
+}
+
+/** Con qué email y de qué manera entra esta persona */
+function AccessInfo() {
+  const { session } = useAuth()
+  const providers = (session?.user.app_metadata?.providers as string[] | undefined) ?? ['email']
+  const ways = providers.map((p) => (p === 'google' ? 'Google' : 'email y contraseña')).join(' y ')
+  return (
+    <section aria-label="Acceso">
+      <p>Email: <strong>{session?.user.email}</strong></p>
+      <p className="muted">Entras con {ways}.</p>
     </section>
   )
 }
@@ -267,7 +297,7 @@ function InviteCode() {
   )
 }
 
-/** Perfil: nombre, contraseña, mis ascensiones y cerrar sesión. Los admins ven además el código. */
+/** Perfil: información (email, nombre y contraseña), mis ascensiones y cerrar sesión. Los admins ven además el código. */
 export function ProfilePage() {
   const { profile, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
@@ -294,10 +324,9 @@ export function ProfilePage() {
       {mine.top}
       <div className="menu">
         {mine.rows}
-        <Group title="Nombre">
+        <Group title="Información del perfil" open={profile.must_change_password}>
+          <AccessInfo />
           <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
-        </Group>
-        <Group title="Contraseña" open={profile.must_change_password}>
           <PasswordForm onChanged={refreshProfile} />
         </Group>
         {profile.is_admin && <Group title="Código de invitación"><InviteCode /></Group>}

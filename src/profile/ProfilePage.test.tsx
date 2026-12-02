@@ -116,7 +116,7 @@ describe('nombre', () => {
     await user.clear(first)
     await user.type(first, '  Ana  ')
     await user.type(screen.getByRole('textbox', { name: 'Apellido' }), ' Lope ')
-    await user.type(screen.getByRole('textbox', { name: 'Apodo' }), 'Nube')
+    await user.type(screen.getByRole('textbox', { name: 'Nombre de usuario' }), 'Nube')
     await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
     expect(m.updateNames).toHaveBeenCalledWith('u1', { first_name: 'Ana', last_name: 'Lope', nickname: 'Nube' })
     expect(m.auth.refreshProfile).toHaveBeenCalled()
@@ -129,9 +129,9 @@ describe('nombre', () => {
     const first = await screen.findByRole('textbox', { name: 'Nombre' })
     await user.clear(first)
     await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Pon el nombre o el apodo')
+    expect(screen.getByRole('alert')).toHaveTextContent('Pon el nombre o el nombre de usuario')
     expect(m.updateNames).not.toHaveBeenCalled()
-    await user.type(screen.getByRole('textbox', { name: 'Apodo' }), 'Nube')
+    await user.type(screen.getByRole('textbox', { name: 'Nombre de usuario' }), 'Nube')
     await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
     expect(m.updateNames).toHaveBeenCalledWith('u1', { first_name: '', last_name: '', nickname: 'Nube' })
   })
@@ -153,7 +153,7 @@ describe('nombre', () => {
     renderPage()
     expect(await screen.findByRole('textbox', { name: 'Nombre' })).toHaveValue('Ana')
     expect(screen.getByRole('textbox', { name: 'Apellido' })).toHaveValue('Gil')
-    expect(screen.getByRole('textbox', { name: 'Apodo' })).toHaveValue('Nube')
+    expect(screen.getByRole('textbox', { name: 'Nombre de usuario' })).toHaveValue('Nube')
   })
 })
 
@@ -189,6 +189,88 @@ describe('contraseña', () => {
     await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
     expect(fake.current!.client.auth.updateUser).toHaveBeenCalledWith({ password: 'Nueva12345!' })
     expect(await screen.findByText('Contraseña cambiada')).toBeInTheDocument()
+  })
+})
+
+describe('contraseña actual y datos de acceso', () => {
+  const withSession = (providers: string[]) => {
+    m.auth.session = { user: { email: 'ana@test.invalid', app_metadata: { providers } } }
+  }
+  afterEach(() => { m.auth.session = null })
+
+  test('enseña con qué email entra y de qué manera', async () => {
+    asMember()
+    withSession(['email', 'google'])
+    renderPage()
+    expect(await screen.findByText('ana@test.invalid')).toBeInTheDocument()
+    expect(screen.getByText(/Entras con email y contraseña y Google/)).toBeInTheDocument()
+  })
+
+  test('hay que escribir la contraseña actual', async () => {
+    const user = userEvent.setup()
+    asMember()
+    withSession(['email'])
+    renderPage()
+    await user.type(await screen.findByLabelText('Contraseña nueva'), 'Nueva12345!')
+    await user.type(screen.getByLabelText('Repite la contraseña'), 'Nueva12345!')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe tu contraseña actual')
+    expect(fake.current!.client.auth.updateUser).not.toHaveBeenCalled()
+  })
+
+  test('con la actual equivocada no cambia nada', async () => {
+    const user = userEvent.setup()
+    asMember()
+    withSession(['email'])
+    fake.current!.client.auth.signInWithPassword.mockResolvedValue({ data: {}, error: { message: 'Invalid login credentials' } })
+    renderPage()
+    await user.type(await screen.findByLabelText('Contraseña actual'), 'Mala1234!')
+    await user.type(screen.getByLabelText('Contraseña nueva'), 'Nueva12345!')
+    await user.type(screen.getByLabelText('Repite la contraseña'), 'Nueva12345!')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña actual no es correcta')
+    expect(fake.current!.client.auth.updateUser).not.toHaveBeenCalled()
+  })
+
+  test('con la actual correcta, cambia la contraseña', async () => {
+    const user = userEvent.setup()
+    asMember()
+    withSession(['email'])
+    renderPage()
+    await user.type(await screen.findByLabelText('Contraseña actual'), 'Vieja1234!')
+    await user.type(screen.getByLabelText('Contraseña nueva'), 'Nueva12345!')
+    await user.type(screen.getByLabelText('Repite la contraseña'), 'Nueva12345!')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    expect(fake.current!.client.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ana@test.invalid', password: 'Vieja1234!' })
+    expect(fake.current!.client.auth.updateUser).toHaveBeenCalledWith({ password: 'Nueva12345!' })
+  })
+
+  test('la contraseña está oculta y un botón la enseña', async () => {
+    const user = userEvent.setup()
+    asMember()
+    withSession(['email'])
+    renderPage()
+    const field = await screen.findByLabelText('Contraseña actual')
+    expect(field).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Ver contraseña actual' }))
+    expect(field).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: 'Ocultar contraseña actual' }))
+    expect(field).toHaveAttribute('type', 'password')
+  })
+
+  test('quien entra solo con Google no tiene contraseña actual', async () => {
+    asMember()
+    withSession(['google'])
+    renderPage()
+    await screen.findByLabelText('Contraseña nueva')
+    expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument()
+    expect(screen.getByText(/no tiene contraseña/)).toBeInTheDocument()
+  })
+
+  test('nombre y contraseña están en un solo apartado', async () => {
+    asMember()
+    renderPage()
+    expect(await screen.findByText('Información del perfil')).toBeInTheDocument()
   })
 })
 

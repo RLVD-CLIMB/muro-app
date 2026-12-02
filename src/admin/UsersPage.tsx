@@ -136,7 +136,7 @@ export function UsersPage() {
     <main className="narrow">
       <p><Link to="/admin">← Administración</Link></p>
       <h1>Usuarios</h1>
-      <input type="search" className="user-search" aria-label="Buscar usuarios" placeholder="Nombre, apellido o apodo"
+      <input type="search" className="user-search" aria-label="Buscar usuarios" placeholder="Nombre, apellido o usuario"
         value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="ascent-filters user-dates" role="group" aria-label="Fecha de alta">
         <label>Alta desde

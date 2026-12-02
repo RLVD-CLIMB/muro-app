@@ -35,6 +35,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [nickname, setNickname] = useState('')
   const [otp, setOtp] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -70,7 +72,7 @@ export function LoginPage() {
   /** Une al grupo con el código y el nombre del formulario (si se vino de «entrar» no los hay: lo hace /unirse) */
   async function finishJoin() {
     try {
-      if (code.trim() && name.trim()) await joinGroup(code.trim(), name.trim())
+      if (code.trim() && name.trim()) await joinGroup(code.trim(), name.trim(), { last_name: lastName.trim(), nickname: nickname.trim() })
       await refreshProfile()
     } catch (err) {
       // Si el código se gastó entre la comprobación y el alta, la cuenta ya existe:
@@ -192,7 +194,15 @@ export function LoginPage() {
           </label>
           <label>
             Tu nombre
-            <input autoComplete="nickname" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+            <input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            Apellido
+            <input autoComplete="family-name" maxLength={40} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+          </label>
+          <label>
+            Nombre de usuario
+            <input autoComplete="nickname" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} />
           </label>
           <EmailField value={email} onChange={setEmail} />
           <label>

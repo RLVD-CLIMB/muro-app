@@ -892,3 +892,9 @@ label { grid-template-columns: minmax(0, 1fr); }
 /* Orden: cuatro opciones en dos filas, para que no vayan apretadas */
 .pcard .card-more .seg.four { display: grid; grid-template-columns: 1fr 1fr; }
 .pcard .card-more .seg.four button { font-size: 0.8125rem; padding: 4px 8px; }
+
+/* Contraseña con botón de ver: el botón queda a la altura del campo */
+.pw { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.pw button { min-width: 84px; }
+/* Los apartados dentro de «Información del perfil» van separados */
+details.group section + section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--fill); }

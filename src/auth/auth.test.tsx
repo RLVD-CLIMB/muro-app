@@ -372,6 +372,21 @@ describe('unirse al grupo (cuenta sin perfil)', () => {
     fake.current!.state.session = fakeSession()
   })
 
+  test('pide apellido y nombre de usuario y los guarda al unirse', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockImplementation(async () => {
+      fake.current!.state.profile = fakeProfile({ display_name: 'Ana' })
+      return { data: fake.current!.state.profile, error: null }
+    })
+    renderAt('/unirse')
+    await user.type(await screen.findByLabelText('Código de invitación'), '123456')
+    await user.type(screen.getByLabelText('Tu nombre'), 'Ana')
+    await user.type(screen.getByLabelText('Apellido'), 'Gil')
+    await user.type(screen.getByLabelText('Nombre de usuario'), 'Nube')
+    await user.click(screen.getByRole('button', { name: 'Unirme' }))
+    await waitFor(() => expect(fake.current!.client.from).toHaveBeenCalledWith('profiles'))
+  })
+
   test('con una cuenta de Google, el nombre viene puesto', async () => {
     fake.current!.state.session = { ...fakeSession(), user: { id: 'u1', email: 'yo@test.invalid', user_metadata: { given_name: 'Marta', name: 'Marta Gil' } } }
     renderAt('/unirse')

@@ -29,12 +29,17 @@ export async function checkInviteCode(code: string): Promise<boolean> {
 }
 
 /** Se une al grupo con el código (que queda gastado). Lanza JoinError si el código no vale. */
-export async function joinGroup(code: string, name: string): Promise<Profile> {
+export async function joinGroup(code: string, name: string, extra?: { last_name: string; nickname: string }): Promise<Profile> {
   const { data, error } = await supabase.rpc('join_group', { code, name })
   if (error) throw toJoinError(error.message)
   // Con un código erróneo la base devuelve null (así cuenta el intento fallido)
   if (!data || !(data as Profile).id) throw new JoinError(INVALID_CODE_MESSAGE)
-  return data as Profile
+  const profile = data as Profile
+  // Ya está dentro: si el apellido o el usuario no se guardan, se pueden poner luego en el perfil
+  if (extra && (extra.last_name || extra.nickname)) {
+    await updateNames(profile.id, { first_name: name, ...extra }).catch(() => undefined)
+  }
+  return profile
 }
 
 export type Names = { first_name: string; last_name: string; nickname: string }

@@ -15,6 +15,8 @@ export function JoinPage() {
   const [code, setCode] = useState('')
   // Con Google, el nombre ya viene en la cuenta; se puede cambiar
   const [name, setName] = useState(() => googleName(session))
+  const [lastName, setLastName] = useState('')
+  const [nickname, setNickname] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -23,7 +25,7 @@ export function JoinPage() {
     setBusy(true)
     setError(null)
     try {
-      await joinGroup(code.trim(), name.trim())
+      await joinGroup(code.trim(), name.trim(), { last_name: lastName.trim(), nickname: nickname.trim() })
       await refreshProfile() // al tener perfil, las rutas llevan a la principal
     } catch (err) {
       setError(err instanceof JoinError ? err.message : 'No se pudo unir al grupo')
@@ -42,7 +44,15 @@ export function JoinPage() {
         </label>
         <label>
           Tu nombre
-          <input autoComplete="nickname" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+          <input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label>
+          Apellido
+          <input autoComplete="family-name" maxLength={40} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+        </label>
+        <label>
+          Nombre de usuario
+          <input autoComplete="nickname" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} />
         </label>
         <button type="submit" disabled={busy}>Unirme</button>
       </form>

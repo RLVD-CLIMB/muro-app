@@ -12,8 +12,10 @@ export const supabase = createClient<Database>(url, key, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    // Entramos con código, no con enlace: no hay sesión que leer de la URL
-    detectSessionInUrl: false,
+    // Entrar con Google vuelve a la app con ?code=… en la URL: PKCE lo canjea por la sesión.
+    // (El email y la contraseña, y los enlaces de recuperación, no pasan por aquí)
+    flowType: 'pkce',
+    detectSessionInUrl: true,
   },
 })
 

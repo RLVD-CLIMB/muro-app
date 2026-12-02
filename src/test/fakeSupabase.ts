@@ -33,6 +33,7 @@ export function createFakeSupabase() {
       signInWithPassword: vi.fn(async (_creds: { email: string; password: string }) => ({ data: {}, error: null as Err })),
       signUp: vi.fn(async (_creds: { email: string; password: string }) => ({ data: {}, error: null as Err })),
       resetPasswordForEmail: vi.fn(async (_email: string, _opts?: unknown) => ({ data: {}, error: null as Err })),
+      signInWithOAuth: vi.fn(async (_args: unknown) => ({ data: {}, error: null as Err })),
       resend: vi.fn(async (_args: unknown) => ({ data: {}, error: null as Err })),
       verifyOtp: vi.fn(async (_args: unknown) => ({ data: {}, error: null as Err })),
       updateUser: vi.fn(async (_attrs: unknown) => ({ data: {}, error: null as Err })),

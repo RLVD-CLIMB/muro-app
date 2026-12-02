@@ -1,12 +1,20 @@
+import type { Session } from '@supabase/supabase-js'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useState, type FormEvent } from 'react'
 import { joinGroup, JoinError } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
 
+function googleName(session: Session | null): string {
+  const meta = session?.user.user_metadata ?? {}
+  const raw = [meta.given_name, meta.name, meta.full_name].find((v) => typeof v === 'string' && v.trim())
+  return typeof raw === 'string' ? raw.trim().slice(0, 40) : ''
+}
+
 export function JoinPage() {
-  const { refreshProfile, signOut } = useAuth()
+  const { session, refreshProfile, signOut } = useAuth()
   const [code, setCode] = useState('')
-  const [name, setName] = useState('')
+  // Con Google, el nombre ya viene en la cuenta; se puede cambiar
+  const [name, setName] = useState(() => googleName(session))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

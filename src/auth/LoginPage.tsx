@@ -137,6 +137,18 @@ export function LoginPage() {
     else setNotice(`Te hemos enviado otro código a ${email.trim()}.`)
   }
 
+  async function google() {
+    setError(null)
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}login${volver === '/' ? '' : `?volver=${encodeURIComponent(volver)}`}`,
+        queryParams: { prompt: 'select_account' }, // en un móvil compartido, que pregunte con qué cuenta
+      },
+    })
+    if (error) setError('No se pudo conectar con Google. Inténtalo de nuevo.')
+  }
+
   async function forgot(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
@@ -162,6 +174,7 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.target.value)} />
           </label>
           <button type="submit" disabled={busy}>Entrar</button>
+          <GoogleButton onClick={google} />
           <button type="button" className="link" onClick={() => switchMode('olvido')}>¿Olvidaste tu contraseña?</button>
           <p className="muted">
             ¿Aún no tienes cuenta?{' '}
@@ -189,6 +202,7 @@ export function LoginPage() {
           </label>
           <p className="muted">{PASSWORD_HINT}</p>
           <button type="submit" disabled={busy}>Crear mi cuenta</button>
+          <GoogleButton onClick={google} />
           <p className="muted">El código te lo da quien administra el muro. Cada código sirve para una persona.</p>
           <button type="button" className="link" onClick={() => switchMode('entrar')}>Ya tengo cuenta</button>
         </form>
@@ -225,6 +239,10 @@ export function LoginPage() {
       <TabBar />
     </main>
   )
+}
+
+function GoogleButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" className="secondary" onClick={onClick}>Continuar con Google</button>
 }
 
 function EmailField({ value, onChange }: { value: string; onChange: (v: string) => void }) {

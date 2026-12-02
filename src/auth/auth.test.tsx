@@ -139,6 +139,23 @@ describe('entrar con email y contraseña', () => {
     expect(fake.current!.client.auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'ana@test.invalid' })
   })
 
+  test('«Continuar con Google» arranca el acceso con Google y vuelve a /login', async () => {
+    const user = userEvent.setup()
+    renderAt('/login?volver=%2Fperfil')
+    await user.click(await screen.findByRole('button', { name: 'Continuar con Google' }))
+    const args = fake.current!.client.auth.signInWithOAuth.mock.calls[0]?.[0] as { provider: string; options: { redirectTo: string } } | undefined
+    expect(args?.provider).toBe('google')
+    expect(args?.options.redirectTo).toMatch(/\/login\?volver=%2Fperfil$/)
+  })
+
+  test('si Google falla, avisa', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.auth.signInWithOAuth.mockResolvedValue({ data: {}, error: { message: 'x' } })
+    renderAt('/login')
+    await user.click(await screen.findByRole('button', { name: 'Continuar con Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo conectar con Google')
+  })
+
   test('contraseña incorrecta muestra un aviso', async () => {
     const user = userEvent.setup()
     fake.current!.client.auth.signInWithPassword.mockResolvedValue({ data: {}, error: { message: 'Invalid login credentials' } })
@@ -353,6 +370,12 @@ describe('crear contraseña nueva desde el enlace', () => {
 describe('unirse al grupo (cuenta sin perfil)', () => {
   beforeEach(() => {
     fake.current!.state.session = fakeSession()
+  })
+
+  test('con una cuenta de Google, el nombre viene puesto', async () => {
+    fake.current!.state.session = { ...fakeSession(), user: { id: 'u1', email: 'yo@test.invalid', user_metadata: { given_name: 'Marta', name: 'Marta Gil' } } }
+    renderAt('/unirse')
+    expect(await screen.findByLabelText('Tu nombre')).toHaveValue('Marta')
   })
 
   test('un código erróneo muestra un aviso', async () => {

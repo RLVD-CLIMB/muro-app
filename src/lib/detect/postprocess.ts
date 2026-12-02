@@ -78,7 +78,9 @@ export function splitCandidates(
   const candidates: Box[] = []
   // De mayor a menor puntuación: si dos cajas son la misma presa (una dentro de la otra), se queda la mejor
   for (const b of [...boxes].sort((x, y) => y.score - x.score)) {
-    if (b.score < accept && b.score >= minScore && Math.min(b.w, b.h) >= minSide
+    // Grande de verdad (lado menor ≥ minSide) o larga y fina (regletas, presas alargadas: largo ≥ 300 y grosor ≥ 60)
+    const big = Math.min(b.w, b.h) >= minSide || (Math.max(b.w, b.h) >= 300 && Math.min(b.w, b.h) >= 60)
+    if (b.score < accept && b.score >= minScore && big
       && !accepted.some((a) => inside(b, a)) && !candidates.some((c) => inside(b, c))) candidates.push(b)
   }
   return { accepted, candidates }

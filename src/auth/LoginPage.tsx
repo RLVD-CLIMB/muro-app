@@ -4,8 +4,9 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { checkInviteCode, INVALID_CODE_MESSAGE, joinGroup, JoinError } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
+import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from './password.ts'
 
-type Mode = 'entrar' | 'crear' | 'olvido'
+type Mode = 'entrar' | 'crear' | 'olvido' | 'verificar'
 
 export const MIN_PASSWORD = 8
 
@@ -34,6 +35,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
+  const [otp, setOtp] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -55,31 +57,20 @@ export function LoginPage() {
     setBusy(true)
     setError(null)
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    if (error) setError('Email o contraseña incorrectos')
+    if (error && (error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message))) {
+      // Cuenta creada pero sin confirmar: se manda otro código y se pide
+      await supabase.auth.resend({ type: 'signup', email: email.trim() })
+      switchMode('verificar')
+      setNotice(`Tu email aún no está confirmado. Te hemos enviado un código a ${email.trim()}.`)
+    } else if (error) setError('Email o contraseña incorrectos')
     else await refreshProfile()
     setBusy(false)
   }
 
-  async function signUp(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
+  /** Une al grupo con el código y el nombre del formulario (si se vino de «entrar» no los hay: lo hace /unirse) */
+  async function finishJoin() {
     try {
-      // 1) Comprobar el código antes de crear la cuenta
-      if (!(await checkInviteCode(code.trim()))) {
-        setError(INVALID_CODE_MESSAGE)
-        return
-      }
-      // 2) Crear la cuenta (no se envía email de confirmación)
-      const { error } = await supabase.auth.signUp({ email: email.trim(), password })
-      if (error) {
-        setError(/already|registered|exists/i.test(error.message)
-          ? 'Ya existe una cuenta con ese email. Entra con tu contraseña.'
-          : 'No se pudo crear la cuenta. Revisa el email y la contraseña.')
-        return
-      }
-      // 3) Unirse al grupo (gasta el código)
-      await joinGroup(code.trim(), name.trim())
+      if (code.trim() && name.trim()) await joinGroup(code.trim(), name.trim())
       await refreshProfile()
     } catch (err) {
       // Si el código se gastó entre la comprobación y el alta, la cuenta ya existe:
@@ -88,9 +79,62 @@ export function LoginPage() {
         setError(err instanceof JoinError ? err.message : 'No se pudo crear la cuenta')
       }
       await refreshProfile()
+    }
+  }
+
+  async function signUp(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    const weak = passwordProblem(password)
+    if (weak) return setError(`${weak} ${PASSWORD_HINT}`)
+    setBusy(true)
+    try {
+      // 1) Comprobar el código antes de crear la cuenta
+      if (!(await checkInviteCode(code.trim()))) {
+        setError(INVALID_CODE_MESSAGE)
+        return
+      }
+      // 2) Crear la cuenta; Supabase manda un código al email y no da sesión hasta confirmarlo
+      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password })
+      if (error) {
+        setError(weakPasswordMessage(error) ?? (/already|registered|exists/i.test(error.message)
+          ? 'Ya existe una cuenta con ese email. Entra con tu contraseña.'
+          : 'No se pudo crear la cuenta. Revisa el email y la contraseña.'))
+        return
+      }
+      if (!data?.session) {
+        switchMode('verificar')
+        setNotice(`Te hemos enviado un código de verificación a ${email.trim()}. Escríbelo aquí.`)
+        return
+      }
+      // 3) Unirse al grupo (gasta el código)
+      await finishJoin()
+    } catch (err) {
+      setError(err instanceof JoinError ? err.message : 'No se pudo crear la cuenta')
     } finally {
       setBusy(false)
     }
+  }
+
+  async function verify(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: otp.replace(/\s/g, ''), type: 'signup' })
+    if (error) {
+      setError('Código incorrecto o caducado. Pide otro. Si ya tenías cuenta, vuelve y entra con tu contraseña.')
+      setBusy(false)
+      return
+    }
+    await finishJoin()
+    setBusy(false)
+  }
+
+  async function resend() {
+    setError(null)
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() })
+    if (error) setError('No se pudo enviar el código. Espera un momento y vuelve a intentarlo.')
+    else setNotice(`Te hemos enviado otro código a ${email.trim()}.`)
   }
 
   async function forgot(e: FormEvent) {
@@ -107,7 +151,7 @@ export function LoginPage() {
 
   return (
     <main className="narrow">
-      <h1>{mode === 'crear' ? 'Crear cuenta' : mode === 'olvido' ? 'Recuperar contraseña' : 'Entrar'}</h1>
+      <h1>{mode === 'crear' ? 'Crear cuenta' : mode === 'olvido' ? 'Recuperar contraseña' : mode === 'verificar' ? 'Confirma tu email' : 'Entrar'}</h1>
 
       {mode === 'entrar' && (
         <form onSubmit={signIn}>
@@ -143,9 +187,23 @@ export function LoginPage() {
             <input type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} value={password}
               onChange={(e) => setPassword(e.target.value)} />
           </label>
+          <p className="muted">{PASSWORD_HINT}</p>
           <button type="submit" disabled={busy}>Crear mi cuenta</button>
           <p className="muted">El código te lo da quien administra el muro. Cada código sirve para una persona.</p>
           <button type="button" className="link" onClick={() => switchMode('entrar')}>Ya tengo cuenta</button>
+        </form>
+      )}
+
+      {mode === 'verificar' && (
+        <form onSubmit={verify}>
+          <label>
+            Código del email
+            <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,10}" maxLength={10} required
+              value={otp} onChange={(e) => setOtp(e.target.value)} />
+          </label>
+          <button type="submit" disabled={busy}>Confirmar</button>
+          <button type="button" className="link" onClick={resend}>Enviarme otro código</button>
+          <button type="button" className="link" onClick={() => switchMode('entrar')}>Volver</button>
         </form>
       )}
 

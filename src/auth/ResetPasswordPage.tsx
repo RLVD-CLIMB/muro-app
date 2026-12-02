@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { supabase } from '../data/supabase.ts'
 import { MIN_PASSWORD } from './LoginPage.tsx'
+import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from './password.ts'
 
 /**
  * Página del enlace de "¿Olvidaste tu contraseña?". Usa token_hash, así funciona
@@ -35,10 +36,15 @@ export function ResetPasswordPage() {
       setError('Las contraseñas no coinciden')
       return
     }
+    const weak = passwordProblem(password)
+    if (weak) {
+      setError(`${weak} ${PASSWORD_HINT}`)
+      return
+    }
     setBusy(true)
     const { error } = await supabase.auth.updateUser({ password })
     setBusy(false)
-    if (error) setError('No se pudo guardar la contraseña. Prueba con otra o pide un enlace nuevo.')
+    if (error) setError(weakPasswordMessage(error) ?? 'No se pudo guardar la contraseña. Prueba con otra o pide un enlace nuevo.')
     else setState('hecho')
   }
 

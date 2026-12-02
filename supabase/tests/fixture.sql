@@ -58,10 +58,10 @@ declare
   outline jsonb := '[{"x":0,"y":0},{"x":1000,"y":0},{"x":1000,"y":1200},{"x":0,"y":1200}]';
 begin
   perform tests.as_owner();
-  insert into auth.users (id, email) values
-    (tests.uid('A'), 'a@test.invalid'), (tests.uid('B'), 'b@test.invalid'),
-    (tests.uid('C'), 'c@test.invalid'), (tests.uid('O'), 'o@test.invalid'),
-    (tests.uid('E'), 'e@test.invalid');
+  insert into auth.users (id, email, email_confirmed_at) values
+    (tests.uid('A'), 'a@test.invalid', now()), (tests.uid('B'), 'b@test.invalid', now()),
+    (tests.uid('C'), 'c@test.invalid', now()), (tests.uid('O'), 'o@test.invalid', now()),
+    (tests.uid('E'), 'e@test.invalid', now());
   insert into public.profiles (id, display_name, is_admin) values
     (tests.uid('A'), 'Admin', true), (tests.uid('B'), 'Bea', false), (tests.uid('C'), 'Carlos', false);
   update public.group_settings set invite_code = '123456', failed_attempts = 0, attempts_window_start = null;

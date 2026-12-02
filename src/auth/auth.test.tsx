@@ -128,6 +128,17 @@ describe('entrar con email y contraseña', () => {
     expect(await screen.findByRole('heading', { name: 'Administración' })).toBeInTheDocument()
   })
 
+  test('con el email sin confirmar manda otro código y pide confirmarlo', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.auth.signInWithPassword.mockResolvedValue({ data: {}, error: { code: 'email_not_confirmed', message: 'Email not confirmed' } })
+    renderAt('/login')
+    await user.type(await screen.findByLabelText('Email'), 'ana@test.invalid')
+    await user.type(screen.getByLabelText('Contraseña'), 'Secreta123!')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByRole('heading', { name: 'Confirma tu email' })).toBeInTheDocument()
+    expect(fake.current!.client.auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'ana@test.invalid' })
+  })
+
   test('contraseña incorrecta muestra un aviso', async () => {
     const user = userEvent.setup()
     fake.current!.client.auth.signInWithPassword.mockResolvedValue({ data: {}, error: { message: 'Invalid login credentials' } })
@@ -145,7 +156,7 @@ describe('crear cuenta', () => {
     await user.type(screen.getByLabelText('Código de invitación'), code)
     await user.type(screen.getByLabelText('Tu nombre'), ' Ana ')
     await user.type(screen.getByLabelText('Email'), 'ana@test.invalid')
-    await user.type(screen.getByLabelText('Contraseña'), 'secreta123')
+    await user.type(screen.getByLabelText('Contraseña'), 'Secreta123!')
     await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
   }
 
@@ -181,7 +192,7 @@ describe('crear cuenta', () => {
     })
     renderAt('/login')
     await fillSignup(user)
-    expect(fake.current!.client.auth.signUp).toHaveBeenCalledWith({ email: 'ana@test.invalid', password: 'secreta123' })
+    expect(fake.current!.client.auth.signUp).toHaveBeenCalledWith({ email: 'ana@test.invalid', password: 'Secreta123!' })
     expect(fake.current!.client.rpc).toHaveBeenCalledWith('join_group', { code: '123456', name: 'Ana' })
     await atHomeAs('Ana')
   })
@@ -206,6 +217,75 @@ describe('crear cuenta', () => {
     renderAt('/login')
     await fillSignup(user)
     expect(await screen.findByRole('heading', { name: 'Unirse al grupo' })).toBeInTheDocument()
+  })
+
+  test('una contraseña débil dice qué le falta y no crea la cuenta', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockResolvedValue({ data: true, error: null })
+    renderAt('/login')
+    await user.click(await screen.findByRole('button', { name: 'Crear cuenta' }))
+    await user.type(screen.getByLabelText('Código de invitación'), '123456')
+    await user.type(screen.getByLabelText('Tu nombre'), 'Ana')
+    await user.type(screen.getByLabelText('Email'), 'ana@test.invalid')
+    await user.type(screen.getByLabelText('Contraseña'), 'secreta123')
+    await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('una mayúscula, un símbolo')
+    expect(fake.current!.client.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  test('si Supabase rechaza la contraseña por débil, lo explica', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockResolvedValue({ data: true, error: null })
+    fake.current!.client.auth.signUp.mockResolvedValue({ data: {}, error: { code: 'weak_password', message: 'Password is known to be weak' } })
+    renderAt('/login')
+    await fillSignup(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent('no cumple los requisitos')
+  })
+
+  test('sin sesión tras registrarse pide el código del email, lo confirma y se une', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockImplementation(async (fn: string) => {
+      if (fn === 'check_invite_code') return { data: true, error: null }
+      fake.current!.state.profile = fakeProfile({ display_name: 'Ana' })
+      return { data: fake.current!.state.profile, error: null }
+    })
+    fake.current!.client.auth.signUp.mockResolvedValue({ data: { session: null, user: { id: 'u1' } }, error: null })
+    fake.current!.client.auth.verifyOtp.mockImplementation(async () => {
+      fake.current!.emitAuth('SIGNED_IN', fakeSession())
+      return { data: {}, error: null }
+    })
+    renderAt('/login')
+    await fillSignup(user)
+    expect(await screen.findByRole('heading', { name: 'Confirma tu email' })).toBeInTheDocument()
+    expect(fake.current!.client.rpc).not.toHaveBeenCalledWith('join_group', expect.anything())
+    await user.type(screen.getByLabelText('Código del email'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(fake.current!.client.auth.verifyOtp).toHaveBeenCalledWith({ email: 'ana@test.invalid', token: '123456', type: 'signup' })
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('join_group', { code: '123456', name: 'Ana' })
+    await atHomeAs('Ana')
+  })
+
+  test('un código del email erróneo lo dice y no une', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockResolvedValue({ data: true, error: null })
+    fake.current!.client.auth.signUp.mockResolvedValue({ data: { session: null }, error: null })
+    fake.current!.client.auth.verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Token has expired or is invalid' } })
+    renderAt('/login')
+    await fillSignup(user)
+    await user.type(await screen.findByLabelText('Código del email'), '000000')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Código incorrecto o caducado')
+    expect(fake.current!.client.rpc).not.toHaveBeenCalledWith('join_group', expect.anything())
+  })
+
+  test('puede pedir otro código', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockResolvedValue({ data: true, error: null })
+    fake.current!.client.auth.signUp.mockResolvedValue({ data: { session: null }, error: null })
+    renderAt('/login')
+    await fillSignup(user)
+    await user.click(await screen.findByRole('button', { name: 'Enviarme otro código' }))
+    expect(fake.current!.client.auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'ana@test.invalid' })
   })
 
   test('la contraseña necesita al menos 8 caracteres', async () => {
@@ -246,17 +326,17 @@ describe('crear contraseña nueva desde el enlace', () => {
     await waitFor(() =>
       expect(fake.current!.client.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'abc', type: 'recovery' }))
     expect(fake.current!.client.auth.verifyOtp).toHaveBeenCalledTimes(1)
-    await user.type(await screen.findByLabelText('Contraseña nueva'), 'nueva12345')
-    await user.type(screen.getByLabelText('Repite la contraseña'), 'nueva12345')
+    await user.type(await screen.findByLabelText('Contraseña nueva'), 'Nueva12345!')
+    await user.type(screen.getByLabelText('Repite la contraseña'), 'Nueva12345!')
     await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
-    expect(fake.current!.client.auth.updateUser).toHaveBeenCalledWith({ password: 'nueva12345' })
+    expect(fake.current!.client.auth.updateUser).toHaveBeenCalledWith({ password: 'Nueva12345!' })
     expect(await screen.findByText('Contraseña cambiada')).toBeInTheDocument()
   })
 
   test('si las contraseñas no coinciden, avisa', async () => {
     const user = userEvent.setup()
     renderAt('/restablecer?token_hash=abc&type=recovery')
-    await user.type(await screen.findByLabelText('Contraseña nueva'), 'nueva12345')
+    await user.type(await screen.findByLabelText('Contraseña nueva'), 'Nueva12345!')
     await user.type(screen.getByLabelText('Repite la contraseña'), 'otra123456')
     await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Las contraseñas no coinciden')

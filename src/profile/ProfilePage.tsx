@@ -3,7 +3,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { MIN_PASSWORD } from '../auth/LoginPage.tsx'
+import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '../auth/password.ts'
 import { listMyAscents, type MyAscent } from '../data/ascents.ts'
 import { loadInviteCode, rotateInviteCode, updateNames } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
@@ -95,15 +95,16 @@ function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
       setError('Las contraseñas no coinciden')
       return
     }
-    if (password.length < MIN_PASSWORD) {
-      setError(`La contraseña debe tener al menos ${MIN_PASSWORD} caracteres`)
+    const weak = passwordProblem(password)
+    if (weak) {
+      setError(`${weak} ${PASSWORD_HINT}`)
       return
     }
     setBusy(true)
     const { error } = await supabase.auth.updateUser({ password })
     setBusy(false)
     if (error) {
-      setError('No se pudo cambiar la contraseña. Prueba con otra.')
+      setError(weakPasswordMessage(error) ?? 'No se pudo cambiar la contraseña. Prueba con otra.')
       return
     }
     setPassword('')

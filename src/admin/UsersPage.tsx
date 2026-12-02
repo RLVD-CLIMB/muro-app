@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, type Member } from '../data/members.ts'
-import { MIN_PASSWORD } from '../auth/LoginPage.tsx'
+import { PASSWORD_HINT, passwordProblem } from '../auth/password.ts'
 import { initials } from '../lib/initials.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { joinedBetween, matchesSearch, shortDate } from './userSearch.ts'
@@ -71,7 +71,10 @@ export function UsersPage() {
   async function confirmReset(e: FormEvent) {
     e.preventDefault()
     if (!resetting || busy) return
-    if (password.length < MIN_PASSWORD) return setError(`La contraseña debe tener al menos ${MIN_PASSWORD} caracteres`)
+    {
+      const weak = passwordProblem(password)
+      if (weak) return setError(`${weak} ${PASSWORD_HINT}`)
+    }
     const { id, name: who } = resetting
     if (await run(() => resetPassword(id, password))) {
       setResetting(null)

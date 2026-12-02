@@ -11,6 +11,7 @@ export const INVALID_CODE_MESSAGE = 'Código de invitación no válido'
 export const TOO_MANY_ATTEMPTS_MESSAGE = 'Demasiados intentos, prueba más tarde'
 
 function toJoinError(message: string): JoinError {
+  if (message.includes('Confirma tu email')) return new JoinError('Confirma tu email antes de unirte')
   return new JoinError(message.includes('Demasiados intentos') ? TOO_MANY_ATTEMPTS_MESSAGE : 'No se pudo comprobar el código')
 }
 

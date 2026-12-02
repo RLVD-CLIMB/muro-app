@@ -118,14 +118,14 @@ declare
   nuevo text;
 begin
   perform tests.as_user('O');
-  return next ok(public.join_group('123456', 'Olga') is not null, 'el código vale para la primera persona');
+  return next ok((public.join_group('123456', 'Olga')).id is not null, 'el código vale para la primera persona');
   perform tests.as_owner();
   nuevo := (select invite_code from public.group_settings);
   return next isnt(nuevo, '123456', 'al usarse, se genera otro');
   return next matches(nuevo, '^[0-9]{6}$', 'también de 6 cifras');
   perform tests.as_user('E');
-  return next ok(public.join_group('123456', 'Eva') is null, 'el código usado ya no vale para otra persona');
-  return next ok(public.join_group(nuevo, 'Eva') is not null, 'el nuevo sí');
+  return next ok((public.join_group('123456', 'Eva')).id is null, 'el código usado ya no vale para otra persona');
+  return next ok((public.join_group(nuevo, 'Eva')).id is not null, 'el nuevo sí');
 end $$;
 
 create function tests.test_30_comprobar_codigo() returns setof text language plpgsql as $$

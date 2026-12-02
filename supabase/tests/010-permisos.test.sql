@@ -8,7 +8,7 @@ begin
   perform tests.as_user('O');
   return next is((select count(*)::int from public.problems where id = tests.id('PR1')), 1, 'sin perfil ve los bloques');
   return next is((select count(*)::int from public.wall_versions where id in (tests.id('V1'), tests.id('V2'))), 1, 'sin perfil ve solo versiones publicadas');
-  return next is((select count(*)::int from public.profiles where id in (tests.uid('A'), tests.uid('B'), tests.uid('C'))), 1, 'sin perfil solo ve el perfil de quien creó bloques');
+  return next is((select count(*)::int from public.profiles where id in (tests.uid('A'), tests.uid('B'), tests.uid('C'))), 0, 'sin perfil (cuenta sin unirse) no lee perfiles de nadie');
   return next is((select count(*)::int from public.group_settings), 0, 'sin perfil no ve el código');
 end $$;
 
@@ -26,7 +26,7 @@ begin
   perform tests.as_user('O');
   return next ok(public.join_group('999999', 'Olga') is null, 'un código erróneo no crea perfil');
   return next ok(not exists (select 1 from public.profiles where id = tests.uid('O')), 'y no hay perfil');
-  return next ok(public.join_group(' 123 456 ', 'Olga') is not null,
+  return next ok((public.join_group(' 123 456 ', 'Olga')).id is not null,
     'el código ignora espacios y otros caracteres');
   return next is((select is_admin from public.profiles where id = tests.uid('O')), false,
     'quien se une a un grupo con gente no es admin');

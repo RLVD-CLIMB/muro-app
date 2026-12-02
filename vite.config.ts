@@ -3,6 +3,7 @@ import { copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { contentSecurityPolicy } from './vite.csp.ts'
 
 /**
  * Los .wasm de onnxruntime-web no se publican en dist/: la app los pide al CDN
@@ -37,7 +38,7 @@ export default defineConfig(({ mode }) => {
   return {
     // En GitHub Pages el sitio vive en /<repo>/; en local, en la raíz.
     base: env.VITE_BASE || '/',
-    plugins: [react(), omitOnnxWasm(), spaFallbackFor404()],
+    plugins: [react(), omitOnnxWasm(), spaFallbackFor404(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '')],
     test: {
       environment: 'jsdom',
       globals: true,

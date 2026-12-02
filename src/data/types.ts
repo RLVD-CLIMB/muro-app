@@ -240,29 +240,29 @@ export type Database = {
       }
       panel_detections: {
         Row: {
-          candidates: Json
+          candidates: NonNullable<Json>
           created_at: string
           input_size: number
           panel_id: string
           provider: string
-          shapes: Json
+          shapes: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
-          candidates?: Json
+          candidates?: NonNullable<Json>
           created_at?: string
           input_size: number
           panel_id: string
           provider: string
-          shapes: Json
+          shapes: NonNullable<Json>
         }
         Update: {
-          candidates?: Json
+          candidates?: NonNullable<Json>
           created_at?: string
           input_size?: number
           panel_id?: string
           provider?: string
-          shapes?: Json
+          shapes?: NonNullable<Json>
         }
         Relationships: [
           {

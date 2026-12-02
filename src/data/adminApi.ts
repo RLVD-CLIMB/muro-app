@@ -175,7 +175,7 @@ export type PanelDetection = { shapes: HoldShape[]; candidates: HoldShape[]; pro
 /** Guarda la detección cruda de un panel, para comparar luego con las presas finales y reentrenar el modelo. */
 export async function saveDetection(panelId: string, d: PanelDetection): Promise<void> {
   const { error } = await supabase.from('panel_detections').upsert(
-    { panel_id: panelId, shapes: d.shapes as unknown as Json, candidates: d.candidates as unknown as Json, provider: d.provider, input_size: d.inputSize },
+    { panel_id: panelId, shapes: d.shapes as unknown as NonNullable<Json>, candidates: d.candidates as unknown as NonNullable<Json>, provider: d.provider, input_size: d.inputSize },
     { onConflict: 'panel_id' },
   )
   if (error) throw new Error('No se pudo guardar la detección del panel')

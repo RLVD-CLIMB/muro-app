@@ -25,10 +25,12 @@ nombres = [p['name'] for p in db['panels']]
 if querido and not any(n.lower() in querido for n in nombres):
     raise SystemExit(f'Ningún panel se llama así. Paneles de la copia: {", ".join(nombres)}')
 paneles = []
+indices = []  # número de cada panel en la copia: de él depende panel{i}.jpg
 for i, p in enumerate(db['panels']):
     if querido and p['name'].lower() not in querido:
         continue  # i sigue siendo el de la copia: panel{i}.jpg
     holds = [h['shape'] for h in db['holds'] if h['panel_id'] == p['id'] and h['shape']['type'] == 'polygon']
+    indices.append(i)
     paneles.append({'archivo': f'fotos/{a.nombre}-panel{i}.jpg', 'presas': [[(q['x'], q['y']) for q in s['points']] for s in holds]})
 meta = {'pared': a.nombre, 'examen': a.examen, 'paneles': paneles}
 
@@ -36,6 +38,6 @@ os.makedirs('entrenamiento/salida', exist_ok=True)
 destino = f'entrenamiento/salida/{a.nombre}.zip'
 with zipfile.ZipFile(destino, 'w', zipfile.ZIP_STORED) as z:  # JPEG ya va comprimido
     z.writestr('meta.json', json.dumps(meta))
-    for i, p in enumerate(paneles):
+    for i, p in zip(indices, paneles):
         z.write(os.path.join(a.datos, f'panel{i}.jpg'), p['archivo'])
 print(destino, f'{os.path.getsize(destino) / 1e6:.1f} MB', [len(p['presas']) for p in paneles], 'presas por panel', '(examen)' if a.examen else '')

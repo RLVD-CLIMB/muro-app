@@ -23,3 +23,17 @@ Son ~45–55 px, casi cuadradas, azules o moradas, con texto blanco. Una presa p
 - Precisión antes que cobertura: el usuario prefiere añadir a mano unas pocas que borrar falsas.
 - Antes de cambiar umbrales, medir con `dev-demo/diag.html` (`?img=…&thr=0.02&noseg=1`, cajas en `window.diag.kept`) y comprobar cuántas candidatas nuevas deja pasar la regla.
 - En iPhone: el detector va en WebGPU (fp16), se libera antes de cargar MobileSAM y los contornos van por wasm; con los dos en WebGPU la pestaña se cierra por memoria.
+
+## Reentrenar el detector (tubería, 2026-12-02)
+Para que cada pared corregida mejore el modelo. Archivos en `entrenamiento/`; las fotos y los `.zip` nunca se suben a git.
+1. Corrige la pared en la app (Corregir presas) y guarda.
+2. `python3 dev-demo/copia.py` (copia de solo lectura) y `python3 entrenamiento/preparar.py NOMBRE` → `entrenamiento/salida/NOMBRE.zip` (solo fotos de panel y polígonos).
+3. Sube el `.zip` a Drive, `Spraywall-entrenamiento/`, carpeta en «Restringido».
+4. Abre `entrenar.ipynb` en Colab (GPU), ejecútalo entero con tu cuenta. Afina desde los pesos del autor, mide **antes y después** y guarda en Drive los `.onnx` (1280 px, fp16 y fp32) y `resultado.json`.
+5. Solo si el nuevo mejora, se cambia `config.ts` (modelo y tamaño de entrada) y se valida en el navegador con las fotos reales.
+
+**Pared de examen:** una pared que el modelo no ha visto se empaqueta con `--examen`: no se entrena, solo mide. Cuando el modelo esté pulido, se vuelve a empaquetar sin `--examen` para que entre en el entrenamiento. Mezclarla desde el principio quitaría la única prueba honesta.
+
+**Límites:** con 2 paneles (~470 presas) el modelo puede aprender demasiado de esta pared; la validación es por zona del mismo panel, así que sobreestima. El examen con una pared nueva es lo que cuenta. Pesos y código de Ultralytics son AGPL-3.0: el modelo nuevo también.
+
+**Lo aún no hecho:** la app usa hoy el modelo del autor a 2560 px. Un modelo a 1280 px necesita que la detección trocee el panel en teselas de unos 2000 px de foto (misma escala que el entrenamiento) en lugar de reducirlo entero; eso se hará cuando haya un modelo que gane en el examen.

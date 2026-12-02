@@ -19,3 +19,6 @@ dev-demo/
 
 # Por si alguien guarda aquí una copia de los datos: nunca se sube
 copias/
+
+# Datos de entrenamiento (fotos del rocódromo): nunca se suben
+entrenamiento/salida/

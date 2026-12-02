@@ -1,6 +1,6 @@
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { PasswordField } from '../auth/PasswordField.tsx'
@@ -218,7 +218,7 @@ function useMyAscents(userId: string | undefined) {
         {rows && (
           <section aria-label="Insignias">
             <h3>Insignias</h3>
-            <ul className="medals">
+            <ul className="medals" onPointerDown={dragScroll}>
               {badges(extra.defs.length ? extra.defs : DEFAULT_BADGES, { climbs: extra.mine, stars5: new Set(rows.filter((r) => r.stars === 5).map((r) => r.problemId)).size, kings: extra.kings, sets: extra.sets }).map((b) => (
                 <li key={b.id} className={b.earned ? '' : 'off'}>
                   <span aria-hidden="true">{b.icon}</span>
@@ -241,6 +241,25 @@ function useMyAscents(userId: string | undefined) {
       </>
     ),
   }
+}
+
+/** Arrastrar con el ratón desplaza la fila (con el dedo ya lo hace el navegador). */
+function dragScroll(e: PointerEvent<HTMLElement>) {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return
+  const el = e.currentTarget
+  const x0 = e.clientX
+  const left0 = el.scrollLeft
+  el.classList.add('dragging')
+  const move = (m: globalThis.PointerEvent) => { el.scrollLeft = left0 - (m.clientX - x0) }
+  const up = () => {
+    el.classList.remove('dragging')
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
 }
 
 /** Perfil: información (email, nombre y contraseña), mis ascensiones y cerrar sesión. */

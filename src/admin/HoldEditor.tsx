@@ -41,6 +41,8 @@ type Edit = { holds: Hold[]; past: Hold[][]; merge: string | null }
  * Los cambios se guardan juntos con "Guardar".
  * "Deshacer" no toca lo guardado: tras guardar, lo deshecho vuelve a quedar como cambio pendiente.
  */
+const THIN_SKETCH: ReadonlySet<string> = new Set(['dibujo'])
+
 export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const [saved, setSaved] = useState<Hold[]>(data.holds)
   const [{ holds, past }, setEdit] = useState<Edit>({ holds: data.holds, past: [], merge: null })
@@ -363,7 +365,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           <WallViewer
             data={{ ...data, holds: [...holds, ...suggestions, ...sketch()] }}
             ghostIds={ghostIds}
-            roles={drawing ? { dibujo: 'top' } : selected ? { [selected.id]: 'hand' } : {}}
+            thinIds={drawing ? THIN_SKETCH : undefined}
+            roles={drawing ? { dibujo: 'hand' } : selected ? { [selected.id]: 'hand' } : {}}
             showAllHolds
             loupe
             drag={selected ? {

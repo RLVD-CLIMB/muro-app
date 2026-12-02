@@ -34,8 +34,10 @@ const HALO = 1
 /** Sugerencia de presa por confirmar: trazo cian punteado, distinto de cualquier rol */
 const GHOST = '#22d3ee'
 
-export function HoldShapeView({ shape, role, badge, ghost }: { shape: HoldShape; role: HoldRole | null; badge?: number; ghost?: boolean }) {
+export function HoldShapeView({ shape, role, badge, ghost, thin }: { shape: HoldShape; role: HoldRole | null; badge?: number; ghost?: boolean; thin?: boolean }) {
   const maskId = useId()
+  const outer = thin ? OUTER / 2 : OUTER
+  const halo = thin ? HALO / 2 : HALO
   if (ghost) {
     return (
       <g data-ghost>
@@ -48,7 +50,7 @@ export function HoldShapeView({ shape, role, badge, ghost }: { shape: HoldShape;
   }
   if (role) {
     const st = ROLE_STYLE[role]
-    const dash = 'dash' in st ? `${OUTER * 7} ${OUTER * 5}` : undefined
+    const dash = 'dash' in st ? `${outer * 7} ${outer * 5}` : undefined
     const at = badge && LETTER[role] ? above(shape, badge * 1.2) : null
     return (
       <g data-role={role}>
@@ -57,9 +59,9 @@ export function HoldShapeView({ shape, role, badge, ghost }: { shape: HoldShape;
           <ShapeGeometry shape={shape} fill="#000" />
         </mask>
         <g mask={`url(#${maskId})`}>
-          <ShapeGeometry shape={shape} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={(OUTER + HALO) * 2}
+          <ShapeGeometry shape={shape} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={(outer + halo) * 2}
             vectorEffect="non-scaling-stroke" data-halo />
-          <ShapeGeometry shape={shape} fill="none" stroke={st.color} strokeWidth={OUTER * 2}
+          <ShapeGeometry shape={shape} fill="none" stroke={st.color} strokeWidth={outer * 2}
             strokeDasharray={dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         </g>
         {/* Salida y top, además, con su letra: así no dependen solo del color. `badge` es el radio en unidades de muro */}

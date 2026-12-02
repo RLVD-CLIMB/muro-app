@@ -473,6 +473,17 @@ test('dibujar a mano añade una presa aunque caiga encima de otra', async () => 
   expect(changes.created[0]!.shape).toEqual({ type: 'polygon', points: [{ x: 195, y: 195 }, { x: 205, y: 195 }, { x: 200, y: 205 }] })
 })
 
+test('el trazo a mano es fino y sin la letra T de top', async () => {
+  const user = userEvent.setup()
+  const { tap, container } = setup()
+  await user.click(screen.getByRole('button', { name: 'Dibujar a mano' }))
+  tap(195, 195)
+  tap(205, 195)
+  const line = container.querySelector('[data-role="hand"] [mask] polygon:not([data-halo])')!
+  expect(line.getAttribute('stroke-width')).toBe('1.5')
+  expect(container.querySelector('[data-badge]')).toBeNull()
+})
+
 test('el muro es lo principal: sin textos de ayuda fijos; la ayuda sale al pedirla y los mandos solo con una presa', async () => {
   const user = userEvent.setup()
   const { container } = setup()

@@ -48,6 +48,11 @@ describe('HoldShapeView', () => {
   })
 })
 
+test('thin: el trazo mide la mitad', () => {
+  const el = svg(<HoldShapeView shape={ellipse} role="hand" thin />).querySelector('[data-role="hand"] [mask] ellipse:not([data-halo])')!
+  expect(el.getAttribute('stroke-width')).toBe('1.5')
+})
+
 describe('letras de salida y top', () => {
   const ell = { type: 'ellipse' as const, cx: 100, cy: 200, rx: 20, ry: 10, rot: 0 }
   const poly = { type: 'polygon' as const, points: [{ x: 10, y: 50 }, { x: 30, y: 30 }, { x: 50, y: 50 }] }

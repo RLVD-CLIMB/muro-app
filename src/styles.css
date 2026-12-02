@@ -908,3 +908,8 @@ details.group section + section { margin-top: 20px; padding-top: 16px; border-to
 .ascent-filters { gap: 14px 16px; }
 .ascent-filters input[type='date'] { min-height: 44px; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 480px) { .ascent-filters { grid-template-columns: 1fr; } }
+
+/* iOS Safari: el campo de fecha vacío se encoge, queda sin texto y desborda; se fija ancho, altura y texto de ayuda */
+input[type='date'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; min-height: 44px; }
+input[type='date']::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; }
+@supports (-webkit-touch-callout: none) { input[type='date'][value='']:not(:focus)::before { content: 'dd/mm/aaaa'; color: var(--muted); } }

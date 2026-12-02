@@ -898,3 +898,8 @@ label { grid-template-columns: minmax(0, 1fr); }
 .pw button { min-width: 84px; }
 /* Los apartados dentro de «Información del perfil» van separados */
 details.group section + section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--fill); }
+/* Fechas de alta en Usuarios: con aire entre sí, con la búsqueda y con la lista */
+.user-dates { gap: 16px 20px; margin: 14px 0 20px; }
+.user-dates label { gap: 6px; }
+.user-dates input[type='date'] { min-height: 44px; }
+@media (max-width: 420px) { .user-dates { grid-template-columns: 1fr; } }

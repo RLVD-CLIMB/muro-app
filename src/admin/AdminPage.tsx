@@ -1,24 +1,92 @@
-import { TabBar } from '../ui/TabBar.tsx'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { listVersions, wallDeletionSummary } from '../data/adminApi.ts'
+import { listBadgeDefs } from '../data/badges.ts'
+import { listMembers } from '../data/members.ts'
+import { loadInviteCode, rotateInviteCode } from '../data/profiles.ts'
+import { TabBar } from '../ui/TabBar.tsx'
 
-const FOLDERS = [
-  { to: '/admin/paredes', name: 'Paredes', what: 'Crear, publicar, activar y borrar paredes' },
-  { to: '/admin/usuarios', name: 'Usuarios', what: 'Ver los miembros y eliminar cuentas' },
-  { to: '/admin/insignias', name: 'Insignias', what: 'Crear insignias nuevas para el grupo' },
-]
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** La portada de Administración: una carpeta por cada cosa que se gestiona. */
+type Status = {
+  wall?: { name: string; panels: number; problems: number | null } | null
+  drafts?: number
+  walls?: number
+  members?: number
+  badges?: number
+  code?: string
+}
+
+/** La portada de Administración: el estado de un vistazo (pared actual, código) y una fila por cada cosa que se gestiona. */
 export function AdminPage() {
+  const [s, setS] = useState<Status>({})
+  const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    // Cada dato se pide aparte: si uno falla, el resto se ve igual
+    const patch = (p: Status) => setS((old) => ({ ...old, ...p }))
+    listVersions().then(async (versions) => {
+      const active = versions.find((v) => v.is_active)
+      const problems = active ? await wallDeletionSummary(active.id).then((x) => x.problems, () => null) : null
+      patch({
+        wall: active ? { name: active.name, panels: active.panels.length, problems } : null,
+        drafts: versions.filter((v) => !v.published_at).length,
+        walls: versions.length,
+      })
+    }).catch(() => {})
+    listMembers().then((m) => patch({ members: m.length })).catch(() => {})
+    listBadgeDefs().then((b) => patch({ badges: b.length })).catch(() => {})
+    loadInviteCode().then((code) => patch({ code })).catch(() => {})
+  }, [])
+
+  async function renew() {
+    if (!window.confirm('¿Cambiar el código? El código actual dejará de valer para entrar.')) return
+    try {
+      const code = await rotateInviteCode()
+      setS((old) => ({ ...old, code }))
+      setNotice('Código cambiado')
+    } catch {
+      setNotice('No se pudo cambiar el código')
+    }
+  }
+
+  const rows = [
+    { to: '/admin/paredes', name: 'Paredes', value: s.drafts ? count(s.drafts, 'borrador', 'borradores') : s.walls !== undefined ? count(s.walls, 'pared', 'paredes') : '' },
+    { to: '/admin/usuarios', name: 'Usuarios', value: s.members !== undefined ? count(s.members, 'miembro', 'miembros') : '' },
+    { to: '/admin/insignias', name: 'Insignias', value: s.badges !== undefined ? String(s.badges) : '' },
+  ]
+
   return (
     <main className="narrow">
-      <p><Link to="/">← Volver al muro</Link></p>
+      <p><Link to="/perfil">← Volver al perfil</Link></p>
       <h1>Administración</h1>
-      <ul className="problem-list" aria-label="Carpetas de administración">
-        {FOLDERS.map((f) => (
-          <li key={f.to}>
-            <Link className="problem-item admin-folder" to={f.to}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.500 5H9l2 2.500h8.500A1.5 1.5 0 0 1 21 9v8.500a1.5 1.5 0 0 1-1.500 1.500h-15A1.5 1.5 0 0 1 3 17.500Z" /></svg>
-              <span><strong>{f.name}</strong><span className="muted">{f.what}</span></span>
+
+      <section className="card admin-status" aria-labelledby="actual-titulo">
+        <h2 id="actual-titulo" className="muted">Pared actual</h2>
+        {s.wall === undefined ? null : s.wall ? (
+          <>
+            <p className="admin-big">{s.wall.name}</p>
+            <p className="muted">
+              {count(s.wall.panels, 'panel', 'paneles')}{s.wall.problems !== null && ` · ${count(s.wall.problems, 'bloque', 'bloques')}`}
+            </p>
+          </>
+        ) : <p className="muted">No hay ninguna pared activa.</p>}
+        <Link to="/admin/paredes">Cambiar pared</Link>
+      </section>
+
+      <section className="card admin-status" aria-labelledby="codigo-titulo">
+        <h2 id="codigo-titulo" className="muted">Código de invitación</h2>
+        <p className="admin-big admin-code">{s.code ?? '—'}</p>
+        <button type="button" className="link" disabled={!s.code} onClick={renew}>Renovar código</button>
+        {notice && <p role="status" className="muted">{notice}</p>}
+      </section>
+
+      <ul className="problem-list admin-rows" aria-label="Secciones de administración">
+        {rows.map((r) => (
+          <li key={r.to}>
+            <Link className="problem-item admin-row" to={r.to}>
+              <strong>{r.name}</strong>
+              <span className="muted">{r.value}</span>
             </Link>
           </li>
         ))}

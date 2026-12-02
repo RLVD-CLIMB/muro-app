@@ -1,6 +1,6 @@
 import { useLeaveGuard } from '../ui/useLeaveGuard.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addPanel, saveHolds } from '../data/adminApi.ts'
+import { addPanel, saveDetection, saveHolds, type PanelDetection } from '../data/adminApi.ts'
 import { type Panel, type WallData } from '../data/walls.ts'
 import type { Point, Quad } from '../lib/geometry/homography.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
@@ -86,10 +86,13 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
 
   // Cálculo en curso: al cambiar de foto o salir del asistente, lo que llegue tarde se ignora
   const detectionRun = useRef(0)
+  // Lo que el detector devolvió tal cual (sin contornos ni correcciones), para guardarlo con el panel
+  const rawDetection = useRef<PanelDetection | null>(null)
   useEffect(() => () => { detectionRun.current++ }, [])
 
   async function openPhoto(files: File[], i: number, savedCount: number) {
     detectionRun.current++
+    rawDetection.current = null
     setDetecting(false)
     setContourStatus(null)
     setBusy(true)
@@ -170,9 +173,12 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     setContourStatus(null)
     setDetectError(null)
     setDetected(null)
+    rawDetection.current = null
     let shapes: HoldShape[]
     try {
-      shapes = (await detectHolds(image, shape)).shapes
+      const detection = await detectHolds(image, shape)
+      shapes = detection.shapes
+      rawDetection.current = { shapes, candidates: detection.candidates ?? [], provider: detection.provider, inputSize: detection.inputSize }
       // Antes de cargar el modelo de contornos: los dos a la vez agotan la memoria de un iPhone
       releaseDetector()
     } catch {
@@ -236,6 +242,8 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
           setWarnings((w) => [...w, `${panel.name}: el panel se guardó, pero no sus presas. Márcalas en "Marcar presas".`])
         }
       }
+      // Es material de entrenamiento, no parte del panel: si falla, no se molesta al admin
+      if (rawDetection.current) await saveDetection(panel.id, rawDetection.current).catch(() => {})
       const savedNow = [...saved, panel]
       setSaved(savedNow)
       setBusy(false)

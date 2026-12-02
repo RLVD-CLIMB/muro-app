@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   rectifyInWorker: vi.fn(async () => new Blob(['jpg'], { type: 'image/jpeg' })),
   addPanel: vi.fn(),
   saveHolds: vi.fn(async () => {}),
+  saveDetection: vi.fn(async () => {}),
   detectHolds: vi.fn(),
   contourHolds: vi.fn(),
 }))
@@ -26,7 +27,7 @@ vi.mock('../lib/image/rectify.ts', async (orig) => ({
   ...(await orig<typeof import('../lib/image/rectify.ts')>()),
   rectifyInWorker: mocks.rectifyInWorker,
 }))
-vi.mock('../data/adminApi.ts', () => ({ addPanel: mocks.addPanel, saveHolds: mocks.saveHolds }))
+vi.mock('../data/adminApi.ts', () => ({ addPanel: mocks.addPanel, saveHolds: mocks.saveHolds, saveDetection: mocks.saveDetection }))
 vi.mock('../lib/detect/detectHolds.ts', () => ({ detectHolds: mocks.detectHolds, releaseDetector: vi.fn() }))
 vi.mock('../lib/detect/segmentHolds.ts', () => ({ contourHolds: mocks.contourHolds }))
 vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: () => 'blob:anterior' }))
@@ -238,6 +239,46 @@ describe('PanelWizard', () => {
       updated: [],
       deleted: [],
     })
+  })
+
+  test('guarda también lo que el detector encontró, tal cual, para poder comparar con lo que corrija el admin', async () => {
+    const user = userEvent.setup()
+    const shapes = [{ type: 'ellipse', cx: 100, cy: 100, rx: 10, ry: 8, rot: 0 }]
+    const candidates = [{ type: 'ellipse', cx: 500, cy: 500, rx: 90, ry: 40, rot: 0 }]
+    mocks.detectHolds.mockResolvedValue({ shapes, candidates, ms: 5, provider: 'webgpu', inputSize: 2560 })
+    // Los contornos cambian las formas finales, pero la detección guardada es la cruda
+    mocks.contourHolds.mockImplementation(async (_i: Blob, s: HoldShape[]) => s.map((x) => ({ ...x, rot: 5 }) as HoldShape))
+    setup()
+    await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
+    await reachDetection(user)
+    await screen.findByText(/Se han encontrado 1 presa/)
+    await user.click(screen.getByRole('button', { name: 'Seguir' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
+    expect(mocks.saveDetection).toHaveBeenCalledWith('id-1', { shapes, candidates, provider: 'webgpu', inputSize: 2560 })
+  })
+
+  test('si la detección del panel no se puede guardar, el panel y sus presas se guardan igual', async () => {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockResolvedValue({ shapes: [{ type: 'ellipse', cx: 1, cy: 1, rx: 1, ry: 1, rot: 0 }], ms: 1, provider: 'wasm', inputSize: 2560 })
+    mocks.saveDetection.mockRejectedValueOnce(new Error('x'))
+    const { onDone } = setup()
+    await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
+    await completePanel(user)
+    expect(mocks.saveHolds).toHaveBeenCalled()
+    expect(onDone).toHaveBeenCalled()
+    expect(screen.queryByText(/no sus presas/)).toBeNull()
+  })
+
+  test('sin detección automática (falló), no se guarda ninguna', async () => {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockRejectedValue(new Error('sin webgpu'))
+    setup()
+    await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
+    await reachDetection(user)
+    await screen.findByRole('alert')
+    await user.click(screen.getByRole('button', { name: 'Seguir' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
+    expect(mocks.saveDetection).not.toHaveBeenCalled()
   })
 
   test('si la detección falla, lo dice y se puede seguir sin presas', async () => {

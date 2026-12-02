@@ -37,3 +37,7 @@ Para que cada pared corregida mejore el modelo. Archivos en `entrenamiento/`; la
 **Límites:** con 2 paneles (~470 presas) el modelo puede aprender demasiado de esta pared; la validación es por zona del mismo panel, así que sobreestima. El examen con una pared nueva es lo que cuenta. Pesos y código de Ultralytics son AGPL-3.0: el modelo nuevo también.
 
 **Lo aún no hecho:** la app usa hoy el modelo del autor a 2560 px. Un modelo a 1280 px necesita que la detección trocee el panel en teselas de unos 2000 px de foto (misma escala que el entrenamiento) en lugar de reducirlo entero; eso se hará cuando haya un modelo que gane en el examen.
+
+### Fase 0 del aprendizaje continuo (hecha en local, 2026-12-02)
+Para aprender de los ajustes del admin hay que saber qué detectó el modelo. Al guardar un panel, el asistente guarda su detección cruda (presas aceptadas, candidatas, motor y tamaño de entrada) en `panel_detections` (migración `20261216100000_detecciones_panel.sql`, solo admin; test `180-detecciones.test.sql`). Comparada con `holds` da: acertadas, **añadidas a mano** (fallos) y **borradas** (falsos positivos: fichas, letras). Es la base de los «negativos duros» de la Fase 1.
+**Estado:** el código y la migración están hechos y probados (la migración, en una transacción con rollback sobre `muro-dev`); la migración **no está aplicada** (requiere el OK del admin: `npm run db:push`) y después hay que regenerar `src/data/types.ts` con `npm run db:types`. Solo recoge detecciones de paredes dadas de alta desde ahora; la pared actual no tiene.

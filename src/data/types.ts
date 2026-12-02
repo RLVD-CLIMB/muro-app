@@ -238,6 +238,42 @@ export type Database = {
           },
         ]
       }
+      panel_detections: {
+        Row: {
+          candidates: Json
+          created_at: string
+          input_size: number
+          panel_id: string
+          provider: string
+          shapes: Json
+        }
+        ComputedFields: never
+        Insert: {
+          candidates?: Json
+          created_at?: string
+          input_size: number
+          panel_id: string
+          provider: string
+          shapes: Json
+        }
+        Update: {
+          candidates?: Json
+          created_at?: string
+          input_size?: number
+          panel_id?: string
+          provider?: string
+          shapes?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "panel_detections_panel_id_fkey"
+            columns: ["panel_id"]
+            isOneToOne: true
+            referencedRelation: "panels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       panels: {
         Row: {
           angle_deg: number

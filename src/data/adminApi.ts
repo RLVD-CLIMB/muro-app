@@ -1,6 +1,8 @@
 // Operaciones del admin sobre la pared: versiones, paneles y publicación.
 // La base de datos impide estas operaciones a quien no sea admin (RLS).
 import type { Point } from '../lib/geometry/homography.ts'
+import type { HoldShape } from '../lib/geometry/shapes.ts'
+import type { Json } from './types.ts'
 import { supabase } from './supabase.ts'
 import type { Hold, Panel, WallVersion } from './walls.ts'
 import { WALL_PHOTOS_BUCKET } from './wallsApi.ts'
@@ -165,6 +167,18 @@ export class HoldInUseError extends Error {
     super(`Una de las presas que quieres borrar se usa en ${uses}; no se puede borrar`)
     this.name = 'HoldInUseError'
   }
+}
+
+/** Lo que el detector encontró en un panel (px de su foto), antes de cualquier corrección del admin */
+export type PanelDetection = { shapes: HoldShape[]; candidates: HoldShape[]; provider: string; inputSize: number }
+
+/** Guarda la detección cruda de un panel, para comparar luego con las presas finales y reentrenar el modelo. */
+export async function saveDetection(panelId: string, d: PanelDetection): Promise<void> {
+  const { error } = await supabase.from('panel_detections').upsert(
+    { panel_id: panelId, shapes: d.shapes as unknown as Json, candidates: d.candidates as unknown as Json, provider: d.provider, input_size: d.inputSize },
+    { onConflict: 'panel_id' },
+  )
+  if (error) throw new Error('No se pudo guardar la detección del panel')
 }
 
 export type HoldChanges = { created: Hold[]; updated: Hold[]; deleted: string[] }

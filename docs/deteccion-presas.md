@@ -19,6 +19,11 @@ Resumen de lo aprendido con la primera pared real (dos paneles, ~470 presas, log
 ## Fichas de travesía (pendiente)
 Son ~45–55 px, casi cuadradas, azules o moradas, con texto blanco. Una presa pequeña real mide parecido, así que el tamaño solo no las separa sin perder presas pequeñas de verdad. Ideas, de menor a mayor coste: (1) revisarlas a mano en el editor; (2) marcar como sospechosas las pequeñas con contorno casi rectangular y pedir confirmación; (3) reconocer el número con OCR.
 
+### Medido en la pared de madera (2026-12-02, 4088×2415)
+De 346 cajas del detector el admin borró 64: **63 son fichas** (papelitos planos con número, más el disco «TOP») y una era un falso positivo grande. Todas miden entre 14 y 61 px de lado, pero hay 93 presas pequeñas legítimas en el mismo rango.
+Se probó separarlas con tamaño, aspecto, color dominante, desviación de luminancia y saturación: **ninguna sirve** (AUC 0,44–0,56 con 63 fichas frente a 93 presas pequeñas; una regla «pequeña y casi cuadrada» marca tantas presas buenas como fichas). Una regla simple en la app sería una moneda al aire.
+Caminos que sí quedan: (1) usar las fichas borradas como **negativos duros** al reentrenar (Fase 1; ya hay 63 de esta pared), (2) un clasificador pequeño sobre recortes, (3) OCR del número. Se recomienda el (1).
+
 ## Reglas generales
 - Precisión antes que cobertura: el usuario prefiere añadir a mano unas pocas que borrar falsas.
 - Antes de cambiar umbrales, medir con `dev-demo/diag.html` (`?img=…&thr=0.02&noseg=1`, cajas en `window.diag.kept`) y comprobar cuántas candidatas nuevas deja pasar la regla.

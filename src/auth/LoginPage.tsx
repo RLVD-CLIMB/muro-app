@@ -11,7 +11,7 @@ export const MIN_PASSWORD = 8
 
 /** Solo se permite volver a rutas internas de la app (evita redirecciones a otras webs). */
 export function safeReturnPath(value: string | null): string {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/'
+  return value && /^\/(?![/\\\s])/.test(value) && !/\s/.test(value) ? value : '/'
 }
 
 /** Añade a `path` la ruta a la que volver después; la principal no hace falta decirla. */

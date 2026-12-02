@@ -69,41 +69,12 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('código de invitación', () => {
-  test('un miembro no ve el código ni sus botones, y no lo pide a la base', async () => {
-    asMember()
+  test('ni miembros ni admin lo ven en el perfil (vive en Administración)', async () => {
+    asAdmin()
     renderPage()
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.queryByText(/código de invitación/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copiar' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cambiar código' })).not.toBeInTheDocument()
-    expect(screen.queryByText('ABC123')).not.toBeInTheDocument()
     expect(m.loadInviteCode).not.toHaveBeenCalled()
-  })
-
-  test('el admin ve el código y puede copiarlo', async () => {
-    const user = userEvent.setup()
-    const writeText = vi.fn(async (_t: string) => {})
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    asAdmin()
-    renderPage()
-    expect(await screen.findByText('ABC123')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Copiar' }))
-    expect(writeText).toHaveBeenCalledWith('ABC123')
-  })
-
-  test('cambiar el código pide confirmación y muestra el nuevo', async () => {
-    const user = userEvent.setup()
-    asAdmin()
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
-    renderPage()
-    await screen.findByText('ABC123')
-    await user.click(screen.getByRole('button', { name: 'Cambiar código' }))
-    expect(m.rotateInviteCode).not.toHaveBeenCalled()
-    vi.mocked(window.confirm).mockReturnValueOnce(true)
-    await user.click(screen.getByRole('button', { name: 'Cambiar código' }))
-    expect(m.rotateInviteCode).toHaveBeenCalledTimes(1)
-    expect(await screen.findByText('NUEVO1')).toBeInTheDocument()
-    expect(screen.queryByText('ABC123')).not.toBeInTheDocument()
   })
 })
 

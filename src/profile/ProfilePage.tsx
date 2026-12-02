@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { PasswordField } from '../auth/PasswordField.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '../auth/password.ts'
 import { listMyAscents, type MyAscent } from '../data/ascents.ts'
-import { loadInviteCode, rotateInviteCode, updateNames } from '../data/profiles.ts'
+import { updateNames } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { listBadgeDefs } from '../data/badges.ts'
 import { listClimbs, listMySets } from '../data/community.ts'
@@ -243,61 +243,7 @@ function useMyAscents(userId: string | undefined) {
   }
 }
 
-/** Solo para el admin: el código se pide a la base únicamente si lo es. */
-function InviteCode() {
-  const [code, setCode] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
-
-  useEffect(() => {
-    let alive = true
-    loadInviteCode()
-      .then((c) => { if (alive) setCode(c) })
-      .catch(() => { if (alive) setFailed(true) })
-    return () => { alive = false }
-  }, [])
-
-  async function copy() {
-    if (!code) return
-    try {
-      await navigator.clipboard.writeText(code)
-      setNotice('Código copiado')
-    } catch {
-      setNotice('No se pudo copiar; cópialo a mano')
-    }
-  }
-
-  async function change() {
-    if (!window.confirm('¿Cambiar el código? El código actual dejará de valer para entrar.')) return
-    setBusy(true)
-    try {
-      setCode(await rotateInviteCode())
-      setNotice('Código cambiado')
-      setFailed(false)
-    } catch {
-      setNotice('No se pudo cambiar el código')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <section aria-labelledby="perfil-invitacion">
-      <h2 id="perfil-invitacion">Código de invitación</h2>
-      {failed && <p role="alert" className="error">No se pudo leer el código</p>}
-      {!failed && code === null && <p className="muted" aria-busy="true">Cargando…</p>}
-      {code !== null && <p><code>{code}</code></p>}
-      <div className="profile-actions">
-        <button type="button" className="secondary" onClick={copy} disabled={!code}>Copiar</button>
-        <button type="button" className="secondary" onClick={change} disabled={busy || !code}>Cambiar código</button>
-      </div>
-      {notice && <p role="status" className="muted">{notice}</p>}
-    </section>
-  )
-}
-
-/** Perfil: información (email, nombre y contraseña), mis ascensiones y cerrar sesión. Los admins ven además el código. */
+/** Perfil: información (email, nombre y contraseña), mis ascensiones y cerrar sesión. */
 export function ProfilePage() {
   const { profile, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
@@ -329,7 +275,6 @@ export function ProfilePage() {
           <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
           <PasswordForm onChanged={refreshProfile} />
         </Group>
-        {profile.is_admin && <Group title="Código de invitación"><InviteCode /></Group>}
         {profile.is_admin && <Link className="menu-link" to="/admin">Administración<span aria-hidden="true">›</span></Link>}
       </div>
       <section aria-label="Cuenta">

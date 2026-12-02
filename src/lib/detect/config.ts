@@ -3,8 +3,12 @@
  * https://huggingface.co/jwlarocque/yolov8n-freeclimbs-detect-2 — licencia AGPL-3.0.
  * El navegador del admin lo descarga de Hugging Face al detectar (queda en la caché del navegador). Revisión fijada: si el autor cambiara el archivo, la app seguiría con este.
  */
-export const MODEL_URL =
-  'https://huggingface.co/jwlarocque/yolov8n-freeclimbs-detect-2/resolve/70bfd1ab33c90a8d5e37715843daf72416f88335/yolov8n-freeclimbs-detect-2-fp32.onnx'
+const MODEL_BASE =
+  'https://huggingface.co/jwlarocque/yolov8n-freeclimbs-detect-2/resolve/70bfd1ab33c90a8d5e37715843daf72416f88335/'
+/** Media precisión (6,9 MB): la mitad de memoria en la tarjeta gráfica, que es lo que cierra la pestaña en un iPhone. Misma entrada y salida en float32. */
+export const MODEL_FP16_URL = `${MODEL_BASE}yolov8n-freeclimbs-detect-2-fp16.onnx`
+/** Respaldo con procesador, por si la tarjeta gráfica no puede con fp16 */
+export const MODEL_URL = `${MODEL_BASE}yolov8n-freeclimbs-detect-2-fp32.onnx`
 
 /** Debe coincidir con la versión de onnxruntime-web de package.json (los .wasm se cargan del CDN) */
 export const ORT_VERSION = '1.31.1'

@@ -1,4 +1,4 @@
-import { boxesToShapes, decodeYolo, iou, letterbox, nms, splitCandidates, type Box } from './postprocess.ts'
+import { boxesToShapes, decodeYolo, iou, letterbox, nms, splitCandidates, floatToHalf, halfToFloat, type Box } from './postprocess.ts'
 
 describe('letterbox', () => {
   test('escala para que el lado largo quepa y centra con relleno', () => {
@@ -111,5 +111,22 @@ describe('splitCandidates', () => {
   test('una segura dentro de una dudosa grande no la quita (un tornillo sobre una presa blanca)', () => {
     const big = box(500, 500, 300, 570, 0.17)
     expect(split([box(500, 700, 30, 30, 0.9), big]).candidates).toEqual([big])
+  })
+})
+
+describe('float16', () => {
+  test('valores conocidos', () => {
+    expect(floatToHalf(0)).toBe(0)
+    expect(floatToHalf(1)).toBe(0x3c00)
+    expect(floatToHalf(0.5)).toBe(0x3800)
+    expect(floatToHalf(-2)).toBe(0xc000)
+    expect(floatToHalf(65504)).toBe(0x7bff)
+    expect(floatToHalf(1e9)).toBe(0x7c00)
+  })
+
+  test('ida y vuelta de lo que se usa (píxeles 0..1 y coordenadas) con error pequeño', () => {
+    for (const v of [0.001, 0.0123, 0.25, 0.7071, 0.999, 12.5, 640, 2559]) {
+      expect(Math.abs(halfToFloat(floatToHalf(v)) - v)).toBeLessThanOrEqual(Math.abs(v) * 0.001 + 1e-4)
+    }
   })
 })

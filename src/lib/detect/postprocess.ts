@@ -80,3 +80,37 @@ export function splitCandidates(
   )
   return { accepted, candidates }
 }
+
+const f32 = new Float32Array(1)
+const u32 = new Uint32Array(f32.buffer)
+
+/** float32 → bits de un float16 (redondeo al más cercano; valores fuera de rango, a infinito) */
+export function floatToHalf(value: number): number {
+  f32[0] = value
+  const x = u32[0]!
+  const sign = (x >>> 16) & 0x8000
+  const exp = (x >>> 23) & 0xff
+  let mant = x & 0x7fffff
+  if (exp === 0xff) return sign | 0x7c00 | (mant ? 0x200 : 0)
+  const e = exp - 127 + 15
+  if (e >= 0x1f) return sign | 0x7c00
+  if (e <= 0) {
+    if (e < -10) return sign
+    mant |= 0x800000
+    const shift = 14 - e
+    const half = mant >> shift
+    return sign | (half + ((mant >> (shift - 1)) & 1))
+  }
+  const half = sign | (e << 10) | (mant >> 13)
+  return half + ((mant >> 12) & 1)
+}
+
+/** Bits de un float16 → número */
+export function halfToFloat(h: number): number {
+  const sign = h & 0x8000 ? -1 : 1
+  const exp = (h >> 10) & 0x1f
+  const mant = h & 0x3ff
+  if (exp === 0) return sign * mant * 2 ** -24
+  if (exp === 0x1f) return mant ? NaN : sign * Infinity
+  return sign * (1 + mant / 1024) * 2 ** (exp - 15)
+}

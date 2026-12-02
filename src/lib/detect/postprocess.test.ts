@@ -95,6 +95,12 @@ describe('splitCandidates', () => {
     expect(split([sure, big])).toEqual({ accepted: [sure], candidates: [big] })
   })
 
+  test('dos candidatas de la misma presa (una dentro de la otra) dan una sola: la de más puntuación', () => {
+    const whole = box(283, 1907, 302, 573, 0.17)
+    const topHalf = box(240, 1747, 224, 216, 0.16)
+    expect(split([topHalf, whole]).candidates).toEqual([whole])
+  })
+
   test('las dudosas pequeñas no se ofrecen (suelen ser ruido, como las letras del logo)', () => {
     expect(split([box(100, 100, 120, 200, 0.2)]).candidates).toEqual([])
   })

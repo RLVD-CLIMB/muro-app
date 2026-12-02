@@ -75,9 +75,12 @@ export function splitCandidates(
 ): { accepted: Box[]; candidates: Box[] } {
   const accepted = boxes.filter((b) => b.score >= accept)
   const inside = (b: Box, o: Box) => Math.abs(b.cx - o.cx) <= o.w / 2 && Math.abs(b.cy - o.cy) <= o.h / 2
-  const candidates = boxes.filter(
-    (b) => b.score < accept && b.score >= minScore && Math.min(b.w, b.h) >= minSide && !accepted.some((a) => inside(b, a)),
-  )
+  const candidates: Box[] = []
+  // De mayor a menor puntuación: si dos cajas son la misma presa (una dentro de la otra), se queda la mejor
+  for (const b of [...boxes].sort((x, y) => y.score - x.score)) {
+    if (b.score < accept && b.score >= minScore && Math.min(b.w, b.h) >= minSide
+      && !accepted.some((a) => inside(b, a)) && !candidates.some((c) => inside(b, c))) candidates.push(b)
+  }
   return { accepted, candidates }
 }
 

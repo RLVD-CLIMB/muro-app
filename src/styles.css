@@ -902,14 +902,13 @@ details.group section + section { margin-top: 20px; padding-top: 16px; border-to
 .user-dates { gap: 16px 20px; margin: 14px 0 20px; }
 .user-dates label { gap: 6px; }
 .user-dates input[type='date'] { min-height: 44px; }
-@media (max-width: 420px) { .user-dates { grid-template-columns: 1fr; } }
 
 /* Fechas de Mis ascensiones: Safari da al input date un ancho mínimo propio y desborda la columna */
 .ascent-filters { gap: 14px 16px; }
 .ascent-filters input[type='date'] { min-height: 44px; max-width: 100%; box-sizing: border-box; }
-@media (max-width: 480px) { .ascent-filters { grid-template-columns: 1fr; } }
 
 /* iOS Safari: el campo de fecha vacío se encoge, queda sin texto y desborda; se fija ancho, altura y texto de ayuda */
 input[type='date'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; min-height: 44px; }
-input[type='date']::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; }
+input[type='date'] { display: flex; align-items: center; height: 44px; padding-top: 0; padding-bottom: 0; }
+input[type='date']::-webkit-date-and-time-value { text-align: left; min-height: 0; margin: 0; }
 @supports (-webkit-touch-callout: none) { input[type='date'][value='']:not(:focus)::before { content: 'dd/mm/aaaa'; color: var(--muted); } }

@@ -427,6 +427,7 @@ button.switch:active:not(:disabled) { transform: none; }
 .admin-status h2 { font-size: 0.85rem; font-weight: 600; margin: 0; }
 .admin-status p { margin: 0; }
 .admin-big { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; }
+.admin-code-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .admin-code { font-variant-numeric: tabular-nums; letter-spacing: 0.18em; }
 .admin-status a, .admin-status button.link { padding: 6px 0; font-weight: 600; }
 .admin-rows { background: var(--surface); border-radius: var(--radius); padding: 0 16px; }
@@ -573,8 +574,8 @@ details.group section > h2 { display: none; }
 .profile-button { position: absolute; z-index: 7; top: calc(env(safe-area-inset-top) + var(--alto-nombre, 36px) - 22px); right: 16px; width: 44px; height: 44px; display: grid; place-content: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 1rem; letter-spacing: 0.02em; border: 2px solid transparent; pointer-events: auto; }
 .profile-button:active { opacity: 0.6; transform: scale(0.97); }
 .profile-button[data-open] { border-color: var(--text); }
-.wall-header h1 { display: flex; align-items: center; gap: 8px; font-size: 1.375rem; }
-.wall-header h1 img { width: 30px; height: 30px; object-fit: contain; }
+.wall-header h1 { display: flex; align-items: center; gap: 10px; font-size: 1.75rem; }
+.wall-header h1 img { width: 38px; height: 38px; object-fit: contain; }
 .wall-header h1 i { font-style: normal; color: #ff7a3d; }
 .wall-header .profile-button { background: #ff7a3d; color: #1a0800; }
 .wall-header { color: #fff; }

@@ -76,8 +76,10 @@ export function AdminPage() {
 
       <section className="card admin-status" aria-labelledby="codigo-titulo">
         <h2 id="codigo-titulo" className="muted">Código de invitación</h2>
-        <p className="admin-big admin-code">{s.code ?? '—'}</p>
-        <button type="button" className="link" disabled={!s.code} onClick={renew}>Renovar código</button>
+        <div className="admin-code-row">
+          <p className="admin-big admin-code">{s.code ?? '—'}</p>
+          <button type="button" className="link" aria-label="Renovar código" disabled={!s.code} onClick={renew}>Renovar</button>
+        </div>
         {notice && <p role="status" className="muted">{notice}</p>}
       </section>
 

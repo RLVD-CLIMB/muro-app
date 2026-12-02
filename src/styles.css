@@ -912,3 +912,11 @@ input[type='date'] { -webkit-appearance: none; appearance: none; display: block;
 input[type='date'] { display: flex; align-items: center; height: 44px; padding-top: 0; padding-bottom: 0; }
 input[type='date']::-webkit-date-and-time-value { text-align: left; min-height: 0; margin: 0; }
 @supports (-webkit-touch-callout: none) { input[type='date'][value='']:not(:focus)::before { content: 'dd/mm/aaaa'; color: var(--muted); } }
+
+/* Casillas de selección en Usuarios: círculo propio; el fondo y borde base del input las dejaban como un disco negro */
+.user-row input[type='checkbox'], .bulk-bar input[type='checkbox'] {
+  -webkit-appearance: none; appearance: none; display: grid; place-content: center; flex: none;
+  background: transparent; border: 2px solid var(--muted); border-radius: 50%;
+}
+.user-row input[type='checkbox']:checked, .bulk-bar input[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
+.user-row input[type='checkbox']:checked::after, .bulk-bar input[type='checkbox']:checked::after { content: '✓'; color: #fff; font-size: 14px; font-weight: 700; line-height: 1; }

@@ -903,3 +903,8 @@ details.group section + section { margin-top: 20px; padding-top: 16px; border-to
 .user-dates label { gap: 6px; }
 .user-dates input[type='date'] { min-height: 44px; }
 @media (max-width: 420px) { .user-dates { grid-template-columns: 1fr; } }
+
+/* Fechas de Mis ascensiones: Safari da al input date un ancho mínimo propio y desborda la columna */
+.ascent-filters { gap: 14px 16px; }
+.ascent-filters input[type='date'] { min-height: 44px; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .ascent-filters { grid-template-columns: 1fr; } }

@@ -182,3 +182,21 @@ begin
   return next lives_ok($q$ update public.problems set description = E'Línea 1\nLínea 2' where id = '40000000-0000-0000-0000-0000000000f1' $q$, 'la descripción de un bloque admite saltos de línea');
   return next throws_ok($q$ update public.problems set description = E'Hola\u202eatrás' where id = '40000000-0000-0000-0000-0000000000f1' $q$, '23514', null, 'pero no texto al revés');
 end $$;
+
+create function tests.test_169_topes_totales() returns setof text language plpgsql as $$
+begin
+  perform tests.as_owner();
+  set constraints all immediate;
+  -- Llenado en bloque saltándose los disparadores, para no tardar
+  alter table public.ascents disable trigger user;
+  insert into public.ascents (user_id, problem_id, stars, grade, climbed_on)
+    select tests.uid('C'), tests.id('PR1'), 3, 10, current_date - (g / 200) from generate_series(0, 19999) g;
+  alter table public.ascents enable trigger user;
+  alter table public.problems disable trigger user;
+  insert into public.problems (version_id, setter_id, name, setter_grade)
+    select tests.id('V1'), tests.uid('C'), 'p' || g, 5 from generate_series(1, 2000) g;
+  alter table public.problems enable trigger user;
+  perform tests.as_user('C');
+  return next throws_ok(format($q$ insert into public.ascents (problem_id, stars, grade, climbed_on) values (%L, 3, 10, current_date - 500) $q$, tests.id('PR1')), '23514', null, 'más de 20000 ascensiones en total se corta');
+  return next throws_ok($q$ insert into public.problems (version_id, name, setter_grade) values ('10000000-0000-0000-0000-000000000001', 'otro', 5) $q$, '23514', null, 'más de 2000 bloques de una persona se corta');
+end $$;

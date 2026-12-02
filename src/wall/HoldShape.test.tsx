@@ -2,25 +2,26 @@ import { render } from '@testing-library/react'
 import { HoldShapeView } from './HoldShape.tsx'
 
 const ellipse = { type: 'ellipse' as const, cx: 50, cy: 60, rx: 10, ry: 8, rot: 15 }
+const LINE = '[mask] ellipse:not([data-halo])' // el trazo visible; la elipse de la máscara no cuenta
 const svg = (ui: React.ReactNode) => render(<svg>{ui}</svg>).container
 
 describe('HoldShapeView', () => {
   test('pie: amarillo y discontinuo', () => {
     const c = svg(<HoldShapeView shape={ellipse} role="foot" />)
-    const el = c.querySelector('[data-role="foot"] ellipse:not([data-halo])')!
+    const el = c.querySelector('[data-role="foot"] [mask] ellipse:not([data-halo])')!
     expect(el.getAttribute('stroke')).toBe('#eab308')
-    expect(el.getAttribute('stroke-dasharray')).toBe('5 3')
+    expect(el.getAttribute('stroke-dasharray')).toBe('10.5 7.5')
   })
 
-  test('top: rojo y de una sola línea, igual de fina que la mano', () => {
-    const rings = svg(<HoldShapeView shape={ellipse} role="top" />).querySelectorAll('[data-role="top"] ellipse:not([data-halo])')
+  test('top: rojo y de una sola línea, igual de fina que la mano (el trazo va por fuera: se dibuja doble y la máscara oculta la mitad de dentro)', () => {
+    const rings = svg(<HoldShapeView shape={ellipse} role="top" />).querySelectorAll('[data-role="top"] [mask] ellipse:not([data-halo])')
     expect(rings).toHaveLength(1)
     expect(rings[0]!.getAttribute('stroke')).toBe('#ef4444')
-    expect(rings[0]!.getAttribute('stroke-width')).toBe('2')
+    expect(rings[0]!.getAttribute('stroke-width')).toBe('3')
   })
 
   test('el grosor del trazo no cambia con el zoom', () => {
-    const el = svg(<HoldShapeView shape={ellipse} role="hand" />).querySelector('ellipse:not([data-halo])')!
+    const el = svg(<HoldShapeView shape={ellipse} role="hand" />).querySelector(LINE)!
     expect(el.getAttribute('vector-effect')).toBe('non-scaling-stroke')
   })
 

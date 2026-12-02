@@ -920,3 +920,9 @@ input[type='date']::-webkit-date-and-time-value { text-align: left; min-height: 
 }
 .user-row input[type='checkbox']:checked, .bulk-bar input[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
 .user-row input[type='checkbox']:checked::after, .bulk-bar input[type='checkbox']:checked::after { content: '✓'; color: #fff; font-size: 14px; font-weight: 700; line-height: 1; }
+
+/* Acceso con Google: separador «o» y botón con el logo */
+.or { display: flex; align-items: center; gap: 12px; margin: 6px 0; color: var(--muted); font-size: 0.875rem; }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--sep); }
+button.google { color: var(--text); display: flex; align-items: center; justify-content: center; gap: 10px; }
+button.google svg { width: 20px; height: 20px; flex: none; }

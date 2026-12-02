@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
 
@@ -26,25 +27,41 @@ export function ShapeGeometry({ shape, ...rest }: { shape: HoldShape } & React.S
 }
 
 /** Contorno de una presa con el color de su rol (el pie, además, discontinuo). */
+/** Trazo fino por fuera de la presa: se dibuja doble y una máscara oculta la mitad que cae encima, para no tapar presas pequeñas. */
+const OUTER = 1.5
+const HALO = 1
+
 export function HoldShapeView({ shape, role, badge }: { shape: HoldShape; role: HoldRole | null; badge?: number }) {
-  const style = role ? ROLE_STYLE[role] : { color: NEUTRAL, strokeWidth: 1.5 }
-  return (
-    <g data-role={role ?? undefined}>
-      {/* Halo oscuro y fino debajo para que el color se lea sobre cualquier presa */}
-      {role && <ShapeGeometry shape={shape} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={style.strokeWidth + 1.5}
-        vectorEffect="non-scaling-stroke" data-halo />}
-      <ShapeGeometry shape={shape} fill="none" stroke={style.color} strokeWidth={style.strokeWidth}
-        strokeDasharray={'dash' in style ? style.dash : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-      {/* Salida y top, además, con su letra: así no dependen solo del color. `badge` es el radio en unidades de muro */}
-      {role && badge && LETTER[role] && (() => {
-        const at = above(shape, badge * 1.2)
-        return (
+  const maskId = useId()
+  if (role) {
+    const st = ROLE_STYLE[role]
+    const dash = 'dash' in st ? `${OUTER * 7} ${OUTER * 5}` : undefined
+    const at = badge && LETTER[role] ? above(shape, badge * 1.2) : null
+    return (
+      <g data-role={role}>
+        <mask id={maskId} maskUnits="userSpaceOnUse" x={-1e6} y={-1e6} width={2e6} height={2e6}>
+          <rect x={-1e6} y={-1e6} width={2e6} height={2e6} fill="#fff" />
+          <ShapeGeometry shape={shape} fill="#000" />
+        </mask>
+        <g mask={`url(#${maskId})`}>
+          <ShapeGeometry shape={shape} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={(OUTER + HALO) * 2}
+            vectorEffect="non-scaling-stroke" data-halo />
+          <ShapeGeometry shape={shape} fill="none" stroke={st.color} strokeWidth={OUTER * 2}
+            strokeDasharray={dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        </g>
+        {/* Salida y top, además, con su letra: así no dependen solo del color. `badge` es el radio en unidades de muro */}
+        {at && badge && (
           <g data-badge transform={`translate(${at.x} ${at.y})`} aria-hidden="true">
-            <circle r={badge} fill={style.color} stroke="rgba(0,0,0,0.55)" strokeWidth={badge * 0.12} />
+            <circle r={badge} fill={st.color} stroke="rgba(0,0,0,0.55)" strokeWidth={badge * 0.12} />
             <text y={badge * 0.38} textAnchor="middle" fontSize={badge * 1.15} fontWeight={800} fill="#000">{LETTER[role]}</text>
           </g>
-        )
-      })()}
+        )}
+      </g>
+    )
+  }
+  return (
+    <g>
+      <ShapeGeometry shape={shape} fill="none" stroke={NEUTRAL} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
     </g>
   )
 }

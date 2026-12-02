@@ -14,7 +14,6 @@ import { WallViewer } from '../wall/WallViewer.tsx'
 const DEFAULT_GRADE = 4 // 6A
 /** Nombre que pone save_problem a un borrador guardado sin nombre */
 const AUTO_DRAFT_NAME = 'Borrador'
-const PICK_ROLE_FIRST = 'Elige primero Salida, Mano, Pie o Top'
 /** Guarda en el móvil que no se quiere volver a ver cómo se crea un bloque */
 const HIDE_HELP_KEY = 'aviso-crear-oculto'
 
@@ -56,8 +55,7 @@ export function ProblemEditorPage() {
   /** Adonde se quería ir con cambios sin guardar; null = no se está saliendo */
   const [leaving, setLeaving] = useState<string | -1 | null>(null)
   const base = useHref('/')
-  const [active, setActive] = useState<HoldRole | null>(null)
-  const [hint, setHint] = useState<string | null>(null)
+  const [active, setActive] = useState<HoldRole>('start')
   const [wasDraft, setWasDraft] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -125,11 +123,6 @@ export function ProblemEditorPage() {
   }, [id, profile])
 
   function onHoldTap(h: Hold) {
-    if (!active) {
-      setHint(PICK_ROLE_FIRST)
-      return
-    }
-    setHint(null)
     setRoles((r) => applyRole(r, h.id, active))
   }
 
@@ -214,7 +207,6 @@ export function ProblemEditorPage() {
           <div className="picker">
             <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={onHoldTap} />
           </div>
-          {hint && <p className="editor-toast" role="status">{hint}</p>}
         </div>
 
         <div className="role-bar" role="group" aria-label="Tipo de presa">
@@ -225,11 +217,11 @@ export function ProblemEditorPage() {
               aria-pressed={active === r}
               className={active === r ? 'active' : ''}
               style={{ '--role': ROLE_STYLE[r].color } as React.CSSProperties}
-              onClick={() => { setActive(r); setHint(null) }}
+              onClick={() => setActive(r)}
             >
               <span className={`role-swatch role-${r}`} aria-hidden="true" />
               {ROLE_LABEL[r]}
-              <strong data-testid={`cuenta-${r}`}>{counts[r]}</strong>
+              <strong data-testid={`cuenta-${r}`} className={counts[r] ? undefined : 'zero'}>{counts[r]}</strong>
             </button>
           ))}
         </div>

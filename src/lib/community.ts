@@ -57,6 +57,13 @@ export function king(climbs: Pick<GroupClimb, 'userId' | 'name' | 'hidden' | 'cl
   return best
 }
 
+/** En cuántos bloques es rey `userId` ahora mismo (los 90 días de cada bloque, como en su detalle) */
+export function kingCount(climbs: GroupClimb[], userId: string, today: string): number {
+  const byProblem = new Map<string, GroupClimb[]>()
+  for (const c of climbs) byProblem.set(c.problemId, [...(byProblem.get(c.problemId) ?? []), c])
+  return [...byProblem.values()].filter((group) => king(group, today)?.userId === userId).length
+}
+
 export const PERIODS = ['week', 'month', 'quarter', 'half', 'year'] as const
 export type Period = (typeof PERIODS)[number]
 export const PERIOD_NAME: Record<Period, string> = {
@@ -108,7 +115,7 @@ export const suggestedTarget = (metric: Metric, period: Period) => METRICS[metri
 /** Lunes de la semana de una fecha */
 const monday = (date: string) => periodRange('week', date).from
 
-function longestStreak(dates: string[]): number {
+export function longestStreak(dates: string[]): number {
   const weeks = [...new Set(dates.map(monday))].sort()
   let best = 0
   let run = 0

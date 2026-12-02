@@ -1,42 +1,55 @@
+import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { MIN_PASSWORD } from '../auth/LoginPage.tsx'
 import { listMyAscents, type MyAscent } from '../data/ascents.ts'
-import { loadInviteCode, rotateInviteCode, updateDisplayName } from '../data/profiles.ts'
+import { loadInviteCode, rotateInviteCode, updateNames } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
-import { gradeLabel } from '../lib/grades.ts'
+import { listBadgeDefs } from '../data/badges.ts'
+import { listClimbs, listMySets } from '../data/community.ts'
+import { badges, DEFAULT_BADGES, type BadgeDef } from '../lib/badges.ts'
+import { kingCount, type GroupClimb } from '../lib/community.ts'
+import { AscentTable } from './AscentTable.tsx'
 import { Progress } from './Progress.tsx'
-
-/** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
-const shortDate = (iso: string) => iso.split('-').reverse().join('/')
 
 const MAX_NAME = 40
 
-function DisplayNameForm({ userId, name, onSaved }: { userId: string; name: string; onSaved: () => Promise<void> }) {
-  const [value, setValue] = useState(name)
+type NamesProfile = { display_name: string; first_name?: string | null; last_name?: string | null; nickname?: string | null }
+
+function NamesForm({ userId, profile, onSaved }: { userId: string; profile: NamesProfile; onSaved: () => Promise<void> }) {
+  const [names, setNames] = useState({
+    first_name: profile.first_name ?? (profile.nickname ? '' : profile.display_name),
+    last_name: profile.last_name ?? '',
+    nickname: profile.nickname ?? '',
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const set = (key: keyof typeof names) => (e: React.ChangeEvent<HTMLInputElement>) => setNames({ ...names, [key]: e.target.value })
 
   async function save(e: FormEvent) {
     e.preventDefault()
     setError(null)
     setNotice(null)
-    const trimmed = value.trim()
-    if (trimmed.length < 1 || trimmed.length > MAX_NAME) {
-      setError(`El nombre tiene entre 1 y ${MAX_NAME} letras`)
+    const clean = { first_name: names.first_name.trim(), last_name: names.last_name.trim(), nickname: names.nickname.trim() }
+    if (!clean.first_name && !clean.nickname) {
+      setError('Pon el nombre o el apodo')
+      return
+    }
+    if (Object.values(clean).some((v) => v.length > MAX_NAME)) {
+      setError(`Cada campo tiene como mucho ${MAX_NAME} letras`)
       return
     }
     setBusy(true)
     try {
-      await updateDisplayName(userId, trimmed)
+      await updateNames(userId, clean)
       await onSaved()
-      setValue(trimmed)
-      setNotice('Nombre guardado')
+      setNames(clean)
+      setNotice('Nombres guardados')
     } catch {
-      setError('No se pudo guardar el nombre')
+      setError('No se pudieron guardar los nombres')
     } finally {
       setBusy(false)
     }
@@ -48,9 +61,18 @@ function DisplayNameForm({ userId, name, onSaved }: { userId: string; name: stri
       <form onSubmit={save} className="profile-form">
         <label>
           Nombre
-          <input type="text" autoComplete="nickname" value={value} onChange={(e) => setValue(e.target.value)} />
+          <input type="text" autoComplete="given-name" value={names.first_name} onChange={set('first_name')} />
         </label>
-        <button type="submit" disabled={busy}>Guardar nombre</button>
+        <label>
+          Apellido
+          <input type="text" autoComplete="family-name" value={names.last_name} onChange={set('last_name')} />
+        </label>
+        <label>
+          Apodo
+          <input type="text" autoComplete="nickname" value={names.nickname} onChange={set('nickname')} />
+        </label>
+        <p className="muted">Se enseña el apodo y, si no hay, el nombre. Uno de los dos tiene que estar siempre.</p>
+        <button type="submit" disabled={busy}>Guardar nombres</button>
         {error && <p role="alert" className="error">{error}</p>}
         {notice && <p role="status">{notice}</p>}
       </form>
@@ -121,11 +143,26 @@ function Group({ title, open, children }: { title: string; open?: boolean; child
   )
 }
 
-function MyAscents({ userId }: { userId: string }) {
+/** Mis ascensiones: el progreso y las insignias de arriba, y las filas de la lista de abajo */
+function useMyAscents(userId: string | undefined) {
   const [rows, setRows] = useState<MyAscent[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // Lo que hace falta para las insignias además de las ascensiones: las del administrador, ser rey y los bloques creados
+  const [extra, setExtra] = useState<{ defs: BadgeDef[]; kings: number; sets: number; mine: GroupClimb[] }>({ defs: [], kings: 0, sets: 0, mine: [] })
 
   useEffect(() => {
+    if (!userId) return
+    let alive = true
+    const today = new Date().toISOString().slice(0, 10)
+    const since = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10)
+    // Si algo falla, las insignias se calculan con lo que haya
+    Promise.all([listBadgeDefs().catch(() => []), listClimbs({ from: since }).catch(() => []), listMySets(userId).catch(() => []), listClimbs({ userId }).catch(() => [])])
+      .then(([defs, group, sets, mine]) => { if (alive) setExtra({ defs, kings: kingCount(group, userId, today), sets: sets.length, mine }) })
+    return () => { alive = false }
+  }, [userId])
+
+  useEffect(() => {
+    if (!userId) return
     let alive = true
     listMyAscents(userId)
       .then((r) => { if (alive) setRows(r) })
@@ -140,32 +177,39 @@ function MyAscents({ userId }: { userId: string }) {
     </>
   )
 
-  return (
-    <>
-      <Group title={rows?.length ? `Mis ascensiones (${rows.length})` : 'Mis ascensiones'}>
-        {status}
-        {rows?.length === 0 && <p className="muted">Aún no has apuntado ninguna ascensión</p>}
-        {rows && rows.length > 0 && (
-          <ul className="problem-list" aria-label="Mis ascensiones">
-            {rows.map((a) => (
-              <li key={a.id}>
-                <Link className="problem-item" to={`/bloques/${a.problemId}`}>
-                  <strong>{a.problemName}</strong>
-                  <span className="muted">
-                    {shortDate(a.climbedOn)} · ★ {a.stars} · {gradeLabel(a.grade)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+  return {
+    top: (
+      <>
+        <section aria-label="Mi progreso">
+          {status}
+          {rows && <Progress ascents={rows} part="main" />}
+        </section>
+        {rows && (
+          <section aria-label="Insignias">
+            <h3>Insignias</h3>
+            <ul className="medals">
+              {badges(extra.defs.length ? extra.defs : DEFAULT_BADGES, { climbs: extra.mine, stars5: new Set(rows.filter((r) => r.stars === 5).map((r) => r.problemId)).size, kings: extra.kings, sets: extra.sets }).map((b) => (
+                <li key={b.id} className={b.earned ? '' : 'off'}>
+                  <span aria-hidden="true">{b.icon}</span>
+                  <small>{b.label}<span className="sr-only">{b.earned ? ' (conseguida)' : ' (sin conseguir)'}</span></small>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-      </Group>
-      <Group title="Mi progreso">
-        {status}
-        {rows && <Progress ascents={rows} />}
-      </Group>
-    </>
-  )
+      </>
+    ),
+    rows: (
+      <>
+        <Group title={rows?.length ? `Mis ascensiones (${rows.length})` : 'Mis ascensiones'}>
+          {status}
+          {rows?.length === 0 && <p className="muted">Aún no has apuntado ninguna ascensión</p>}
+          {rows && rows.length > 0 && <AscentTable rows={rows} />}
+        </Group>
+        {rows && rows.length > 0 && <Group title="Mi progreso en detalle"><Progress ascents={rows} part="detail" /></Group>}
+      </>
+    ),
+  }
 }
 
 /** Solo para el admin: el código se pide a la base únicamente si lo es. */
@@ -226,6 +270,7 @@ function InviteCode() {
 export function ProfilePage() {
   const { profile, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
+  const mine = useMyAscents(profile?.id)
 
   if (!profile) return null
 
@@ -236,21 +281,27 @@ export function ProfilePage() {
 
   return (
     <main className="narrow profile">
-      <h1>Perfil</h1>
-      {profile.is_admin && <p><Link className="button secondary" to="/admin">Administración</Link></p>}
+      <div className="me-head">
+        <h1>{profile.display_name}</h1>
+      </div>
+      <ProfileButton open />
       {profile.must_change_password && (
         <p role="alert" className="error">
           Estás usando una contraseña provisional. Cámbiala para seguir usando la app.
         </p>
       )}
-      <MyAscents userId={profile.id} />
-      <Group title="Nombre">
-        <DisplayNameForm key={profile.id} userId={profile.id} name={profile.display_name} onSaved={refreshProfile} />
-      </Group>
-      <Group title="Contraseña" open={profile.must_change_password}>
-        <PasswordForm onChanged={refreshProfile} />
-      </Group>
-      {profile.is_admin && <Group title="Código de invitación"><InviteCode /></Group>}
+      {mine.top}
+      <div className="menu">
+        {mine.rows}
+        <Group title="Nombre">
+          <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
+        </Group>
+        <Group title="Contraseña" open={profile.must_change_password}>
+          <PasswordForm onChanged={refreshProfile} />
+        </Group>
+        {profile.is_admin && <Group title="Código de invitación"><InviteCode /></Group>}
+        {profile.is_admin && <Link className="menu-link" to="/admin">Administración<span aria-hidden="true">›</span></Link>}
+      </div>
       <section aria-label="Cuenta">
         <button type="button" className="link" onClick={leave}>Cerrar sesión</button>
       </section>

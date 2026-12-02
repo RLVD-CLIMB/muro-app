@@ -78,6 +78,12 @@ export function problemSummary(r: ProblemListItem): string {
   return `${gradeLabel(problemGrade(r))} · ★${stars} · ${r.repeats} rep.`
 }
 
+/** «★4.2 · 12 rep. · Marta» (sin valoraciones, «★–») */
+export function problemMeta(r: ProblemListItem): string {
+  const stars = r.avg_stars === null ? '–' : Number(r.avg_stars).toFixed(1)
+  return `★ ${stars} · ${r.repeats} rep.${r.setterName ? ` · ${r.setterName}` : ''}`
+}
+
 const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'hechos', 'orden', 'pies', 'compartir', 'rep', 'azar']
 
 /** Cambia los filtros de una URL sin tocar el resto de sus parámetros. */

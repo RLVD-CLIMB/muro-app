@@ -16,13 +16,18 @@ vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 const { UsersPage } = await import('./UsersPage.tsx')
 
 const member = (id: string, name: string, over: object = {}) =>
-  ({ id, name, isAdmin: false, isGeneric: false, isOwner: false, joinedAt: '2026-02-01T10:00:00Z', problems: 0, ...over })
+  ({ id, name, isAdmin: false, isGeneric: false, isOwner: false, joinedAt: '2026-02-01T10:00:00Z', problems: 0, firstName: null, lastName: null, nickname: null, ...over })
 const members = [
   member('a', 'Ana', { isAdmin: true, isOwner: true, problems: 3 }),
   member('g', 'Antiguos', { isGeneric: true }),
   member('z', 'Zoe', { problems: 1 }),
 ]
 const renderPage = () => render(<MemoryRouter><UsersPage /></MemoryRouter>)
+/** Pulsa «Acciones» de una persona y devuelve su hoja */
+async function acciones(user: ReturnType<typeof userEvent.setup>, who: string) {
+  await user.click(await screen.findByRole('button', { name: `Acciones de ${who}` }))
+  return screen.getByRole('dialog', { name: `Acciones de «${who}»` })
+}
 const row = async (name: string) =>
   within(await screen.findByRole('list', { name: 'Usuarios' })).getAllByRole('listitem')
     .find((li) => li.querySelector('strong')!.textContent === name)!
@@ -36,52 +41,94 @@ afterEach(() => vi.restoreAllMocks())
 
 test('lista con su tipo; al principal no se le toca y un genérico no puede ser administrador', async () => {
   renderPage()
+  const user = userEvent.setup()
   expect(await row('Ana')).toHaveTextContent('Administrador principal')
-  expect(within(await row('Ana')).queryByRole('button')).not.toBeInTheDocument()
   expect(await row('Antiguos')).toHaveTextContent('Genérico')
-  expect(within(await row('Antiguos')).queryByRole('button', { name: /administrador/ })).not.toBeInTheDocument()
   expect(await row('Zoe')).toHaveTextContent('1 bloque')
+  // La fecha, en números
+  expect(await row('Zoe')).toHaveTextContent('01/02/26')
+  const ana = await acciones(user, 'Ana')
+  expect(within(ana).queryByRole('button', { name: /Eliminar|administrador|Restablecer/ })).not.toBeInTheDocument()
+  await user.click(within(ana).getByRole('button', { name: 'Cerrar' }))
+  const generico = await acciones(user, 'Antiguos')
+  expect(within(generico).queryByRole('button', { name: /administrador/ })).not.toBeInTheDocument()
+  expect(within(generico).getByRole('button', { name: 'Eliminar a Antiguos' })).toBeInTheDocument()
 })
 
 test('el principal da y quita el permiso, confirmando', async () => {
   const user = userEvent.setup()
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
   renderPage()
-  const give = await screen.findByRole('button', { name: 'Hacer administrador a Zoe' })
-  await user.click(give)
+  await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Hacer administrador a Zoe' }))
   expect(api.setAdmin).not.toHaveBeenCalled()
   api.listMembers.mockResolvedValue([members[0], member('z', 'Zoe', { isAdmin: true })])
-  await user.click(give)
+  await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Hacer administrador a Zoe' }))
   expect(confirm).toHaveBeenLastCalledWith('¿Hacer administrador a «Zoe»? Podrá gestionar paredes y usuarios, y borrar cualquier bloque.')
   expect(api.setAdmin).toHaveBeenCalledWith('z', true)
-  await user.click(await screen.findByRole('button', { name: 'Quitar administrador a Zoe' }))
+  await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Quitar administrador a Zoe' }))
   expect(api.setAdmin).toHaveBeenLastCalledWith('z', false)
 })
 
 test('un administrador que no es el principal no ve los botones de permisos', async () => {
   auth.profile = { id: 'otro', is_owner: false }
+  const user = userEvent.setup()
   renderPage()
-  await row('Zoe')
-  expect(screen.queryByRole('button', { name: /administrador a/ })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Eliminar a Zoe' })).toBeInTheDocument()
+  const zoe = await acciones(user, 'Zoe')
+  expect(within(zoe).queryByRole('button', { name: /administrador a/ })).not.toBeInTheDocument()
+  expect(within(zoe).getByRole('button', { name: 'Eliminar a Zoe' })).toBeInTheDocument()
+  // Y en masa tampoco: solo se puede eliminar
+  await user.click(within(zoe).getByRole('button', { name: 'Cerrar' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Seleccionar a Zoe' }))
+  const bar = screen.getByRole('toolbar', { name: 'Acciones en masa' })
+  expect(within(bar).queryByRole('button', { name: /administradores/ })).not.toBeInTheDocument()
+  expect(within(bar).getByRole('button', { name: 'Eliminar (1)' })).toBeInTheDocument()
 })
 
-test('busca por nombre sin importar mayúsculas ni acentos', async () => {
+test('busca por nombre, nombre y apellido y apodo, sin importar mayúsculas ni acentos', async () => {
   const user = userEvent.setup()
-  api.listMembers.mockResolvedValue([member('z', 'Zoe'), member('j', 'José')])
+  api.listMembers.mockResolvedValue([
+    member('z', 'Zoe', { firstName: 'Zoe', lastName: 'Pérez' }),
+    member('j', 'Nube', { firstName: 'José', lastName: 'Gil', nickname: 'Nube' }),
+  ])
   renderPage()
-  const search = await screen.findByRole('searchbox', { name: 'Buscar por nombre' })
-  await user.type(search, 'jose')
-  expect(within(screen.getByRole('list', { name: 'Usuarios' })).getAllByRole('listitem')).toHaveLength(1)
+  const search = await screen.findByRole('searchbox', { name: 'Buscar usuarios' })
+  const count = () => within(screen.getByRole('list', { name: 'Usuarios' })).getAllByRole('listitem').length
+  for (const [text, found] of [['jose', 1], ['jose gil', 1], ['PEREZ', 1], ['nube', 1]] as const) {
+    await user.clear(search)
+    await user.type(search, text)
+    expect(count(), text).toBe(found)
+  }
   await user.clear(search)
   await user.type(search, 'nadie')
-  expect(screen.getByText('Nadie con ese nombre')).toBeInTheDocument()
+  expect(screen.getByText('Nadie con esos filtros')).toBeInTheDocument()
+})
+
+test('el rango de fechas de alta se pone aparte, debajo del buscador, y se puede quitar', async () => {
+  const user = userEvent.setup()
+  api.listMembers.mockResolvedValue([
+    member('z', 'Zoe', { joinedAt: '2026-03-15T10:00:00Z' }),
+    member('j', 'José', { joinedAt: '2026-05-28T10:00:00Z' }),
+    member('k', 'Kai', { joinedAt: '2026-07-02T10:00:00Z' }),
+  ])
+  renderPage()
+  const names = async () => within(await screen.findByRole('list', { name: 'Usuarios' })).getAllByRole('listitem').map((li) => li.querySelector('strong')!.textContent)
+  expect(await names()).toEqual(['Zoe', 'José', 'Kai'])
+  const dates = screen.getByRole('group', { name: 'Fecha de alta' })
+  await user.type(within(dates).getByLabelText('Alta desde'), '2026-05-01')
+  expect(await names()).toEqual(['José', 'Kai'])
+  await user.type(within(dates).getByLabelText('Alta hasta'), '2026-06-30')
+  expect(await names()).toEqual(['José'])
+  // Se combina con el texto
+  await user.type(screen.getByRole('searchbox', { name: 'Buscar usuarios' }), 'kai')
+  expect(screen.getByText('Nadie con esos filtros')).toBeInTheDocument()
+  await user.click(within(dates).getByRole('button', { name: 'Quitar fechas' }))
+  expect(await names()).toEqual(['Kai'])
 })
 
 test('restablece la contraseña con una provisional que escribe el admin', async () => {
   const user = userEvent.setup()
   renderPage()
-  await user.click(await screen.findByRole('button', { name: 'Restablecer contraseña de Zoe' }))
+  await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Restablecer contraseña de Zoe' }))
   const dialog = screen.getByRole('dialog', { name: 'Contraseña provisional para «Zoe»' })
   const field = within(dialog).getByLabelText('Contraseña provisional')
   await user.type(field, 'corta')
@@ -97,11 +144,16 @@ test('restablece la contraseña con una provisional que escribe el admin', async
 })
 
 test('no se restablece la del principal ni la de un genérico; cada persona tiene su progreso', async () => {
+  const user = userEvent.setup()
   renderPage()
-  await row('Zoe')
-  expect(screen.queryByRole('button', { name: 'Restablecer contraseña de Ana' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Restablecer contraseña de Antiguos' })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Ver progreso de Zoe' })).toHaveAttribute('href', '/admin/usuarios/z?nombre=Zoe')
+  const zoe = await acciones(user, 'Zoe')
+  expect(within(zoe).getByRole('link', { name: 'Ver progreso de Zoe' })).toHaveAttribute('href', '/admin/usuarios/z')
+  await user.click(within(zoe).getByRole('button', { name: 'Cerrar' }))
+  expect(within(await acciones(user, 'Ana')).queryByRole('button', { name: /Restablecer/ })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+  const generico = await acciones(user, 'Antiguos')
+  expect(within(generico).queryByRole('button', { name: /Restablecer/ })).not.toBeInTheDocument()
+  expect(within(generico).queryByRole('link', { name: /progreso/ })).not.toBeInTheDocument()
 })
 
 test('crea un usuario genérico', async () => {
@@ -116,7 +168,7 @@ test('crea un usuario genérico', async () => {
 test('al eliminar a quien tiene bloques se elige el genérico que se los queda', async () => {
   const user = userEvent.setup()
   renderPage()
-  await user.click(await screen.findByRole('button', { name: 'Eliminar a Zoe' }))
+  await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Eliminar a Zoe' }))
   const dialog = screen.getByRole('dialog', { name: '¿Eliminar a «Zoe»?' })
   expect(within(dialog).getByLabelText('Sus bloques pasan a')).toHaveValue('g')
   await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
@@ -128,11 +180,11 @@ test('sin genéricos avisa y no deja aceptar; sin bloques no hace falta', async 
   const user = userEvent.setup()
   api.listMembers.mockResolvedValue([members[0], members[2], member('y', 'Yago')])
   renderPage()
-  await user.click(await screen.findByRole('button', { name: 'Eliminar a Zoe' }))
+  await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Eliminar a Zoe' }))
   expect(screen.getByRole('dialog')).toHaveTextContent('Crea antes un usuario genérico')
   expect(screen.getByRole('button', { name: 'Aceptar' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Cancelar' }))
-  await user.click(screen.getByRole('button', { name: 'Eliminar a Yago' }))
+  await user.click(within(await acciones(user, 'Yago')).getByRole('button', { name: 'Eliminar a Yago' }))
   await user.click(screen.getByRole('button', { name: 'Aceptar' }))
   expect(api.deleteUser).toHaveBeenCalledWith('y', null)
 })
@@ -141,8 +193,82 @@ test('si falla, lo dice y no cierra', async () => {
   const user = userEvent.setup()
   api.deleteUser.mockRejectedValueOnce(new Error('No se pudo eliminar el usuario'))
   renderPage()
-  await user.click(await screen.findByRole('button', { name: 'Eliminar a Zoe' }))
+  await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Eliminar a Zoe' }))
   await user.click(screen.getByRole('button', { name: 'Aceptar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo eliminar el usuario')
   expect(screen.getByRole('dialog')).toBeInTheDocument()
+})
+
+test('en masa: se seleccionan varios y se eliminan de golpe, con un solo genérico para los bloques', async () => {
+  const user = userEvent.setup()
+  api.listMembers.mockResolvedValue([members[0], members[1], members[2], member('y', 'Yago'), member('w', 'Wen', { problems: 2 })])
+  renderPage()
+  await user.click(await screen.findByRole('checkbox', { name: 'Seleccionar a Zoe' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Seleccionar a Yago' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Seleccionar a Ana' }))
+  const bar = screen.getByRole('toolbar', { name: 'Acciones en masa' })
+  expect(bar).toHaveTextContent('3 usuarios seleccionados')
+  // Ana es administradora: no se elimina
+  await user.click(within(bar).getByRole('button', { name: 'Eliminar (2)' }))
+  const dialog = screen.getByRole('dialog', { name: '¿Eliminar a 2 usuarios?' })
+  expect(dialog).toHaveTextContent('Zoe, Yago')
+  expect(within(dialog).getByLabelText('Sus bloques pasan a')).toHaveValue('g')
+  await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
+  expect(api.deleteUser.mock.calls).toEqual([['z', 'g'], ['y', null]])
+  expect(screen.queryByRole('toolbar', { name: 'Acciones en masa' })).toHaveTextContent('Seleccionar todos')
+})
+
+test('en masa: el principal hace o quita administradores de varios a la vez, confirmando', async () => {
+  const user = userEvent.setup()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+  api.listMembers.mockResolvedValue([members[0], member('z', 'Zoe'), member('y', 'Yago'), member('m', 'Mia', { isAdmin: true })])
+  renderPage()
+  await user.click(await screen.findByRole('checkbox', { name: 'Seleccionar a Zoe' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Seleccionar a Yago' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Seleccionar a Mia' }))
+  const bar = screen.getByRole('toolbar', { name: 'Acciones en masa' })
+  await user.click(within(bar).getByRole('button', { name: 'Hacer administradores (2)' }))
+  expect(api.setAdmin).not.toHaveBeenCalled()
+  await user.click(within(bar).getByRole('button', { name: 'Hacer administradores (2)' }))
+  expect(confirm).toHaveBeenLastCalledWith('¿Hacer administradores a 2 usuarios? Podrán gestionar paredes y usuarios, y borrar cualquier bloque.')
+  expect(api.setAdmin.mock.calls).toEqual([['z', true], ['y', true]])
+})
+
+test('«Seleccionar todos» marca solo los que se ven con la búsqueda', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  await user.type(await screen.findByRole('searchbox', { name: 'Buscar usuarios' }), 'zoe')
+  await user.click(screen.getByRole('checkbox', { name: 'Seleccionar todos' }))
+  expect(screen.getByRole('toolbar', { name: 'Acciones en masa' })).toHaveTextContent('1 usuario seleccionado')
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar a Zoe' })).toBeChecked()
+})
+
+test('lo seleccionado que la búsqueda deja oculto no se toca en masa', async () => {
+  const user = userEvent.setup()
+  api.listMembers.mockResolvedValue([members[0], member('z', 'Zoe'), member('y', 'Yago')])
+  renderPage()
+  await user.click(await screen.findByRole('checkbox', { name: 'Seleccionar a Zoe' }))
+  await user.type(screen.getByRole('searchbox', { name: 'Buscar usuarios' }), 'yago')
+  // Zoe sigue marcada pero no se ve: no cuenta, y no hay barra de acciones
+  expect(screen.getByRole('toolbar', { name: 'Acciones en masa' })).toHaveTextContent('Seleccionar todos')
+  expect(screen.queryByRole('button', { name: /Eliminar \(/ })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('checkbox', { name: 'Seleccionar a Yago' }))
+  await user.click(screen.getByRole('button', { name: 'Eliminar (1)' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aceptar' }))
+  expect(api.deleteUser.mock.calls).toEqual([['y', null]])
+})
+
+test('si falla uno al eliminar varios, se ve lo que sí se hizo y el error', async () => {
+  const user = userEvent.setup()
+  api.listMembers.mockResolvedValue([members[0], member('y', 'Yago'), member('w', 'Wen')])
+  api.deleteUser.mockResolvedValueOnce().mockRejectedValueOnce(new Error('No se pudo eliminar el usuario'))
+  renderPage()
+  await user.click(await screen.findByRole('checkbox', { name: 'Seleccionar a Wen' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Seleccionar a Yago' }))
+  api.listMembers.mockClear()
+  await user.click(screen.getByRole('button', { name: 'Eliminar (2)' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aceptar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo eliminar el usuario')
+  expect(api.deleteUser).toHaveBeenCalledTimes(2)
+  expect(api.listMembers).toHaveBeenCalled()
 })

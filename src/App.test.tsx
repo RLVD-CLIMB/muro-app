@@ -14,5 +14,5 @@ test('sin sesión, la app arranca en el muro público con las pestañas', async 
   fake.current = createFakeSupabase()
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'Spraywall' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Perfil' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Comunidad' })).toBeInTheDocument()
 })

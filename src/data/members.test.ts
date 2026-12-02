@@ -22,8 +22,8 @@ test('los miembros salen por nombre, con su tipo y cuántos bloques han publicad
   ]
   mock.tables.problems = [{ setter_id: 'z' }, { setter_id: 'z' }]
   expect(await listMembers()).toEqual([
-    { id: 'a', name: 'Ana', isAdmin: true, isGeneric: false, isOwner: true, joinedAt: '2026-01-01T00:00:00Z', problems: 0 },
-    { id: 'z', name: 'Zoe', isAdmin: false, isGeneric: true, isOwner: false, joinedAt: '2026-02-01T00:00:00Z', problems: 2 },
+    { id: 'a', name: 'Ana', isAdmin: true, isGeneric: false, isOwner: true, joinedAt: '2026-01-01T00:00:00Z', firstName: null, lastName: null, nickname: null, problems: 0 },
+    { id: 'z', name: 'Zoe', isAdmin: false, isGeneric: true, isOwner: false, joinedAt: '2026-02-01T00:00:00Z', firstName: null, lastName: null, nickname: null, problems: 2 },
   ])
 })
 

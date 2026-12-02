@@ -67,13 +67,13 @@ beforeEach(() => {
 })
 
 describe('marcar presas con la paleta', () => {
-  test('sin elegir tipo, tocar no marca nada y lo explica', async () => {
+  test('empieza con Salida marcada: tocar una presa la marca como salida', async () => {
     renderAt('/bloques/nuevo')
     const svg = await wallSvg()
+    expect(role('Salida')).toHaveAttribute('aria-pressed', 'true')
     tap(svg, 'h1')
-    expect(count('start')).toBe('0')
+    expect(count('start')).toBe('1')
     expect(count('hand')).toBe('0')
-    expect(screen.getByRole('status')).toHaveTextContent('Elige primero Salida, Mano, Pie o Top')
   })
 
   test('eliges un tipo y marcas todas las presas de ese tipo; luego otro', async () => {
@@ -320,7 +320,7 @@ describe('salir con presas marcadas', () => {
     const user = userEvent.setup()
     renderAt('/bloques/nuevo')
     await wallSvg()
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Bloques', 'Crear', 'Comunidad', 'Perfil'])
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Bloques', 'Crear', 'Comunidad'])
     await user.click(screen.getByRole('link', { name: 'Bloques' }))
     expect(screen.getByText('Pantalla principal')).toBeInTheDocument()
   })
@@ -353,7 +353,7 @@ describe('salir con presas marcadas', () => {
   test('si no se puede guardar el borrador, lo dice y no sale', async () => {
     const user = await marked()
     m.saveProblem.mockRejectedValueOnce(new Error('x'))
-    await user.click(screen.getByRole('link', { name: 'Perfil' }))
+    await user.click(screen.getByRole('link', { name: 'Comunidad' }))
     await user.click(screen.getByRole('button', { name: 'Guardar en borradores' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el bloque')
     expect(screen.queryByText('Pantalla principal')).not.toBeInTheDocument()

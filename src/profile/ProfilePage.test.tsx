@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
@@ -11,10 +11,13 @@ const m = vi.hoisted(() => ({
     refreshProfile: vi.fn(async () => {}),
     signOut: vi.fn(async () => {}),
   },
-  updateDisplayName: vi.fn(async (_id: string, _name: string) => {}),
+  updateNames: vi.fn(async (_id: string, _names: unknown) => {}),
   loadInviteCode: vi.fn(async () => 'ABC123'),
   rotateInviteCode: vi.fn(async () => 'NUEVO1'),
   listMyAscents: vi.fn(),
+  listBadgeDefs: vi.fn(async () => [] as unknown[]),
+  listClimbs: vi.fn(async () => [] as unknown[]),
+  listMySets: vi.fn(async () => [] as string[]),
 }))
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSupabase> | null }))
 
@@ -25,9 +28,11 @@ vi.mock('../data/supabase.ts', () => ({
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => m.auth }))
 vi.mock('../data/profiles.ts', () => ({
-  updateDisplayName: m.updateDisplayName, loadInviteCode: m.loadInviteCode, rotateInviteCode: m.rotateInviteCode,
+  updateNames: m.updateNames, loadInviteCode: m.loadInviteCode, rotateInviteCode: m.rotateInviteCode,
 }))
 vi.mock('../data/ascents.ts', () => ({ listMyAscents: m.listMyAscents }))
+vi.mock('../data/badges.ts', () => ({ listBadgeDefs: m.listBadgeDefs }))
+vi.mock('../data/community.ts', () => ({ listClimbs: m.listClimbs, listMySets: m.listMySets }))
 
 const { ProfilePage } = await import('./ProfilePage.tsx')
 
@@ -55,7 +60,7 @@ beforeEach(() => {
   fake.current = createFakeSupabase()
   m.auth.profile = null
   m.auth.refreshProfile.mockResolvedValue(undefined)
-  m.updateDisplayName.mockResolvedValue(undefined)
+  m.updateNames.mockResolvedValue(undefined)
   m.loadInviteCode.mockResolvedValue('ABC123')
   m.rotateInviteCode.mockResolvedValue('NUEVO1')
   m.listMyAscents.mockResolvedValue([])
@@ -67,7 +72,7 @@ describe('código de invitación', () => {
   test('un miembro no ve el código ni sus botones, y no lo pide a la base', async () => {
     asMember()
     renderPage()
-    expect(await screen.findByRole('heading', { name: 'Perfil' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.queryByText(/código de invitación/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Copiar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cambiar código' })).not.toBeInTheDocument()
@@ -103,29 +108,52 @@ describe('código de invitación', () => {
 })
 
 describe('nombre', () => {
-  test('guarda el nombre sin espacios y refresca el perfil para que la cabecera lo muestre', async () => {
+  test('guarda nombre, apellido y apodo sin espacios y refresca el perfil', async () => {
     const user = userEvent.setup()
     asMember()
     renderPage()
-    const input = await screen.findByRole('textbox', { name: 'Nombre' })
-    await user.clear(input)
-    await user.type(input, '  Ana Lope  ')
-    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }))
-    expect(m.updateDisplayName).toHaveBeenCalledWith('u1', 'Ana Lope')
+    const first = await screen.findByRole('textbox', { name: 'Nombre' })
+    await user.clear(first)
+    await user.type(first, '  Ana  ')
+    await user.type(screen.getByRole('textbox', { name: 'Apellido' }), ' Lope ')
+    await user.type(screen.getByRole('textbox', { name: 'Apodo' }), 'Nube')
+    await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
+    expect(m.updateNames).toHaveBeenCalledWith('u1', { first_name: 'Ana', last_name: 'Lope', nickname: 'Nube' })
     expect(m.auth.refreshProfile).toHaveBeenCalled()
   })
 
-  test('un nombre vacío o de más de 40 letras no se guarda', async () => {
+  test('con solo el apodo vale; sin nombre ni apodo no se guarda', async () => {
     const user = userEvent.setup()
     asMember()
     renderPage()
-    const input = await screen.findByRole('textbox', { name: 'Nombre' })
-    await user.clear(input)
-    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('entre 1 y 40 letras')
-    await user.type(input, 'a'.repeat(41))
-    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }))
-    expect(m.updateDisplayName).not.toHaveBeenCalled()
+    const first = await screen.findByRole('textbox', { name: 'Nombre' })
+    await user.clear(first)
+    await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Pon el nombre o el apodo')
+    expect(m.updateNames).not.toHaveBeenCalled()
+    await user.type(screen.getByRole('textbox', { name: 'Apodo' }), 'Nube')
+    await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
+    expect(m.updateNames).toHaveBeenCalledWith('u1', { first_name: '', last_name: '', nickname: 'Nube' })
+  })
+
+  test('más de 40 letras en un campo no se guarda', async () => {
+    const user = userEvent.setup()
+    asMember()
+    renderPage()
+    const first = await screen.findByRole('textbox', { name: 'Nombre' })
+    await user.clear(first)
+    await user.type(first, 'a'.repeat(41))
+    await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('como mucho 40 letras')
+    expect(m.updateNames).not.toHaveBeenCalled()
+  })
+
+  test('arranca con lo que tiene el perfil: apodo y nombre separados', async () => {
+    m.auth.profile = { id: 'u1', display_name: 'Nube', is_admin: false, first_name: 'Ana', last_name: 'Gil', nickname: 'Nube' } as never
+    renderPage()
+    expect(await screen.findByRole('textbox', { name: 'Nombre' })).toHaveValue('Ana')
+    expect(screen.getByRole('textbox', { name: 'Apellido' })).toHaveValue('Gil')
+    expect(screen.getByRole('textbox', { name: 'Apodo' })).toHaveValue('Nube')
   })
 })
 
@@ -165,18 +193,73 @@ describe('contraseña', () => {
 })
 
 describe('mis ascensiones', () => {
-  test('lista el bloque, la fecha, las estrellas y el grado propuesto, y enlaza al bloque', async () => {
+  const rows = [
+    { id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10, problemGrade: 10 },
+    { id: 'a2', problemId: 'p2', problemName: 'Techo azul', climbedOn: '2026-10-05', stars: 2, grade: 6, problemGrade: 6 },
+    { id: 'a3', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-09-01', stars: 3, grade: 10, problemGrade: 10 },
+  ]
+
+  test('una tabla con fecha, bloque, estrellas y grado, y enlaza al bloque', async () => {
     asMember()
-    m.listMyAscents.mockResolvedValue([
-      { id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10, problemGrade: 10 },
-    ])
+    m.listMyAscents.mockResolvedValue(rows.slice(0, 1))
     renderPage()
-    const link = await screen.findByRole('link', { name: /Travesía/ })
-    expect(link).toHaveAttribute('href', '/bloques/p1')
-    expect(within(link).getByText(/30\/11\/2026/)).toBeInTheDocument()
-    expect(within(link).getByText(/★ 4/)).toBeInTheDocument()
-    expect(within(link).getByText(/7A/)).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Mis ascensiones' })
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Fecha', 'Bloque', 'Estrellas', 'Grado'])
+    const cells = within(within(table).getAllByRole('row')[1]!).getAllByRole('cell')
+    expect(cells.map((c) => c.textContent)).toEqual(['30/11/26', 'Travesía', '★ 4', '7A'])
+    expect(within(table).getByRole('link', { name: 'Travesía' })).toHaveAttribute('href', '/bloques/p1')
     expect(m.listMyAscents).toHaveBeenCalledWith('u1')
+  })
+
+  test('el total sale de lo que se ve: ascensiones, bloques distintos y estrellas de media', async () => {
+    asMember()
+    m.listMyAscents.mockResolvedValue(rows)
+    renderPage()
+    const sum = await screen.findByLabelText('Total con los filtros puestos')
+    expect(within(sum).getByText('Ascensiones').nextSibling).toHaveTextContent('3')
+    expect(within(sum).getByText('Bloques distintos').nextSibling).toHaveTextContent('2')
+    expect(within(sum).getByText('Estrellas de media').nextSibling).toHaveTextContent('★ 3.0')
+  })
+
+  test('filtrar por fechas y por grado cambia la tabla y el total; quitar filtros lo deja como estaba', async () => {
+    const user = userEvent.setup()
+    asMember()
+    m.listMyAscents.mockResolvedValue(rows)
+    renderPage()
+    const table = await screen.findByRole('table', { name: 'Mis ascensiones' })
+    expect(within(table).getAllByRole('row')).toHaveLength(4)
+    await user.type(screen.getByLabelText('Desde'), '2026-10-01')
+    expect(within(screen.getByRole('table', { name: 'Mis ascensiones' })).getAllByRole('row')).toHaveLength(3)
+    fireEvent.change(screen.getByRole('slider', { name: 'Grado máximo' }), { target: { value: '8' } })
+    expect(within(screen.getByRole('table', { name: 'Mis ascensiones' })).getAllByRole('row')).toHaveLength(2)
+    const sum = screen.getByLabelText('Total con los filtros puestos')
+    expect(within(sum).getByText('Ascensiones').nextSibling).toHaveTextContent('1')
+    await user.click(screen.getByRole('button', { name: 'Quitar filtros' }))
+    expect(within(screen.getByRole('table', { name: 'Mis ascensiones' })).getAllByRole('row')).toHaveLength(4)
+  })
+
+  test('un rango de fechas al revés (desde después de hasta) no rompe: lo dice y se puede quitar', async () => {
+    const user = userEvent.setup()
+    asMember()
+    m.listMyAscents.mockResolvedValue(rows)
+    renderPage()
+    await screen.findByRole('table', { name: 'Mis ascensiones' })
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-31' } })
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-01-01' } })
+    expect(screen.getByText('Ninguna ascensión con esos filtros')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Quitar filtros' }))
+    expect(screen.getByRole('table', { name: 'Mis ascensiones' })).toBeInTheDocument()
+  })
+
+  test('sin resultados con los filtros lo dice, y sin ascensiones también', async () => {
+    const user = userEvent.setup()
+    asMember()
+    m.listMyAscents.mockResolvedValue(rows)
+    renderPage()
+    await screen.findByRole('table', { name: 'Mis ascensiones' })
+    await user.type(screen.getByLabelText('Desde'), '2027-01-01')
+    expect(screen.getByText('Ninguna ascensión con esos filtros')).toBeInTheDocument()
+    expect(screen.getByLabelText('Total con los filtros puestos')).toHaveTextContent('Estrellas de media–')
   })
 
   test('sin ascensiones lo dice', async () => {
@@ -185,7 +268,6 @@ describe('mis ascensiones', () => {
     expect(await screen.findByText('Aún no has apuntado ninguna ascensión')).toBeInTheDocument()
   })
 })
-
 test('cerrar sesión cierra la sesión y lleva a la principal', async () => {
   const user = userEvent.setup()
   asMember()
@@ -195,15 +277,21 @@ test('cerrar sesión cierra la sesión y lleva a la principal', async () => {
   expect(await screen.findByText('Pantalla principal')).toBeInTheDocument()
 })
 
-test('en «Mis ascensiones» el nombre del bloque y la fecha van en líneas separadas', async () => {
+test('sin insignias guardadas salen las cuatro de la maqueta; con ellas, las guardadas', async () => {
   asMember()
-  m.listMyAscents.mockResolvedValue([
-    { id: 'x1', problemId: 'a', problemName: 'Techo azul', climbedOn: '2026-11-30', stars: 2, grade: 6, problemGrade: 6 },
-  ])
+  const mine = [{ userId: 'u1', name: 'Ana', hidden: false, problemId: 'p', climbedOn: '2026-03-01', createdAt: '2026-03-01T10:00:00Z', grade: 12, setterId: 's', noSharing: false }]
+  m.listMyAscents.mockResolvedValue([{ id: 'a', problemId: 'p', problemName: 'Uno', climbedOn: '2026-03-01', stars: 3, grade: 12, problemGrade: 12 }])
+  m.listClimbs.mockResolvedValue(mine)
+  const { unmount } = renderPage()
+  const section = await screen.findByRole('region', { name: 'Insignias' })
+  const names = () => within(section).getAllByRole('listitem').map((li) => li.textContent)
+  await vi.waitFor(() => expect(names()[3]).toContain('Primer 7B (conseguida)'))
+  expect(names()).toHaveLength(4)
+  expect(names()[0]).toContain('10 en un mes')
+  unmount()
+  m.listBadgeDefs.mockResolvedValue([{ id: 'x', icon: '💪', kind: 'bloques', target: 1, name: 'Primer bloque' }])
   renderPage()
-  const link = await screen.findByRole('link', { name: /Techo azul/ })
-  // .problem-item es una rejilla: solo sus hijos directos ocupan una línea cada uno
-  expect(link).toHaveClass('problem-item')
-  expect(within(link).getByText('Techo azul').parentElement).toBe(link)
-  expect(within(link).getByText(/30\/11\/2026/).parentElement).toBe(link)
+  const again = await screen.findByRole('region', { name: 'Insignias' })
+  await vi.waitFor(() => expect(within(again).getAllByRole('listitem')).toHaveLength(1))
+  expect(within(again).getByRole('listitem')).toHaveTextContent('Primer bloque (conseguida)')
 })

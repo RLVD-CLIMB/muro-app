@@ -28,14 +28,14 @@ test('sin cambios, las pestañas y Cerrar salen sin preguntar', async () => {
   const user = setup(false)
   await user.click(button('Cerrar'))
   expect(onClose).toHaveBeenCalled()
-  await user.click(screen.getByRole('link', { name: 'Perfil' }))
-  expect(at()).toBe('/perfil')
+  await user.click(screen.getByRole('link', { name: 'Comunidad' }))
+  expect(at()).toBe('/comunidad')
 })
 
 test('con cambios pregunta; «Seguir editando» se queda y «Descartar» sale', async () => {
   const save = vi.fn(async () => true)
   const user = setup(true, save)
-  await user.click(screen.getByRole('link', { name: 'Perfil' }))
+  await user.click(screen.getByRole('link', { name: 'Comunidad' }))
   expect(screen.getByRole('dialog', { name: '¿Qué hago con los cambios?' })).toBeInTheDocument()
   await user.click(button('Seguir editando'))
   expect(at()).toBe('/admin')
@@ -48,14 +48,14 @@ test('con cambios pregunta; «Seguir editando» se queda y «Descartar» sale', 
 test('«Guardar cambios» guarda y sale; si falla, se queda y no sale', async () => {
   const save = vi.fn(async () => false)
   const user = setup(true, save)
-  await user.click(screen.getByRole('link', { name: 'Perfil' }))
+  await user.click(screen.getByRole('link', { name: 'Comunidad' }))
   await user.click(button('Guardar cambios'))
   expect(save).toHaveBeenCalledTimes(1)
   expect(at()).toBe('/admin')
   expect(screen.getByRole('alert')).toHaveTextContent('No se pudo guardar')
   save.mockResolvedValue(true)
   await user.click(button('Guardar cambios'))
-  expect(at()).toBe('/perfil')
+  expect(at()).toBe('/comunidad')
 })
 
 test('sin forma de guardar a medias, solo descartar o seguir', async () => {
@@ -72,7 +72,7 @@ test('publicada bajo una subcarpeta, la pestaña lleva donde toca', async () => 
       <Editor dirty />
     </MemoryRouter>,
   )
-  for (const [tab, path] of [['Perfil', '/perfil'], ['Bloques', '/']] as const) {
+  for (const [tab, path] of [['Comunidad', '/comunidad'], ['Bloques', '/']] as const) {
     await user.click(screen.getByRole('link', { name: tab }))
     await user.click(button('Descartar cambios'))
     expect(at()).toBe(path)

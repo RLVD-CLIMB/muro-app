@@ -19,8 +19,10 @@ const SERIES = [
   { key: 'top', name: 'Media top 5', css: 'serie-2', labelDy: 15 },
 ] as const
 
+type Show = 'all' | 'chart' | 'detail'
+
 /** Dos líneas (máximo y media top 5) por mes, con su grado marcado, sobre la misma escala. */
-function Chart({ months }: { months: Month[] }) {
+function Chart({ months, show = 'all' }: { months: Month[]; show?: Show }) {
   const [chosen, setChosen] = useState<number | null>(null)
   // Al abrirse enseña lo más reciente
   const toEnd = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollLeft = el.scrollWidth }, [])
@@ -38,6 +40,7 @@ function Chart({ months }: { months: Month[] }) {
 
   return (
     <figure className="progress-chart">
+      {show !== 'detail' && <>
       <figcaption className="legend">
         {SERIES.map((s) => <span key={s.key}><i className={s.css} aria-hidden="true" />{s.name}</span>)}
       </figcaption>
@@ -56,6 +59,12 @@ function Chart({ months }: { months: Month[] }) {
               </g>
             ))}
             {chosen !== null && <line className="cursor" x1={x(chosen)} x2={x(chosen)} y1={TOP_PAD} y2={H - BOTTOM} />}
+            {(() => {
+              const pts = months.flatMap((m, i) => (m.max === null ? [] : [{ x: x(i), y: y(m.max) }]))
+              return pts.length > 1 ? (
+                <polygon className="area" points={`${pts[0]!.x},${H - BOTTOM} ${pts.map((q) => `${q.x},${q.y}`).join(' ')} ${pts[pts.length - 1]!.x},${H - BOTTOM}`} />
+              ) : null
+            })()}
             {SERIES.map((s) => {
               const points = months.flatMap((m, i) => (m[s.key] === null ? [] : [{ x: x(i), y: y(m[s.key]!), value: m[s.key]! }]))
               return (
@@ -78,6 +87,8 @@ function Chart({ months }: { months: Month[] }) {
           </svg>
         </div>
       </div>
+      </>}
+      {show !== 'chart' && <>
       <p className="muted" role="status">
         {monthName(shown.month, true)}: máximo {label(shown.max)} · media top 5 {label(shown.top)} · {shown.count}{' '}
         {shown.count === 1 ? 'bloque' : 'bloques'}
@@ -93,6 +104,7 @@ function Chart({ months }: { months: Month[] }) {
           </tbody>
         </table>
       </details>
+      </>}
     </figure>
   )
 }
@@ -102,7 +114,7 @@ const PERIODS = [
 ] as const
 
 /** La gráfica con su selector: solo se ofrece lo que es más corto que el histórico. */
-function Timeline({ months }: { months: Month[] }) {
+function Timeline({ months, show }: { months: Month[]; show: Show }) {
   const shorter = PERIODS.filter((p) => p.months < months.length)
   // null = elegir solo: el último año si hay más, y si no todo
   const [chosen, setChosen] = useState<number | null>(null)
@@ -118,14 +130,14 @@ function Timeline({ months }: { months: Month[] }) {
           ))}
         </div>
       )}
-      {visible.some((m) => m.count) ? <Chart key={size} months={visible} />
+      {visible.some((m) => m.count) ? <Chart key={size} months={visible} show={show} />
         : <p className="muted">Sin ascensiones en este periodo</p>}
     </>
   )
 }
 
 /** El histórico de un escalador: nivel, progresión por meses y cuántos bloques de cada grado. */
-export function Progress({ ascents, today = new Date().toISOString().slice(0, 10) }: { ascents: MyAscent[]; today?: string }) {
+export function Progress({ ascents, today = new Date().toISOString().slice(0, 10), part = 'all' }: { ascents: MyAscent[]; today?: string; part?: 'all' | 'main' | 'detail' }) {
   if (!ascents.length) return <p className="muted">Cuando apuntes ascensiones, aquí verás tu progresión</p>
   const now = level(ascents, today)
   const months = monthlyProgress(ascents, today)
@@ -134,22 +146,31 @@ export function Progress({ ascents, today = new Date().toISOString().slice(0, 10
 
   return (
     <>
-      <dl className="tiles">
-        <div><dt>Nivel (90 días)</dt><dd>{label(now.current)}</dd></div>
-        <div><dt>Máximo</dt><dd>{label(now.best)}</dd></div>
-        <div><dt>Bloques</dt><dd>{now.problems}</dd></div>
-      </dl>
-      <Timeline months={months} />
-      <h3>Bloques por grado</h3>
-      <ul className="pyramid" aria-label="Bloques por grado">
-        {pyramid.map((p) => (
-          <li key={p.grade}>
-            <span>{gradeLabel(p.grade)}</span>
-            <i style={{ width: `${(p.count / most) * 100}%` }} aria-hidden="true" />
-            <strong>{p.count}</strong>
-          </li>
-        ))}
-      </ul>
+      {part !== 'detail' && (
+        <>
+          <dl className="tiles">
+            <div><dt>Nivel (90 días)</dt><dd>{label(now.current)}</dd></div>
+            <div><dt>Máximo</dt><dd>{label(now.best)}</dd></div>
+            <div><dt>Bloques</dt><dd>{now.problems}</dd></div>
+          </dl>
+          <div className="chart-box"><Timeline months={months} show={part === 'main' ? 'chart' : 'all'} /></div>
+        </>
+      )}
+      {part === 'detail' && <Chart months={months.filter((m) => m.count > 0)} show="detail" />}
+      {part !== 'main' && (
+        <>
+          <h3>Bloques por grado</h3>
+          <ul className="pyramid" aria-label="Bloques por grado">
+            {pyramid.map((p) => (
+              <li key={p.grade}>
+                <span>{gradeLabel(p.grade)}</span>
+                <i style={{ width: `${(p.count / most) * 100}%` }} aria-hidden="true" />
+                <strong>{p.count}</strong>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   )
 }

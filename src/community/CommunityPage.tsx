@@ -1,30 +1,50 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listClimbs, listMySets, savePreferences, type Challenges } from '../data/community.ts'
-import { PERIODS, periodRange, ranking, type GroupClimb, type RankRow } from '../lib/community.ts'
+import { periodRange, ranking, type GroupClimb, type RankRow } from '../lib/community.ts'
 import { gradeLabel } from '../lib/grades.ts'
+import { initials } from '../lib/initials.ts'
+import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
-import { ChallengeCard } from './ChallengeCard.tsx'
+import { ChallengeSet } from './Challenges.tsx'
+import { MonthPicker } from './MonthPicker.tsx'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE')
-const monthName = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
 const shiftMonth = (m: string, by: number) => {
   const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + by
   return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`
 }
 
-function List({ title, rows, value, userId }: { title: string; rows: RankRow[]; value: (r: RankRow) => string; userId: string }) {
+const count = (r: RankRow) => `${r.count} ${r.count === 1 ? 'bloque' : 'bloques'}`
+
+/** Los tres primeros, el primero en el centro y más alto, como un podio */
+function Podium({ rows, value }: { rows: RankRow[]; value: (r: RankRow) => string }) {
+  const top = rows.slice(0, 3)
+  if (top.length === 0) return null
   return (
-    <>
-      <h3>{title}</h3>
-      <ol className="ranking" aria-label={title}>
-        {rows.map((r, i) => (
-          <li key={r.userId} className={r.userId === userId ? 'me' : ''}>
-            <span>{i + 1}</span><strong>{r.name}</strong><span>{value(r)}</span>
-          </li>
-        ))}
-      </ol>
-    </>
+    <div className="podium" aria-hidden="true">
+      {[1, 0, 2].filter((i) => top[i]).map((i) => (
+        <div key={top[i]!.userId} className={`p${i}`}>
+          <b className="avatar">{initials(top[i]!.name)}</b>
+          <strong>{top[i]!.name}</strong>
+          <small>{value(top[i]!)}</small>
+          <i>{i + 1}</i>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Posición, nombre, bloques y grado: en este orden en las dos listas */
+function List({ title, rows, userId }: { title: string; rows: RankRow[]; userId: string }) {
+  return (
+    <ol className="ranking" aria-label={title}>
+      {rows.map((r, i) => (
+        <li key={r.userId} className={r.userId === userId ? 'me' : ''}>
+          <span>{i + 1}</span><strong>{r.name}</strong><span>{count(r)}</span><em>{gradeLabel(r.best)}</em>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -38,6 +58,8 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
   const [mine, setMine] = useState<{ climbs: GroupClimb[]; sets: string[] }>()
   const [hidden, setHidden] = useState(Boolean(profile!.hide_ranking))
   const [challenges, setChallenges] = useState<Challenges>((profile!.challenges ?? {}) as Challenges)
+  const months = Array.from({ length: 12 }, (_, i) => shiftMonth(current, -i))
+  const [by, setBy] = useState<'count' | 'grade'>('count')
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -76,22 +98,40 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
   return (
     <main className="narrow">
       <h1>Comunidad</h1>
+      <ProfileButton />
       {error && <p role="alert" className="error">{error}</p>}
 
+      <section aria-labelledby="retos-titulo">
+        <ChallengeSet challenges={challenges} mine={mine?.climbs ?? null} sets={mine?.sets ?? []} today={today}
+          onChange={(period, next) => {
+            const before = challenges
+            const after = { ...challenges, [period]: next }
+            if (!next) delete after[period]
+            setChallenges(after)
+            save({ challenges: after }, () => setChallenges(before))
+          }} />
+      </section>
       <section aria-labelledby="ranking-titulo">
-        <h2 id="ranking-titulo">Ranking del mes</h2>
-        <div className="month-nav">
-          <button type="button" className="secondary" aria-label="Mes anterior" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
-          <span>{monthName(month)}</span>
-          <button type="button" className="secondary" aria-label="Mes siguiente" disabled={month >= current}
-            onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
-        </div>
+        <h2 id="ranking-titulo">Ranking mensual</h2>
+        <MonthPicker month={month} current={current} months={months} onChange={setMonth} />
         {!rank && !error && <p className="muted" aria-busy="true">Cargando…</p>}
         {rank && rank.byCount.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
         {rank && rank.byCount.length > 0 && (
           <>
-            <List title="Más bloques" rows={rank.byCount} userId={userId} value={(r) => `${r.count} ${r.count === 1 ? 'bloque' : 'bloques'}`} />
-            <List title="Grado más duro" rows={rank.byGrade} userId={userId} value={(r) => gradeLabel(r.best)} />
+            {(() => {
+              const rows = by === 'count' ? rank.byCount : rank.byGrade
+              const value = by === 'count' ? count : (r: RankRow) => gradeLabel(r.best)
+              return (
+                <>
+                  <Podium rows={rows} value={value} />
+                  <div className="seg" role="group" aria-label="Ordenar el ranking">
+                    <button type="button" aria-pressed={by === 'count'} onClick={() => setBy('count')}>Más bloques</button>
+                    <button type="button" aria-pressed={by === 'grade'} onClick={() => setBy('grade')}>Grado más duro</button>
+                  </div>
+                  <List title={by === 'count' ? 'Más bloques' : 'Grado más duro'} rows={rows} userId={userId} />
+                </>
+              )
+            })()}
           </>
         )}
         <label className="hide-row">
@@ -101,22 +141,6 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
         </label>
       </section>
 
-      <section aria-labelledby="retos-titulo">
-        <h2 id="retos-titulo">Mis retos</h2>
-        <ul className="challenges">
-          {PERIODS.map((period) => (
-            <ChallengeCard key={period} period={period} challenge={challenges[period]} mine={mine?.climbs ?? null}
-              sets={mine?.sets ?? []} today={today}
-              onChange={(next) => {
-                const before = challenges
-                const after = { ...challenges, [period]: next }
-                if (!next) delete after[period]
-                setChallenges(after)
-                save({ challenges: after }, () => setChallenges(before))
-              }} />
-          ))}
-        </ul>
-      </section>
       <TabBar />
     </main>
   )

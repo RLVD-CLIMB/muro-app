@@ -36,10 +36,15 @@ export async function joinGroup(code: string, name: string): Promise<Profile> {
   return data as Profile
 }
 
-/** Cambia el nombre (la base solo deja escribir display_name). Lanza si no se guarda. */
-export async function updateDisplayName(userId: string, name: string): Promise<void> {
-  const { data, error } = await supabase.from('profiles').update({ display_name: name }).eq('id', userId).select('id')
-  if (error || !data || data.length === 0) throw new Error('No se pudo guardar el nombre')
+export type Names = { first_name: string; last_name: string; nickname: string }
+
+/** Cambia nombre, apellido y apodo (lo que se enseña lo decide la base: el apodo o, si no hay, el nombre). Lanza si no se guarda. */
+export async function updateNames(userId: string, names: Names): Promise<void> {
+  const clean = (v: string) => (v.trim() === '' ? null : v.trim())
+  const { data, error } = await supabase.from('profiles')
+    .update({ first_name: clean(names.first_name), last_name: clean(names.last_name), nickname: clean(names.nickname) })
+    .eq('id', userId).select('id')
+  if (error || !data || data.length === 0) throw new Error('No se pudieron guardar los nombres')
 }
 
 /** Código de invitación. Solo lo puede leer el admin. */

@@ -88,6 +88,37 @@ export type Database = {
           },
         ]
       }
+      badge_defs: {
+        Row: {
+          created_at: string
+          grade: number | null
+          icon: string
+          id: string
+          kind: string
+          name: string
+          target: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          grade?: number | null
+          icon: string
+          id?: string
+          kind: string
+          name: string
+          target: number
+        }
+        Update: {
+          created_at?: string
+          grade?: number | null
+          icon?: string
+          id?: string
+          kind?: string
+          name?: string
+          target?: number
+        }
+        Relationships: []
+      }
       folder_problems: {
         Row: {
           added_at: string
@@ -376,35 +407,44 @@ export type Database = {
           challenges: NonNullable<Json>
           created_at: string
           display_name: string
+          first_name: string | null
           hide_ranking: boolean
           id: string
           is_admin: boolean
           is_generic: boolean
           is_owner: boolean
+          last_name: string | null
           must_change_password: boolean
+          nickname: string | null
         }
         ComputedFields: never
         Insert: {
           challenges?: NonNullable<Json>
           created_at?: string
           display_name: string
+          first_name?: string | null
           hide_ranking?: boolean
           id: string
           is_admin?: boolean
           is_generic?: boolean
           is_owner?: boolean
+          last_name?: string | null
           must_change_password?: boolean
+          nickname?: string | null
         }
         Update: {
           challenges?: NonNullable<Json>
           created_at?: string
           display_name?: string
+          first_name?: string | null
           hide_ranking?: boolean
           id?: string
           is_admin?: boolean
           is_generic?: boolean
           is_owner?: boolean
+          last_name?: string | null
           must_change_password?: boolean
+          nickname?: string | null
         }
         Relationships: []
       }
@@ -439,6 +479,7 @@ export type Database = {
     }
     Functions: {
       check_invite_code: { Args: { code: string }; Returns: boolean }
+      check_published_problem: { Args: { pid: string }; Returns: undefined }
       create_generic_user: { Args: { name: string }; Returns: string }
       delete_problem: { Args: { p: string }; Returns: undefined }
       delete_user: { Args: { heir?: string; u: string }; Returns: undefined }
@@ -449,12 +490,15 @@ export type Database = {
           challenges: NonNullable<Json>
           created_at: string
           display_name: string
+          first_name: string | null
           hide_ranking: boolean
           id: string
           is_admin: boolean
           is_generic: boolean
           is_owner: boolean
+          last_name: string | null
           must_change_password: boolean
+          nickname: string | null
         }
         SetofOptions: {
           from: "*"

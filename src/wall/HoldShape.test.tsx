@@ -46,3 +46,27 @@ describe('HoldShapeView', () => {
     expect(el.getAttribute('stroke')).toBe('rgba(255,255,255,0.55)')
   })
 })
+
+describe('letras de salida y top', () => {
+  const ell = { type: 'ellipse' as const, cx: 100, cy: 200, rx: 20, ry: 10, rot: 0 }
+  const poly = { type: 'polygon' as const, points: [{ x: 10, y: 50 }, { x: 30, y: 30 }, { x: 50, y: 50 }] }
+  const badge = (shape: typeof ell | typeof poly, role: 'start' | 'hand' | 'foot' | 'top' | null, size?: number) =>
+    svg(<HoldShapeView shape={shape} role={role} badge={size} />)
+
+  test('salida y top llevan una letra encima, para que el color no sea la única pista', () => {
+    expect(badge(ell, 'start', 10).querySelector('text')?.textContent).toBe('S')
+    expect(badge(poly, 'top', 10).querySelector('text')?.textContent).toBe('T')
+  })
+
+  test('mano, pie y presas sin rol no llevan letra, ni tampoco si no se pide', () => {
+    expect(badge(ell, 'hand', 10).querySelector('text')).toBeNull()
+    expect(badge(ell, 'foot', 10).querySelector('text')).toBeNull()
+    expect(badge(ell, null, 10).querySelector('text')).toBeNull()
+    expect(badge(ell, 'start').querySelector('text')).toBeNull()
+  })
+
+  test('la letra queda encima de la presa', () => {
+    expect(badge(ell, 'start', 10).querySelector('[data-badge]')!.getAttribute('transform')).toBe('translate(100 168)')
+    expect(badge(poly, 'top', 10).querySelector('[data-badge]')!.getAttribute('transform')).toBe('translate(30 18)')
+  })
+})

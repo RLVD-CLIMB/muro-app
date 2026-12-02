@@ -1,5 +1,5 @@
 import { placementTransform } from '../lib/geometry/wall.ts'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { panelOutline, panelPlacement, placementsById, wallBounds, type Hold, type Panel, type WallData } from '../data/walls.ts'
 import type { Point } from '../lib/geometry/homography.ts'
@@ -64,6 +64,23 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
 
   const viewBox = useMemo(() => wallBounds(data.panels), [data.panels])
   const placements = useMemo(() => placementsById(data.panels), [data.panels])
+  /** Unidades de muro que miden 1 px de pantalla (sin zoom), para las letras de salida y top */
+  const [unitsPerPx, setUnitsPerPx] = useState(0)
+  useEffect(() => {
+    const el = svgRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      // El relleno de arriba y abajo no es muro
+      const css = getComputedStyle(el)
+      const height = el.clientHeight - (parseFloat(css.paddingTop) || 0) - (parseFloat(css.paddingBottom) || 0)
+      const k = pxPerUnit({ left: 0, top: 0, width: el.clientWidth, height }, viewBox)
+      setUnitsPerPx(k > 0 ? 1 / k : 0)
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [viewBox])
 
   function locate(clientX: number, clientY: number) {
     const rect = svgRef.current!.getBoundingClientRect()
@@ -187,7 +204,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, l
                   </g>
                   {visible.map((h) => (
                     <g key={h.id} data-hold={h.id}>
-                      <HoldShapeView shape={h.shape} role={roles[h.id] ?? null} />
+                      <HoldShapeView shape={h.shape} role={roles[h.id] ?? null} badge={(10 * unitsPerPx) / placement.scale || undefined} />
                       {drag?.holdId === h.id && (
                         // Zona de agarre invisible, algo más ancha que la presa para el dedo
                         <ShapeGeometry shape={h.shape} className="hold-drag" data-drag fill="transparent" stroke="transparent"

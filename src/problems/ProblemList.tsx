@@ -4,7 +4,8 @@ import type { PublishedWall } from '../data/wallsApi.ts'
 import { DraftList } from '../folders/DraftList.tsx'
 import { FolderBar } from '../folders/FolderBar.tsx'
 import type { Folders } from '../folders/useFolders.ts'
-import { problemSummary } from './filters.ts'
+import { gradeLabel } from '../lib/grades.ts'
+import { problemGrade, problemMeta } from './filters.ts'
 
 type Props = {
   /** Ya reducidos a la carpeta elegida */
@@ -41,9 +42,10 @@ export function ProblemList({ problems, filtered, walls, folders, folder, onFold
                 return (
                   <li key={p.id}>
                     <button type="button" className="problem-item" onClick={() => onPick(p)}>
-                      <strong>{p.name}</strong>
-                      <span className="muted">
-                        {problemSummary(p)}{p.setterName && ` · ${p.setterName}`}{wall && !wall.is_active && ` · ${wall.name}`}
+                      <b className="g">{gradeLabel(problemGrade(p))}</b>
+                      <span className="info">
+                        <strong>{p.name}</strong>
+                        <span className="muted">{problemMeta(p)}{wall && !wall.is_active && ` · ${wall.name}`}</span>
                       </span>
                     </button>
                   </li>

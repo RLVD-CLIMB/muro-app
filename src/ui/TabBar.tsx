@@ -4,7 +4,6 @@ const ICONS = {
   comunidad: 'M7 4h10v5a5 5 0 0 1-10 0ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6',
   muro: 'M3 20 10 6l4 7 2-3 5 10Z',
   crear: 'M12 8v8M8 12h8M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z',
-  perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4 4-6 8-6s8 2 8 6',
 }
 
 function Tab({ to, icon, label }: { to: string; icon: keyof typeof ICONS; label: string }) {
@@ -23,7 +22,6 @@ export function TabBar({ bloques = '/' }: { bloques?: string }) {
       <Tab to={bloques} icon="muro" label="Bloques" />
       <Tab to="/bloques/nuevo" icon="crear" label="Crear" />
       <Tab to="/comunidad" icon="comunidad" label="Comunidad" />
-      <Tab to="/perfil" icon="perfil" label="Perfil" />
     </nav>
   )
 }

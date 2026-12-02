@@ -1,4 +1,4 @@
-import { challengeProgress, king, periodRange, ranking, type GroupClimb } from './community.ts'
+import { challengeProgress, king, kingCount, periodRange, ranking, type GroupClimb } from './community.ts'
 
 const c = (userId: string, problemId: string, climbedOn: string, grade = 4, over: Partial<GroupClimb> = {}): GroupClimb => ({
   userId, name: userId.toUpperCase(), hidden: false, problemId, climbedOn, createdAt: `${climbedOn}T10:00:00Z`,
@@ -54,4 +54,20 @@ test('cuánto llevo de cada medida, solo con lo del periodo', () => {
   expect(done('puntos')).toBe((9 + 5 + 6 + 11) * 10)
   expect(done('constancia')).toBe(3) // semanas del 2, 9 y 16 seguidas
   expect(done('maximo')).toBe(1) // 10 supera el 8 de antes
+})
+
+describe('kingCount', () => {
+  const k = (userId: string, problemId: string, climbedOn: string) =>
+    ({ userId, name: userId, hidden: false, problemId, climbedOn, createdAt: `${climbedOn}T10:00:00Z`, grade: 4, setterId: 's', noSharing: false })
+
+  test('cuenta los bloques en los que mandas, no los de otros ni los muy antiguos', () => {
+    const climbs = [
+      k('a', 'p1', '2026-03-01'), k('a', 'p1', '2026-03-02'), k('b', 'p1', '2026-03-03'),
+      k('b', 'p2', '2026-03-01'), k('b', 'p2', '2026-03-02'), k('a', 'p2', '2026-03-03'),
+      k('a', 'p3', '2025-01-01'), k('a', 'p3', '2025-01-02'),
+    ]
+    expect(kingCount(climbs, 'a', '2026-03-10')).toBe(1)
+    expect(kingCount(climbs, 'b', '2026-03-10')).toBe(1)
+    expect(kingCount([], 'a', '2026-03-10')).toBe(0)
+  })
 })

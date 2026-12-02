@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 const FOLDERS = [
   { to: '/admin/paredes', name: 'Paredes', what: 'Crear, publicar, activar y borrar paredes' },
   { to: '/admin/usuarios', name: 'Usuarios', what: 'Ver los miembros y eliminar cuentas' },
+  { to: '/admin/insignias', name: 'Insignias', what: 'Crear insignias nuevas para el grupo' },
 ]
 
 /** La portada de Administración: una carpeta por cada cosa que se gestiona. */

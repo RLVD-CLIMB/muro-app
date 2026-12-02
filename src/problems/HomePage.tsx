@@ -7,13 +7,14 @@ import { wallBounds } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
-import { DoneIcon, InfoIcon } from '../ui/CardIcons.tsx'
+import { DiceIcon, DoneIcon, FilterIcon, InfoIcon, ListIcon } from '../ui/CardIcons.tsx'
+import { gradeLabel } from '../lib/grades.ts'
 import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { FilterPanel } from './FilterPanel.tsx'
 import { HomeHeader } from './HomeHeader.tsx'
-import { problemSummary, withFilter, type ProblemFilter } from './filters.ts'
+import { problemGrade, problemMeta, withFilter, type ProblemFilter } from './filters.ts'
 import { ProblemCard } from './ProblemCard.tsx'
 import { ProblemList } from './ProblemList.tsx'
 import { useBrowse, useWallData } from './useBrowse.ts'
@@ -153,28 +154,33 @@ export function HomePage() {
       <button type="button" className="secondary arrow" aria-label="Bloque anterior"
         disabled={busy || !current || index === 0} onClick={() => step(-1)}>‹</button>
       <div className="problem-title" aria-live="polite">
-        {current ? <h2>{current.name} · {problemSummary(current)}</h2> : <p className="muted">{emptyText}</p>}
-        {current && (
-          <div className="problem-actions">
-            <RuleIcons problem={current} />
-            <Link to={detailPath} aria-label="Información" title="Información"><InfoIcon /></Link>
-            {/* Solo en la pared activa; en las demás todo es consulta */}
-            {shown?.is_active && (
-              <Link to={donePath} state={profile ? { hecho: true } : undefined} aria-label="¡Hecho!" title="¡Hecho!"><DoneIcon /></Link>
-            )}
-            {/* La clave cierra la hoja si se cambia de bloque */}
-            <SaveButton compact key={current.id} problem={current} folders={folders} returnPath={detailPath} />
-            {profile && (profile.is_admin || current.setter_id === profile.id) && (
-              <details className="more">
-                <summary aria-label="Más opciones">···</summary>
-                <button type="button" className="link danger" disabled={busy} onClick={() => removeProblem(current)}>Borrar bloque</button>
-              </details>
-            )}
-          </div>
-        )}
+        {current ? (
+          <>
+            <b className="grade">{gradeLabel(problemGrade(current))}</b>
+            <div className="meta"><h2>{current.name}</h2><p>{problemMeta(current)}</p></div>
+          </>
+        ) : <p className="muted">{emptyText}</p>}
       </div>
       <button type="button" className="secondary arrow" aria-label="Bloque siguiente"
         disabled={busy || !current || index === list.length - 1} onClick={() => step(1)}>›</button>
+    </div>
+  )
+  const actions = current && (
+    <div className="problem-actions">
+      <RuleIcons problem={current} />
+      <Link to={detailPath} aria-label="Información" title="Información"><InfoIcon /></Link>
+      {/* Solo en la pared activa; en las demás todo es consulta */}
+      {shown?.is_active && (
+        <Link to={donePath} className="done" state={profile ? { hecho: true } : undefined} aria-label="¡Hecho!" title="¡Hecho!"><DoneIcon /><span>¡Hecho!</span></Link>
+      )}
+      {/* La clave cierra la hoja si se cambia de bloque */}
+      <SaveButton compact key={current.id} problem={current} folders={folders} returnPath={detailPath} />
+      {profile && (profile.is_admin || current.setter_id === profile.id) && (
+        <details className="more">
+          <summary aria-label="Más opciones">···</summary>
+          <button type="button" className="link danger" disabled={busy} onClick={() => removeProblem(current)}>Borrar bloque</button>
+        </details>
+      )}
     </div>
   )
 
@@ -207,12 +213,12 @@ export function HomePage() {
         </div>
         {error && <p role="alert" className="error browser-error">{error}</p>}
         {/* Arrastrar hacia arriba abre; otra vez, ya abierta, saca los filtros */}
-        <ProblemCard open={pane !== null} onStep={step} head={head}
+        <ProblemCard open={pane !== null} onStep={step} head={<>{head}{actions}</>}
           onOpen={(open) => setPane(!open ? null : pane === null ? 'menu' : pane === 'menu' ? 'filtros' : pane)}>
           <div className="card-buttons">
-            <button type="button" aria-pressed={pane === 'filtros'} onClick={() => setPane(pane === 'filtros' ? 'menu' : 'filtros')}>Filtros</button>
-            <button type="button" aria-pressed={filter.random !== undefined} onClick={shuffle}>Aleatorio</button>
-            <button type="button" aria-pressed={pane === 'lista'} onClick={() => setPane(pane === 'lista' ? 'menu' : 'lista')}>Lista</button>
+            <button type="button" aria-pressed={pane === 'filtros'} onClick={() => setPane(pane === 'filtros' ? 'menu' : 'filtros')}><FilterIcon />Filtros</button>
+            <button type="button" aria-pressed={filter.random !== undefined} onClick={shuffle}><DiceIcon />Aleatorio</button>
+            <button type="button" aria-pressed={pane === 'lista'} onClick={() => setPane(pane === 'lista' ? 'menu' : 'lista')}><ListIcon />Lista</button>
           </div>
           {pane === 'filtros' && (
             <FilterPanel filter={filter} onChange={change} walls={walls ?? []} selected={selected} onWall={toggleWall}

@@ -5,7 +5,7 @@ import {
 } from '../lib/community.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
 
-type Props = {
+export type ChallengeProps = {
   period: Period
   /** undefined = desactivado */
   challenge: Challenge | undefined
@@ -18,31 +18,63 @@ type Props = {
 const DEFAULT_GRADE = 4 // 6A
 const NEEDS_GRADE: Metric[] = ['grado', 'escalera']
 
-const make = (metric: Metric, period: Period, grade = DEFAULT_GRADE): Challenge => ({
+export const makeChallenge = (metric: Metric, period: Period, grade = DEFAULT_GRADE): Challenge => ({
   metric, target: suggestedTarget(metric, period), ...(NEEDS_GRADE.includes(metric) ? { grade } : {}),
 })
 
-export function ChallengeCard({ period, challenge, onChange, mine, sets, today }: Props) {
+/** Cuánto lleva de su reto (null mientras se calcula o si no hay reto) */
+export function progressOf({ period, challenge, mine, sets, today }: ChallengeProps): number | null {
+  return challenge && mine ? challengeProgress(challenge, mine, sets, periodRange(period, today)) : null
+}
+
+/** Anillo de avance: decorativo, el dato también va escrito debajo */
+export function Ring({ done, target, size }: { done: number; target: number; size?: number }) {
+  const r = 26
+  const c = 2 * Math.PI * r
+  const f = target > 0 ? Math.min(1, done / target) : 0
+  return (
+    <svg viewBox="0 0 64 64" className="ring" aria-hidden="true" style={size ? { width: size, height: size } : undefined}>
+      <circle cx="32" cy="32" r={r} />
+      <circle cx="32" cy="32" r={r} className="on" strokeDasharray={`${f * c} ${c}`} />
+      <text x="32" y="36">{Math.round(f * 100)}%</text>
+    </svg>
+  )
+}
+
+export const statusText = (p: ChallengeProps) => {
+  const done = progressOf(p)
+  if (!p.challenge) return 'Sin activar'
+  return done === null ? 'Calculando…' : `${done} de ${p.challenge.target} ${METRICS[p.challenge.metric].unit}`
+}
+
+/** Activar, medir y objetivo de un reto: va dentro de una hoja */
+export function ChallengeEditor(props: ChallengeProps) {
+  const { period, challenge, onChange } = props
   const name = PERIOD_NAME[period]
   // Lo que se está escribiendo: así se puede vaciar el campo antes de poner otra cifra
   const [draft, setDraft] = useState<string | null>(null)
-  const done = challenge && mine ? challengeProgress(challenge, mine, sets, periodRange(period, today)) : null
+  const done = progressOf(props)
   const achieved = challenge !== undefined && done !== null && done >= challenge.target
 
   return (
-    <li className="challenge" aria-label={`Reto ${name.toLowerCase()}`}>
+    <div className="challenge" aria-label={`Reto ${name.toLowerCase()}`}>
       <div className="challenge-head">
-        <strong>{name}</strong>
+        <strong>Activar este reto</strong>
         {achieved && <span className="badge">Conseguido</span>}
         <button type="button" role="switch" className="switch" aria-checked={Boolean(challenge)} aria-label={`Reto ${name.toLowerCase()}`}
-          onClick={() => onChange(challenge ? undefined : make('bloques', period))} />
+          onClick={() => onChange(challenge ? undefined : makeChallenge('bloques', period))} />
       </div>
       {challenge && (
         <>
+          <div className="editor-ring">
+            {done !== null && <Ring done={done} target={challenge.target} size={96} />}
+            <progress className="sr-only" max={challenge.target} value={Math.min(done ?? 0, challenge.target)} aria-label={`Avance del reto ${name.toLowerCase()}`} />
+            <p className="muted">{statusText(props)}</p>
+          </div>
           <div className="filters">
             <label>
               Medir
-              <select value={challenge.metric} onChange={(e) => { setDraft(null); onChange(make(e.target.value as Metric, period, challenge.grade)) }}>
+              <select value={challenge.metric} onChange={(e) => { setDraft(null); onChange(makeChallenge(e.target.value as Metric, period, challenge.grade)) }}>
                 {metricsFor(period).map((m) => <option key={m} value={m}>{METRICS[m].name}</option>)}
               </select>
             </label>
@@ -67,14 +99,8 @@ export function ChallengeCard({ period, challenge, onChange, mine, sets, today }
               </label>
             )}
           </div>
-          {done === null ? <p className="muted" aria-busy="true">Calculando…</p> : (
-            <>
-              <progress max={challenge.target} value={Math.min(done, challenge.target)} aria-label={`Avance del reto ${name.toLowerCase()}`} />
-              <p className="muted">{done} de {challenge.target} {METRICS[challenge.metric].unit}</p>
-            </>
-          )}
         </>
       )}
-    </li>
+    </div>
   )
 }

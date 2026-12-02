@@ -1,0 +1,23 @@
+/* Intro de la app: el aro se llena con el grado y, al acabar, la presa y el nombre se acercan */
+.intro { position: fixed; inset: 0; z-index: 100; background: #000; color: #fff; cursor: pointer; animation: intro-out 0.6s ease 3.5s forwards; }
+.intro-ring { position: fixed; left: calc(50% - 70px); top: calc(40vh - 70px); width: 140px; height: 140px; display: grid; place-items: center; }
+.intro-ring img { width: 96px; height: 96px; animation: intro-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both, intro-nudge 0.7s cubic-bezier(0.4, 0, 0.2, 1) 1.9s forwards; }
+.intro-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.intro-ring circle { fill: none; stroke: #ff7a3d; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: intro-draw 1.4s ease 0.3s forwards, intro-fade 0.35s ease 1.8s forwards; }
+.intro-grade { position: fixed; left: 0; right: 0; top: calc(40vh + 82px); text-align: center; font-size: 2.2rem; line-height: 1; color: #ff7a3d; font-variant-numeric: tabular-nums; animation: intro-gradeout 0.35s ease 1.8s forwards; }
+.intro-name { position: fixed; left: 0; right: 0; top: calc(40vh + 78px); margin: 0; text-align: center; font-size: 2.4rem; letter-spacing: -0.02em; line-height: 1.15; animation: intro-approach 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 2.05s both; }
+.intro-name span { display: inline-block; opacity: 0; animation: intro-rise 0.5s ease forwards; }
+.intro-name .w { color: #ff7a3d; }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; } }
+@keyframes intro-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes intro-nudge { to { transform: translateY(30px); } }
+@keyframes intro-draw { to { stroke-dashoffset: 0; } }
+@keyframes intro-fade { to { opacity: 0; } }
+@keyframes intro-gradeout { to { opacity: 0; transform: translateY(6px); } }
+@keyframes intro-approach { from { transform: translateY(46px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes intro-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+/* Con «reducir movimiento»: solo el resultado, sin aro ni grado */
+.intro.calm, .intro.calm * { animation: none !important; }
+.intro.calm .intro-ring circle, .intro.calm .intro-grade { display: none; }
+.intro.calm .intro-ring img { transform: translateY(30px); }
+.intro.calm .intro-name span { opacity: 1; }

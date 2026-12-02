@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import type { ProblemListItem } from '../data/problems.ts'
 import type { PublishedWall } from '../data/wallsApi.ts'
-import { FONT_GRADES } from '../lib/grades.ts'
 import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import type { ProblemFilter } from './filters.ts'
+import { GradeRange } from './GradeRange.tsx'
 
 /**
  * Un botón por regla con dos estados. Al abrir está apagado (no filtra) y enseña la primera opción;
@@ -37,81 +38,90 @@ type Props = {
   problems: ProblemListItem[]
 }
 
+const wallName = (w: PublishedWall) => (w.is_active ? 'Actual' : w.name)
+
+/** Desplegable de paredes: arranca con la actual y, al abrirlo, se marcan las anteriores que se quieran sumar. */
+function WallSelect({ walls, selected, onWall }: { walls: PublishedWall[]; selected: PublishedWall[]; onWall: (id: string) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="wall-select" role="group" aria-label="Pared">
+      <button type="button" className="select-button" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{selected.map(wallName).join(', ') || 'Ninguna'}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} /></svg>
+      </button>
+      {open && (
+        <div className="select-options">
+          {walls.map((w) => (
+            <button key={w.id} type="button" aria-pressed={selected.some((s) => s.id === w.id)} onClick={() => onWall(w.id)}>
+              {wallName(w)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Estrellas mínimas y orden: botones en vez de listas, como en la maqueta */
+const STARS: [number | undefined, string][] = [[undefined, 'Todas'], [3, '3+'], [4, '4+'], [5, '5']]
+const SORTS: [ProblemFilter['sort'], string][] = [['newest', 'Recientes'], ['popular', 'Populares'], ['grade', 'Grado ↑'], ['gradeDesc', 'Grado ↓']]
+
 const number = (v: string) => (v === '' ? undefined : Number(v))
 
 export function FilterPanel({ filter, onChange, onClear, walls, selected, onWall, problems }: Props) {
   const { profile } = useAuth()
   const setters = [...new Map(problems.filter((p) => !p.is_draft && p.setterName).map((p) => [p.setter_id, p.setterName]))]
     .sort((a, b) => a[1].localeCompare(b[1], 'es'))
-  const grades = (
-    <>
-      <option value="">Cualquiera</option>
-      {FONT_GRADES.map((g, i) => <option key={g} value={i}>{g}</option>)}
-    </>
-  )
 
   return (
     <>
-      <div className="chips" role="group" aria-label="Pared">
-        <span>Pared</span>
-        {walls.map((w) => (
-          <button key={w.id} type="button" aria-pressed={selected.some((s) => s.id === w.id)} onClick={() => onWall(w.id)}>
-            {w.is_active ? 'Actual' : w.name}
-          </button>
-        ))}
+      <div className="frow"><span>Pared</span><WallSelect walls={walls} selected={selected} onWall={onWall} /></div>
+      <div className="frow">
+        <span>Grado</span>
+        <GradeRange min={filter.gradeMin} max={filter.gradeMax} onChange={onChange} />
       </div>
-      <div className="filters">
-        <label>
-          Grado mínimo
-          <select value={filter.gradeMin ?? ''} onChange={(e) => onChange({ gradeMin: number(e.target.value) })}>{grades}</select>
-        </label>
-        <label>
-          Grado máximo
-          <select value={filter.gradeMax ?? ''} onChange={(e) => onChange({ gradeMax: number(e.target.value) })}>{grades}</select>
-        </label>
-        <label>
-          Estrellas
-          <select value={filter.minStars ?? ''} onChange={(e) => onChange({ minStars: number(e.target.value) })}>
-            <option value="">Cualquiera</option>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 5 ? '5' : `${n} o más`}</option>)}
-          </select>
-        </label>
-        <label>
-          Repeticiones
-          <select value={filter.minRepeats ?? ''} onChange={(e) => onChange({ minRepeats: number(e.target.value) })}>
-            <option value="">Cualquiera</option>
-            {[1, 3, 5, 10, 20].map((n) => <option key={n} value={n}>{`${n} o más`}</option>)}
-          </select>
-        </label>
-        {setters.length > 0 && (
-          <label>
-            Autor
-            <select value={filter.setterId ?? ''} onChange={(e) => onChange({ setterId: e.target.value || undefined })}>
-              <option value="">Cualquiera</option>
-              {setters.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </label>
-        )}
-        {profile && (
-          <label>
-            Hechos
-            <select value={filter.done ?? ''} onChange={(e) => onChange({ done: (e.target.value || undefined) as ProblemFilter['done'] })}>
-              <option value="">Todos</option>
-              <option value="mine">Hechos</option>
-              <option value="notMine">Sin hacer</option>
-            </select>
-          </label>
-        )}
-        <label>
-          Orden
-          <select value={filter.sort} onChange={(e) => onChange({ sort: e.target.value as ProblemFilter['sort'], random: undefined })}>
-            <option value="newest">Recientes</option>
-            <option value="popular">Populares</option>
-            <option value="grade">Grado: menor a mayor</option>
-            <option value="gradeDesc">Grado: mayor a menor</option>
-          </select>
-        </label>
+      <div className="frow">
+        <span>Estrellas</span>
+        <div className="seg" role="group" aria-label="Estrellas">
+          {STARS.map(([value, text]) => (
+            <button key={text} type="button" aria-pressed={filter.minStars === value} onClick={() => onChange({ minStars: value })}>{text}</button>
+          ))}
+        </div>
       </div>
+      <div className="frow">
+        <span>Orden</span>
+        <div className="seg four" role="group" aria-label="Orden">
+          {SORTS.map(([value, text]) => (
+            <button key={value} type="button" aria-pressed={filter.sort === value} onClick={() => onChange({ sort: value, random: undefined })}>{text}</button>
+          ))}
+        </div>
+      </div>
+      <div className="frow">
+        <span>Repeticiones</span>
+        <select aria-label="Repeticiones" value={filter.minRepeats ?? ''} onChange={(e) => onChange({ minRepeats: number(e.target.value) })}>
+          <option value="">Cualquiera</option>
+          {[1, 3, 5, 10, 20].map((n) => <option key={n} value={n}>{`${n} o más`}</option>)}
+        </select>
+      </div>
+      {setters.length > 0 && (
+        <div className="frow">
+          <span>Autor</span>
+          <select aria-label="Autor" value={filter.setterId ?? ''} onChange={(e) => onChange({ setterId: e.target.value || undefined })}>
+            <option value="">Cualquiera</option>
+            {setters.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </div>
+      )}
+      {profile && (
+        <div className="frow">
+          <span>Hechos</span>
+          <select aria-label="Hechos" value={filter.done ?? ''} onChange={(e) => onChange({ done: (e.target.value || undefined) as ProblemFilter['done'] })}>
+            <option value="">Todos</option>
+            <option value="mine">Hechos</option>
+            <option value="notMine">Sin hacer</option>
+          </select>
+        </div>
+      )}
       <div className="rule-filters" role="group" aria-label="Reglas">
         {RULE_FILTERS.map(({ key, states }) => {
           const index = states.findIndex((st) => st.value === filter[key])

@@ -287,9 +287,10 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       {step === 'fotos' && (
         <div className="wizard-body narrow-inner">
           <PhotoGuide />
-          <label className="file">
-            Fotos de los paneles
-            <input type="file" accept="image/*" multiple disabled={busy} onChange={(e) => choosePhotos(e.target.files)} />
+          <label className="file-pick" aria-busy={busy || undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500A1.500 1.500 0 0 1 5.500 7h2.200l1.100-1.600A1.500 1.500 0 0 1 10 4.800h4a1.500 1.500 0 0 1 1.200.600L16.300 7h2.200A1.500 1.500 0 0 1 20 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500ZM12 16a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7Z" /></svg>
+            <span>Elegir fotos</span>
+            <input type="file" accept="image/*" multiple disabled={busy} aria-label="Fotos de los paneles" onChange={(e) => choosePhotos(e.target.files)} />
           </label>
           {busy && <p className="muted" aria-busy="true">Abriendo la foto…</p>}
         </div>
@@ -396,7 +397,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
 
       {warnings.map((w) => <p key={w} className="error wizard-error">{w}</p>)}
       {error && <p role="alert" className="error wizard-error">{error}</p>}
-      {guard.tabs}
+      {step !== 'fotos' && guard.tabs}
       {guard.dialog}
     </section>
   )

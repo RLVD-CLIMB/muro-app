@@ -122,6 +122,12 @@ describe('PanelWizard', () => {
     expect(screen.getByLabelText('Fotos de los paneles')).toHaveAttribute('multiple')
   })
 
+  test('al elegir las fotos no hay barra de pestañas y el botón dice «Elegir fotos»', () => {
+    setup()
+    expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
+    expect(screen.getByText('Elegir fotos')).toBeInTheDocument()
+  })
+
   test('una foto ilegible muestra el aviso y se puede saltar', async () => {
     const { ImageLoadError } = await import('../lib/image/load.ts')
     mocks.loadImageForRectify.mockRejectedValue(new ImageLoadError())

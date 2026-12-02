@@ -74,10 +74,19 @@ describe('VersionsPage', () => {
     expect(within(publicadas).queryByRole('button', { name: 'Añadir paneles' })).not.toBeInTheDocument()
   })
 
-  test('con un borrador en marcha no se ofrece crear otra pared', async () => {
+  test('con un borrador en marcha se puede crear otro: hay varios a la vez y se publican de uno en uno', async () => {
+    const user = userEvent.setup()
+    const otro = { ...draft, id: 'v4', name: 'Muro de junio', panels: [panel('d', 1)] }
+    api.listVersions.mockResolvedValue([otro, draft, active])
     render(<VersionsPage />)
-    await screen.findByText('Muro de mayo')
-    expect(screen.queryByRole('button', { name: 'Crear pared nueva' })).not.toBeInTheDocument()
+    expect(await screen.findByLabelText('Nombre de la pared nueva')).toBeInTheDocument()
+    const a = screen.getByRole('region', { name: 'Borrador «Muro de mayo»' })
+    const b = screen.getByRole('region', { name: 'Borrador «Muro de junio»' })
+    await user.click(within(b).getByRole('button', { name: 'Publicar' }))
+    expect(within(a).queryByText(/será la pared actual/)).not.toBeInTheDocument()
+    await user.click(within(b).getByRole('button', { name: 'Sí, publicar' }))
+    expect(api.publishVersion).toHaveBeenCalledWith('v4')
+    expect(api.publishVersion).toHaveBeenCalledTimes(1)
   })
 
   test('sin borrador se puede crear una pared nueva', async () => {

@@ -54,7 +54,7 @@ export function VersionsPage() {
       setBusy(false)
     }
   }
-  const [confirmPublish, setConfirmPublish] = useState(false)
+  const [confirmPublish, setConfirmPublish] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<WallToDelete | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -85,7 +85,7 @@ export function VersionsPage() {
       return false
     } finally {
       setBusy(false)
-      setConfirmPublish(false)
+      setConfirmPublish(null)
     }
   }
 
@@ -173,7 +173,7 @@ export function VersionsPage() {
     )
   }
 
-  const draft = versions?.find((v) => !v.published_at) ?? null
+  const drafts = versions?.filter((v) => !v.published_at) ?? []
   const published = versions?.filter((v) => v.published_at) ?? []
 
   return (
@@ -182,10 +182,10 @@ export function VersionsPage() {
       <h1>Paredes</h1>
       {versions === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
 
-      {draft ? (
-        <section aria-labelledby="borrador-titulo" className="card">
-          <h2 id="borrador-titulo">Pared en preparación</h2>
-          <p><strong>{draft.name}</strong></p>
+      {drafts.map((draft) => (
+        <section key={draft.id} aria-labelledby={`borrador-${draft.id}`} className="card">
+          <h2 id={`borrador-${draft.id}`}>{drafts.length === 1 ? 'Pared en preparación' : `Borrador «${draft.name}»`}</h2>
+          {drafts.length === 1 && <p><strong>{draft.name}</strong></p>}
           {draft.panels.length === 0 && <p className="muted">Aún no tiene paneles. Añade una foto por cada cara del muro.</p>}
           <ul className="panel-list">
             {draft.panels.map((p) => (
@@ -207,11 +207,11 @@ export function VersionsPage() {
             {draft.panels.length >= 2 && (
               <button type="button" className="secondary" disabled={busy} onClick={() => setArranging(draft)}>Colocar paneles</button>
             )}
-            <button type="button" className="secondary" disabled={busy || draft.panels.length === 0} onClick={() => setConfirmPublish(true)}>
+            <button type="button" className="secondary" disabled={busy || draft.panels.length === 0} onClick={() => setConfirmPublish(draft.id)}>
               Publicar
             </button>
           </div>
-          {confirmPublish && (
+          {confirmPublish === draft.id && (
             <div className="confirm">
               <p>
                 Al publicar, <strong>{draft.name}</strong> será la pared actual y la de ahora, si hay, pasará a ser anterior
@@ -219,7 +219,7 @@ export function VersionsPage() {
               </p>
               <div className="row">
                 <button type="button" disabled={busy} onClick={() => run(() => publishVersion(draft.id))}>Sí, publicar</button>
-                <button type="button" className="secondary" onClick={() => setConfirmPublish(false)}>Cancelar</button>
+                <button type="button" className="secondary" onClick={() => setConfirmPublish(null)}>Cancelar</button>
               </div>
             </div>
           )}
@@ -228,11 +228,13 @@ export function VersionsPage() {
             Borrar este borrador
           </button>
         </section>
-      ) : versions !== null && (
+      ))}
+
+      {versions !== null && (
         <section className="card" aria-labelledby="nueva-titulo">
           <h2 id="nueva-titulo">Pared nueva</h2>
-          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala.</p>
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(() => createVersion(newName)) }}>
+          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala. Puedes tener varias en preparación y publicarlas de una en una.</p>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName); setNewName('') }) }}>
             <label>
               Nombre de la pared nueva
               <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />

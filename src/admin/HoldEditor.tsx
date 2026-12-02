@@ -203,31 +203,44 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     setNotice(null)
     const found: Hold[] = []
     let failed = false
+    let reason = ''
     try {
       for (const [i, panel] of data.panels.entries()) {
         const label = `Sugerencias: panel ${i + 1} de ${data.panels.length}`
-        setComputing(label)
-        const image = await panelImage(panel)
-        if (!mounted.current) return
-        const { candidates = [] } = await detectHolds(image, panel.outline as unknown as Point[])
-        if (!mounted.current) return
-        if (candidates.length === 0) continue
-        // Solo valen las que el segmentador confirma con un contorno: una elipse suelta es poco fiable
-        const contoured = await contourHolds(image, candidates)
-        if (!mounted.current) return
-        for (const shape of contoured) {
-          if (shape.type !== 'polygon') continue
-          found.push({ id: `sug:${crypto.randomUUID()}`, panelId: panel.id, kind: 'hold', shape })
+        // La fase y los segundos ayudan a ver en un móvil lento si avanza o está atascado
+        const t0 = Date.now()
+        let phase = 'preparando la foto'
+        const tick = setInterval(() => { if (mounted.current) setComputing(`${label} · ${phase} · ${Math.round((Date.now() - t0) / 1000)} s`) }, 1000)
+        try {
+          setComputing(`${label} · ${phase}`)
+          const image = await panelImage(panel)
+          if (!mounted.current) return
+          phase = 'detectando (la primera vez baja el modelo)'
+          const detection = await detectHolds(image, panel.outline as unknown as Point[])
+          if (!mounted.current) return
+          const candidates = detection.candidates ?? []
+          if (candidates.length === 0) continue
+          phase = `contornos de ${plural(candidates.length, 'candidata', 'candidatas')} (${detection.provider})`
+          // Solo valen las que el segmentador confirma con un contorno: una elipse suelta es poco fiable
+          const contoured = await contourHolds(image, candidates, (done, total) => { phase = `contornos ${done} de ${total} (${detection.provider})` })
+          if (!mounted.current) return
+          for (const shape of contoured) {
+            if (shape.type !== 'polygon') continue
+            found.push({ id: `sug:${crypto.randomUUID()}`, panelId: panel.id, kind: 'hold', shape })
+          }
+        } finally {
+          clearInterval(tick)
         }
       }
-    } catch {
+    } catch (err) {
       failed = true
+      reason = err instanceof Error && err.message ? ` (${err.message.slice(0, 160)})` : ''
     }
     if (!mounted.current) return
     // No se sugiere lo que ya tiene una presa encima: su centro estaría dentro de una existente
     const fresh = found.filter((c) => !holdsRef.current.some((h) => h.panelId === c.panelId && coversCentre(h.shape, c.shape)))
     setSuggestions(fresh)
-    if (failed) setError('No se han podido buscar todas las sugerencias')
+    if (failed) setError(`No se han podido buscar todas las sugerencias${reason}`)
     setNotice(failed ? null : fresh.length > 0
       ? `${plural(fresh.length, 'sugerencia', 'sugerencias')} (punteadas). Toca una para añadirla.`
       : 'No hay sugerencias nuevas')

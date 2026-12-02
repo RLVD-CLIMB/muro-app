@@ -66,6 +66,25 @@ describe('detectHolds', () => {
     FakeWorker.all[1]!.reply({ shapes: [], ms: 3 })
     expect(await second).toMatchObject({ ms: 3 })
   })
+  test('releaseDetector cierra el worker y la siguiente detección crea uno nuevo', async () => {
+    const { detectHolds, releaseDetector } = await import('./detectHolds.ts')
+    const first = detectHolds(new Blob(), outlineA)
+    await tick()
+    FakeWorker.all[0]!.reply({ shapes: [], ms: 1 })
+    await first
+    releaseDetector()
+    expect(FakeWorker.all[0]!.terminated).toBe(true)
+    const second = detectHolds(new Blob(), outlineB)
+    await tick()
+    expect(FakeWorker.all).toHaveLength(2)
+    FakeWorker.all[1]!.reply({ shapes: [], ms: 2 })
+    expect(await second).toMatchObject({ ms: 2 })
+  })
+
+  test('releaseDetector sin worker no hace nada', async () => {
+    const { releaseDetector } = await import('./detectHolds.ts')
+    expect(() => releaseDetector()).not.toThrow()
+  })
 })
 
 describe('sin respuesta del worker', () => {

@@ -6,8 +6,8 @@ import { DEFAULT_HOLD_RADIUS } from './holdEdits.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { HoldEditor } from './HoldEditor.tsx'
 
-const mocks = vi.hoisted(() => ({ contourAt: vi.fn(), contourHolds: vi.fn(), detectHolds: vi.fn() }))
-vi.mock('../lib/detect/detectHolds.ts', () => ({ detectHolds: mocks.detectHolds }))
+const mocks = vi.hoisted(() => ({ contourAt: vi.fn(), contourHolds: vi.fn(), detectHolds: vi.fn(), releaseDetector: vi.fn() }))
+vi.mock('../lib/detect/detectHolds.ts', () => ({ detectHolds: mocks.detectHolds, releaseDetector: mocks.releaseDetector }))
 vi.mock('../lib/detect/segmentHolds.ts', () => ({ contourAt: mocks.contourAt, contourHolds: mocks.contourHolds }))
 
 const POLYGON: HoldShape = { type: 'polygon', points: [{ x: 580, y: 580 }, { x: 620, y: 580 }, { x: 600, y: 620 }] }
@@ -487,6 +487,18 @@ test('el muro es lo principal: sin textos de ayuda fijos; la ayuda sale al pedir
 describe('Sugerir presas', () => {
   const candidate = (cx: number, cy: number): HoldShape => ({ type: 'ellipse', cx, cy, rx: 150, ry: 150, rot: 0 })
   const found = (...candidates: HoldShape[]) => ({ shapes: [], candidates, ms: 0, provider: 'wasm', inputSize: 1 })
+
+  test('libera el detector antes de calcular contornos (en un iPhone los dos modelos a la vez cierran la pestaña)', async () => {
+    const user = userEvent.setup()
+    const order: string[] = []
+    mocks.detectHolds.mockImplementationOnce(async () => { order.push('detectar'); return found(candidate(600, 600)) })
+    mocks.releaseDetector.mockImplementationOnce(() => { order.push('liberar') })
+    mocks.contourHolds.mockImplementationOnce(async (_image: Blob, shapes: HoldShape[]) => { order.push('contornos'); return shapes.map(triangle) })
+    setup()
+    await user.click(button('Sugerir presas'))
+    await screen.findByText(/1 sugerencia/)
+    expect(order).toEqual(['detectar', 'liberar', 'contornos'])
+  })
 
   test('propone las dudosas sin añadirlas ni crear cambios', async () => {
     const user = userEvent.setup()

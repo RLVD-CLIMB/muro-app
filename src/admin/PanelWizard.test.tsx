@@ -27,7 +27,7 @@ vi.mock('../lib/image/rectify.ts', async (orig) => ({
   rectifyInWorker: mocks.rectifyInWorker,
 }))
 vi.mock('../data/adminApi.ts', () => ({ addPanel: mocks.addPanel, saveHolds: mocks.saveHolds }))
-vi.mock('../lib/detect/detectHolds.ts', () => ({ detectHolds: mocks.detectHolds }))
+vi.mock('../lib/detect/detectHolds.ts', () => ({ detectHolds: mocks.detectHolds, releaseDetector: vi.fn() }))
 vi.mock('../lib/detect/segmentHolds.ts', () => ({ contourHolds: mocks.contourHolds }))
 vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: () => 'blob:anterior' }))
 

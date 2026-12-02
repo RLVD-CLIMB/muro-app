@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { HoldChanges } from '../data/adminApi.ts'
 import { rotate } from '../lib/geometry/wall.ts'
 import { panelPlacement, panelRotation, type Hold, type Panel, type WallData } from '../data/walls.ts'
-import { detectHolds } from '../lib/detect/detectHolds.ts'
+import { detectHolds, releaseDetector } from '../lib/detect/detectHolds.ts'
 import { contourAt, contourHolds } from '../lib/detect/segmentHolds.ts'
 import { distanceToShape } from '../lib/geometry/shapes.ts'
 import type { Point } from '../lib/geometry/homography.ts'
@@ -217,12 +217,18 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           if (!mounted.current) return
           phase = 'detectando (la primera vez baja el modelo)'
           const detection = await detectHolds(image, panel.outline as unknown as Point[])
+          // Antes de cargar el modelo de contornos: los dos a la vez agotan la memoria de un iPhone
+          releaseDetector()
+          console.info(`[sugerir] panel ${i + 1}: detector liberado (${detection.provider}, ${plural(detection.candidates?.length ?? 0, 'candidata', 'candidatas')})`)
           if (!mounted.current) return
           const candidates = detection.candidates ?? []
           if (candidates.length === 0) continue
           phase = `contornos de ${plural(candidates.length, 'candidata', 'candidatas')} (${detection.provider})`
           // Solo valen las que el segmentador confirma con un contorno: una elipse suelta es poco fiable
-          const contoured = await contourHolds(image, candidates, (done, total) => { phase = `contornos ${done} de ${total} (${detection.provider})` })
+          const contoured = await contourHolds(image, candidates, (done, total) => {
+            phase = `contornos ${done} de ${total} (${detection.provider})`
+            console.info(`[sugerir] panel ${i + 1}: ${phase}`)
+          })
           if (!mounted.current) return
           for (const shape of contoured) {
             if (shape.type !== 'polygon') continue

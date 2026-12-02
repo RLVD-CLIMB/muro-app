@@ -27,6 +27,17 @@ export function detectHolds(image: Blob, outline: Point[]): Promise<Detection> {
   return result
 }
 
+/**
+ * Cierra el proceso del detector y con él libera su memoria (en un móvil, la de la tarjeta gráfica).
+ * Hay que llamarlo cuando ya no se va a detectar más y antes de cargar otro modelo: en un iPhone, tener los
+ * dos a la vez cierra la pestaña. La siguiente detección vuelve a cargar el modelo.
+ */
+export function releaseDetector(): void {
+  worker?.terminate()
+  worker = null
+  ready = false
+}
+
 async function detect(image: Blob, outline: Point[]): Promise<Detection> {
   const bitmap = await createImageBitmap(image)
   if (!worker) {

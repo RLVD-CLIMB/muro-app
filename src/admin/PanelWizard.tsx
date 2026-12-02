@@ -4,7 +4,7 @@ import { addPanel, saveHolds } from '../data/adminApi.ts'
 import { type Panel, type WallData } from '../data/walls.ts'
 import type { Point, Quad } from '../lib/geometry/homography.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
-import { detectHolds } from '../lib/detect/detectHolds.ts'
+import { detectHolds, releaseDetector } from '../lib/detect/detectHolds.ts'
 import { contourHolds } from '../lib/detect/segmentHolds.ts'
 import { bitmapToUrl, cloneBitmap, ImageLoadError, loadImageForRectify } from '../lib/image/load.ts'
 import { rectifyInWorker } from '../lib/image/rectify.ts'
@@ -173,6 +173,8 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     let shapes: HoldShape[]
     try {
       shapes = (await detectHolds(image, shape)).shapes
+      // Antes de cargar el modelo de contornos: los dos a la vez agotan la memoria de un iPhone
+      releaseDetector()
     } catch {
       if (stale()) return
       setDetectError('No se pudieron detectar las presas automáticamente. Puedes seguir y marcarlas después a mano en "Marcar presas".')

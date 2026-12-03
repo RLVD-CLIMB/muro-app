@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { AdminPage } from './admin/AdminPage.tsx'
+import { GradePointsPage } from './admin/GradePointsPage.tsx'
 import { BadgesPage } from './admin/BadgesPage.tsx'
 import { UserProgressPage } from './admin/UserProgressPage.tsx'
 import { UsersPage } from './admin/UsersPage.tsx'
@@ -47,6 +48,7 @@ export function AppRoutes() {
       <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
       <Route path="/admin/paredes" element={<RequireAdmin><VersionsPage /></RequireAdmin>} />
       <Route path="/admin/insignias" element={<RequireAdmin><BadgesPage /></RequireAdmin>} />
+      <Route path="/admin/puntos" element={<RequireAdmin><GradePointsPage /></RequireAdmin>} />
       <Route path="/admin/usuarios" element={<RequireAdmin><UsersPage /></RequireAdmin>} />
       <Route path="/admin/usuarios/:id" element={<RequireAdmin><UserProgressPage /></RequireAdmin>} />
       <Route path="*" element={<Navigate to="/" replace />} />

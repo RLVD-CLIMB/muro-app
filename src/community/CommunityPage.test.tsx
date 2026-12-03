@@ -2,11 +2,14 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import type { GroupClimb } from '../lib/community.ts'
+import { menuOptions } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
   listClimbs: vi.fn(), listMySets: vi.fn(async () => [] as string[]), savePreferences: vi.fn(async (..._a: unknown[]) => {}),
 }))
 vi.mock('../data/community.ts', () => api)
+vi.mock('../data/gradePoints.ts', () => ({ listGradePoints: vi.fn(async () => ({ 12: 50 })) }))
+vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: vi.fn(async () => []), panelImageUrl: () => 'blob:x' }))
 const auth = vi.hoisted(() => ({ profile: {} as Record<string, unknown>, refreshProfile: vi.fn(async () => {}) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
@@ -78,8 +81,9 @@ test('Mis retos: solo los activos, y el + deja añadir uno; para quitarlo se toc
   await user.clear(target)
   await user.type(target, '2')
   expect(within(sheet).getByText('Conseguido')).toBeInTheDocument()
-  expect(within(sheet).getByRole('option', { name: 'Semanas seguidas' })).toBeInTheDocument()
-  expect(within(sheet).queryByRole('option', { name: 'Superar tu máximo' })).not.toBeInTheDocument()
+  const medir = (await menuOptions(user, 'Medir', sheet)).map((b) => b.textContent)
+  expect(medir).toContain('Semanas seguidas')
+  expect(medir).not.toContain('Superar tu máximo')
   await user.click(within(sheet).getByRole('button', { name: 'Listo' }))
   // Está en la pantalla; ya no sale en la lista del +
   expect(screen.getByRole('button', { name: /^Reto mensual/ })).toBeInTheDocument()
@@ -153,4 +157,17 @@ test('un objetivo enorme se queda en el máximo y un decimal se redondea hacia a
   await user.clear(target)
   await user.type(target, '2.7')
   expect(api.savePreferences).toHaveBeenLastCalledWith('u1', { challenges: { month: { metric: 'bloques', target: 2 } } })
+})
+
+test('tres apartados: Clasificación, Liga con los puntos del administrador y Actividad', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  await screen.findByRole('list', { name: 'Más bloques' })
+  expect(screen.getByRole('tab', { name: 'Clasificación' })).toHaveAttribute('aria-selected', 'true')
+  await user.click(screen.getByRole('tab', { name: 'Liga' }))
+  const liga = await screen.findByRole('list', { name: 'Liga del mes' })
+  expect(within(liga).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1PAPau50 pts', '2YOYo22 pts'])
+  expect(screen.queryByRole('list', { name: 'Más bloques' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('tab', { name: 'Actividad' }))
+  expect(await screen.findByRole('list', { name: 'Actividad del grupo' })).toHaveTextContent('Pau hizo un bloque')
 })

@@ -43,7 +43,7 @@ export function SaveButton({ problem, folders, returnPath, compact }: Props) {
   )
 }
 
-function SaveSheet({ problem, folders, onClose }: { problem: ProblemListItem; folders: Folders; onClose: () => void }) {
+export function SaveSheet({ problem, folders, onClose }: { problem: ProblemListItem; folders: Folders; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState('')

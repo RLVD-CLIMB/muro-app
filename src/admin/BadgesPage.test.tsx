@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import type { BadgeDef } from '../lib/badges.ts'
+import { choose, menuOptions } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
   listBadgeDefs: vi.fn(async () => [] as BadgeDef[]), createBadgeDef: vi.fn(async (..._a: unknown[]) => {}), deleteBadgeDef: vi.fn(async (..._a: unknown[]) => {}),
@@ -19,7 +20,7 @@ test('sin insignias creadas lo dice, y se crea una con su regla', async () => {
   expect(await screen.findByText(/Todavía no hay ninguna guardada/)).toBeInTheDocument()
   await user.type(screen.getByLabelText('Nombre'), 'Constante')
   await user.type(screen.getByLabelText('Símbolo'), '💪')
-  await user.selectOptions(screen.getByLabelText('Qué mide'), 'Bloques distintos en total')
+  await choose(user, 'Qué mide', 'Bloques distintos en total')
   await user.clear(screen.getByLabelText('Cuántos'))
   await user.type(screen.getByLabelText('Cuántos'), '50')
   await user.click(screen.getByRole('button', { name: 'Crear insignia' }))
@@ -32,9 +33,9 @@ test('las de grado piden el grado y no un número', async () => {
   await screen.findByText(/Todavía no hay ninguna guardada/)
   await user.type(screen.getByLabelText('Nombre'), 'Primer 7C')
   await user.type(screen.getByLabelText('Símbolo'), '🧗')
-  await user.selectOptions(screen.getByLabelText('Qué mide'), 'Hacer un bloque de un grado o más')
+  await choose(user, 'Qué mide', 'Hacer un bloque de un grado o más')
   expect(screen.queryByLabelText('Cuántos')).not.toBeInTheDocument()
-  await user.selectOptions(screen.getByLabelText('Grado'), '7C')
+  await choose(user, 'Grado', '7C')
   await user.click(screen.getByRole('button', { name: 'Crear insignia' }))
   expect(api.createBadgeDef).toHaveBeenCalledWith({ name: 'Primer 7C', icon: '🧗', kind: 'grado', target: 1, grade: 14 })
 })
@@ -82,9 +83,10 @@ test('se ven todas, con su regla, y se editan: el formulario se rellena y guarda
 })
 
 test('ofrece las veinte formas de medir', async () => {
+  const user = userEvent.setup()
   renderPage()
   await screen.findByText(/Todavía no hay ninguna guardada/)
-  expect(within(screen.getByLabelText('Qué mide')).getAllByRole('option')).toHaveLength(20)
+  expect(await menuOptions(user, 'Qué mide')).toHaveLength(20)
 })
 
 test('al cambiar el grado de «Primer 7B», su nombre sigue a la regla y se guarda', async () => {
@@ -92,7 +94,7 @@ test('al cambiar el grado de «Primer 7B», su nombre sigue a la regla y se guar
   api.listBadgeDefs.mockResolvedValue([{ id: 'b', icon: '⛰️', kind: 'grado', target: 1, grade: 12, name: 'Primer 7B' }])
   renderPage()
   await user.click(await screen.findByRole('button', { name: 'Editar Primer 7B' }))
-  await user.selectOptions(screen.getByLabelText('Grado'), '6A')
+  await choose(user, 'Grado', '6A')
   expect(screen.getByLabelText('Nombre')).toHaveValue('Primer 6A')
   await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
   expect(api.updateBadgeDef).toHaveBeenCalledWith('b', { name: 'Primer 6A', icon: '⛰️', kind: 'grado', target: 1, grade: 4 })
@@ -103,7 +105,7 @@ test('un nombre puesto a mano no se pisa al cambiar la regla', async () => {
   api.listBadgeDefs.mockResolvedValue([{ id: 'b', icon: '⛰️', kind: 'grado', target: 1, grade: 12, name: 'Mi montaña' }])
   renderPage()
   await user.click(await screen.findByRole('button', { name: 'Editar Mi montaña' }))
-  await user.selectOptions(screen.getByLabelText('Grado'), '6A')
+  await choose(user, 'Grado', '6A')
   expect(screen.getByLabelText('Nombre')).toHaveValue('Mi montaña')
 })
 

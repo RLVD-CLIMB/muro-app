@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import type { Ascent } from '../data/ascents.ts'
 import type { ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
+import { choose, menuValue } from '../test/menu.ts'
 
 const m = vi.hoisted(() => ({
   loadProblem: vi.fn(),
@@ -164,9 +165,9 @@ test('¡Hecho!: el grado empieza en el consenso; 4 estrellas y 7A llegan a logAs
   renderAt()
   await ready()
   await user.click(done()!)
-  expect(screen.getByLabelText('Grado propuesto')).toHaveValue('11')
+  expect(menuValue('Grado propuesto')).toBe('7A+')
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
-  await user.selectOptions(screen.getByLabelText('Grado propuesto'), '7A')
+  await choose(user, 'Grado propuesto', '7A')
   m.loadProblem.mockResolvedValue({ ...problem, repeats: 13 })
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   expect(m.logAscent).toHaveBeenCalledWith({ problemId: 'a', stars: 4, grade: 10 })
@@ -182,7 +183,7 @@ test('sin consenso, el grado empieza en el del autor; sin estrellas no se apunta
   renderAt()
   await ready()
   await user.click(done()!)
-  expect(screen.getByLabelText('Grado propuesto')).toHaveValue('8')
+  expect(menuValue('Grado propuesto')).toBe('6C')
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   expect(screen.getByRole('alert')).toHaveTextContent('Elige las estrellas')
   expect(m.logAscent).not.toHaveBeenCalled()
@@ -245,7 +246,8 @@ test('en una pared apagada o archivada no hay ¡Hecho!, ni Borrar, ni Editar', a
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
   expect(edit()).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/?bloque=a&paredes=v1')
+  // No se vuelve al muro principal con un bloque de otra pared: a la lista, con esa pared marcada
+  expect(screen.getByRole('link', { name: 'Volver a la lista' })).toHaveAttribute('href', '/?paredes=v1&ver=lista')
 })
 
 test.each([

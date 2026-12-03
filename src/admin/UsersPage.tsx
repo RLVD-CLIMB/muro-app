@@ -7,6 +7,7 @@ import { PASSWORD_HINT, passwordProblem } from '../auth/password.ts'
 import { initials } from '../lib/initials.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { joinedBetween, matchesSearch, shortDate } from './userSearch.ts'
+import { MenuSelect } from '../ui/MenuSelect.tsx'
 
 const kind = (m: Member) => (m.isOwner ? 'Administrador principal' : m.isAdmin ? 'Administrador' : m.isGeneric ? 'Genérico' : null)
 const people = (n: number) => `${n} ${n === 1 ? 'usuario' : 'usuarios'}`
@@ -248,9 +249,8 @@ export function UsersPage() {
           {needsHeir && (generics.length ? (
             <label>
               Sus bloques pasan a
-              <select value={chosen} onChange={(e) => setHeir(e.target.value)}>
-                {generics.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
+              <MenuSelect label="Sus bloques pasan a" chosen={[chosen]} options={generics.map((g) => ({ value: g.id, label: g.name }))}
+                onChange={([v]) => setHeir(v!)} />
             </label>
           ) : <p className="error">Crea antes un usuario genérico que se quede sus bloques.</p>)}
           {error && <p role="alert" className="error">{error}</p>}

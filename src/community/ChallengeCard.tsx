@@ -4,6 +4,7 @@ import {
   type Challenge, type GroupClimb, type Metric, type Period,
 } from '../lib/community.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
+import { MenuSelect } from '../ui/MenuSelect.tsx'
 
 export type ChallengeProps = {
   period: Period
@@ -74,9 +75,8 @@ export function ChallengeEditor(props: ChallengeProps) {
           <div className="filters">
             <label>
               Medir
-              <select value={challenge.metric} onChange={(e) => { setDraft(null); onChange(makeChallenge(e.target.value as Metric, period, challenge.grade)) }}>
-                {metricsFor(period).map((m) => <option key={m} value={m}>{METRICS[m].name}</option>)}
-              </select>
+              <MenuSelect label="Medir" chosen={[challenge.metric]} options={metricsFor(period).map((m) => ({ value: m, label: METRICS[m].name }))}
+                onChange={([v]) => { setDraft(null); onChange(makeChallenge(v as Metric, period, challenge.grade)) }} />
             </label>
             {challenge.metric !== 'maximo' && (
               <label>
@@ -93,9 +93,8 @@ export function ChallengeEditor(props: ChallengeProps) {
             {challenge.grade !== undefined && (
               <label>
                 {challenge.metric === 'escalera' ? 'Desde el grado' : 'Grado mínimo'}
-                <select value={challenge.grade} onChange={(e) => onChange({ ...challenge, grade: Number(e.target.value) })}>
-                  {FONT_GRADES.map((g, i) => <option key={g} value={i}>{g}</option>)}
-                </select>
+                <MenuSelect label={challenge.metric === 'escalera' ? 'Desde el grado' : 'Grado mínimo'} chosen={[String(challenge.grade)]} options={FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))}
+                  onChange={([v]) => onChange({ ...challenge, grade: Number(v) })} />
               </label>
             )}
           </div>

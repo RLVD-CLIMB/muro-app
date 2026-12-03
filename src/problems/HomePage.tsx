@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
@@ -17,7 +17,7 @@ import { HomeHeader } from './HomeHeader.tsx'
 import { problemGrade, problemMeta, withFilter, type ProblemFilter } from './filters.ts'
 import { ProblemCard } from './ProblemCard.tsx'
 import { ProblemList } from './ProblemList.tsx'
-import { useBrowse, useWallData } from './useBrowse.ts'
+import { useBrowse, useWallsData } from './useBrowse.ts'
 import { useFilteredProblems } from './useFilteredProblems.ts'
 import { wallGap } from './wallGap.ts'
 
@@ -71,7 +71,10 @@ export function HomePage() {
   const current: ProblemListItem | undefined = list[index]
 
   const wallId = current?.version_id ?? selected[0]?.id
-  const { wall, failed: wallFailed } = useWallData(wallId)
+  // Con la lista abierta, también los muros de las paredes marcadas, para las miniaturas
+  const { walls: wallData, failed: wallsFailed } = useWallsData([...(wallId ? [wallId] : []), ...(pane === 'lista' ? selected.map((w) => w.id) : [])])
+  const wall = (wallId && wallData.get(wallId)) || null
+  const wallFailed = wallId !== undefined && wallsFailed.has(wallId)
   const shown = walls?.find((w) => w.id === wallId)
 
   // Filtros y pared viajan al detalle para que al volver sigan puestos
@@ -98,12 +101,17 @@ export function HomePage() {
   function show(problem: ProblemListItem | undefined) {
     if (problem) set((p) => p.set('bloque', problem.id))
   }
+  const navigate = useNavigate()
+  // Un bloque de una pared que no está activa no va al muro principal: se abre su ficha
+  function pick(p: ProblemListItem) {
+    if (walls?.find((w) => w.id === p.version_id)?.is_active) { show(p); setPane(null); return }
+    const q = params.get('paredes')
+    void navigate(`/bloques/${p.id}${q ? `?${new URLSearchParams({ paredes: q })}` : ''}`)
+  }
   const step = (d: 1 | -1) => { if (!busy) show(list[index + d]) }
   const change = (patch: Partial<ProblemFilter>) => setParams(withFilter(params, { ...filter, ...patch }), { replace: true })
 
-  function toggleWall(id: string) {
-    const ids = selected.map((w) => w.id)
-    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
+  function setWalls(next: string[]) {
     if (!next.length) return
     set((p) => {
       const onlyActive = next.length === 1 && walls?.find((w) => w.id === next[0])?.is_active
@@ -221,7 +229,7 @@ export function HomePage() {
             <button type="button" aria-pressed={pane === 'lista'} onClick={() => setPane(pane === 'lista' ? 'menu' : 'lista')}><ListIcon />Lista</button>
           </div>
           {pane === 'filtros' && (
-            <FilterPanel filter={filter} onChange={change} walls={walls ?? []} selected={selected} onWall={toggleWall}
+            <FilterPanel filter={filter} onChange={change} walls={walls ?? []} selected={selected} onWalls={setWalls}
               problems={all} onClear={() => setParams(withFilter(params, { sort: 'newest' }), { replace: true })} />
           )}
           {pane === 'lista' && (
@@ -233,7 +241,8 @@ export function HomePage() {
                 p.delete('bloque')
                 p.set('ver', 'lista')
               })}
-              onDeleted={remove} onPick={(p) => { show(p); setPane(null) }} />
+              onDeleted={remove} onPick={pick} wallData={wallData}
+              onSimilar={(p) => { const g = problemGrade(p); change({ gradeMin: g, gradeMax: g }) }} />
           )}
         </ProblemCard>
       </div>

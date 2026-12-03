@@ -10,6 +10,7 @@ import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
+import { MenuSelect } from '../ui/MenuSelect.tsx'
 
 const DEFAULT_GRADE = 4 // 6A
 /** Nombre que pone save_problem a un borrador guardado sin nombre */
@@ -271,9 +272,7 @@ export function ProblemEditorPage() {
             </label>
             <label>
               Grado
-              <select value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
-                {FONT_GRADES.map((g, i) => <option key={g} value={i}>{g}</option>)}
-              </select>
+              <MenuSelect label="Grado" chosen={[String(grade)]} options={FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))} onChange={([v]) => setGrade(Number(v))} />
             </label>
             <fieldset className="radios">
               <legend>Pies <FeetIcon free={feetRule === 'free'} /></legend>

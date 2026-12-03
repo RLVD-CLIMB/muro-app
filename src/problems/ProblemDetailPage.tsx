@@ -14,6 +14,7 @@ import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { problemGrade } from './filters.ts'
+import { MenuSelect } from '../ui/MenuSelect.tsx'
 
 /** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
 const shortDate = (iso: string) => iso.split('-').reverse().join('/')
@@ -95,9 +96,12 @@ export function ProblemDetailPage() {
   const own = new URLSearchParams(params)
   own.delete('hecho')
   const back = new URLSearchParams(own)
-  back.set('bloque', problem.id)
-  // De una pared anterior se vuelve con ella marcada, o el bloque no saldría
-  if (wall && !wall.version.is_active && !back.get('paredes')) back.set('paredes', wall.version.id)
+  const inactive = Boolean(wall && !wall.version.is_active)
+  // Un bloque de otra pared no se lleva al muro principal: se vuelve a la lista, con esa pared marcada
+  if (inactive) {
+    if (!back.get('paredes')) back.set('paredes', wall!.version.id)
+    back.set('ver', 'lista')
+  } else back.set('bloque', problem.id)
   const returnParams = new URLSearchParams(own)
   returnParams.set('hecho', '1')
   const returnPath = `${location.pathname}?${returnParams}`
@@ -141,7 +145,7 @@ export function ProblemDetailPage() {
 
   return (
     <main className="narrow">
-      <p><Link to={`/?${back}`}>Volver al muro</Link></p>
+      <p><Link to={`/?${back}`}>{inactive ? 'Volver a la lista' : 'Volver al muro'}</Link></p>
       <h1>{problem.name}{problem.is_draft && <> <span className="badge">Borrador</span></>}</h1>
 
       <div className="detail-wall">
@@ -248,9 +252,7 @@ function AscentSheet({ problem, onClose, onSaved }: AscentSheetProps) {
         </div>
         <label>
           Grado propuesto
-          <select value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
-            {FONT_GRADES.map((g, i) => <option key={g} value={i}>{g}</option>)}
-          </select>
+          <MenuSelect label="Grado propuesto" chosen={[String(grade)]} options={FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))} onChange={([v]) => setGrade(Number(v))} />
         </label>
         {error && <p role="alert" className="error">{error}</p>}
         <div className="sheet-actions">

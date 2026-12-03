@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
+import { menuValue } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
   listMembers: vi.fn(),
@@ -170,7 +171,7 @@ test('al eliminar a quien tiene bloques se elige el genérico que se los queda',
   renderPage()
   await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Eliminar a Zoe' }))
   const dialog = screen.getByRole('dialog', { name: '¿Eliminar a «Zoe»?' })
-  expect(within(dialog).getByLabelText('Sus bloques pasan a')).toHaveValue('g')
+  expect(menuValue('Sus bloques pasan a', dialog)).toBe('Antiguos')
   await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
   expect(api.deleteUser).toHaveBeenCalledWith('z', 'g')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -212,7 +213,7 @@ test('en masa: se seleccionan varios y se eliminan de golpe, con un solo genéri
   await user.click(within(bar).getByRole('button', { name: 'Eliminar (2)' }))
   const dialog = screen.getByRole('dialog', { name: '¿Eliminar a 2 usuarios?' })
   expect(dialog).toHaveTextContent('Zoe, Yago')
-  expect(within(dialog).getByLabelText('Sus bloques pasan a')).toHaveValue('g')
+  expect(menuValue('Sus bloques pasan a', dialog)).toBe('Antiguos')
   await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
   expect(api.deleteUser.mock.calls).toEqual([['z', 'g'], ['y', null]])
   expect(screen.queryByRole('toolbar', { name: 'Acciones en masa' })).toHaveTextContent('Seleccionar todos')

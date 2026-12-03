@@ -4,6 +4,7 @@ import { createBadgeDef, deleteBadgeDef, listBadgeDefs, updateBadgeDef } from '.
 import { BADGE_KINDS, badgeName, DEFAULT_BADGES, KINDS, type BadgeDef, type BadgeKind } from '../lib/badges.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
 import { TabBar } from '../ui/TabBar.tsx'
+import { MenuSelect } from '../ui/MenuSelect.tsx'
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
 
@@ -110,15 +111,13 @@ export function BadgesPage() {
           <label>Nombre<input type="text" maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="Constante" /></label>
           <label>Símbolo<input type="text" maxLength={8} value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="💪" /></label>
           <label>Qué mide
-            <select value={kind} onChange={(e) => { follow(e.target.value as BadgeKind, target, grade); setKind(e.target.value as BadgeKind) }}>
-              {BADGE_KINDS.map((k) => <option key={k} value={k}>{KINDS[k].text}</option>)}
-            </select>
+            <MenuSelect label="Qué mide" chosen={[kind]} options={BADGE_KINDS.map((k) => ({ value: k, label: KINDS[k].text }))}
+              onChange={([v]) => { follow(v as BadgeKind, target, grade); setKind(v as BadgeKind) }} />
           </label>
           {KINDS[kind].needsGrade && (
             <label>Grado
-              <select value={grade} onChange={(e) => { follow(kind, target, Number(e.target.value)); setGrade(Number(e.target.value)) }}>
-                {FONT_GRADES.map((g, i) => <option key={g} value={i}>{g}</option>)}
-              </select>
+              <MenuSelect label="Grado" chosen={[String(grade)]} options={FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))}
+                onChange={([v]) => { follow(kind, target, Number(v)); setGrade(Number(v)) }} />
             </label>
           )}
           {KINDS[kind].needsGrade && (

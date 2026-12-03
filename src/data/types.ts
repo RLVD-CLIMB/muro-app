@@ -186,6 +186,22 @@ export type Database = {
           },
         ]
       }
+      grade_points: {
+        Row: {
+          grade: number
+          points: number
+        }
+        ComputedFields: never
+        Insert: {
+          grade: number
+          points: number
+        }
+        Update: {
+          grade?: number
+          points?: number
+        }
+        Relationships: []
+      }
       group_settings: {
         Row: {
           attempts_window_start: string | null

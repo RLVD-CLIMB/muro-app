@@ -7,6 +7,7 @@ import { initials } from '../lib/initials.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ChallengeSet } from './Challenges.tsx'
+import { Activity, League } from './CommunityExtras.tsx'
 import { MonthPicker } from './MonthPicker.tsx'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE')
@@ -60,6 +61,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
   const [challenges, setChallenges] = useState<Challenges>((profile!.challenges ?? {}) as Challenges)
   const months = Array.from({ length: 12 }, (_, i) => shiftMonth(current, -i))
   const [by, setBy] = useState<'count' | 'grade'>('count')
+  const [tab, setTab] = useState<'clasificacion' | 'liga' | 'actividad'>('clasificacion')
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -101,6 +103,13 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       <ProfileButton />
       {error && <p role="alert" className="error">{error}</p>}
 
+      <div className="seg comunidad-tabs" role="tablist" aria-label="Apartados">
+        <button type="button" role="tab" aria-selected={tab === 'clasificacion'} aria-pressed={tab === 'clasificacion'} onClick={() => setTab('clasificacion')}>Clasificación</button>
+        <button type="button" role="tab" aria-selected={tab === 'liga'} aria-pressed={tab === 'liga'} onClick={() => setTab('liga')}>Liga</button>
+        <button type="button" role="tab" aria-selected={tab === 'actividad'} aria-pressed={tab === 'actividad'} onClick={() => setTab('actividad')}>Actividad</button>
+      </div>
+      {tab === 'clasificacion' && (
+        <>
       <section aria-labelledby="retos-titulo">
         <ChallengeSet challenges={challenges} mine={mine?.climbs ?? null} sets={mine?.sets ?? []} today={today}
           onChange={(period, next) => {
@@ -140,6 +149,17 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
             onClick={() => { setHidden(!hidden); save({ hide_ranking: !hidden }, () => setHidden(hidden)) }} />
         </label>
       </section>
+
+        </>
+      )}
+      {tab !== 'clasificacion' && (
+        <section>
+          <MonthPicker month={month} current={current} months={months} onChange={setMonth} />
+          {!rank && !error && <p className="muted" aria-busy="true">Cargando…</p>}
+          {rank && tab === 'liga' && <League climbs={loaded!.climbs.map((c) => (c.userId === userId ? { ...c, hidden } : c))} userId={userId} />}
+          {rank && tab === 'actividad' && <Activity climbs={loaded!.climbs} />}
+        </section>
+      )}
 
       <TabBar />
     </main>

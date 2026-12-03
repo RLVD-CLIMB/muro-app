@@ -55,6 +55,7 @@ export function AdminPage() {
     { to: '/admin/paredes', name: 'Paredes', value: s.drafts ? count(s.drafts, 'borrador', 'borradores') : s.walls !== undefined ? count(s.walls, 'pared', 'paredes') : '' },
     { to: '/admin/usuarios', name: 'Usuarios', value: s.members !== undefined ? count(s.members, 'miembro', 'miembros') : '' },
     { to: '/admin/insignias', name: 'Insignias', value: s.badges !== undefined ? String(s.badges) : '' },
+    { to: '/admin/puntos', name: 'Puntos de la liga', value: '' },
   ]
 
   return (

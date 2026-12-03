@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Panel, WallData } from '../data/walls.ts'
+import { choose } from '../test/menu.ts'
 
 const m = vi.hoisted(() => ({
   loadVersion: vi.fn(),
@@ -139,7 +140,7 @@ describe('Guardar Bloque', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Nombre'), 'Travesía')
-    await user.selectOptions(within(dialog).getByLabelText('Grado'), '7A')
+    await choose(user, 'Grado', '7A', dialog)
     // Sin pies marcados sale ya «Pies libres»
     expect(within(dialog).getByRole('radio', { name: 'Pies libres' })).toBeChecked()
     await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))

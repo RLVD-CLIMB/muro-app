@@ -54,24 +54,31 @@ export function useBrowse(wanted: string | null): Browse {
   return { walls, selected, problems: loaded?.key === key ? loaded.problems : null, failed, remove }
 }
 
-/** El muro de una pared, cada una se pide una sola vez. */
-export function useWallData(versionId: string | undefined): { wall: WallData | null; failed: boolean } {
-  const [cache, setCache] = useState<ReadonlyMap<string, WallData>>(new Map())
-  const [failedId, setFailedId] = useState<string>()
-  const cached = versionId ? cache.get(versionId) : undefined
-  const needed = versionId && !cached ? versionId : undefined
+/** Los muros de varias paredes; cada una se pide una sola vez. */
+export function useWallsData(ids: readonly string[]): { walls: ReadonlyMap<string, WallData>; failed: ReadonlySet<string> } {
+  const [walls, setWalls] = useState<ReadonlyMap<string, WallData>>(new Map())
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set())
+  const needed = [...new Set(ids)].filter((id) => !walls.has(id) && !failed.has(id)).join(',')
 
   useEffect(() => {
     if (!needed) return
     let alive = true
-    loadVersion(needed)
-      .then((w) => {
-        if (!w) throw new Error('sin pared')
-        if (alive) setCache((c) => new Map(c).set(needed, w))
-      })
-      .catch(() => { if (alive) setFailedId(needed) })
+    for (const id of needed.split(',')) {
+      loadVersion(id)
+        .then((w) => {
+          if (!w) throw new Error('sin pared')
+          if (alive) setWalls((c) => new Map(c).set(id, w))
+        })
+        .catch(() => { if (alive) setFailed((c) => new Set(c).add(id)) })
+    }
     return () => { alive = false }
   }, [needed])
 
-  return { wall: cached ?? null, failed: versionId !== undefined && failedId === versionId }
+  return { walls, failed }
+}
+
+/** El muro de una pared */
+export function useWallData(versionId: string | undefined): { wall: WallData | null; failed: boolean } {
+  const { walls, failed } = useWallsData(versionId ? [versionId] : [])
+  return { wall: (versionId && walls.get(versionId)) || null, failed: versionId !== undefined && failed.has(versionId) }
 }

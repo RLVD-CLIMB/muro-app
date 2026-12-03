@@ -5,7 +5,7 @@ create function tests.test_160_visitante_no_lee_ni_escribe() returns setof text 
 declare t text;
 begin
   perform tests.as_anon();
-  foreach t in array array['ascents', 'folders', 'folder_problems', 'group_settings', 'badge_defs'] loop
+  foreach t in array array['ascents', 'folders', 'folder_problems', 'group_settings', 'badge_defs', 'grade_points'] loop
     return next throws_ok(format('select * from public.%I', t), '42501', null, format('un visitante no lee %s', t));
   end loop;
   return next throws_ok('select * from public.profiles', '42501', null, 'un visitante no lee todas las columnas de perfiles');

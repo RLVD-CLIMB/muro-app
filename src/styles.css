@@ -1115,3 +1115,13 @@ section[aria-label='Biblioteca'] input[type='search'] { width: 100%; }
 .messages li.end { padding: 0; background: none; }
 .chat-form { display: grid; gap: 8px; }
 .replying { margin: 0; font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wall-pick { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.wall-pick legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.wall-problems h3 { margin: 4px 0 0; font-size: 1rem; }
+.wall-problems li { align-items: center; }
+.wall-problems li .secondary { min-height: 36px; padding: 4px 12px; }
+.stars { display: flex; gap: 2px; }
+.stars button { min-height: 36px; min-width: 40px; font-size: 0.85rem; padding: 0; background: var(--fill); color: var(--accent); border-radius: 10px; }
+.consent .hide-row span { font-size: 0.9rem; }
+.consent-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 0.9rem; }
+.consent-check input { margin-top: 3px; width: 20px; height: 20px; flex: none; accent-color: var(--accent); }

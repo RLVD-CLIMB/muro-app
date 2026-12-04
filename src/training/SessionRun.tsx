@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { saveExerciseLog, saveSessionLog, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
+import { useEffect, useState } from 'react'
+import { logAscent } from '../data/ascents.ts'
+import { listWallProblems, saveExerciseLog, saveSessionLog, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { latestMark, loadFromTest, type PlannedDay, prescriptionText, shortDate, timerSteps } from '../lib/training.ts'
+import { latestMark, loadFromTest, type PlannedDay, prescriptionText, shortDate, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { Timer } from './Timer.tsx'
@@ -20,6 +21,46 @@ function Rpe({ value, onChange, label }: { value: number | null; onChange: (v: n
   )
 }
 
+/** Los bloques del muro que pide el ejercicio. Encadenar uno lo apunta como ascensión normal (cuenta en la comunidad). */
+function WallProblems({ problems, sent, onSent }: { problems: WallProblem[]; sent: string[]; onSent: (p: WallProblem) => void }) {
+  const [rating, setRating] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const FEW = 6
+  async function log(p: WallProblem, stars: number) {
+    setError(null)
+    try {
+      await logAscent({ problemId: p.id, stars, grade: p.grade })
+      setRating(null)
+      onSent(p)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo apuntar la ascensión')
+    }
+  }
+  if (problems.length === 0) return <p className="muted">No hay bloques de ese grado en la pared activa.</p>
+  return (
+    <section className="wall-problems" aria-label="Bloques del muro">
+      <h3>Bloques del muro</h3>
+      <ul className="plain-list">
+        {(all ? problems : problems.slice(0, FEW)).map((p) => (
+          <li key={p.id}>
+            <span><strong>{p.name}</strong> <span className="muted">{FONT_GRADES[p.grade]}</span></span>
+            {sent.includes(p.id) ? <span className="muted">Encadenado ✓</span>
+              : rating === p.id ? (
+                <span className="stars" role="group" aria-label={`Estrellas para ${p.name}`}>
+                  {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`} onClick={() => log(p, n)}>{n}★</button>)}
+                </span>
+              ) : <button type="button" className="secondary" onClick={() => setRating(p.id)}>Encadenado</button>}
+          </li>
+        ))}
+      </ul>
+      {!all && problems.length > FEW && <button type="button" className="link" onClick={() => setAll(true)}>Ver los {problems.length}</button>}
+      {error && <p role="alert" className="error">{error}</p>}
+      <p className="muted">Se apunta como una ascensión normal: sale en el bloque y en la comunidad.</p>
+    </section>
+  )
+}
+
 /** Hacer la sesión: ejercicio a ejercicio con su temporizador, y al final apuntar marcas, esfuerzo y comentario. */
 export function SessionRun({ day, detail, exercises, marks, log, today, onClose, onSaved }: {
   day: PlannedDay; detail: PlanDetail; exercises: Map<string, Exercise>; marks: ExerciseLog[]; log?: SessionLog; today: string
@@ -33,10 +74,24 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   const [info, setInfo] = useState<Exercise | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [wall, setWall] = useState<WallProblem[]>()
+  const [sent, setSent] = useState<string[]>([]) // encadenados en esta sesión, para no apuntarlos dos veces
+  const needsWall = list.some((e) => e.problem_ids.length > 0 || e.grade_min != null || e.grade_max != null)
+  useEffect(() => {
+    if (!needsWall) return
+    let alive = true
+    listWallProblems().then((w) => { if (alive) setWall(w) }).catch(() => { if (alive) setWall([]) })
+    return () => { alive = false }
+  }, [needsWall])
   const se = list[i]
   const x = se && exercises.get(se.exercise_id)
   const entry = (se && entries[se.id]) ?? EMPTY
   const set = (patch: Partial<Entry>) => se && setEntries({ ...entries, [se.id]: { ...entry, ...patch } })
+  // Lo encadenado sube la marca del ejercicio si es su mejor grado
+  const sentGrade = (id: string, grade: number) => setEntries((old) => {
+    const e = old[id] ?? EMPTY
+    return { ...old, [id]: { ...e, value: e.value !== '' && Number(e.value) >= grade ? e.value : String(grade) } }
+  })
 
   async function finish() {
     setBusy(true)
@@ -83,6 +138,9 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           {se.notes && <p>{se.notes}</p>}
           <button type="button" className="link" onClick={() => setInfo(x)}>Cómo se hace</button>
           {timerSteps(se).length > 0 && <Timer steps={timerSteps(se)} sets={se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} />}
+          {wall && (se.problem_ids.length > 0 || se.grade_min != null || se.grade_max != null) && (
+            <WallProblems problems={wallProblemsFor(wall, se)} sent={sent} onSent={(p) => { setSent((old) => [...old, p.id]); sentGrade(se.id, p.grade) }} />
+          )}
           {x.measure !== 'libre' && (
             <label>Tu marca{UNIT[x.measure] ? ` (${UNIT[x.measure]})` : ''}
               {x.measure === 'grado'

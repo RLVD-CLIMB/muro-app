@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
-import { listGroups, listLinks, listPlans, respondInvite, type Group, type Link, type Plan } from '../data/training.ts'
+import { listGroups, listLinks, listPlans, respondInvite, setTrainingConsent, type Group, type Link, type Plan } from '../data/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { MyCalendar } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
 import { Clients } from './Clients.tsx'
+import { CONSENT_TEXT } from './Consent.tsx'
 import { Library } from './Library.tsx'
 import { MyMarks } from './Marks.tsx'
 import { PlansList } from './PlansList.tsx'
@@ -42,7 +43,7 @@ function Intro() {
 
 /** Pestaña Entreno: el plan del entrenado y las herramientas del entrenador. */
 export function TrainingPage({ today = todayLocal() }: { today?: string }) {
-  const { profile } = useAuth()
+  const { profile, refreshProfile } = useAuth()
   const me = profile!.id
   const coach = Boolean(profile!.is_coach)
   const planner = coach || Boolean(profile!.is_self_coached)
@@ -50,6 +51,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const [params] = useSearchParams()
   const [tab, setTab] = useState(params.get('tab') ?? undefined)
   const [error, setError] = useState<string | null>(null)
+  const [consent, setConsent] = useState(false)
 
   const load = useCallback(() => loadTrainingData().then(setData).catch(() => setError('No se pudo cargar el entreno')), [])
   useEffect(() => { load() }, [load])
@@ -69,6 +71,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   async function answer(coachId: string, accept: boolean) {
     setError(null)
     try {
+      if (accept && consent && !profile!.training_consent_at) { await setTrainingConsent(me, true); await refreshProfile() }
       await respondInvite(coachId, accept)
       await load()
     } catch {
@@ -93,6 +96,12 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
               </div>
             </div>
           ))}
+          {!profile!.training_consent_at && (
+            <label className="consent-check">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <span>{CONSENT_TEXT} <span className="muted">Opcional; se puede quitar en Perfil.</span></span>
+            </label>
+          )}
         </section>
       )}
       {data && tabs.length === 0 && <Intro />}

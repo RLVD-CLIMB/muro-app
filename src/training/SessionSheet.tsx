@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
-  deleteSession, deleteSessionExercise, saveSession, saveSessionExercise, type Exercise, type PlanDetail, type SessionExercise,
+  deleteSession, deleteSessionExercise, listWallProblems, saveSession, saveSessionExercise, type Exercise, type PlanDetail, type SessionExercise,
 } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { prescriptionText, SESSION_KINDS, WEEKDAYS } from '../lib/training.ts'
+import { prescriptionText, SESSION_KINDS, WEEKDAYS, type WallProblem } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 
@@ -124,12 +124,20 @@ function PrescriptionForm({ value, exercise, tests, onSave, onCancel }: {
   const num = (s: string) => (s.trim() === '' ? null : Number(s))
   const grades = FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))
   const climbing = exercise?.measure === 'grado'
+  const [wall, setWall] = useState<WallProblem[]>()
+  useEffect(() => {
+    if (!climbing) return
+    let alive = true
+    listWallProblems().then((w) => { if (alive) setWall(w) }).catch(() => { if (alive) setWall([]) })
+    return () => { alive = false }
+  }, [climbing])
+  const picked = v.problem_ids.flatMap((id) => wall?.filter((w) => w.id === id) ?? [])
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const { sets, reps, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, notes } = v
+    const { sets, reps, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, problem_ids, notes } = v
     onSave({
-      sets, reps, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, notes: notes.trim(),
+      sets, reps, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, problem_ids, notes: notes.trim(),
       load_kg: load === 'kg' ? v.load_kg : null,
       load_pct: load === 'pct' ? v.load_pct : null,
       test_exercise_id: load === 'pct' ? v.test_exercise_id : null,
@@ -179,6 +187,25 @@ function PrescriptionForm({ value, exercise, tests, onSave, onCancel }: {
                 onChange={([g]) => setV({ ...v, grade_max: Number(g) })} />
             </label>
           </div>
+        )}
+        {climbing && (
+          <fieldset className="wall-pick">
+            <legend>Bloques del muro</legend>
+            <p className="muted">{picked.length ? 'Solo estos bloques de la pared activa:' : 'Sin elegir: vale cualquiera de la pared activa en ese rango de grado.'}</p>
+            {picked.length > 0 && (
+              <div className="chips">
+                {picked.map((p) => (
+                  <button key={p.id} type="button" aria-label={`Quitar ${p.name}`}
+                    onClick={() => setV({ ...v, problem_ids: v.problem_ids.filter((x) => x !== p.id) })}>{p.name} · {FONT_GRADES[p.grade]} ×</button>
+                ))}
+              </div>
+            )}
+            {wall && wall.length > v.problem_ids.length && (
+              <MenuSelect label="Añadir bloque del muro" text="Añadir bloque del muro" chosen={[]}
+                options={wall.filter((w) => !v.problem_ids.includes(w.id)).map((w) => ({ value: w.id, label: `${w.name} · ${FONT_GRADES[w.grade]}` }))}
+                onChange={([id]) => id && setV({ ...v, problem_ids: [...v.problem_ids, id] })} />
+            )}
+          </fieldset>
         )}
         <label>Notas<textarea rows={2} maxLength={1000} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></label>
         <p className="muted">{prescriptionText({ ...v, load_kg: load === 'kg' ? v.load_kg : null, load_pct: load === 'pct' ? v.load_pct : null }) || 'Sin prescripción'}</p>

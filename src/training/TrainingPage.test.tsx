@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { choose } from '../test/menu.ts'
+import { choose, menuValue } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
   listLinks: vi.fn(async () => [] as unknown[]),
@@ -20,12 +20,16 @@ const api = vi.hoisted(() => ({
   watchMessages: vi.fn(() => () => {}),
   listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
   sessionTitles: vi.fn(async () => new Map([['s1', 'Dedos máx']])),
+  setTrainingConsent: vi.fn(async (..._a: unknown[]) => {}),
+  listWallProblems: vi.fn(async () => [{ id: 'w1', name: 'Arista', grade: 6 }, { id: 'w2', name: 'Bola', grade: 9 }, { id: 'w3', name: 'Canto', grade: 7 }]),
 }))
 vi.mock('../data/training.ts', () => api)
 vi.mock('../data/members.ts', () => ({
   listMembers: vi.fn(async () => [{ id: 'k', name: 'Kike' }, { id: 'u1', name: 'Yo' }]),
 }))
-const auth = vi.hoisted(() => ({ profile: {} as Record<string, unknown> }))
+const auth = vi.hoisted(() => ({ profile: {} as Record<string, unknown>, refreshProfile: vi.fn(async () => {}) }))
+const ascents = vi.hoisted(() => ({ logAscent: vi.fn(async (..._a: unknown[]) => {}) }))
+vi.mock('../data/ascents.ts', () => ascents)
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
 const { TrainingPage } = await import('./TrainingPage.tsx')
@@ -190,4 +194,44 @@ test('el entrenador ve la actividad de sus clientes', async () => {
   expect(await within(feed).findByText('Dedos máx · 4 ene · esfuerzo 7/10')).toBeInTheDocument()
   expect(within(feed).getAllByRole('listitem')).toHaveLength(1)
   expect(within(feed).getByRole('link', { name: 'Yo' })).toHaveAttribute('href', '/entreno/clientes/u1')
+})
+
+test('al aceptar la invitación puede dar el permiso de datos, que va sin marcar', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'invitado', created_at: '' }])
+  renderPage()
+  const invite = await screen.findByRole('region', { name: 'Invitaciones' })
+  const box = within(invite).getByRole('checkbox', { name: /Acepto que Spraywall use mis entrenamientos de forma anónima/ })
+  expect(box).not.toBeChecked()
+  await user.click(box)
+  await user.click(within(invite).getByRole('button', { name: 'Aceptar' }))
+  expect(api.setTrainingConsent).toHaveBeenCalledWith('u1', true)
+  expect(api.respondInvite).toHaveBeenCalledWith('k', true)
+})
+
+test('sin marcar la casilla no se da el permiso', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'invitado', created_at: '' }])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
+  expect(api.respondInvite).toHaveBeenCalledWith('k', true)
+  expect(api.setTrainingConsent).not.toHaveBeenCalled()
+})
+
+test('en una sesión de escalada, encadenar un bloque del muro lo apunta como ascensión y sube la marca', async () => {
+  const user = userEvent.setup()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue({ ...detail, exercises: [{ ...detail.exercises[0], exercise_id: 'b4', sets: 4, reps: 4, load_kg: null,
+    grade_min: 6, grade_max: 7, set_rest_s: 240 }] })
+  api.listExercises.mockResolvedValue([{ ...press, id: 'b4', name: '4×4 en bloques', category: 'escalada', measure: 'grado' }])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }))
+  const wall = await screen.findByRole('region', { name: 'Bloques del muro' })
+  // Solo los del rango 6B–6B+, de fácil a difícil
+  expect(within(wall).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Arista 6BEncadenado', 'Canto 6B+Encadenado'])
+  await user.click(within(wall).getAllByRole('button', { name: 'Encadenado' })[1]!)
+  await user.click(within(wall).getByRole('button', { name: '4 estrellas' }))
+  expect(ascents.logAscent).toHaveBeenCalledWith({ problemId: 'w3', stars: 4, grade: 7 })
+  expect(within(wall).getByText('Encadenado ✓')).toBeInTheDocument()
+  expect(menuValue('Tu marca')).toBe('6B+')
 })

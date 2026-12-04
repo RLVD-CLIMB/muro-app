@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, compliance, fingersBackToBack, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { addDays, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -115,5 +115,19 @@ describe('seguimiento', () => {
     const logs = [{ date: '2026-11-10', done: true, rpe: 6 }, { date: '2026-12-01', done: true, rpe: 9 }, { date: '2026-10-01', done: true, rpe: 2 }]
     expect(compliance(days, logs, '2026-12-04')).toEqual({ due: 3, done: 2, rpe: 7.5 })
     expect(compliance([], [], '2026-12-04')).toEqual({ due: 0, done: 0, rpe: null })
+  })
+})
+
+describe('muro', () => {
+  it('la prescripción dice cuántos bloques se eligieron', () => {
+    expect(prescriptionText({ sets: 4, reps: 4, work_s: null, rest_s: null, set_rest_s: null, load_kg: null, load_pct: null,
+      rpe_target: null, grade_min: null, grade_max: null, problem_ids: ['a', 'b'] })).toBe('4 × 4 · 2 bloques elegidos')
+  })
+  const wall = [{ id: 'a', name: 'Arista', grade: 6 }, { id: 'b', name: 'Bola', grade: 8 }, { id: 'c', name: 'Canto', grade: 5 }, { id: 'd', name: 'Duna', grade: 9 }]
+  it('los bloques elegidos, en su orden; si no hay, los del rango de grado, de fácil a difícil', () => {
+    expect(wallProblemsFor(wall, { grade_min: null, grade_max: null, problem_ids: ['d', 'zz', 'a'] }).map((p) => p.id)).toEqual(['d', 'a'])
+    expect(wallProblemsFor(wall, { grade_min: 6, grade_max: 8, problem_ids: [] }).map((p) => p.id)).toEqual(['a', 'b'])
+    expect(wallProblemsFor(wall, { grade_min: 8, grade_max: null, problem_ids: [] }).map((p) => p.id)).toEqual(['b', 'd'])
+    expect(wallProblemsFor(wall, { grade_min: null, grade_max: null, problem_ids: [] })).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { PlanBlock, PlanSession, Prescription, SessionLogRef } from '../lib/training.ts'
+import type { PlanBlock, PlanSession, Prescription, SessionLogRef, WallProblem } from '../lib/training.ts'
 import { allRows } from './allRows.ts'
 import { supabase } from './supabase.ts'
 
@@ -217,4 +217,23 @@ export function watchMessages(coach: string, client: string, onNew: (m: Message)
       (p: { new: Message }) => { if (p.new.coach_id === coach) onNew(p.new) })
     .subscribe()
   return () => { db().removeChannel(channel) }
+}
+
+// ───────── Enlace con el muro y permiso de datos
+
+/** Bloques publicados de la pared activa, con su grado (el de consenso si lo hay). */
+export async function listWallProblems(): Promise<WallProblem[]> {
+  const { data: version, error } = await supabase.from('wall_versions').select('id').eq('is_active', true).maybeSingle()
+  if (error) throw error
+  if (!version) return []
+  const list = await allRows((from, to) => supabase.from('problems').select('id,name,setter_grade,consensus_grade')
+    .eq('version_id', version.id).eq('is_draft', false).order('id').range(from, to))
+  return list.map((p) => ({ id: p.id, name: p.name, grade: Math.round(p.consensus_grade ?? p.setter_grade) }))
+    .sort((a, b) => a.grade - b.grade || a.name.localeCompare(b.name, 'es'))
+}
+
+/** Permiso para usar sus entrenamientos de forma anónima: se da o se quita en cualquier momento. */
+export async function setTrainingConsent(userId: string, on: boolean) {
+  const { error } = await supabase.from('profiles').update({ training_consent_at: on ? new Date().toISOString() : null }).eq('id', userId)
+  check(error, 'No se pudo guardar el permiso')
 }

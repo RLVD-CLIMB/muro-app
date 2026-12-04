@@ -108,6 +108,7 @@ export function planDays(plan: { start_date: string }, blocks: PlanBlock[], sess
 export type Prescription = {
   sets: number | null; reps: number | null; work_s: number | null; rest_s: number | null; set_rest_s: number | null
   load_kg: number | null; load_pct: number | null; rpe_target: number | null; grade_min: number | null; grade_max: number | null
+  problem_ids?: string[]
 }
 
 /** 90 → 1′30″; 10 → 10″; 180 → 3′ */
@@ -132,6 +133,7 @@ export function prescriptionText(p: Prescription): string {
     const hi = p.grade_max ?? p.grade_min!
     parts.push(lo === hi ? gradeLabel(lo) : `${gradeLabel(lo)}–${gradeLabel(hi)}`)
   }
+  if (p.problem_ids?.length) parts.push(p.problem_ids.length === 1 ? '1 bloque elegido' : `${p.problem_ids.length} bloques elegidos`)
   if (p.set_rest_s) parts.push(`descanso ${duration(p.set_rest_s)}`)
   return parts.join(' · ')
 }
@@ -209,4 +211,14 @@ export function compliance(days: { date: string; done: boolean }[], logs: { date
   const due = days.filter((d) => d.date >= from && d.date <= today)
   const rpes = logs.filter((l) => l.done && l.rpe != null && l.date >= from && l.date <= today).map((l) => l.rpe!)
   return { due: due.length, done: due.filter((d) => d.done).length, rpe: rpes.length ? Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 10) / 10 : null }
+}
+
+export type WallProblem = { id: string; name: string; grade: number }
+
+/** Los bloques del muro que pide un ejercicio de escalada: los elegidos o, si no hay, los de su rango de grado. */
+export function wallProblemsFor(wall: WallProblem[], p: { grade_min: number | null; grade_max: number | null; problem_ids: string[] }): WallProblem[] {
+  if (p.problem_ids.length) return p.problem_ids.flatMap((id) => wall.filter((w) => w.id === id))
+  if (p.grade_min == null && p.grade_max == null) return []
+  return wall.filter((w) => w.grade >= (p.grade_min ?? 0) && w.grade <= (p.grade_max ?? Infinity))
+    .sort((a, b) => a.grade - b.grade || a.name.localeCompare(b.name, 'es'))
 }

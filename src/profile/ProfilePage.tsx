@@ -14,6 +14,7 @@ import { badges, DEFAULT_BADGES, type BadgeDef } from '../lib/badges.ts'
 import { kingCount, type GroupClimb } from '../lib/community.ts'
 import { AscentTable } from './AscentTable.tsx'
 import { Progress } from './Progress.tsx'
+import { TrainingConsent } from '../training/Consent.tsx'
 
 const MAX_NAME = 40
 
@@ -317,6 +318,7 @@ export function ProfilePage() {
           <AccessInfo />
           <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
           <PasswordForm onChanged={refreshProfile} />
+          <TrainingConsent />
         </Group>
         {profile.is_admin && <Link className="menu-link" to="/admin">Administración<span aria-hidden="true">›</span></Link>}
       </div>

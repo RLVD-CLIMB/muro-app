@@ -13,13 +13,13 @@ El objetivo es tener muro, plan, registro y entrenador en una sola app, en vez d
   - Los **bloques de entrenamiento** duran de 3 a 6 semanas, cada uno con un objetivo: base, fuerza, potencia, resistencia, resistencia de potencia o descarga.
   - Por debajo está la **semana**.
 - **Modelos de periodización.**
-  - Lineal: Anderson, «Rock Climber's Training Manual».
-  - Por bloques: Issurin.
+  - Lineal: «Rock Climber's Training Manual».
+  - Por bloques.
   - Ondulante: varias capacidades dentro de la misma semana; es la más usada con escaladores intermedios.
 - **Más referencias:**
-  - Hörst, «Training for Climbing».
-  - MacLeod, «9 out of 10 climbers».
-  - Eva López: MaxHangs e IntHangs.
+  - «Training for Climbing».
+  - «9 out of 10 climbers».
+  - Los protocolos MaxHangs e IntHangs.
   - Podcast TrainingBeta y los canales Lattice Training y Hooper's Beta.
 - **Principios que la app debe permitir:**
   - sobrecarga progresiva;

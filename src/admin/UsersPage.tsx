@@ -2,14 +2,14 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, type Member } from '../data/members.ts'
+import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, setTrainingRoles, type Member } from '../data/members.ts'
 import { PASSWORD_HINT, passwordProblem } from '../auth/password.ts'
 import { initials } from '../lib/initials.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { joinedBetween, matchesSearch, shortDate } from './userSearch.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 
-const kind = (m: Member) => (m.isOwner ? 'Administrador principal' : m.isAdmin ? 'Administrador' : m.isGeneric ? 'Genérico' : null)
+const kind = (m: Member) => (m.isOwner ? 'Administrador principal' : m.isAdmin ? 'Administrador' : m.isGeneric ? 'Genérico' : m.isCoach ? 'Entrenador' : null)
 const people = (n: number) => `${n} ${n === 1 ? 'usuario' : 'usuarios'}`
 
 export function UsersPage() {
@@ -210,6 +210,22 @@ export function UsersPage() {
             {canToggleAdmin(acting) && (
               <button type="button" className="secondary" aria-label={`${acting.isAdmin ? 'Quitar' : 'Hacer'} administrador a ${acting.name}`}
                 onClick={() => toggleAdmin(acting)}>{acting.isAdmin ? 'Quitar administrador' : 'Hacer administrador'}</button>
+            )}
+            {!acting.isGeneric && (
+              <>
+                <label className="hide-row">
+                  <span>Entrenador</span>
+                  <button type="button" role="switch" className="switch" aria-checked={acting.isCoach} aria-label={`Entrenador: ${acting.name}`}
+                    disabled={busy} onClick={() => run(() => setTrainingRoles(acting.id, !acting.isCoach, acting.isSelfCoached))
+                      .then((ok) => { if (ok) setActing({ ...acting, isCoach: !acting.isCoach }) })} />
+                </label>
+                <label className="hide-row">
+                  <span>Autoentrenamiento</span>
+                  <button type="button" role="switch" className="switch" aria-checked={acting.isSelfCoached} aria-label={`Autoentrenamiento: ${acting.name}`}
+                    disabled={busy} onClick={() => run(() => setTrainingRoles(acting.id, acting.isCoach, !acting.isSelfCoached))
+                      .then((ok) => { if (ok) setActing({ ...acting, isSelfCoached: !acting.isSelfCoached }) })} />
+                </label>
+              </>
             )}
             {canDelete(acting) && (
               <button type="button" className="secondary danger" aria-label={`Eliminar a ${acting.name}`}

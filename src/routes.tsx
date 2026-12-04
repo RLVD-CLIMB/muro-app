@@ -14,6 +14,8 @@ import { HomePage } from './problems/HomePage.tsx'
 import { ProblemDetailPage } from './problems/ProblemDetailPage.tsx'
 import { ProblemEditorPage } from './problems/ProblemEditorPage.tsx'
 import { ProfilePage } from './profile/ProfilePage.tsx'
+import { PlanEditor } from './training/PlanEditor.tsx'
+import { TrainingPage } from './training/TrainingPage.tsx'
 
 /** Las direcciones de antes (lista y paredes anteriores) llevan a la principal. */
 function Old({ ver }: { ver: 'lista' | 'filtros' }) {
@@ -42,6 +44,8 @@ export function AppRoutes() {
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
       <Route path="/perfil" element={<RequireMember><ProfilePage /></RequireMember>} />
       <Route path="/comunidad" element={<RequireMember><CommunityPage /></RequireMember>} />
+      <Route path="/entreno" element={<RequireMember><TrainingPage /></RequireMember>} />
+      <Route path="/entreno/planes/:id" element={<RequireMember><PlanEditor /></RequireMember>} />
       <Route path="/bloques/nuevo" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       <Route path="/bloques/:id/editar" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       {/* Solo admin */}

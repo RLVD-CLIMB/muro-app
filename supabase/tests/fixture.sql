@@ -13,6 +13,7 @@ create function tests.uid(who text) returns uuid language sql immutable as $$
     when 'C' then '00000000-0000-0000-0000-0000000000c1'
     when 'O' then '00000000-0000-0000-0000-0000000000d1'
     when 'E' then '00000000-0000-0000-0000-0000000000e1'
+    when 'D' then '00000000-0000-0000-0000-0000000000f1'  -- solo lo crea 200-entrenamientos
   end)::uuid
 $$;
 

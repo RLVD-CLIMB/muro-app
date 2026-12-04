@@ -15,6 +15,9 @@ export type Member = {
   nickname: string | null
   /** Bloques publicados */
   problems: number
+  /** Roles de entrenamiento, que da el admin */
+  isCoach: boolean
+  isSelfCoached: boolean
 }
 
 export async function listMembers(): Promise<Member[]> {
@@ -25,7 +28,7 @@ export async function listMembers(): Promise<Member[]> {
   const count = new Map<string, number>()
   for (const p of published) count.set(p.setter_id, (count.get(p.setter_id) ?? 0) + 1)
   return profiles
-    .map((p) => ({ id: p.id, name: p.display_name, isAdmin: p.is_admin, isGeneric: p.is_generic, isOwner: p.is_owner, joinedAt: p.created_at, firstName: p.first_name ?? null, lastName: p.last_name ?? null, nickname: p.nickname ?? null, problems: count.get(p.id) ?? 0 }))
+    .map((p) => ({ id: p.id, name: p.display_name, isAdmin: p.is_admin, isGeneric: p.is_generic, isOwner: p.is_owner, joinedAt: p.created_at, firstName: p.first_name ?? null, lastName: p.last_name ?? null, nickname: p.nickname ?? null, problems: count.get(p.id) ?? 0, isCoach: Boolean(p.is_coach), isSelfCoached: Boolean(p.is_self_coached) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
 }
 
@@ -66,4 +69,9 @@ export async function resetPassword(id: string, password: string): Promise<void>
 export async function setAdmin(id: string, value: boolean): Promise<void> {
   const { error } = await supabase.rpc('set_admin', { u: id, value })
   check(error, 'No se pudo cambiar el permiso')
+}
+
+export async function setTrainingRoles(id: string, coach: boolean, selfCoached: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_training_roles', { u: id, coach, self_coached: selfCoached })
+  check(error, 'No se pudo cambiar el rol')
 }

@@ -8,7 +8,7 @@ export function cspPolicy(supabaseUrl: string): string {
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${supabase}`,
+    `img-src 'self' data: blob: ${supabase} https://i.ytimg.com`, // i.ytimg.com: miniaturas de los vídeos de ejercicios
     "font-src 'self'",
     `connect-src 'self' ${supabase} https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net`,
     "worker-src 'self' blob:",

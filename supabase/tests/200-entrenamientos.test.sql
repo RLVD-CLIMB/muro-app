@@ -1,0 +1,163 @@
+-- Entrenamientos: roles, clientes, grupos, planes, registro y chat.
+-- A = admin, B = entrenador, C = cliente de B, E = sin unirse (no miembro).
+-- D (creado aquí) = miembro que no es cliente de B.
+
+create function tests.setup_200_entrenamientos() returns setof text language plpgsql as $$
+begin
+  perform tests.as_owner();
+  insert into auth.users (id, email, email_confirmed_at) values
+    ('00000000-0000-0000-0000-0000000000f1', 'f@test.invalid', now());
+  insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000f1', 'Dani');
+end $$;
+
+create function tests.test_200_roles() returns setof text language plpgsql as $$
+begin
+  perform tests.as_user('B');
+  return next throws_ok($q$ select public.set_training_roles(tests.uid('B'), true, false) $q$, '42501', null,
+    'un miembro no se da el rol de entrenador');
+  return next throws_ok($q$ update public.profiles set is_coach = true where id = tests.uid('B') $q$, '42501', null,
+    'ni lo cambia a mano');
+  perform tests.as_user('A');
+  return next lives_ok($q$ select public.set_training_roles(tests.uid('B'), true, false) $q$, 'el admin hace entrenador a B');
+  return next ok((select is_coach and not is_self_coached from public.profiles where id = tests.uid('B')), 'y queda guardado');
+  perform tests.as_user('C');
+  return next lives_ok($q$ update public.profiles set training_consent_at = now() where id = tests.uid('C') $q$,
+    'cada uno marca su permiso de datos');
+end $$;
+
+create function tests.test_200_clientes() returns setof text language plpgsql as $$
+begin
+  perform tests.as_user('A');
+  perform public.set_training_roles(tests.uid('B'), true, false);
+  perform tests.as_user('C');
+  return next throws_ok($q$ select public.invite_client(tests.uid('B')) $q$, '42501', null, 'quien no es entrenador no invita');
+  perform tests.as_user('B');
+  return next throws_ok($q$ select public.invite_client(tests.uid('E')) $q$, 'P0001', null, 'solo se invita a miembros');
+  return next lives_ok($q$ select public.invite_client(tests.uid('C')) $q$, 'B invita a C');
+  return next throws_ok($q$ insert into public.coach_clients (coach_id, client_id, status) values (tests.uid('B'), tests.uid('D'), 'activo') $q$,
+    '42501', null, 'el vínculo no se crea a mano');
+  perform tests.as_user('C');
+  return next ok((select status from public.coach_clients where coach_id = tests.uid('B')) = 'invitado', 'C ve la invitación');
+  return next lives_ok($q$ select public.respond_invite(tests.uid('B'), true) $q$, 'C acepta');
+  return next ok((select status from public.coach_clients where coach_id = tests.uid('B')) = 'activo', 'ya es cliente');
+  perform tests.as_user('A');
+  return next ok((select count(*) from public.coach_clients where coach_id = tests.uid('B')) = 0, 'el admin no ve vínculos ajenos');
+  perform tests.as_user('C');
+  return next lives_ok($q$ select public.end_coaching(tests.uid('B')) $q$, 'C puede dejarlo');
+  return next ok((select status from public.coach_clients where coach_id = tests.uid('B')) = 'terminado', 'y queda terminado');
+end $$;
+
+-- Deja a B entrenador con C de cliente, un grupo con C y un plan para el grupo
+create function tests.entreno_base() returns void language plpgsql as $$
+begin
+  perform tests.as_user('A');
+  perform public.set_training_roles(tests.uid('B'), true, false);
+  perform tests.as_user('B');
+  perform public.invite_client(tests.uid('C'));
+  perform tests.as_user('C');
+  perform public.respond_invite(tests.uid('B'), true);
+  perform tests.as_user('B');
+  insert into public.training_groups (id, name) values ('50000000-0000-0000-0000-000000000001', 'Martes');
+  insert into public.training_group_members (group_id, client_id) values ('50000000-0000-0000-0000-000000000001', tests.uid('C'));
+  insert into public.exercises (id, name, category, measure) values
+    ('51000000-0000-0000-0000-000000000001', 'Mi suspensión', 'dedos', 'kg');
+  insert into public.plans (id, name, start_date, group_id) values
+    ('52000000-0000-0000-0000-000000000001', 'Temporada', '2027-01-04', '50000000-0000-0000-0000-000000000001');
+  insert into public.plan_blocks (id, plan_id, position, name, goal, weeks) values
+    ('53000000-0000-0000-0000-000000000001', '52000000-0000-0000-0000-000000000001', 0, 'Fuerza', 'fuerza', 4);
+  insert into public.plan_sessions (id, block_id, weekday, kind, title) values
+    ('54000000-0000-0000-0000-000000000001', '53000000-0000-0000-0000-000000000001', 0, 'dedos', 'Dedos máx');
+  insert into public.session_exercises (session_id, position, exercise_id, sets, work_s) values
+    ('54000000-0000-0000-0000-000000000001', 0, '51000000-0000-0000-0000-000000000001', 5, 10);
+end $$;
+
+create function tests.test_200_planes() returns setof text language plpgsql as $$
+begin
+  perform tests.entreno_base();
+  perform tests.as_user('B');
+  return next throws_ok($q$ insert into public.training_group_members (group_id, client_id)
+    values ('50000000-0000-0000-0000-000000000001', tests.uid('D')) $q$, '42501', null, 'no se mete en un grupo a quien no es cliente');
+  return next throws_ok($q$ insert into public.plans (name, start_date, client_id) values ('Otro', '2027-01-04', tests.uid('D')) $q$,
+    '42501', null, 'ni se le asigna un plan');
+  return next ok((select count(*) from public.exercises where owner_id is null) >= 30, 'hay biblioteca base');
+
+  perform tests.as_user('C');
+  return next ok((select count(*) from public.plans) = 1, 'C ve el plan de su grupo');
+  return next ok((select count(*) from public.plan_sessions) = 1 and (select count(*) from public.session_exercises) = 1,
+    'con sus sesiones y ejercicios');
+  return next ok((select count(*) from public.exercises where owner_id = tests.uid('B')) = 1, 'y los ejercicios de B que usa');
+  update public.plans set name = 'Mío' where true;
+  return next ok((select name from public.plans) = 'Temporada', 'C no cambia el plan');
+  return next throws_ok($q$ insert into public.plans (name, start_date) values ('Mío', '2027-01-04') $q$, '42501', null,
+    'sin rol, C no crea planes');
+
+  perform tests.as_user('D');
+  return next ok((select count(*) from public.plans) = 0 and (select count(*) from public.plan_sessions) = 0, 'D no ve planes ajenos');
+  return next ok((select count(*) from public.exercises where owner_id is not null) = 0, 'ni ejercicios ajenos');
+  perform tests.as_anon();
+  return next throws_ok('select * from public.plans', '42501', null, 'un visitante no ve planes');
+
+  -- Personalizar: copia solo para C
+  perform tests.as_user('B');
+  return next lives_ok($q$ select public.copy_plan('52000000-0000-0000-0000-000000000001', tests.uid('C'), null, null) $q$,
+    'B personaliza el plan para C');
+  return next ok((select count(*) from public.plans where client_id = tests.uid('C')
+    and parent_plan_id = '52000000-0000-0000-0000-000000000001') = 1, 'la copia apunta al plan del grupo');
+  return next ok((select count(*) from public.session_exercises) = 2, 'con sus ejercicios copiados');
+
+  -- Al dejarlo, C sale del grupo
+  perform tests.as_user('C');
+  perform public.end_coaching(tests.uid('B'));
+  return next ok((select count(*) from public.plans where group_id is not null) = 0, 'al dejarlo, C ya no ve el plan del grupo');
+end $$;
+
+create function tests.test_200_autoentreno() returns setof text language plpgsql as $$
+begin
+  perform tests.as_user('A');
+  perform public.set_training_roles(tests.uid('C'), false, true);
+  perform tests.as_user('C');
+  return next lives_ok($q$ insert into public.plans (name, start_date, client_id) values ('Mío', '2027-01-04', tests.uid('C')) $q$,
+    'con autoentrenamiento, C se hace su plan');
+  return next throws_ok($q$ insert into public.plans (name, start_date, client_id) values ('Para D', '2027-01-04', tests.uid('D')) $q$,
+    '42501', null, 'pero no para otros');
+  return next throws_ok($q$ select public.invite_client(tests.uid('D')) $q$, '42501', null, 'ni invita clientes');
+end $$;
+
+create function tests.test_200_registro_y_chat() returns setof text language plpgsql as $$
+declare
+  log_id uuid;
+begin
+  perform tests.entreno_base();
+  perform tests.as_user('C');
+  insert into public.session_logs (plan_session_id, plan_id, week, scheduled_date, date, done, rpe)
+    values ('54000000-0000-0000-0000-000000000001', '52000000-0000-0000-0000-000000000001', 1, '2027-01-04', '2027-01-05', true, 8)
+    returning id into log_id;
+  insert into public.exercise_logs (session_log_id, exercise_id, date, value, rpe)
+    values (log_id, '51000000-0000-0000-0000-000000000001', '2027-01-05', 18, 8);
+  return next throws_ok($q$ insert into public.exercise_logs (exercise_id, date, value, rpe)
+    values ('51000000-0000-0000-0000-000000000001', '2027-01-05', 18, 11) $q$, '23514', null, 'el esfuerzo va de 1 a 10');
+  insert into public.messages (coach_id, client_id, body) values (tests.uid('B'), tests.uid('C'), 'Hecho, me costó');
+  return next throws_ok($q$ insert into public.messages (coach_id, client_id, body, attachments)
+    values (tests.uid('B'), tests.uid('C'), 'foto', '[{"path":"x"}]') $q$, '42501', null, 'los adjuntos aún no se pueden mandar');
+
+  perform tests.as_user('B');
+  return next ok((select count(*) from public.session_logs) = 1 and (select value from public.exercise_logs) = 18,
+    'el entrenador ve el registro de su cliente');
+  return next ok((select count(*) from public.messages) = 1, 'y el mensaje');
+  return next lives_ok($q$ insert into public.messages (coach_id, client_id, body) values (tests.uid('B'), tests.uid('C'), '¡Bien!') $q$,
+    'y contesta');
+  update public.exercise_logs set value = 99 where true;
+  perform tests.as_user('C');
+  return next ok((select value from public.exercise_logs) = 18, 'el entrenador no cambia las marcas del cliente');
+
+  perform tests.as_user('D');
+  return next ok((select count(*) from public.session_logs) = 0 and (select count(*) from public.messages) = 0,
+    'nadie más ve registros ni mensajes');
+  return next throws_ok($q$ insert into public.messages (coach_id, client_id, body) values (tests.uid('B'), tests.uid('C'), 'hola') $q$,
+    '42501', null, 'ni escribe en un chat ajeno');
+
+  perform tests.as_user('C');
+  perform public.end_coaching(tests.uid('B'));
+  perform tests.as_user('B');
+  return next ok((select count(*) from public.session_logs) = 0, 'al terminar, el entrenador deja de ver el registro');
+end $$;

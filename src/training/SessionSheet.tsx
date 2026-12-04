@@ -1,0 +1,190 @@
+import { useState, type FormEvent } from 'react'
+import {
+  deleteSession, deleteSessionExercise, saveSession, saveSessionExercise, type Exercise, type PlanDetail, type SessionExercise,
+} from '../data/training.ts'
+import { FONT_GRADES } from '../lib/grades.ts'
+import { prescriptionText, SESSION_KINDS, WEEKDAYS } from '../lib/training.ts'
+import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { Sheet } from '../ui/Sheet.tsx'
+
+type Props = {
+  detail: PlanDetail; blockId: string; week: number | null; weekday: number; sessionId?: string; exercises: Exercise[]
+  onClose: () => void; onChanged: (newSessionId?: string) => Promise<unknown>
+}
+
+/** Una sesión del plan: título, tipo y día, y sus ejercicios con la prescripción de cada uno. */
+export function SessionSheet({ detail, blockId, week, weekday, sessionId, exercises, onClose, onChanged }: Props) {
+  const session = detail.sessions.find((s) => s.id === sessionId)
+  const [v, setV] = useState({ title: session?.title ?? '', kind: session?.kind ?? 'dedos', weekday: session?.weekday ?? weekday, notes: session?.notes ?? '' })
+  const [editing, setEditing] = useState<SessionExercise | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const list = detail.exercises.filter((e) => e.session_id === sessionId)
+  const byId = new Map(exercises.map((x) => [x.id, x]))
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await action()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Algo ha fallado')
+    } finally {
+      setBusy(false)
+    }
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const title = v.title.trim() || SESSION_KINDS[v.kind as keyof typeof SESSION_KINDS]
+    run(async () => {
+      const saved = await saveSession({ ...v, title, ...(session ? {} : { block_id: blockId, week, position: 0 }) }, session?.id)
+      await onChanged(session ? undefined : saved.id)
+    })
+  }
+  const swap = (a: SessionExercise, b: SessionExercise | undefined) => b && run(async () => {
+    await saveSessionExercise({ position: b.position }, a.id)
+    await saveSessionExercise({ position: a.position }, b.id)
+    await onChanged()
+  })
+
+  if (editing) {
+    return (
+      <PrescriptionForm value={editing} exercise={byId.get(editing.exercise_id)} tests={exercises.filter((x) => x.is_test)}
+        onCancel={() => setEditing(null)}
+        onSave={(p) => run(async () => { await saveSessionExercise(p, editing.id); await onChanged(); setEditing(null) })} />
+    )
+  }
+
+  return (
+    <Sheet title={session ? session.title : 'Nueva sesión'} onClose={onClose}>
+      <form className="sheet-form" onSubmit={submit}>
+        <label>Tipo
+          <MenuSelect label="Tipo" chosen={[v.kind]} options={Object.entries(SESSION_KINDS).map(([value, label]) => ({ value, label }))}
+            onChange={([k]) => setV({ ...v, kind: k! })} />
+        </label>
+        <label>Título<input maxLength={60} placeholder={SESSION_KINDS[v.kind as keyof typeof SESSION_KINDS]} value={v.title}
+          onChange={(e) => setV({ ...v, title: e.target.value })} /></label>
+        <label>Día
+          <MenuSelect label="Día" chosen={[String(v.weekday)]} options={WEEKDAYS.map((d, i) => ({ value: String(i), label: d }))}
+            onChange={([d]) => setV({ ...v, weekday: Number(d) })} />
+        </label>
+        <label>Notas<textarea rows={2} maxLength={2000} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></label>
+        <button type="submit" disabled={busy}>{session ? 'Guardar sesión' : 'Crear sesión'}</button>
+      </form>
+
+      {session && (
+        <>
+          <h3>Ejercicios</h3>
+          <ol className="session-exercises" aria-label="Ejercicios de la sesión">
+            {list.map((e, i) => (
+              <li key={e.id}>
+                <strong>{byId.get(e.exercise_id)?.name ?? 'Ejercicio'}</strong>
+                <span className="muted">{prescriptionText(e) || 'Sin prescripción'}</span>
+                <div className="row-buttons">
+                  <button type="button" className="link" disabled={busy || i === 0} aria-label="Subir" onClick={() => swap(e, list[i - 1])}>↑</button>
+                  <button type="button" className="link" disabled={busy || i === list.length - 1} aria-label="Bajar" onClick={() => swap(e, list[i + 1])}>↓</button>
+                  <button type="button" className="link" onClick={() => setEditing(e)}>Editar</button>
+                  <button type="button" className="link danger" disabled={busy}
+                    onClick={() => run(async () => { await deleteSessionExercise(e.id); await onChanged() })}>Quitar</button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <MenuSelect label="Añadir ejercicio" text="Añadir ejercicio" chosen={[]}
+            options={exercises.map((x) => ({ value: x.id, label: x.name }))}
+            onChange={([x]) => x && run(async () => {
+              const added = await saveSessionExercise({ session_id: session.id, position: (list.at(-1)?.position ?? -1) + 1, exercise_id: x, sets: 3 })
+              await onChanged()
+              setEditing(added)
+            })} />
+        </>
+      )}
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="sheet-actions">
+        {session && (
+          <button type="button" className="secondary danger" disabled={busy}
+            onClick={() => window.confirm('¿Borrar esta sesión?') && run(async () => { await deleteSession(session.id); await onChanged(); onClose() })}>Borrar sesión</button>
+        )}
+        <button type="button" className="link" onClick={onClose}>Cerrar</button>
+      </div>
+    </Sheet>
+  )
+}
+
+const NUMBERS = [
+  ['sets', 'Series', 50], ['reps', 'Repeticiones', 500], ['work_s', 'Trabajo (s)', 3600],
+  ['rest_s', 'Descanso entre reps (s)', 3600], ['set_rest_s', 'Descanso entre series (s)', 3600], ['rpe_target', 'RPE objetivo (1–10)', 10],
+] as const
+
+function PrescriptionForm({ value, exercise, tests, onSave, onCancel }: {
+  value: SessionExercise; exercise?: Exercise; tests: Exercise[]; onSave: (p: Partial<SessionExercise>) => void; onCancel: () => void
+}) {
+  const [v, setV] = useState(value)
+  const [load, setLoad] = useState<'none' | 'kg' | 'pct'>(value.load_pct != null ? 'pct' : value.load_kg != null ? 'kg' : 'none')
+  const num = (s: string) => (s.trim() === '' ? null : Number(s))
+  const grades = FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))
+  const climbing = exercise?.measure === 'grado'
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const { sets, reps, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, notes } = v
+    onSave({
+      sets, reps, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, notes: notes.trim(),
+      load_kg: load === 'kg' ? v.load_kg : null,
+      load_pct: load === 'pct' ? v.load_pct : null,
+      test_exercise_id: load === 'pct' ? v.test_exercise_id : null,
+    })
+  }
+
+  return (
+    <Sheet title={exercise?.name ?? 'Ejercicio'} onClose={onCancel}>
+      <form className="sheet-form prescription" onSubmit={submit}>
+        <div className="grid-2">
+          {NUMBERS.map(([key, label, max]) => (
+            <label key={key}>{label}
+              <input type="number" inputMode="numeric" min={key === 'rpe_target' ? 1 : 0} max={max} value={v[key] ?? ''}
+                onChange={(e) => setV({ ...v, [key]: num(e.target.value) })} />
+            </label>
+          ))}
+        </div>
+        <div className="seg" role="group" aria-label="Carga">
+          <button type="button" aria-pressed={load === 'none'} onClick={() => setLoad('none')}>Sin carga</button>
+          <button type="button" aria-pressed={load === 'kg'} onClick={() => setLoad('kg')}>kg</button>
+          <button type="button" aria-pressed={load === 'pct'} onClick={() => setLoad('pct')} disabled={tests.length === 0}>% del test</button>
+        </div>
+        {load === 'kg' && (
+          <label>Lastre en kg (negativo = asistencia)
+            <input type="number" step="0.5" min={-200} max={500} value={v.load_kg ?? ''} onChange={(e) => setV({ ...v, load_kg: num(e.target.value) })} />
+          </label>
+        )}
+        {load === 'pct' && (
+          <>
+            <label>% del test
+              <input type="number" step="0.5" min={0} max={200} value={v.load_pct ?? ''} onChange={(e) => setV({ ...v, load_pct: num(e.target.value) })} />
+            </label>
+            <label>Test de referencia
+              <MenuSelect label="Test de referencia" chosen={v.test_exercise_id ? [v.test_exercise_id] : []}
+                options={tests.map((t) => ({ value: t.id, label: t.name }))} onChange={([t]) => setV({ ...v, test_exercise_id: t ?? null })} />
+            </label>
+          </>
+        )}
+        {climbing && (
+          <div className="grid-2">
+            <label>Grado desde
+              <MenuSelect label="Grado desde" chosen={v.grade_min != null ? [String(v.grade_min)] : []} options={grades}
+                onChange={([g]) => setV({ ...v, grade_min: Number(g) })} />
+            </label>
+            <label>Grado hasta
+              <MenuSelect label="Grado hasta" chosen={v.grade_max != null ? [String(v.grade_max)] : []} options={grades}
+                onChange={([g]) => setV({ ...v, grade_max: Number(g) })} />
+            </label>
+          </div>
+        )}
+        <label>Notas<textarea rows={2} maxLength={1000} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></label>
+        <p className="muted">{prescriptionText({ ...v, load_kg: load === 'kg' ? v.load_kg : null, load_pct: load === 'pct' ? v.load_pct : null }) || 'Sin prescripción'}</p>
+        <button type="submit" disabled={load === 'pct' && (!v.test_exercise_id || v.load_pct == null)}>Guardar</button>
+        <button type="button" className="link" onClick={onCancel}>Cancelar</button>
+      </form>
+    </Sheet>
+  )
+}

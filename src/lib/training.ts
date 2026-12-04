@@ -1,0 +1,146 @@
+import { gradeLabel } from './grades.ts'
+// Lógica pura de los planes de entrenamiento. Fechas como 'AAAA-MM-DD', calculadas en UTC
+// para que el cambio de hora no mueva ningún día.
+
+export const SESSION_KINDS = {
+  dedos: 'Dedos', gimnasio: 'Gimnasio', resistencia: 'Resistencia', maximos: 'Máximos',
+  movilidad: 'Movilidad', escalada: 'Escalada', test: 'Test máximos', otro: 'Otro',
+} as const
+export type SessionKind = keyof typeof SESSION_KINDS
+
+export const BLOCK_GOALS = {
+  base: 'Base', fuerza: 'Fuerza', potencia: 'Potencia', resistencia: 'Resistencia',
+  resistencia_potencia: 'Resistencia de potencia', descarga: 'Descarga', mantenimiento: 'Mantenimiento', otro: 'Otro',
+} as const
+export type BlockGoal = keyof typeof BLOCK_GOALS
+
+export const EXERCISE_CATEGORIES = {
+  calentamiento: 'Calentamiento', dedos: 'Dedos', tiron: 'Tirón', empuje: 'Empuje',
+  core: 'Core', piernas: 'Piernas', escalada: 'Escalada', movilidad: 'Movilidad',
+} as const
+export type ExerciseCategory = keyof typeof EXERCISE_CATEGORIES
+
+export const MEASURES = { kg: 'kg', segundos: 'segundos', reps: 'repeticiones', grado: 'grado', libre: 'libre' } as const
+export type Measure = keyof typeof MEASURES
+
+export const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const
+
+export type PlanBlock = { id: string; position: number; name: string; goal: string; weeks: number; custom_weeks: number[] }
+export type PlanSession = {
+  id: string; block_id: string; week: number | null; weekday: number; position: number; kind: string; title: string
+}
+export type SessionLogRef = { plan_session_id: string | null; week: number | null; date: string; done: boolean }
+
+export type PlannedDay = {
+  date: string
+  scheduledDate: string
+  session: PlanSession
+  block: PlanBlock
+  planWeek: number // 1 = primera semana del plan
+  blockWeek: number // semana dentro del bloque de entrenamiento
+  moved: boolean
+  done: boolean
+}
+
+const toTime = (d: string) => Date.parse(`${d}T00:00:00Z`)
+const fromTime = (t: number) => new Date(t).toISOString().slice(0, 10)
+
+export const addDays = (d: string, n: number) => fromTime(toTime(d) + n * 86_400_000)
+
+/** Lunes de la semana de `d` (la semana empieza en lunes). */
+export function mondayOf(d: string): string {
+  const weekday = (new Date(toTime(d)).getUTCDay() + 6) % 7
+  return addDays(d, -weekday)
+}
+
+/** Semanas (lunes a domingo) que cubren el mes 'AAAA-MM'. */
+export function monthGrid(month: string): string[][] {
+  const first = `${month}-01`
+  const last = addDays(fromTime(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)), -1)
+  const weeks: string[][] = []
+  for (let monday = mondayOf(first); monday <= last; monday = addDays(monday, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(monday, i)))
+  }
+  return weeks
+}
+
+const sortedBlocks = (blocks: PlanBlock[]) => [...blocks].sort((a, b) => a.position - b.position)
+
+/** Último día (domingo) del plan. */
+export function planEnd(plan: { start_date: string }, blocks: PlanBlock[]): string {
+  const weeks = blocks.reduce((n, b) => n + b.weeks, 0)
+  return addDays(mondayOf(plan.start_date), weeks * 7 - 1)
+}
+
+/**
+ * Las sesiones del plan con su fecha. Cada bloque de entrenamiento repite su semana tipo
+ * (sesiones con `week` nulo), salvo en las semanas retocadas (`custom_weeks`), que usan solo
+ * las suyas. Lo apuntado por el entrenado puede mover la sesión a otro día y marcarla hecha.
+ */
+export function planDays(plan: { start_date: string }, blocks: PlanBlock[], sessions: PlanSession[],
+  logs: SessionLogRef[]): PlannedDay[] {
+  const logOf = new Map(logs.map((l) => [`${l.plan_session_id}|${l.week}`, l]))
+  const monday = mondayOf(plan.start_date)
+  const days: PlannedDay[] = []
+  let planWeek = 0
+  for (const block of sortedBlocks(blocks)) {
+    for (let blockWeek = 1; blockWeek <= block.weeks; blockWeek++) {
+      planWeek++
+      const custom = block.custom_weeks.includes(blockWeek)
+      for (const session of sessions) {
+        if (session.block_id !== block.id || session.week !== (custom ? blockWeek : null)) continue
+        const scheduledDate = addDays(monday, (planWeek - 1) * 7 + session.weekday)
+        const log = logOf.get(`${session.id}|${planWeek}`)
+        const date = log?.date ?? scheduledDate
+        days.push({ date, scheduledDate, session, block, planWeek, blockWeek, moved: date !== scheduledDate, done: log?.done ?? false })
+      }
+    }
+  }
+  return days.sort((a, b) => a.date.localeCompare(b.date) || a.session.position - b.session.position)
+}
+
+export type Prescription = {
+  sets: number | null; reps: number | null; work_s: number | null; rest_s: number | null; set_rest_s: number | null
+  load_kg: number | null; load_pct: number | null; rpe_target: number | null; grade_min: number | null; grade_max: number | null
+}
+
+/** 90 → 1′30″; 10 → 10″; 180 → 3′ */
+export function duration(s: number): string {
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return m === 0 ? `${r}″` : r === 0 ? `${m}′` : `${m}′${r}″`
+}
+
+/** La prescripción de un ejercicio en una línea: «4 × 6 · +20 kg · RPE 8 · descanso 1′30″». */
+export function prescriptionText(p: Prescription): string {
+  const parts: string[] = []
+  if (p.sets && p.reps) parts.push(`${p.sets} × ${p.reps}`)
+  else if (p.sets) parts.push(`${p.sets} ${p.sets === 1 ? 'serie' : 'series'}`)
+  else if (p.reps) parts.push(`${p.reps} reps`)
+  if (p.work_s) parts.push(p.rest_s ? `${duration(p.work_s)}/${duration(p.rest_s)}` : duration(p.work_s))
+  if (p.load_pct != null) parts.push(`${p.load_pct} % del test`)
+  else if (p.load_kg != null) parts.push(`${p.load_kg < 0 ? '−' : '+'}${Math.abs(p.load_kg)} kg`)
+  if (p.rpe_target) parts.push(`RPE ${p.rpe_target}`)
+  if (p.grade_min != null || p.grade_max != null) {
+    const lo = p.grade_min ?? p.grade_max!
+    const hi = p.grade_max ?? p.grade_min!
+    parts.push(lo === hi ? gradeLabel(lo) : `${gradeLabel(lo)}–${gradeLabel(hi)}`)
+  }
+  if (p.set_rest_s) parts.push(`descanso ${duration(p.set_rest_s)}`)
+  return parts.join(' · ')
+}
+
+/** Miniatura de un vídeo de YouTube; de Instagram o Vimeo no hay sin pedir permiso a su API. */
+export function videoThumb(url: string): string | null {
+  const id = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/)?.[1]
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null
+}
+
+export function videoSource(url: string): string {
+  const host = url.match(/^https:\/\/(?:www\.|m\.)?([^/]+)/)?.[1] ?? ''
+  if (/youtube\.com$|youtu\.be$/.test(host)) return 'YouTube'
+  if (host.endsWith('instagram.com')) return 'Instagram'
+  if (host.endsWith('vimeo.com')) return 'Vimeo'
+  if (host.endsWith('tiktok.com')) return 'TikTok'
+  return host || 'Vídeo'
+}

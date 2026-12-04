@@ -13,17 +13,17 @@ const mock = vi.hoisted(() => {
 })
 vi.mock('./supabase.ts', () => ({ supabase: { from: mock.from, rpc: mock.rpc } }))
 
-const { listMembers, deleteUser, createGenericUser, setAdmin } = await import('./members.ts')
+const { listMembers, deleteUser, createGenericUser, setAdmin, setTrainingRoles } = await import('./members.ts')
 
 test('los miembros salen por nombre, con su tipo y cuántos bloques han publicado', async () => {
   mock.tables.profiles = [
     { id: 'z', display_name: 'Zoe', is_admin: false, is_generic: true, is_owner: false, created_at: '2026-02-01T00:00:00Z' },
-    { id: 'a', display_name: 'Ana', is_admin: true, is_generic: false, is_owner: true, created_at: '2026-01-01T00:00:00Z' },
+    { id: 'a', display_name: 'Ana', is_admin: true, is_generic: false, is_owner: true, is_coach: true, created_at: '2026-01-01T00:00:00Z' },
   ]
   mock.tables.problems = [{ setter_id: 'z' }, { setter_id: 'z' }]
   expect(await listMembers()).toEqual([
-    { id: 'a', name: 'Ana', isAdmin: true, isGeneric: false, isOwner: true, joinedAt: '2026-01-01T00:00:00Z', firstName: null, lastName: null, nickname: null, problems: 0 },
-    { id: 'z', name: 'Zoe', isAdmin: false, isGeneric: true, isOwner: false, joinedAt: '2026-02-01T00:00:00Z', firstName: null, lastName: null, nickname: null, problems: 2 },
+    { id: 'a', name: 'Ana', isAdmin: true, isGeneric: false, isOwner: true, joinedAt: '2026-01-01T00:00:00Z', firstName: null, lastName: null, nickname: null, problems: 0, isCoach: true, isSelfCoached: false },
+    { id: 'z', name: 'Zoe', isAdmin: false, isGeneric: true, isOwner: false, joinedAt: '2026-02-01T00:00:00Z', firstName: null, lastName: null, nickname: null, problems: 2, isCoach: false, isSelfCoached: false },
   ])
 })
 
@@ -37,6 +37,8 @@ test('eliminar, crear genéricos y dar permisos usan sus funciones', async () =>
   expect(mock.rpc).toHaveBeenCalledWith('create_generic_user', { name: 'Antiguos' })
   await setAdmin('z', true)
   expect(mock.rpc).toHaveBeenCalledWith('set_admin', { u: 'z', value: true })
+  await setTrainingRoles('z', true, false)
+  expect(mock.rpc).toHaveBeenCalledWith('set_training_roles', { u: 'z', coach: true, self_coached: false })
 })
 
 test('solo se enseñan los motivos conocidos', async () => {

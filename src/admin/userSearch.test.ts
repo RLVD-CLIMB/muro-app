@@ -3,7 +3,7 @@ import type { Member } from '../data/members.ts'
 import { joinedBetween, matchesSearch, shortDate } from './userSearch.ts'
 
 const m = (over: Partial<Member> = {}): Member => ({
-  id: 'u', name: 'Nube', isAdmin: false, isGeneric: false, isOwner: false, joinedAt: '2026-05-28T12:00:00Z', problems: 0,
+  id: 'u', name: 'Nube', isAdmin: false, isGeneric: false, isOwner: false, joinedAt: '2026-05-28T12:00:00Z', problems: 0, isCoach: false, isSelfCoached: false,
   firstName: 'Ana', lastName: 'Gil Ruiz', nickname: 'Nube', ...over,
 })
 

@@ -321,7 +321,7 @@ describe('salir con presas marcadas', () => {
     const user = userEvent.setup()
     renderAt('/bloques/nuevo')
     await wallSvg()
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Bloques', 'Crear', 'Comunidad'])
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Bloques', 'Crear', 'Comunidad', 'Entreno'])
     await user.click(screen.getByRole('link', { name: 'Bloques' }))
     expect(screen.getByText('Pantalla principal')).toBeInTheDocument()
   })

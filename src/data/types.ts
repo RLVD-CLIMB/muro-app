@@ -463,11 +463,14 @@ export type Database = {
           hide_ranking: boolean
           id: string
           is_admin: boolean
+          is_coach: boolean
+          is_self_coached: boolean
           is_generic: boolean
           is_owner: boolean
           last_name: string | null
           must_change_password: boolean
           nickname: string | null
+          training_consent_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -478,11 +481,14 @@ export type Database = {
           hide_ranking?: boolean
           id: string
           is_admin?: boolean
+          is_coach?: boolean
+          is_self_coached?: boolean
           is_generic?: boolean
           is_owner?: boolean
           last_name?: string | null
           must_change_password?: boolean
           nickname?: string | null
+          training_consent_at?: string | null
         }
         Update: {
           challenges?: NonNullable<Json>
@@ -492,11 +498,14 @@ export type Database = {
           hide_ranking?: boolean
           id?: string
           is_admin?: boolean
+          is_coach?: boolean
+          is_self_coached?: boolean
           is_generic?: boolean
           is_owner?: boolean
           last_name?: string | null
           must_change_password?: boolean
           nickname?: string | null
+          training_consent_at?: string | null
         }
         Relationships: []
       }
@@ -579,6 +588,7 @@ export type Database = {
         Returns: string
       }
       set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
+      set_training_roles: { Args: { u: string; coach: boolean; self_coached: boolean }; Returns: undefined }
       set_version_active: {
         Args: { active: boolean; v: string }
         Returns: undefined

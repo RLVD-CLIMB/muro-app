@@ -95,12 +95,12 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas son tres', async () => {
+test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas son cuatro', async () => {
   const { container } = renderAt()
   await found(/Travesía/)
   expect(container.querySelector('.problem-title')).toHaveTextContent(/★ 4\.2 · 12 rep/)
   await vi.waitFor(() => expect(container.querySelector('.wall-viewer')).toBeInTheDocument())
-  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Entrar', 'Información', '¡Hecho!', 'Guardar', 'Bloques', 'Crear', 'Comunidad'])
+  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Entrar', 'Información', '¡Hecho!', 'Guardar', 'Bloques', 'Crear', 'Comunidad', 'Entreno'])
   // En la ficha son solo iconos
   expect(screen.getByRole('link', { name: 'Información' }).textContent).toBe('')
   expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveTextContent('¡Hecho!')

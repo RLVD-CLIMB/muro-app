@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { listMembers } from '../data/members.ts'
+import { listGroups, listLinks, listPlans, respondInvite, type Group, type Link, type Plan } from '../data/training.ts'
+import { ProfileButton } from '../ui/ProfileButton.tsx'
+import { TabBar } from '../ui/TabBar.tsx'
+import { Calendar } from './Calendar.tsx'
+import { Clients } from './Clients.tsx'
+import { Library } from './Library.tsx'
+import { PlansList } from './PlansList.tsx'
+
+const todayLocal = () => new Date().toLocaleDateString('sv-SE')
+
+export type TrainingData = { links: Link[]; plans: Plan[]; groups: Group[]; names: Map<string, string> }
+
+function Intro() {
+  return (
+    <section className="card training-intro" aria-labelledby="intro-titulo">
+      <h2 id="intro-titulo">Entrena con un plan</h2>
+      <ul>
+        <li><strong>Tu plan en el muro.</strong> Mira qué te toca hoy, esta semana o este mes: dedos, gimnasio, resistencia, máximos o descanso.</li>
+        <li><strong>Cada ejercicio, explicado.</strong> Con foto o vídeo de demostración, series, tiempos y cargas.</li>
+        <li><strong>Tus marcas y tu progreso.</strong> Apunta lo que haces y mira cómo mejora cada ejercicio.</li>
+        <li><strong>Con tu entrenador o por tu cuenta.</strong> Tu entrenador te prepara el plan y lo sigue contigo.</li>
+      </ul>
+      <p className="muted">Para empezar, pide a tu entrenador que te invite, o al administrador el autoentrenamiento.</p>
+    </section>
+  )
+}
+
+/** Pestaña Entreno: el plan del entrenado y las herramientas del entrenador. */
+export function TrainingPage({ today = todayLocal() }: { today?: string }) {
+  const { profile } = useAuth()
+  const me = profile!.id
+  const coach = Boolean(profile!.is_coach)
+  const planner = coach || Boolean(profile!.is_self_coached)
+  const [data, setData] = useState<TrainingData>()
+  const [tab, setTab] = useState<string>()
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(() => Promise.all([listLinks(), listPlans(), listGroups(), listMembers()])
+    .then(([links, plans, groups, members]) => setData({ links, plans, groups, names: new Map(members.map((m) => [m.id, m.name])) }))
+    .catch(() => setError('No se pudo cargar el entreno')), [])
+  useEffect(() => { load() }, [load])
+
+  const myGroups = useMemo(() => new Set(data?.groups.filter((g) => g.members.includes(me)).map((g) => g.id)), [data, me])
+  const myPlans = useMemo(() => data?.plans.filter((p) => p.client_id === me || (p.group_id && myGroups.has(p.group_id))) ?? [], [data, me, myGroups])
+  const invites = data?.links.filter((l) => l.client_id === me && l.status === 'invitado') ?? []
+
+  const tabs = [
+    ...(myPlans.length || profile!.is_self_coached ? [['plan', 'Mi plan']] : []),
+    ...(coach ? [['clientes', 'Clientes']] : []),
+    ...(planner ? [['planes', 'Planes'], ['biblioteca', 'Biblioteca']] : []),
+  ] as [string, string][]
+  const current = tabs.find(([t]) => t === tab)?.[0] ?? tabs[0]?.[0]
+
+  async function answer(coachId: string, accept: boolean) {
+    setError(null)
+    try {
+      await respondInvite(coachId, accept)
+      await load()
+    } catch {
+      setError('No se pudo responder a la invitación')
+    }
+  }
+
+  return (
+    <main className="narrow">
+      <h1>Entreno</h1>
+      <ProfileButton />
+      {error && <p role="alert" className="error">{error}</p>}
+      {!data && !error && <p className="muted" aria-busy="true">Cargando…</p>}
+      {invites.length > 0 && (
+        <section className="card" aria-label="Invitaciones">
+          {invites.map((l) => (
+            <div key={l.coach_id} className="invite">
+              <p><strong>{data!.names.get(l.coach_id) ?? 'Un entrenador'}</strong> quiere entrenarte. Verá tus marcas y comentarios.</p>
+              <div className="row-buttons">
+                <button type="button" onClick={() => answer(l.coach_id, true)}>Aceptar</button>
+                <button type="button" className="secondary" onClick={() => answer(l.coach_id, false)}>Rechazar</button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+      {data && tabs.length === 0 && <Intro />}
+      {data && tabs.length > 1 && (
+        <div className="seg" role="tablist" aria-label="Apartados">
+          {tabs.map(([t, label]) => (
+            <button key={t} type="button" role="tab" aria-selected={current === t} aria-pressed={current === t} onClick={() => setTab(t)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {data && current === 'plan' && <Calendar plans={myPlans} clientId={me} today={today} />}
+      {data && current === 'clientes' && <Clients data={data} me={me} onChange={load} />}
+      {data && current === 'planes' && <PlansList data={data} me={me} coach={coach} />}
+      {data && current === 'biblioteca' && <Library me={me} />}
+      <TabBar />
+    </main>
+  )
+}

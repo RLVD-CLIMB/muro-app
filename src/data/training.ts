@@ -1,0 +1,170 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { PlanBlock, PlanSession, Prescription, SessionLogRef } from '../lib/training.ts'
+import { allRows } from './allRows.ts'
+import { supabase } from './supabase.ts'
+
+// shortcut: tablas de entrenamiento sin tipos generados hasta aplicar la migración; tras `npm run db:types`, usar `supabase` tipado
+const db = () => supabase as unknown as SupabaseClient
+
+export class TrainingError extends Error {}
+
+const KNOWN = [
+  'Solo un entrenador invita clientes', 'Ese miembro no existe', 'Has llegado al máximo',
+  'No tienes ninguna invitación de ese entrenador', 'No hay relación de entrenamiento entre vosotros', 'Ese plan no es tuyo',
+]
+function check(error: { message: string; code?: string } | null, otherwise = 'No se pudo guardar') {
+  if (!error) return
+  if (error.code === '23503') throw new TrainingError('Está en uso: quítalo antes de los planes o registros que lo usan')
+  throw new TrainingError(KNOWN.find((m) => error.message.includes(m)) ?? otherwise)
+}
+/** Todas las filas visibles de la tabla, con un filtro opcional: igual a un valor o dentro de una lista. */
+async function rows<T>(table: string, cols = '*', where?: { col: string; is?: unknown; in?: unknown[] }): Promise<T[]> {
+  return (await allRows((from, to) => {
+    let q = db().from(table).select(cols)
+    if (where?.in) q = q.in(where.col, where.in)
+    else if (where) q = q.eq(where.col, where.is)
+    return q.order('id').range(from, to)
+  })) as T[]
+}
+
+// ───────── Clientes y grupos
+
+export type Link = { coach_id: string; client_id: string; status: 'invitado' | 'activo' | 'terminado'; created_at: string }
+export type Group = { id: string; coach_id: string; name: string; members: string[] }
+
+export const listLinks = () => rows<Link>('coach_clients')
+
+export async function listGroups(): Promise<Group[]> {
+  const [groups, members] = await Promise.all([
+    rows<Omit<Group, 'members'>>('training_groups'),
+    rows<{ group_id: string; client_id: string }>('training_group_members'),
+  ])
+  return groups.map((g) => ({ ...g, members: members.filter((m) => m.group_id === g.id).map((m) => m.client_id) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+}
+
+export async function inviteClient(client: string) {
+  check((await db().rpc('invite_client', { client })).error, 'No se pudo invitar')
+}
+export async function respondInvite(coach: string, accept: boolean) {
+  check((await db().rpc('respond_invite', { coach, accept })).error)
+}
+export async function endCoaching(other: string) {
+  check((await db().rpc('end_coaching', { other })).error)
+}
+export async function createGroup(name: string) {
+  check((await db().from('training_groups').insert({ name: name.trim() })).error)
+}
+export async function renameGroup(id: string, name: string) {
+  check((await db().from('training_groups').update({ name: name.trim() }).eq('id', id)).error)
+}
+export async function deleteGroup(id: string) {
+  check((await db().from('training_groups').delete().eq('id', id)).error, 'No se pudo borrar')
+}
+export async function addToGroup(group_id: string, client_id: string) {
+  check((await db().from('training_group_members').insert({ group_id, client_id })).error)
+}
+export async function removeFromGroup(group_id: string, client_id: string) {
+  check((await db().from('training_group_members').delete().eq('group_id', group_id).eq('client_id', client_id)).error)
+}
+
+// ───────── Ejercicios
+
+export type Exercise = {
+  id: string; owner_id: string | null; name: string; category: string; description: string
+  photo_path: string | null; video_url: string | null; measure: string; is_test: boolean
+}
+export type ExerciseInput = Omit<Exercise, 'id' | 'owner_id'>
+
+export const listExercises = async () =>
+  (await rows<Exercise>('exercises')).sort((a, b) => a.name.localeCompare(b.name, 'es'))
+
+export async function saveExercise(input: ExerciseInput, id?: string): Promise<Exercise> {
+  const clean = { ...input, name: input.name.trim(), description: input.description.trim(), video_url: input.video_url?.trim() || null }
+  const q = id ? db().from('exercises').update(clean).eq('id', id) : db().from('exercises').insert(clean)
+  const { data, error } = await q.select().single()
+  check(error)
+  return data as Exercise
+}
+export async function deleteExercise(id: string) {
+  check((await db().from('exercises').delete().eq('id', id)).error, 'No se pudo borrar')
+}
+
+const PHOTOS = 'exercise-photos'
+export async function uploadExercisePhoto(userId: string, file: Blob): Promise<string> {
+  const path = `${userId}/${crypto.randomUUID()}.${file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'}`
+  const { error } = await supabase.storage.from(PHOTOS).upload(path, file, { contentType: file.type })
+  check(error, 'No se pudo subir la foto')
+  return path
+}
+export const exercisePhotoUrl = (path: string) => supabase.storage.from(PHOTOS).getPublicUrl(path).data.publicUrl
+
+// ───────── Planes
+
+export type Plan = {
+  id: string; owner_id: string; name: string; start_date: string; client_id: string | null; group_id: string | null
+  parent_plan_id: string | null; notes: string
+}
+export type SessionExercise = Prescription & {
+  id: string; session_id: string; position: number; exercise_id: string; test_exercise_id: string | null
+  problem_ids: string[]; notes: string
+}
+export type PlanDetail = { plan: Plan; blocks: PlanBlock[]; sessions: (PlanSession & { notes: string })[]; exercises: SessionExercise[] }
+
+export const listPlans = async () => (await rows<Plan>('plans')).sort((a, b) => b.start_date.localeCompare(a.start_date))
+
+export async function getPlan(id: string): Promise<PlanDetail | null> {
+  const plan = (await rows<Plan>('plans', '*', { col: 'id', is: id }))[0]
+  if (!plan) return null
+  const blocks = await rows<PlanBlock>('plan_blocks', '*', { col: 'plan_id', is: id })
+  const ids = blocks.map((b) => b.id)
+  const sessions = ids.length ? await rows<PlanDetail['sessions'][number]>('plan_sessions', '*', { col: 'block_id', in: ids }) : []
+  const sIds = sessions.map((s) => s.id)
+  const exercises = sIds.length ? await rows<SessionExercise>('session_exercises', '*', { col: 'session_id', in: sIds }) : []
+  return {
+    plan,
+    blocks: blocks.sort((a, b) => a.position - b.position),
+    sessions: sessions.sort((a, b) => a.weekday - b.weekday || a.position - b.position),
+    exercises: exercises.sort((a, b) => a.position - b.position),
+  }
+}
+
+type PlanInput = Pick<Plan, 'name' | 'start_date' | 'client_id' | 'group_id'> & { notes?: string }
+export async function savePlan(input: PlanInput, id?: string): Promise<Plan> {
+  const clean = { ...input, name: input.name.trim() }
+  const q = id ? db().from('plans').update(clean).eq('id', id) : db().from('plans').insert(clean)
+  const { data, error } = await q.select().single()
+  check(error)
+  return data as Plan
+}
+export async function deletePlan(id: string) {
+  check((await db().from('plans').delete().eq('id', id)).error, 'No se pudo borrar')
+}
+/** Copia el plan: para asignar una plantilla o personalizar el de un grupo. */
+export async function copyPlan(p: string, to: { client?: string; group?: string }, start?: string): Promise<string> {
+  const { data, error } = await db().rpc('copy_plan', { p, to_client: to.client ?? null, to_group: to.group ?? null, start: start ?? null })
+  check(error, 'No se pudo copiar el plan')
+  return data as string
+}
+
+// Bloques de entrenamiento, sesiones y ejercicios de sesión: alta, cambio y baja iguales
+async function put<T>(table: string, values: object, id?: string): Promise<T> {
+  const q = id ? db().from(table).update(values).eq('id', id) : db().from(table).insert(values)
+  const { data, error } = await q.select().single()
+  check(error)
+  return data as T
+}
+async function remove(table: string, id: string) {
+  check((await db().from(table).delete().eq('id', id)).error, 'No se pudo borrar')
+}
+export const saveBlock = (v: Partial<PlanBlock> & { plan_id?: string }, id?: string) => put<PlanBlock>('plan_blocks', v, id)
+export const deleteBlock = (id: string) => remove('plan_blocks', id)
+export const saveSession = (v: Partial<PlanSession> & { notes?: string }, id?: string) => put<PlanSession>('plan_sessions', v, id)
+export const deleteSession = (id: string) => remove('plan_sessions', id)
+export const saveSessionExercise = (v: Partial<SessionExercise>, id?: string) => put<SessionExercise>('session_exercises', v, id)
+export const deleteSessionExercise = (id: string) => remove('session_exercises', id)
+
+// ───────── Registro (las vistas del calendario solo leen lo hecho y lo movido)
+
+export const listSessionLogs = (clientId: string) =>
+  rows<SessionLogRef & { plan_id: string | null }>('session_logs', 'plan_id, plan_session_id, week, date, done, id', { col: 'client_id', is: clientId })

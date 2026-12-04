@@ -103,13 +103,17 @@ export function rectifyPixels(src: Pixels, h: Mat3, out: Rect): Pixels {
   return { width: out.w, height: out.h, data: dst }
 }
 
-/** Endereza en un Web Worker para no congelar la pantalla. Devuelve un JPEG. */
-export function rectifyInWorker(bitmap: ImageBitmap, h: Mat3, out: Rect): Promise<Blob> {
+/**
+ * Endereza en un Web Worker para no congelar la pantalla. Devuelve dos JPEG: la foto tal cual
+ * (para el detector) y la misma con luz y color corregidos (`enhancePixels`).
+ */
+export function rectifyInWorker(bitmap: ImageBitmap, h: Mat3, out: Rect): Promise<{ blob: Blob; enhanced: Blob }> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./rectify.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = (ev: MessageEvent<{ blob?: Blob; error?: string }>) => {
+    worker.onmessage = (ev: MessageEvent<{ blob?: Blob; enhanced?: Blob; error?: string }>) => {
       worker.terminate()
-      if (ev.data.blob) resolve(ev.data.blob)
+      const { blob, enhanced } = ev.data
+      if (blob && enhanced) resolve({ blob, enhanced })
       else reject(new Error(ev.data.error ?? 'Error al enderezar la foto'))
     }
     worker.onerror = (ev) => {

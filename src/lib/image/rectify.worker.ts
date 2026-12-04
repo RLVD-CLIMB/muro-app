@@ -1,4 +1,5 @@
 import type { Mat3 } from '../geometry/homography.ts'
+import { enhancePixels } from './enhance.ts'
 import { rectifyPixels, type Rect } from './rectify.ts'
 
 export const JPEG_QUALITY = 0.85
@@ -7,7 +8,7 @@ type Request = { bitmap: ImageBitmap; h: Mat3; out: Rect }
 
 const ctx = self as unknown as {
   onmessage: ((ev: MessageEvent<Request>) => void) | null
-  postMessage: (msg: { blob?: Blob; error?: string }) => void
+  postMessage: (msg: { blob?: Blob; enhanced?: Blob; error?: string }) => void
 }
 
 ctx.onmessage = async (ev) => {
@@ -25,9 +26,13 @@ ctx.onmessage = async (ev) => {
     const outCanvas = new OffscreenCanvas(out.w, out.h)
     const outCtx = outCanvas.getContext('2d')
     if (!outCtx) throw new Error('Sin canvas 2D')
-    outCtx.putImageData(new ImageData(new Uint8ClampedArray(result.data), out.w, out.h), 0, 0)
-    const blob = await outCanvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY })
-    ctx.postMessage({ blob })
+    const encode = async (data: Uint8ClampedArray) => {
+      outCtx.putImageData(new ImageData(new Uint8ClampedArray(data), out.w, out.h), 0, 0)
+      return outCanvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY })
+    }
+    const blob = await encode(result.data)
+    enhancePixels(result)
+    ctx.postMessage({ blob, enhanced: await encode(result.data) })
   } catch (err) {
     ctx.postMessage({ error: err instanceof Error ? err.message : String(err) })
   }

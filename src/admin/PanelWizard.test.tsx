@@ -6,11 +6,12 @@ import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { boundingQuad, buildRectification } from './rectification.ts'
 import { nextPanelOffset } from './layout.ts'
 
+const { RAW, ENHANCED } = vi.hoisted(() => ({ RAW: new Blob(['cruda']), ENHANCED: new Blob(['mejorada']) }))
 const mocks = vi.hoisted(() => ({
   loadImageForRectify: vi.fn(),
   bitmapToUrl: vi.fn(async () => 'blob:foto'),
   cloneBitmap: vi.fn(async (b: unknown) => b),
-  rectifyInWorker: vi.fn(async () => new Blob(['jpg'], { type: 'image/jpeg' })),
+  rectifyInWorker: vi.fn(async () => ({ blob: RAW, enhanced: ENHANCED })),
   addPanel: vi.fn(),
   saveHolds: vi.fn(async () => {}),
   saveDetection: vi.fn(async () => {}),
@@ -245,6 +246,31 @@ describe('PanelWizard', () => {
       updated: [],
       deleted: [],
     })
+  })
+
+  test('detecta en la foto cruda y guarda la mejorada salvo que se apague la mejora', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
+    await reachDetection(user)
+    await screen.findByRole('button', { name: 'Repetir detección' })
+    expect(mocks.detectHolds).toHaveBeenCalledWith(RAW, expect.anything())
+    const toggle = screen.getByRole('switch', { name: 'Mejorar luz y color' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('button', { name: 'Seguir' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
+    expect(mocks.addPanel).toHaveBeenLastCalledWith(expect.objectContaining({ image: ENHANCED }))
+  })
+
+  test('con la mejora apagada se guarda la foto tal cual', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.upload(screen.getByLabelText('Fotos de los paneles'), photo('a.jpg'))
+    await reachDetection(user)
+    await user.click(await screen.findByRole('switch', { name: 'Mejorar luz y color' }))
+    await user.click(screen.getByRole('button', { name: 'Seguir' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar panel' }))
+    expect(mocks.addPanel).toHaveBeenLastCalledWith(expect.objectContaining({ image: RAW }))
   })
 
   test('guarda también lo que el detector encontró, tal cual, para poder comparar con lo que corrija el admin', async () => {

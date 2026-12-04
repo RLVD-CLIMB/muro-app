@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { listExerciseLogs, listExercises, saveExerciseLog, type Exercise, type ExerciseLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { latestMark, progressSeries } from '../lib/training.ts'
+import { latestMark, progressSeries, shortDate } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 
 const UNIT: Record<string, string> = { kg: ' kg', segundos: ' s', reps: ' reps' }
-const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
 export const markText = (x: Exercise, v: number) => (x.measure === 'grado' ? FONT_GRADES[v] ?? String(v) : `${v}${UNIT[x.measure] ?? ''}`)
 
 const W = 300
@@ -71,10 +70,9 @@ function AddMark({ exercise, today, onSaved }: { exercise: Exercise; today: stri
   )
 }
 
-/** Tests máximos y ejercicios con marcas del entrenado, con su histórico. */
-export function Marks({ clientId, today }: { clientId: string; today: string }) {
+/** Las marcas del propio entrenado, que puede apuntar tests sueltos. */
+export function MyMarks({ clientId, today }: { clientId: string; today: string }) {
   const [data, setData] = useState<{ logs: ExerciseLog[]; exercises: Exercise[] }>()
-  const [open, setOpen] = useState<Exercise | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -89,12 +87,20 @@ export function Marks({ clientId, today }: { clientId: string; today: string }) 
 
   if (error) return <p role="alert" className="error">{error}</p>
   if (!data) return <p className="muted" aria-busy="true">Cargando…</p>
-  const logged = new Set(data.logs.map((l) => l.exercise_id))
-  const tests = data.exercises.filter((x) => x.is_test)
-  const others = data.exercises.filter((x) => !x.is_test && logged.has(x.id))
+  return <Marks logs={data.logs} exercises={data.exercises} today={today} onSaved={reload} />
+}
+
+/** Tests máximos y ejercicios con marcas, con su histórico. Sin `onSaved` (el entrenador) no se apunta nada. */
+export function Marks({ logs, exercises, today, onSaved }: {
+  logs: ExerciseLog[]; exercises: Exercise[]; today: string; onSaved?: () => void
+}) {
+  const [open, setOpen] = useState<Exercise | null>(null)
+  const logged = new Set(logs.map((l) => l.exercise_id))
+  const tests = exercises.filter((x) => x.is_test)
+  const others = exercises.filter((x) => !x.is_test && logged.has(x.id))
 
   const row = (x: Exercise) => {
-    const m = latestMark(data.logs, x.id)
+    const m = latestMark(logs, x.id)
     return (
       <li key={x.id}>
         <button type="button" className="link" onClick={() => setOpen(x)}>{x.name}</button>
@@ -109,12 +115,12 @@ export function Marks({ clientId, today }: { clientId: string; today: string }) 
       <ul className="plain-list exercises" aria-label="Tests máximos">{tests.map(row)}</ul>
       <h2>Ejercicios</h2>
       {others.length === 0
-        ? <p className="muted">Cuando apuntes marcas en tus sesiones, aparecerán aquí.</p>
+        ? <p className="muted">Cuando se apunten marcas en las sesiones, aparecerán aquí.</p>
         : <ul className="plain-list exercises" aria-label="Ejercicios con marcas">{others.map(row)}</ul>}
       {open && (
         <ExerciseSheet exercise={open} onClose={() => setOpen(null)}>
-          <MarkChart exercise={open} series={progressSeries(data.logs, open.id)} />
-          {open.is_test && <AddMark exercise={open} today={today} onSaved={reload} />}
+          <MarkChart exercise={open} series={progressSeries(logs, open.id)} />
+          {open.is_test && onSaved && <AddMark exercise={open} today={today} onSaved={onSaved} />}
         </ExerciseSheet>
       )}
     </section>

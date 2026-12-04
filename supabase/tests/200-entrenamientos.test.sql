@@ -146,6 +146,10 @@ begin
   return next ok((select count(*) from public.messages) = 1, 'y el mensaje');
   return next lives_ok($q$ insert into public.messages (coach_id, client_id, body) values (tests.uid('B'), tests.uid('C'), '¡Bien!') $q$,
     'y contesta');
+  return next lives_ok(format($q$ insert into public.messages (coach_id, client_id, session_log_id, body)
+    values (tests.uid('B'), tests.uid('C'), %L, 'Sobre esta sesión') $q$, log_id), 'también sobre una sesión de su cliente');
+  return next throws_ok($q$ insert into public.messages (coach_id, client_id, session_log_id, body)
+    values (tests.uid('B'), tests.uid('C'), gen_random_uuid(), 'x') $q$, '42501', null, 'pero no sobre sesiones de otros');
   update public.exercise_logs set value = 99 where true;
   perform tests.as_user('C');
   return next ok((select value from public.exercise_logs) = 18, 'el entrenador no cambia las marcas del cliente');

@@ -181,3 +181,40 @@ type SessionLogInput = Pick<SessionLog, 'plan_id' | 'plan_session_id' | 'week' |
 /** Guarda lo hecho (o el día al que se mueve) de una sesión; `id` si ya estaba apuntada. */
 export const saveSessionLog = (v: SessionLogInput, id?: string) => put<SessionLog>('session_logs', v, id)
 export const saveExerciseLog = (v: Omit<ExerciseLog, 'id' | 'client_id'>) => put<ExerciseLog>('exercise_logs', v)
+
+/** Las sesiones apuntadas de varios clientes (actividad del entrenador). */
+export const listClientsSessionLogs = (clients: string[]) =>
+  clients.length ? rows<SessionLog & { client_id: string }>('session_logs', '*', { col: 'client_id', in: clients }) : Promise.resolve([])
+/** Título de cada sesión de plan, por id. */
+export async function sessionTitles(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map()
+  const list = await rows<{ id: string; title: string }>('plan_sessions', 'id,title', { col: 'id', in: [...new Set(ids)] })
+  return new Map(list.map((s) => [s.id, s.title]))
+}
+
+// ───────── Chat entre entrenador y cliente
+
+export type Message = {
+  id: string; coach_id: string; client_id: string; sender_id: string; session_log_id: string | null; body: string; created_at: string
+}
+const MESSAGE_COLS = 'id,coach_id,client_id,sender_id,session_log_id,body,created_at'
+
+export async function listMessages(coach: string, client: string): Promise<Message[]> {
+  const list = await allRows((from, to) => db().from('messages').select(MESSAGE_COLS)
+    .eq('coach_id', coach).eq('client_id', client).order('created_at').order('id').range(from, to))
+  return list as Message[]
+}
+export async function sendMessage(coach: string, client: string, body: string, sessionLog?: string | null): Promise<Message> {
+  const { data, error } = await db().from('messages')
+    .insert({ coach_id: coach, client_id: client, body: body.trim(), session_log_id: sessionLog ?? null }).select(MESSAGE_COLS).single()
+  check(error, 'No se pudo enviar el mensaje')
+  return data as Message
+}
+/** Mensajes nuevos en vivo (Realtime, con las mismas reglas de lectura). Devuelve cómo dejar de escuchar. */
+export function watchMessages(coach: string, client: string, onNew: (m: Message) => void): () => void {
+  const channel = db().channel(`chat:${coach}:${client}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `client_id=eq.${client}` },
+      (p: { new: Message }) => { if (p.new.coach_id === coach) onNew(p.new) })
+    .subscribe()
+  return () => { db().removeChannel(channel) }
+}

@@ -15,6 +15,11 @@ const api = vi.hoisted(() => ({
   getPlan: vi.fn(),
   respondInvite: vi.fn(async (..._a: unknown[]) => {}),
   exercisePhotoUrl: (p: string) => `https://fotos/${p}`,
+  listMessages: vi.fn(async () => [{ id: 'm1', coach_id: 'k', client_id: 'u1', sender_id: 'k', session_log_id: null, body: 'Hola', created_at: '2027-01-05T09:00:00Z' }]),
+  sendMessage: vi.fn(),
+  watchMessages: vi.fn(() => () => {}),
+  listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
+  sessionTitles: vi.fn(async () => new Map([['s1', 'Dedos máx']])),
 }))
 vi.mock('../data/training.ts', () => api)
 vi.mock('../data/members.ts', () => ({
@@ -162,4 +167,27 @@ test('las marcas: tests máximos y la gráfica de un ejercicio', async () => {
   await user.type(screen.getByLabelText('Marca de hoy'), '22')
   await user.click(screen.getByRole('button', { name: 'Apuntar marca' }))
   expect(api.saveExerciseLog).toHaveBeenCalledWith({ session_log_id: null, session_exercise_id: null, exercise_id: 't', date: '2027-01-06', value: 22, rpe: null, note: '' })
+})
+
+test('el cliente chatea con su entrenador', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Entrenador' }))
+  expect(await screen.findByRole('region', { name: 'Chat con Kike' })).toHaveTextContent('Hola')
+  expect(api.watchMessages).toHaveBeenCalledWith('k', 'u1', expect.any(Function))
+})
+
+test('el entrenador ve la actividad de sus clientes', async () => {
+  auth.profile = { id: 'k', display_name: 'Kike', is_coach: true, is_self_coached: false }
+  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
+  api.listClientsSessionLogs.mockResolvedValue([
+    { id: 'L1', client_id: 'u1', plan_id: 'p', plan_session_id: 's1', week: 1, scheduled_date: '2027-01-04', date: '2027-01-04', done: true, rpe: 7, comment: 'Bien' },
+    { id: 'L2', client_id: 'u1', plan_id: 'p', plan_session_id: 's1', week: 2, scheduled_date: '2027-01-11', date: '2027-01-12', done: false, rpe: null, comment: '' },
+  ])
+  renderPage()
+  const feed = await screen.findByRole('list', { name: 'Actividad' })
+  expect(await within(feed).findByText('Dedos máx · 4 ene · esfuerzo 7/10')).toBeInTheDocument()
+  expect(within(feed).getAllByRole('listitem')).toHaveLength(1)
+  expect(within(feed).getByRole('link', { name: 'Yo' })).toHaveAttribute('href', '/entreno/clientes/u1')
 })

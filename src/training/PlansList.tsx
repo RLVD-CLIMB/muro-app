@@ -1,3 +1,4 @@
+import { shortDate } from '../lib/training.ts'
 import { Link } from 'react-router'
 import type { Plan } from '../data/training.ts'
 import type { TrainingData } from './TrainingPage.tsx'
@@ -23,7 +24,7 @@ export function PlansList({ data, me, coach }: { data: TrainingData; me: string;
         {mine.map((p) => (
           <li key={p.id}>
             <Link to={`/entreno/planes/${p.id}`}><strong>{p.name}</strong></Link>
-            <span className="muted">{planTarget(p, data, me)} · desde {new Date(`${p.start_date}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <span className="muted">{planTarget(p, data, me)} · desde {shortDate(p.start_date, true)}</span>
           </li>
         ))}
       </ul>

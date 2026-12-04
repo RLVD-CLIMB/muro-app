@@ -6,12 +6,10 @@ import {
   copyPlan, deleteBlock, deletePlan, deleteSession, getPlan, listExercises, listGroups, listLinks, saveBlock, savePlan,
   saveSession, saveSessionExercise, type Exercise, type Group, type PlanDetail,
 } from '../data/training.ts'
-import { addDays, BLOCK_GOALS, mondayOf, planEnd, SESSION_KINDS, WEEKDAYS, type PlanBlock } from '../lib/training.ts'
+import { addDays, BLOCK_GOALS, mondayOf, type PlanBlock, planEnd, SESSION_KINDS, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { SessionSheet } from './SessionSheet.tsx'
 
-const todayLocal = () => new Date().toLocaleDateString('sv-SE')
-const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
 const SPANS = { mes: 5, semestre: 26, año: 52 } as const
 
 type Targets = { clients: { id: string; name: string }[]; groups: Group[] }
@@ -165,7 +163,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
           ))}
         </div>
         <p className="muted">
-          {totalWeeks} {totalWeeks === 1 ? 'semana' : 'semanas'}{totalWeeks > 0 && ` · del ${shortDate(mondayOf(plan.start_date))} al ${shortDate(planEnd(plan, blocks))}`}
+          {totalWeeks} {totalWeeks === 1 ? 'semana' : 'semanas'}{totalWeeks > 0 && ` · del ${shortDate(mondayOf(plan.start_date), true)} al ${shortDate(planEnd(plan, blocks), true)}`}
         </p>
         <button type="button" className="secondary" disabled={busy} onClick={addBlock}>Añadir bloque de entrenamiento</button>
       </section>

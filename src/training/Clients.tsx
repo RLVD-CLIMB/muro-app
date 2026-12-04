@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from 'react'
-import { addToGroup, createGroup, deleteGroup, endCoaching, inviteClient, removeFromGroup } from '../data/training.ts'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link as RouterLink } from 'react-router'
+import { addToGroup, createGroup, deleteGroup, endCoaching, inviteClient, listClientsSessionLogs, removeFromGroup, sessionTitles, type SessionLog } from '../data/training.ts'
+import { shortDate } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 
@@ -36,13 +38,14 @@ export function Clients({ data, me, onChange }: { data: TrainingData; me: string
   return (
     <>
       {error && <p role="alert" className="error">{error}</p>}
+      {active.length > 0 && <Activity clients={active} name={name} />}
       <section className="card" aria-labelledby="clientes-titulo">
         <h2 id="clientes-titulo">Clientes</h2>
         {active.length === 0 && invited.length === 0 && <p className="muted">Aún no tienes clientes. Invita a un miembro: tendrá que aceptar.</p>}
         <ul className="plain-list" aria-label="Clientes">
           {active.map((id) => (
             <li key={id}>
-              <strong>{name(id)}</strong>
+              <RouterLink to={`/entreno/clientes/${id}`} className="strong-link">{name(id)}</RouterLink>
               <button type="button" className="link danger" disabled={busy}
                 onClick={() => window.confirm(`¿Dejar de entrenar a ${name(id)}? Saldrá de tus grupos.`) && run(() => endCoaching(id))}>Terminar</button>
             </li>
@@ -88,5 +91,42 @@ export function Clients({ data, me, onChange }: { data: TrainingData; me: string
         </form>
       </section>
     </>
+  )
+}
+
+type Done = SessionLog & { client_id: string }
+
+/** Lo último que han hecho los clientes, con su esfuerzo y comentario. */
+function Activity({ clients, name }: { clients: string[]; name: (id: string) => string }) {
+  const [list, setList] = useState<{ logs: Done[]; titles: Map<string, string> }>()
+  const [failed, setFailed] = useState(false)
+  const key = clients.join(',')
+  useEffect(() => {
+    let alive = true
+    listClientsSessionLogs(key.split(','))
+      .then(async (all) => {
+        const logs = all.filter((l) => l.done).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10)
+        const titles = await sessionTitles(logs.flatMap((l) => (l.plan_session_id ? [l.plan_session_id] : [])))
+        if (alive) setList({ logs, titles })
+      })
+      .catch(() => { if (alive) setFailed(true) })
+    return () => { alive = false }
+  }, [key])
+
+  return (
+    <section className="card" aria-labelledby="actividad-titulo">
+      <h2 id="actividad-titulo">Actividad</h2>
+      {failed && <p role="alert" className="error">No se pudo cargar la actividad</p>}
+      {list?.logs.length === 0 && <p className="muted">Tus clientes aún no han apuntado sesiones.</p>}
+      <ul className="plain-list" aria-label="Actividad">
+        {list?.logs.map((l) => (
+          <li key={l.id}>
+            <RouterLink to={`/entreno/clientes/${l.client_id}`} className="strong-link">{name(l.client_id)}</RouterLink>
+            <span className="muted">{list.titles.get(l.plan_session_id ?? '') ?? 'Sesión'} · {shortDate(l.date)}{l.rpe != null && ` · esfuerzo ${l.rpe}/10`}</span>
+            {l.comment && <p className="muted">«{l.comment}»</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

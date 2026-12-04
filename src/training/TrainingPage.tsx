@@ -1,18 +1,29 @@
+import { todayLocal } from '../lib/training.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
 import { listGroups, listLinks, listPlans, respondInvite, type Group, type Link, type Plan } from '../data/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
-import { Calendar } from './Calendar.tsx'
+import { MyCalendar } from './Calendar.tsx'
+import { Chat } from './Chat.tsx'
 import { Clients } from './Clients.tsx'
 import { Library } from './Library.tsx'
-import { Marks } from './Marks.tsx'
+import { MyMarks } from './Marks.tsx'
 import { PlansList } from './PlansList.tsx'
 
-const todayLocal = () => new Date().toLocaleDateString('sv-SE')
 
 export type TrainingData = { links: Link[]; plans: Plan[]; groups: Group[]; names: Map<string, string> }
+
+export const loadTrainingData = (): Promise<TrainingData> => Promise.all([listLinks(), listPlans(), listGroups(), listMembers()])
+  .then(([links, plans, groups, members]) => ({ links, plans, groups, names: new Map(members.map((m) => [m.id, m.name])) }))
+
+/** Los planes de una persona: los suyos y los de sus grupos. */
+export function plansFor(data: TrainingData, id: string): Plan[] {
+  const groups = new Set(data.groups.filter((g) => g.members.includes(id)).map((g) => g.id))
+  return data.plans.filter((p) => p.client_id === id || (p.group_id && groups.has(p.group_id)))
+}
 
 function Intro() {
   return (
@@ -36,20 +47,20 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const coach = Boolean(profile!.is_coach)
   const planner = coach || Boolean(profile!.is_self_coached)
   const [data, setData] = useState<TrainingData>()
-  const [tab, setTab] = useState<string>()
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(params.get('tab') ?? undefined)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(() => Promise.all([listLinks(), listPlans(), listGroups(), listMembers()])
-    .then(([links, plans, groups, members]) => setData({ links, plans, groups, names: new Map(members.map((m) => [m.id, m.name])) }))
-    .catch(() => setError('No se pudo cargar el entreno')), [])
+  const load = useCallback(() => loadTrainingData().then(setData).catch(() => setError('No se pudo cargar el entreno')), [])
   useEffect(() => { load() }, [load])
 
-  const myGroups = useMemo(() => new Set(data?.groups.filter((g) => g.members.includes(me)).map((g) => g.id)), [data, me])
-  const myPlans = useMemo(() => data?.plans.filter((p) => p.client_id === me || (p.group_id && myGroups.has(p.group_id))) ?? [], [data, me, myGroups])
+  const myPlans = useMemo(() => (data ? plansFor(data, me) : []), [data, me])
+  const myCoaches = data?.links.filter((l) => l.client_id === me && l.status === 'activo').map((l) => l.coach_id) ?? []
   const invites = data?.links.filter((l) => l.client_id === me && l.status === 'invitado') ?? []
 
   const tabs = [
     ...(myPlans.length || profile!.is_self_coached ? [['plan', 'Mi plan'], ['marcas', 'Marcas']] : []),
+    ...(myCoaches.length ? [['entrenador', 'Entrenador']] : []),
     ...(coach ? [['clientes', 'Clientes']] : []),
     ...(planner ? [['planes', 'Planes'], ['biblioteca', 'Biblioteca']] : []),
   ] as [string, string][]
@@ -92,8 +103,11 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
           ))}
         </div>
       )}
-      {data && current === 'plan' && <Calendar plans={myPlans} clientId={me} today={today} />}
-      {data && current === 'marcas' && <Marks clientId={me} today={today} />}
+      {data && current === 'plan' && <MyCalendar plans={myPlans} clientId={me} today={today} />}
+      {data && current === 'marcas' && <MyMarks clientId={me} today={today} />}
+      {data && current === 'entrenador' && myCoaches.map((c) => (
+        <Chat key={c} coachId={c} clientId={me} me={me} title={`Chat con ${data.names.get(c) ?? 'tu entrenador'}`} />
+      ))}
       {data && current === 'clientes' && <Clients data={data} me={me} onChange={load} />}
       {data && current === 'planes' && <PlansList data={data} me={me} coach={coach} />}
       {data && current === 'biblioteca' && <Library me={me} />}

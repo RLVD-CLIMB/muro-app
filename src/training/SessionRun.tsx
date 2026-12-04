@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { saveExerciseLog, saveSessionLog, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { latestMark, loadFromTest, prescriptionText, timerSteps, type PlannedDay } from '../lib/training.ts'
+import { latestMark, loadFromTest, type PlannedDay, prescriptionText, shortDate, timerSteps } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { Timer } from './Timer.tsx'
 
 const UNIT: Record<string, string> = { kg: 'kg', segundos: 's', reps: 'reps' }
-const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
 type Entry = { value: string; rpe: number | null; note: string }
 const EMPTY: Entry = { value: '', rpe: null, note: '' }
 

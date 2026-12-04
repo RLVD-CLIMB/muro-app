@@ -45,6 +45,12 @@ export type PlannedDay = {
 const toTime = (d: string) => Date.parse(`${d}T00:00:00Z`)
 const fromTime = (t: number) => new Date(t).toISOString().slice(0, 10)
 
+/** Hoy en la zona del móvil, AAAA-MM-DD. */
+export const todayLocal = () => new Date().toLocaleDateString('sv-SE')
+/** «4 dic»; con `year`, «4 dic 2026». */
+export const shortDate = (d: string, year = false) =>
+  new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) })
+
 export const addDays = (d: string, n: number) => fromTime(toTime(d) + n * 86_400_000)
 
 /** Lunes de la semana de `d` (la semana empieza en lunes). */
@@ -195,4 +201,12 @@ const FINGER_KINDS = ['dedos', 'maximos']
 export function fingersBackToBack(days: { date: string; session: { kind: string } }[]): string[] {
   const fingerDays = new Set(days.filter((d) => FINGER_KINDS.includes(d.session.kind)).map((d) => d.date))
   return [...fingerDays].filter((d) => fingerDays.has(addDays(d, -1))).sort()
+}
+
+/** Cumplimiento de las últimas 4 semanas hasta hoy: sesiones que tocaban, hechas y esfuerzo medio. */
+export function compliance(days: { date: string; done: boolean }[], logs: { date: string; done: boolean; rpe: number | null }[], today: string) {
+  const from = addDays(today, -27)
+  const due = days.filter((d) => d.date >= from && d.date <= today)
+  const rpes = logs.filter((l) => l.done && l.rpe != null && l.date >= from && l.date <= today).map((l) => l.rpe!)
+  return { due: due.length, done: due.filter((d) => d.done).length, rpe: rpes.length ? Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 10) / 10 : null }
 }

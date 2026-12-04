@@ -1103,3 +1103,15 @@ section[aria-label='Biblioteca'] input[type='search'] { width: 100%; }
 .mark-chart text { fill: var(--muted); font-size: 11px; }
 .mark-chart text.value { fill: var(--text); font-weight: 600; }
 .add-mark input { flex: 1; min-width: 0; }
+.strong-link { font-weight: 600; }
+.summary { margin: 0 0 12px; }
+.session-logs li p { flex-basis: 100%; margin: 0; }
+.chat h2 { margin-bottom: 8px; }
+.messages { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; max-height: 55vh; overflow-y: auto; }
+.messages li { max-width: 85%; padding: 8px 12px; border-radius: 16px; background: var(--fill); justify-self: start; }
+.messages li.mine { justify-self: end; background: var(--accent); color: var(--on-accent); }
+.messages li p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.messages li small { display: block; font-size: 0.72rem; opacity: 0.75; }
+.messages li.end { padding: 0; background: none; }
+.chat-form { display: grid; gap: 8px; }
+.replying { margin: 0; font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; }

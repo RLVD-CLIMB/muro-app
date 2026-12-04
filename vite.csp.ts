@@ -10,7 +10,7 @@ export function cspPolicy(supabaseUrl: string): string {
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${supabase} https://i.ytimg.com`, // i.ytimg.com: miniaturas de los vídeos de ejercicios
     "font-src 'self'",
-    `connect-src 'self' ${supabase} https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net`,
+    `connect-src 'self' ${supabase} ${supabase.replace('https://', 'wss://')} https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",

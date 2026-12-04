@@ -8,9 +8,9 @@ const ICONS = {
   entreno: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12',
 }
 
-function Tab({ to, icon, label }: { to: string; icon: keyof typeof ICONS; label: string }) {
+function Tab({ to, icon, label, end = true }: { to: string; icon: keyof typeof ICONS; label: string; end?: boolean }) {
   return (
-    <NavLink to={to} end>
+    <NavLink to={to} end={end}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[icon]} /></svg>
       {label}
     </NavLink>
@@ -24,7 +24,8 @@ export function TabBar({ bloques = '/' }: { bloques?: string }) {
       <Tab to={bloques} icon="muro" label="Bloques" />
       <Tab to="/bloques/nuevo" icon="crear" label="Crear" />
       <Tab to="/comunidad" icon="comunidad" label="Comunidad" />
-      <Tab to="/entreno" icon="entreno" label="Entreno" />
+      {/* Sigue marcada dentro de sus planes y clientes */}
+      <Tab to="/entreno" icon="entreno" label="Entreno" end={false} />
     </nav>
   )
 }

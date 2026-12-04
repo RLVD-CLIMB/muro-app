@@ -460,7 +460,9 @@ create policy "ver mis conversaciones" on public.messages for select to authenti
 create policy "escribir con vínculo activo" on public.messages for insert to authenticated
   with check (sender_id = (select auth.uid()) and (select auth.uid()) in (coach_id, client_id)
     and exists (select 1 from public.coach_clients cc
-      where cc.coach_id = messages.coach_id and cc.client_id = messages.client_id and cc.status = 'activo'));
+      where cc.coach_id = messages.coach_id and cc.client_id = messages.client_id and cc.status = 'activo')
+    and (session_log_id is null or exists (select 1 from public.session_logs l
+      where l.id = messages.session_log_id and l.client_id = messages.client_id)));
 
 -- El chat se actualiza en vivo
 alter publication supabase_realtime add table public.messages;

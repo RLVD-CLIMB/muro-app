@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, fingersBackToBack, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { addDays, compliance, fingersBackToBack, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -105,5 +105,15 @@ describe('sesión', () => {
     const day = (date: string, kind: string) => ({ date, session: { kind } })
     expect(fingersBackToBack([day('2027-01-04', 'dedos'), day('2027-01-05', 'maximos'), day('2027-01-07', 'dedos'), day('2027-01-08', 'gimnasio')]))
       .toEqual(['2027-01-05'])
+  })
+})
+
+describe('seguimiento', () => {
+  const day = (date: string, done: boolean, rpe: number | null = null) => ({ date, done, rpe })
+  it('cuenta lo que tocaba hasta hoy en las últimas 4 semanas, y el esfuerzo medio', () => {
+    const days = [day('2026-10-01', false), day('2026-11-10', true), day('2026-11-20', false), day('2026-12-01', true), day('2026-12-09', false)]
+    const logs = [{ date: '2026-11-10', done: true, rpe: 6 }, { date: '2026-12-01', done: true, rpe: 9 }, { date: '2026-10-01', done: true, rpe: 2 }]
+    expect(compliance(days, logs, '2026-12-04')).toEqual({ due: 3, done: 2, rpe: 7.5 })
+    expect(compliance([], [], '2026-12-04')).toEqual({ due: 0, done: 0, rpe: null })
   })
 })

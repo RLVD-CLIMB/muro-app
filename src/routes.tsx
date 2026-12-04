@@ -14,6 +14,7 @@ import { HomePage } from './problems/HomePage.tsx'
 import { ProblemDetailPage } from './problems/ProblemDetailPage.tsx'
 import { ProblemEditorPage } from './problems/ProblemEditorPage.tsx'
 import { ProfilePage } from './profile/ProfilePage.tsx'
+import { ClientPanel } from './training/ClientPanel.tsx'
 import { PlanEditor } from './training/PlanEditor.tsx'
 import { TrainingPage } from './training/TrainingPage.tsx'
 
@@ -46,6 +47,7 @@ export function AppRoutes() {
       <Route path="/comunidad" element={<RequireMember><CommunityPage /></RequireMember>} />
       <Route path="/entreno" element={<RequireMember><TrainingPage /></RequireMember>} />
       <Route path="/entreno/planes/:id" element={<RequireMember><PlanEditor /></RequireMember>} />
+      <Route path="/entreno/clientes/:id" element={<RequireMember><ClientPanel /></RequireMember>} />
       <Route path="/bloques/nuevo" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       <Route path="/bloques/:id/editar" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
       {/* Solo admin */}

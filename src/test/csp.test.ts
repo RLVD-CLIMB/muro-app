@@ -4,7 +4,8 @@ import { cspPolicy } from '../../vite.csp.ts'
 test('solo se conecta a la app, a su Supabase, a Hugging Face y a jsDelivr', () => {
   const p = cspPolicy('https://abcd.supabase.co/rest/v1')
   expect(p).toContain("default-src 'self'")
-  expect(p).toContain('connect-src \'self\' https://abcd.supabase.co https://huggingface.co')
+  // wss: el chat del entreno en vivo (Realtime)
+  expect(p).toContain('connect-src \'self\' https://abcd.supabase.co wss://abcd.supabase.co https://huggingface.co')
   expect(p).toContain('img-src \'self\' data: blob: https://abcd.supabase.co')
 })
 

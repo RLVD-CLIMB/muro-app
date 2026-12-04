@@ -31,7 +31,7 @@ En el panel de Supabase: **Authentication → URL Configuration**.
 
 El email de recuperar contraseña está activado en los dos workflows (`VITE_PASSWORD_RESET_ENABLED=true`); necesita el SMTP propio configurado en Supabase.
 
-**Requisitos de contraseña** (Authentication → Sign In / Providers → Email → Password requirements): longitud mínima 8 y «Lowercase, uppercase letters, digits and symbols», igual que la app y `reset_password`. Activa también **Leaked password protection**.
+**Requisitos de contraseña** (Authentication → Sign In / Providers → Email → Password requirements): longitud mínima 8 y «Lowercase, uppercase letters, digits and symbols», igual que la app y `reset_password`. **Leaked password protection** solo existe en el plan Pro de Supabase; en el plan gratuito queda desactivada y el aviso de los advisors es esperado.
 
 ## 4. Primer despliegue
 

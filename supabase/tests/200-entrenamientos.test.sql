@@ -165,3 +165,55 @@ begin
   perform tests.as_user('B');
   return next ok((select count(*) from public.session_logs) = 0, 'al terminar, el entrenador deja de ver el registro');
 end $$;
+
+create function tests.test_200_auditoria() returns setof text language plpgsql as $$
+begin
+  perform tests.entreno_base();
+  -- Dos entrenadores que se entrenan entre sí: dejarlo termina los dos vínculos
+  perform tests.as_user('A');
+  perform public.set_training_roles(tests.uid('C'), true, false);
+  perform tests.as_user('C');
+  perform public.invite_client(tests.uid('B'));
+  perform tests.as_user('B');
+  perform public.respond_invite(tests.uid('C'), true);
+  return next lives_ok($q$ select public.end_coaching(tests.uid('C')) $q$, 'con vínculos en los dos sentidos, dejarlo funciona');
+  return next ok((select count(*) from public.coach_clients where status = 'activo') = 0, 'y termina los dos');
+
+  -- Quitar el rol de entrenador corta el acceso
+  perform tests.as_user('B');
+  perform public.invite_client(tests.uid('C'));
+  perform tests.as_user('C');
+  perform public.respond_invite(tests.uid('B'), true);
+  perform tests.as_user('B');
+  insert into public.training_group_members (group_id, client_id) values ('50000000-0000-0000-0000-000000000001', tests.uid('C'));
+  perform tests.as_user('A');
+  perform public.set_training_roles(tests.uid('B'), false, false);
+  perform tests.as_user('B');
+  return next ok((select count(*) from public.coach_clients where status = 'activo') = 0, 'sin el rol, sus vínculos terminan');
+  return next ok((select count(*) from public.training_group_members) = 0, 'y sus grupos se vacían');
+
+  -- Un plan para un cliente que ya no lo es no se edita
+  perform tests.as_user('A');
+  perform public.set_training_roles(tests.uid('B'), true, false);
+  perform tests.as_user('B');
+  return next throws_ok($q$ insert into public.plans (name, start_date, client_id) values ('X', '2027-01-04', tests.uid('C')) $q$,
+    '42501', null, 'no hace planes para quien ya no es su cliente');
+
+  -- Las marcas no cuelgan de sesiones ajenas
+  perform tests.as_owner();
+  insert into public.session_logs (id, client_id, date, done) values ('55000000-0000-0000-0000-000000000001', tests.uid('C'), '2027-01-05', true);
+  perform tests.as_user('D');
+  return next throws_ok($q$ insert into public.exercise_logs (session_log_id, exercise_id, date, value)
+    values ('55000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000001', '2027-01-05', 1) $q$,
+    '42501', null, 'una marca no cuelga de la sesión de otro');
+
+  -- Borrar a un entrenador cuyos ejercicios usan sus clientes
+  perform tests.as_owner();
+  insert into public.exercise_logs (client_id, exercise_id, date, value)
+    values (tests.uid('C'), '51000000-0000-0000-0000-000000000001', '2027-01-05', 20);
+  perform tests.as_user('A');
+  return next lives_ok($q$ select public.delete_user(tests.uid('B'), public.create_generic_user('Antiguo')) $q$, 'se puede borrar a un entrenador');
+  perform tests.as_owner();
+  return next ok((select owner_id is null from public.exercises where id = '51000000-0000-0000-0000-000000000001'),
+    'su ejercicio con marcas de otros pasa a la biblioteca base');
+end $$;

@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   listExerciseLogs: vi.fn(async () => [] as unknown[]),
   saveSessionLog: vi.fn(async (..._a: unknown[]) => ({ id: 'L1' })),
   saveExerciseLog: vi.fn(async (..._a: unknown[]) => ({})),
+  deleteSessionMarks: vi.fn(async (..._a: unknown[]) => {}),
   getPlan: vi.fn(),
   respondInvite: vi.fn(async (..._a: unknown[]) => {}),
   exercisePhotoUrl: (p: string) => `https://fotos/${p}`,
@@ -230,8 +231,31 @@ test('en una sesión de escalada, encadenar un bloque del muro lo apunta como as
   // Solo los del rango 6B–6B+, de fácil a difícil
   expect(within(wall).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Arista 6BEncadenado', 'Canto 6B+Encadenado'])
   await user.click(within(wall).getAllByRole('button', { name: 'Encadenado' })[1]!)
+  // Su grado propone el del bloque; lo cambia a 6C
+  expect(menuValue('Tu grado para Canto')).toBe('6B+')
+  await choose(user, 'Tu grado para Canto', '6C')
   await user.click(within(wall).getByRole('button', { name: '4 estrellas' }))
-  expect(ascents.logAscent).toHaveBeenCalledWith({ problemId: 'w3', stars: 4, grade: 7 })
+  expect(ascents.logAscent).toHaveBeenCalledWith({ problemId: 'w3', stars: 4, grade: 8 })
   expect(within(wall).getByText('Encadenado ✓')).toBeInTheDocument()
-  expect(menuValue('Tu marca')).toBe('6B+')
+  expect(menuValue('Tu marca')).toBe('6C')
+})
+
+test('si falla al guardar, reintentar no duplica la sesión ni las marcas', async () => {
+  const user = userEvent.setup()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([press])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await user.type(within(run).getByLabelText('Tu marca (kg)'), '20')
+  await user.click(within(run).getByRole('button', { name: 'Terminar' }))
+  api.saveExerciseLog.mockRejectedValueOnce(new Error('red'))
+  await user.click(within(run).getByRole('button', { name: 'Terminar sesión' }))
+  expect(await within(run).findByRole('alert')).toHaveTextContent('No se pudo guardar la sesión')
+  await user.click(within(run).getByRole('button', { name: 'Terminar sesión' }))
+  // La segunda vez actualiza la misma sesión y rehace sus marcas
+  expect(api.saveSessionLog).toHaveBeenLastCalledWith(expect.anything(), 'L1')
+  expect(api.deleteSessionMarks).toHaveBeenCalledTimes(2)
+  expect(api.deleteSessionMarks).toHaveBeenCalledWith('L1')
 })

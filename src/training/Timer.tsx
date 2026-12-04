@@ -5,10 +5,17 @@ const LABEL = { work: 'Trabajo', rest: 'Descanso', setRest: 'Descanso entre seri
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 let audio: AudioContext | null = null
+/** iOS solo deja sonar el audio que se crea o se reanuda al tocar: se llama desde los botones. */
+function unlock() {
+  try {
+    audio ??= new AudioContext()
+    if (audio.state === 'suspended') audio.resume().catch(() => {})
+  } catch { /* sin audio */ }
+}
 /** Pitido corto; agudo al cambiar de paso. Sin sonido si el navegador no deja. */
 function beep(high: boolean) {
   try {
-    audio ??= new AudioContext()
+    if (!audio) return
     const o = audio.createOscillator()
     const g = audio.createGain()
     o.frequency.value = high ? 880 : 440
@@ -76,7 +83,7 @@ export function Timer({ steps, sets, reps }: { steps: TimerStep[]; sets: number;
       {step.kind === 'manual' ? (
         <>
           <strong>{where}</strong>
-          <button type="button" onClick={() => { beep(true); go(i + 1, true) }}>Serie hecha</button>
+          <button type="button" onClick={() => { unlock(); beep(true); go(i + 1, true) }}>Serie hecha</button>
         </>
       ) : (
         <>
@@ -86,7 +93,7 @@ export function Timer({ steps, sets, reps }: { steps: TimerStep[]; sets: number;
           <div className="row-buttons">
             {running
               ? <button type="button" className="secondary" onClick={() => setRunning(false)}>Pausa</button>
-              : <button type="button" onClick={() => { endAt.current = Date.now() + left * 1000; setRunning(true) }}>{left === step.seconds && i === 0 ? 'Empezar' : 'Seguir'}</button>}
+              : <button type="button" onClick={() => { unlock(); endAt.current = Date.now() + left * 1000; setRunning(true) }}>{left === step.seconds && i === 0 ? 'Empezar' : 'Seguir'}</button>}
             <button type="button" className="link" onClick={() => go(i + 1, running || step.kind !== 'work')}>Saltar</button>
           </div>
         </>

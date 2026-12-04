@@ -181,6 +181,10 @@ type SessionLogInput = Pick<SessionLog, 'plan_id' | 'plan_session_id' | 'week' |
 /** Guarda lo hecho (o el día al que se mueve) de una sesión; `id` si ya estaba apuntada. */
 export const saveSessionLog = (v: SessionLogInput, id?: string) => put<SessionLog>('session_logs', v, id)
 export const saveExerciseLog = (v: Omit<ExerciseLog, 'id' | 'client_id'>) => put<ExerciseLog>('exercise_logs', v)
+/** Borra las marcas de una sesión apuntada, para volver a guardarlas sin duplicar. */
+export async function deleteSessionMarks(sessionLogId: string) {
+  check((await db().from('exercise_logs').delete().eq('session_log_id', sessionLogId)).error, 'No se pudo guardar la sesión')
+}
 
 /** Las sesiones apuntadas de varios clientes (actividad del entrenador). */
 export const listClientsSessionLogs = (clients: string[]) =>

@@ -101,6 +101,7 @@ export function planDays(plan: { start_date: string }, blocks: PlanBlock[], sess
       for (const session of sessions) {
         if (session.block_id !== block.id || session.week !== (custom ? blockWeek : null)) continue
         const scheduledDate = addDays(monday, (planWeek - 1) * 7 + session.weekday)
+        // shortcut: lo hecho se guarda por semana del plan; si el entrenador inserta o quita bloques antes, se desplaza de semana. Guardar la fecha prevista como clave si pasa a menudo.
         const log = logOf.get(`${session.id}|${planWeek}`)
         const date = log?.date ?? scheduledDate
         days.push({ date, scheduledDate, session, block, planWeek, blockWeek, moved: date !== scheduledDate, done: log?.done ?? false })

@@ -21,6 +21,11 @@ begin
     raise exception 'Ese usuario no existe';
   end if;
   update public.profiles set is_coach = coach, is_self_coached = self_coached where id = u;
+  if not coach then
+    -- Sin el rol deja de ver a sus clientes: sus vínculos terminan y sus grupos se vacían
+    update public.coach_clients set status = 'terminado' where coach_id = u and status <> 'terminado';
+    delete from public.training_group_members m using public.training_groups g where g.id = m.group_id and g.coach_id = u;
+  end if;
 end $$;
 
 -- ─────────────────────────────────────────── Ayudas
@@ -68,6 +73,7 @@ create index coach_clients_client_idx on public.coach_clients (client_id);
 create function private.coaches(c uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.coach_clients
     where coach_id = auth.uid() and client_id = c and status = 'activo')
+    and exists (select 1 from public.profiles where id = auth.uid() and is_coach)
 $$;
 
 create table public.training_groups (
@@ -77,6 +83,8 @@ create table public.training_groups (
   created_at timestamptz not null default now()
 );
 create index training_groups_coach_idx on public.training_groups (coach_id);
+create trigger training_groups_limit before insert on public.training_groups
+for each row execute function private.limit_rows('coach_id', '100');
 
 create table public.training_group_members (
   group_id uuid not null references public.training_groups (id) on delete cascade,
@@ -84,6 +92,8 @@ create table public.training_group_members (
   primary key (group_id, client_id)
 );
 create index training_group_members_client_idx on public.training_group_members (client_id);
+create trigger training_group_members_limit before insert on public.training_group_members
+for each row execute function private.limit_rows('group_id', '300');
 
 create function private.my_groups() returns setof uuid language sql stable security definer set search_path = '' as $$
   select group_id from public.training_group_members where client_id = auth.uid()
@@ -123,17 +133,17 @@ end $$;
 create function public.end_coaching(other uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  c uuid;
-  k uuid;
+  n int;
 begin
+  -- Puede haber vínculo en los dos sentidos (dos entrenadores que se entrenan): se terminan los dos
   update public.coach_clients set status = 'terminado'
-  where (coach_id = auth.uid() and client_id = other) or (coach_id = other and client_id = auth.uid())
-  returning coach_id, client_id into k, c;
-  if not found then
+  where ((coach_id = auth.uid() and client_id = other) or (coach_id = other and client_id = auth.uid())) and status <> 'terminado';
+  get diagnostics n = row_count;
+  if n = 0 then
     raise exception 'No hay relación de entrenamiento entre vosotros';
   end if;
   delete from public.training_group_members m using public.training_groups g
-  where g.id = m.group_id and g.coach_id = k and m.client_id = c;
+  where g.id = m.group_id and ((g.coach_id = auth.uid() and m.client_id = other) or (g.coach_id = other and m.client_id = auth.uid()));
 end $$;
 
 -- ─────────────────────────────────────────── Biblioteca de ejercicios
@@ -180,7 +190,8 @@ create function private.plan_visible(p uuid) returns boolean language sql stable
       or group_id in (select group_id from public.training_group_members where client_id = auth.uid())))
 $$;
 create function private.plan_editable(p uuid) returns boolean language sql stable security definer set search_path = '' as $$
-  select private.can_plan() and exists (select 1 from public.plans where id = p and owner_id = auth.uid())
+  select private.can_plan() and exists (select 1 from public.plans where id = p and owner_id = auth.uid()
+    and (client_id is null or client_id = auth.uid() or private.coaches(client_id)))
 $$;
 
 create table public.plan_blocks (
@@ -193,6 +204,8 @@ create table public.plan_blocks (
   custom_weeks integer[] not null default '{}' check (cardinality(custom_weeks) <= 52) -- semanas retocadas
 );
 create index plan_blocks_plan_idx on public.plan_blocks (plan_id);
+create trigger plan_blocks_limit before insert on public.plan_blocks
+for each row execute function private.limit_rows('plan_id', '100');
 
 create table public.plan_sessions (
   id uuid primary key default gen_random_uuid(),
@@ -205,6 +218,8 @@ create table public.plan_sessions (
   notes text not null default '' check (char_length(notes) <= 2000 and private.clean_text(notes))
 );
 create index plan_sessions_block_idx on public.plan_sessions (block_id);
+create trigger plan_sessions_limit before insert on public.plan_sessions
+for each row execute function private.limit_rows('block_id', '400');
 
 create function private.block_plan(b uuid) returns uuid language sql stable security definer set search_path = '' as $$
   select plan_id from public.plan_blocks where id = b
@@ -217,12 +232,12 @@ create table public.session_exercises (
   id uuid primary key default gen_random_uuid(),
   session_id uuid not null references public.plan_sessions (id) on delete cascade,
   position integer not null check (position between 0 and 50),
-  exercise_id uuid not null references public.exercises (id) on delete restrict,
+  exercise_id uuid not null references public.exercises (id) on delete no action,
   sets integer check (sets between 1 and 50),
   reps integer check (reps between 1 and 500),
   load_kg numeric(5, 1) check (load_kg between -200 and 500), -- negativo = asistencia
   load_pct numeric(4, 1) check (load_pct between 0 and 200),
-  test_exercise_id uuid references public.exercises (id) on delete restrict,
+  test_exercise_id uuid references public.exercises (id) on delete no action,
   work_s integer check (work_s between 0 and 3600),
   rest_s integer check (rest_s between 0 and 3600),
   set_rest_s integer check (set_rest_s between 0 and 3600),
@@ -235,6 +250,8 @@ create table public.session_exercises (
 );
 create index session_exercises_session_idx on public.session_exercises (session_id);
 create index session_exercises_exercise_idx on public.session_exercises (exercise_id);
+create trigger session_exercises_limit before insert on public.session_exercises
+for each row execute function private.limit_rows('session_id', '50');
 
 -- ─────────────────────────────────────────── Registro del entrenado
 
@@ -261,7 +278,7 @@ create table public.exercise_logs (
   client_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   session_log_id uuid references public.session_logs (id) on delete cascade,
   session_exercise_id uuid references public.session_exercises (id) on delete set null,
-  exercise_id uuid not null references public.exercises (id) on delete restrict,
+  exercise_id uuid not null references public.exercises (id) on delete no action,
   date date not null check (date between '2020-01-01' and '2100-01-01'),
   value numeric(6, 1) check (value between -1000 and 10000), -- kg, segundos, reps o índice de grado
   rpe integer check (rpe between 1 and 10),
@@ -283,6 +300,23 @@ create function private.exercise_visible(e uuid) returns boolean language sql st
     or exists (select 1 from public.exercise_logs l where l.exercise_id = e
       and (l.client_id = auth.uid() or private.coaches(l.client_id)))
 $$;
+
+-- Al borrar a una persona, sus ejercicios que siguen en planes o marcas de otros pasan a la biblioteca base;
+-- los demás se borran con ella. Así borrar a un entrenador no falla ni deja huecos en lo de sus clientes.
+create function private.keep_shared_exercises() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.exercises x set owner_id = null
+  where x.owner_id = old.id and (
+    exists (select 1 from public.exercise_logs l where l.exercise_id = x.id and l.client_id <> old.id)
+    or exists (select 1 from public.session_exercises se
+      join public.plan_sessions s on s.id = se.session_id
+      join public.plan_blocks b on b.id = s.block_id
+      join public.plans p on p.id = b.plan_id
+      where (se.exercise_id = x.id or se.test_exercise_id = x.id) and p.owner_id <> old.id));
+  return old;
+end $$;
+create trigger profiles_keep_shared_exercises before delete on public.profiles
+for each row execute function private.keep_shared_exercises();
 
 -- ─────────────────────────────────────────── Chat
 
@@ -442,17 +476,21 @@ create policy "borrar ejercicios de sesión" on public.session_exercises for del
 create policy "ver registro propio o de mis clientes" on public.session_logs for select to authenticated
   using (client_id = (select auth.uid()) or private.coaches(client_id));
 create policy "apuntar mis sesiones" on public.session_logs for insert to authenticated
-  with check (client_id = (select auth.uid()) and (plan_id is null or private.plan_visible(plan_id)));
+  with check (client_id = (select auth.uid()) and (plan_id is null or private.plan_visible(plan_id))
+    and (plan_session_id is null or private.session_plan(plan_session_id) = plan_id));
 create policy "cambiar mis sesiones" on public.session_logs for update to authenticated
-  using (client_id = (select auth.uid())) with check (client_id = (select auth.uid()) and (plan_id is null or private.plan_visible(plan_id)));
+  using (client_id = (select auth.uid())) with check (client_id = (select auth.uid()) and (plan_id is null or private.plan_visible(plan_id))
+    and (plan_session_id is null or private.session_plan(plan_session_id) = plan_id));
 create policy "borrar mis sesiones" on public.session_logs for delete to authenticated using (client_id = (select auth.uid()));
 
 create policy "ver marcas propias o de mis clientes" on public.exercise_logs for select to authenticated
   using (client_id = (select auth.uid()) or private.coaches(client_id));
 create policy "apuntar mis marcas" on public.exercise_logs for insert to authenticated
-  with check (client_id = (select auth.uid()) and private.exercise_visible(exercise_id));
+  with check (client_id = (select auth.uid()) and private.exercise_visible(exercise_id)
+    and (session_log_id is null or exists (select 1 from public.session_logs l where l.id = session_log_id and l.client_id = (select auth.uid()))));
 create policy "cambiar mis marcas" on public.exercise_logs for update to authenticated
-  using (client_id = (select auth.uid())) with check (client_id = (select auth.uid()));
+  using (client_id = (select auth.uid())) with check (client_id = (select auth.uid()) and private.exercise_visible(exercise_id)
+    and (session_log_id is null or exists (select 1 from public.session_logs l where l.id = session_log_id and l.client_id = (select auth.uid()))));
 create policy "borrar mis marcas" on public.exercise_logs for delete to authenticated using (client_id = (select auth.uid()));
 
 create policy "ver mis conversaciones" on public.messages for select to authenticated

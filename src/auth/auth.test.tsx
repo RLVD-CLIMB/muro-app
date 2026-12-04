@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { createFakeSupabase, fakeProfile, fakeSession } from '../test/fakeSupabase.ts'
@@ -465,4 +465,18 @@ describe('volver adonde se iba tras entrar o unirse', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
     expect(ruta()).toBe(`/login?volver=${encodeURIComponent(destino)}`)
   })
+})
+
+test('un enlace directo a una página de miembros no acaba en la portada', async () => {
+  fake.current!.state.session = fakeSession()
+  const replies: ((v: unknown) => void)[] = []
+  fake.current!.maybeSingle.mockImplementation(() => new Promise((r) => replies.push(r as (v: unknown) => void)) as never)
+  renderAt('/perfil')
+  // Supabase avisa también de la sesión inicial: dos lecturas del perfil a la vez, y solo vale la última
+  act(() => fake.current!.emitAuth('INITIAL_SESSION', fakeSession()))
+  await waitFor(() => expect(replies).toHaveLength(2))
+  await act(async () => replies[0]!({ data: fakeProfile(), error: null }))
+  expect(ruta()).toBe('/perfil')
+  await act(async () => replies[1]!({ data: fakeProfile(), error: null }))
+  expect(ruta()).toBe('/perfil')
 })

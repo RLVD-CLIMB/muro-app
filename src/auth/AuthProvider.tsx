@@ -34,6 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Se conserva el perfil que hubiera: un fallo de red no saca a nadie del grupo
       if (id === lastRequest.current) setProfileFailed(true)
     }
+    // Solo la última lectura termina la carga: si acabara una descartada, se vería «sin perfil»
+    // un instante y un enlace directo acabaría en «Unirse» y luego en la portada
+    if (id === lastRequest.current) setLoading(false)
   }, [])
 
   useEffect(() => {
@@ -42,13 +45,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!alive) return
       setSession(data.session)
       await loadProfile(data.session)
-    }).catch(() => { if (alive) setProfileFailed(true) })
-      .finally(() => { if (alive) setLoading(false) })
+    }).catch(() => { if (alive) { setProfileFailed(true); setLoading(false) } })
     const { data } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s)
       // Fuera del callback: Supabase recomienda no llamar a su API dentro de él
       setTimeout(() => {
-        loadProfile(s).finally(() => alive && setLoading(false))
+        void loadProfile(s)
       }, 0)
     })
     return () => {

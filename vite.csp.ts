@@ -1,4 +1,10 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Plugin } from 'vite'
+import { ORT_VERSION } from './src/lib/detect/config.ts'
+
+/** Solo los .wasm y scripts de onnxruntime-web en su versión: no cualquier paquete de jsDelivr */
+const ORT_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/`
 
 /** La política de contenido de la app publicada. Lista cerrada de a dónde puede conectarse: Supabase, Hugging Face (modelos de detección) y jsDelivr (.wasm de onnxruntime-web). */
 export function cspPolicy(supabaseUrl: string): string {
@@ -6,11 +12,11 @@ export function cspPolicy(supabaseUrl: string): string {
   try { supabase = new URL(supabaseUrl).origin } catch { /* sin URL válida se queda el comodín de Supabase */ }
   return [
     "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+    `script-src 'self' 'wasm-unsafe-eval' ${ORT_CDN}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${supabase}`,
     "font-src 'self'",
-    `connect-src 'self' ${supabase} https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net`,
+    `connect-src 'self' ${supabase} https://huggingface.co https://*.huggingface.co https://*.hf.co ${ORT_CDN}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -20,8 +26,27 @@ export function cspPolicy(supabaseUrl: string): string {
 }
 
 /**
- * La política va por <meta>: GitHub Pages no deja poner cabeceras. Solo en la publicada
- * (en desarrollo, Vite necesita scripts en línea).
+ * Cabeceras de Cloudflare Pages (fichero `_headers`). `frame-ancestors` solo vale en cabecera,
+ * no en <meta>: es lo que impide que otra web meta la app en un iframe (clickjacking).
+ */
+export function securityHeaders(supabaseUrl: string): string {
+  return [
+    '/*',
+    `  Content-Security-Policy: ${cspPolicy(supabaseUrl)}; frame-ancestors 'none'`,
+    '  X-Frame-Options: DENY',
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
+    // Los ficheros de assets llevan un hash en el nombre: no cambian nunca
+    '/assets/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '',
+  ].join('\n')
+}
+
+/**
+ * La política va también por <meta>, por si el servidor no pone cabeceras (GitHub Pages).
+ * Solo en la publicada (en desarrollo, Vite necesita scripts en línea).
  */
 export function contentSecurityPolicy(supabaseUrl: string): Plugin {
   const content = cspPolicy(supabaseUrl)
@@ -29,5 +54,6 @@ export function contentSecurityPolicy(supabaseUrl: string): Plugin {
     name: 'muro-csp',
     apply: 'build',
     transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }],
+    writeBundle: (options) => writeFileSync(join(options.dir ?? 'dist', '_headers'), securityHeaders(supabaseUrl)),
   }
 }

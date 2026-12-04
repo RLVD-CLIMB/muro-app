@@ -15,6 +15,8 @@ import { Sheet } from '../ui/Sheet.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { problemGrade } from './filters.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { BoltIcon } from '../ui/BoltIcon.tsx'
+import { attemptsLabel, MAX_ATTEMPTS } from '../lib/attempts.ts'
 
 /** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
 const shortDate = (iso: string) => iso.split('-').reverse().join('/')
@@ -192,7 +194,10 @@ export function ProblemDetailPage() {
                   <li key={a.id}>
                     <div className="problem-item">
                       <strong>{a.name}</strong>
-                      <span className="muted">{shortDate(a.climbedOn)} · ★{a.stars} · {gradeLabel(a.grade)}</span>
+                      <span className="muted">
+                        {shortDate(a.climbedOn)} · ★{a.stars} · {gradeLabel(a.grade)}
+                        {a.attempts ? <> · {a.attempts === 1 && <BoltIcon />}{attemptsLabel(a.attempts)}</> : null}
+                      </span>
                     </div>
                     {/* La base no deja tocar ascensiones de una pared apagada */}
                     {active && a.userId === userId && (
@@ -218,16 +223,18 @@ type AscentSheetProps = { problem: ProblemListItem; onClose: () => void; onSaved
 function AscentSheet({ problem, onClose, onSaved }: AscentSheetProps) {
   const [stars, setStars] = useState(0)
   const [grade, setGrade] = useState(problemGrade(problem))
+  const [attempts, setAttempts] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!stars) return setError('Elige las estrellas')
+    if (!attempts) return setError('Elige en cuántos intentos')
     setBusy(true)
     setError(null)
     try {
-      await logAscent({ problemId: problem.id, stars, grade })
+      await logAscent({ problemId: problem.id, stars, grade, attempts })
       onSaved()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo apuntar la ascensión')
@@ -249,6 +256,19 @@ function AscentSheet({ problem, onClose, onSaved }: AscentSheetProps) {
               {n <= stars ? '★' : '☆'}
             </button>
           ))}
+        </div>
+        <div className="attempts" role="group" aria-label="Intentos">
+          <button type="button" className="flash" aria-label="Flash" aria-pressed={attempts === 1}
+            onClick={() => { setAttempts(1); setError(null) }}><BoltIcon />Flash</button>
+          <div className="attempts-row">
+            {Array.from({ length: MAX_ATTEMPTS - 1 }, (_, i) => i + 2).map((n) => (
+              <button key={n} type="button" aria-pressed={attempts === n}
+                aria-label={n === MAX_ATTEMPTS ? '10 o más intentos' : `${n} intentos`}
+                onClick={() => { setAttempts(n); setError(null) }}>
+                {n === MAX_ATTEMPTS ? `${n}+` : n}
+              </button>
+            ))}
+          </div>
         </div>
         <label>
           Grado propuesto

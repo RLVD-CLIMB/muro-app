@@ -14,7 +14,7 @@ export function createFakeSupabase() {
     profile: null as unknown,
   }
 
-  const maybeSingle = vi.fn(async () => ({ data: state.profile, error: null }))
+  const maybeSingle = vi.fn(async () => ({ data: state.profile, error: null as Err }))
   const order = vi.fn(async () => ({ data: [], error: null }))
   const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle, order }
 
@@ -43,7 +43,7 @@ export function createFakeSupabase() {
     rpc: vi.fn(async (_fn: string, _args?: unknown) => ({ data: null as unknown, error: null as Err })),
   }
 
-  return { client, state, emitAuth }
+  return { client, state, emitAuth, maybeSingle }
 }
 
 export const fakeSession = (userId = 'u1') => ({ user: { id: userId, email: 'yo@test.invalid' }, access_token: 't' })

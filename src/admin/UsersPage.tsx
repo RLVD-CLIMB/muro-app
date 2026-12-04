@@ -84,8 +84,8 @@ export function UsersPage() {
   }
 
   const visible = members?.filter((m) => matchesSearch(m, search) && joinedBetween(m, from, to)) ?? []
-  /** El principal no se toca; a un administrador solo lo cambia el principal */
-  const canReset = (m: Member) => !m.isGeneric && !m.isOwner && m.id !== profile?.id && (!m.isAdmin || owner)
+  /** Solo el principal: con la contraseña provisional se entra en la cuenta de otro (los demás usan el email) */
+  const canReset = (m: Member) => owner && !m.isGeneric && !m.isOwner && m.id !== profile?.id
   const canToggleAdmin = (m: Member) => owner && !m.isOwner && !m.isGeneric
   const canDelete = (m: Member) => !m.isAdmin
 

@@ -203,6 +203,13 @@ a.button { text-align: center; }
 .stars { display: flex; justify-content: center; gap: 4px; }
 .stars button { background: none; color: var(--muted); font-size: 2rem; line-height: 1; min-width: 48px; min-height: 48px; padding: 0; }
 .stars button.on { color: #facc15; }
+.attempts { display: grid; gap: 8px; margin: 12px 0; }
+.attempts button { background: var(--fill); color: var(--text); border: 0; border-radius: var(--radius); min-height: 44px; padding: 0; font-weight: 600; }
+.attempts .flash { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; font-size: 1.1rem; }
+.attempts-row { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+.attempts button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.bolt { width: 1em; height: 1em; fill: #facc15; vertical-align: -0.12em; }
+.attempts .flash[aria-pressed='true'] .bolt { fill: var(--on-accent); }
 
 .profile { display: grid; gap: 28px; }
 .profile-form { display: grid; gap: 12px; }
@@ -963,6 +970,8 @@ button.google svg { width: 20px; height: 20px; flex: none; }
 .thumb { display: block; width: 100%; height: 100%; background: #2c2c2e; border-radius: inherit; }
 .thumb-box { position: relative; flex: none; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: #2c2c2e; }
 .thumb-box .g, .pa-card .g { position: absolute; left: 4px; top: 4px; min-width: 0 !important; padding: 1px 6px; border-radius: 6px; background: var(--accent); color: var(--on-accent) !important; font-size: 0.8rem !important; font-weight: 800; letter-spacing: 0; }
+/* Con muchos bloques, las filas fuera de la pantalla no se dibujan */
+.pcard .problem-list li { content-visibility: auto; contain-intrinsic-size: auto 80px; }
 .pcard .problem-list.vista-cartas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; background: none; }
 .pcard .vista-cartas li { border: 0 !important; padding: 0; min-height: 0; }
 .pcard .vista-cartas button.problem-item { display: grid; gap: 6px; padding: 0; }

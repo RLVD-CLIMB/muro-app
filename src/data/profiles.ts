@@ -21,13 +21,6 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   return data
 }
 
-/** Comprueba el código de invitación sin gastarlo. Lanza JoinError si hay demasiados intentos. */
-export async function checkInviteCode(code: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('check_invite_code', { code })
-  if (error) throw toJoinError(error.message)
-  return data === true
-}
-
 /** Se une al grupo con el código (que queda gastado). Lanza JoinError si el código no vale. */
 export async function joinGroup(code: string, name: string, extra?: { last_name: string; nickname: string }): Promise<Profile> {
   const { data, error } = await supabase.rpc('join_group', { code, name })

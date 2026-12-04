@@ -13,12 +13,15 @@ export type Ascent = {
   climbedOn: string
   stars: number
   grade: number
+  /** null en las anteriores a los intentos */
+  attempts: number | null
 }
 
 export type NewAscent = {
   problemId: string
   stars: number
   grade: number
+  attempts: number
   /** AAAA-MM-DD; por defecto, hoy */
   climbedOn?: string
   note?: string
@@ -40,6 +43,7 @@ export async function logAscent(a: NewAscent): Promise<void> {
     problem_id: a.problemId,
     stars: a.stars,
     grade: a.grade,
+    attempts: a.attempts,
     climbed_on: a.climbedOn ?? today(),
     note: a.note?.trim() ?? '',
   })
@@ -58,13 +62,13 @@ export async function deleteAscent(id: string): Promise<void> {
 export async function listAscents(problemId: string): Promise<Ascent[]> {
   const data = await allRows((from, to) => supabase
     .from('ascents')
-    .select('id, user_id, climbed_on, created_at, stars, grade, profiles!ascents_user_id_fkey(display_name, hide_ranking)')
+    .select('id, user_id, climbed_on, created_at, stars, grade, attempts, profiles!ascents_user_id_fkey(display_name, hide_ranking)')
     .eq('problem_id', problemId)
     .order('climbed_on', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id')
     .range(from, to))
-  type Row = { id: string; user_id: string; climbed_on: string; created_at: string; stars: number; grade: number; profiles: { display_name: string; hide_ranking: boolean } | null }
+  type Row = { id: string; user_id: string; climbed_on: string; created_at: string; stars: number; grade: number; attempts: number | null; profiles: { display_name: string; hide_ranking: boolean } | null }
   return (data as unknown as Row[]).map((r) => ({
     id: r.id,
     userId: r.user_id,
@@ -74,6 +78,7 @@ export async function listAscents(problemId: string): Promise<Ascent[]> {
     climbedOn: r.climbed_on,
     stars: r.stars,
     grade: r.grade,
+    attempts: r.attempts,
   }))
 }
 
@@ -86,6 +91,7 @@ export type MyAscent = {
   stars: number
   /** El que propuso quien la hizo */
   grade: number
+  attempts: number | null
   /** El del bloque: el de consenso si lo hay. Es el que cuenta para el nivel */
   problemGrade: number
 }
@@ -94,13 +100,13 @@ export type MyAscent = {
 export async function listMyAscents(userId: string): Promise<MyAscent[]> {
   const data = await allRows((from, to) => supabase
     .from('ascents')
-    .select('id, problem_id, climbed_on, stars, grade, problems!ascents_problem_id_fkey(name, setter_grade, consensus_grade)')
+    .select('id, problem_id, climbed_on, stars, grade, attempts, problems!ascents_problem_id_fkey(name, setter_grade, consensus_grade)')
     .eq('user_id', userId)
     .order('climbed_on', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id')
     .range(from, to))
-  type Row = { id: string; problem_id: string; climbed_on: string; stars: number; grade: number; problems: { name: string; setter_grade: number; consensus_grade: number | null } | null }
+  type Row = { id: string; problem_id: string; climbed_on: string; stars: number; grade: number; attempts: number | null; problems: { name: string; setter_grade: number; consensus_grade: number | null } | null }
   return (data as unknown as Row[]).map((r) => ({
     id: r.id,
     problemId: r.problem_id,
@@ -109,5 +115,6 @@ export async function listMyAscents(userId: string): Promise<MyAscent[]> {
     climbedOn: r.climbed_on,
     stars: r.stars,
     grade: r.grade,
+    attempts: r.attempts,
   }))
 }

@@ -247,9 +247,9 @@ describe('contraseña actual y datos de acceso', () => {
 
 describe('mis ascensiones', () => {
   const rows = [
-    { id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10, problemGrade: 10 },
-    { id: 'a2', problemId: 'p2', problemName: 'Techo azul', climbedOn: '2026-10-05', stars: 2, grade: 6, problemGrade: 6 },
-    { id: 'a3', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-09-01', stars: 3, grade: 10, problemGrade: 10 },
+    { id: 'a1', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-11-30', stars: 4, grade: 10, problemGrade: 10, attempts: 3 },
+    { id: 'a2', problemId: 'p2', problemName: 'Techo azul', climbedOn: '2026-10-05', stars: 2, grade: 6, problemGrade: 6, attempts: null },
+    { id: 'a3', problemId: 'p1', problemName: 'Travesía', climbedOn: '2026-09-01', stars: 3, grade: 10, problemGrade: 10, attempts: 1 },
   ]
 
   test('una tabla con fecha, bloque, estrellas y grado, y enlaza al bloque', async () => {
@@ -257,9 +257,9 @@ describe('mis ascensiones', () => {
     m.listMyAscents.mockResolvedValue(rows.slice(0, 1))
     renderPage()
     const table = await screen.findByRole('table', { name: 'Mis ascensiones' })
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Fecha', 'Bloque', 'Estrellas', 'Grado'])
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Fecha', 'Bloque', 'Estrellas', 'Grado', 'Intentos'])
     const cells = within(within(table).getAllByRole('row')[1]!).getAllByRole('cell')
-    expect(cells.map((c) => c.textContent)).toEqual(['30/11/26', 'Travesía', '★ 4', '7A'])
+    expect(cells.map((c) => c.textContent)).toEqual(['30/11/26', 'Travesía', '★ 4', '7A', '3'])
     expect(within(table).getByRole('link', { name: 'Travesía' })).toHaveAttribute('href', '/bloques/p1')
     expect(m.listMyAscents).toHaveBeenCalledWith('u1')
   })

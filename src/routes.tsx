@@ -1,19 +1,26 @@
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
-import { AdminPage } from './admin/AdminPage.tsx'
-import { GradePointsPage } from './admin/GradePointsPage.tsx'
-import { BadgesPage } from './admin/BadgesPage.tsx'
-import { UserProgressPage } from './admin/UserProgressPage.tsx'
-import { UsersPage } from './admin/UsersPage.tsx'
-import { VersionsPage } from './admin/VersionsPage.tsx'
-import { RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
+import { Loading, RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
 import { CommunityPage } from './community/CommunityPage.tsx'
 import { LoginPage } from './auth/LoginPage.tsx'
 import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
 import { ProblemDetailPage } from './problems/ProblemDetailPage.tsx'
-import { ProblemEditorPage } from './problems/ProblemEditorPage.tsx'
 import { ProfilePage } from './profile/ProfilePage.tsx'
+
+// La administración y el editor de bloques van en ficheros aparte: un visitante no los descarga
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })))
+const AdminPage = page(() => import('./admin/AdminPage.tsx'), 'AdminPage')
+const VersionsPage = page(() => import('./admin/VersionsPage.tsx'), 'VersionsPage')
+const BadgesPage = page(() => import('./admin/BadgesPage.tsx'), 'BadgesPage')
+const GradePointsPage = page(() => import('./admin/GradePointsPage.tsx'), 'GradePointsPage')
+const UsersPage = page(() => import('./admin/UsersPage.tsx'), 'UsersPage')
+const UserProgressPage = page(() => import('./admin/UserProgressPage.tsx'), 'UserProgressPage')
+const ProblemEditorPage = page(() => import('./problems/ProblemEditorPage.tsx'), 'ProblemEditorPage')
+
+const Admin = ({ children }: { children: ReactNode }) => <RequireAdmin><Suspense fallback={<Loading />}>{children}</Suspense></RequireAdmin>
 
 /** Las direcciones de antes (lista y paredes anteriores) llevan a la principal. */
 function Old({ ver }: { ver: 'lista' | 'filtros' }) {
@@ -42,15 +49,15 @@ export function AppRoutes() {
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
       <Route path="/perfil" element={<RequireMember><ProfilePage /></RequireMember>} />
       <Route path="/comunidad" element={<RequireMember><CommunityPage /></RequireMember>} />
-      <Route path="/bloques/nuevo" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
-      <Route path="/bloques/:id/editar" element={<RequireMember><ProblemEditorPage /></RequireMember>} />
+      <Route path="/bloques/nuevo" element={<RequireMember><Suspense fallback={<Loading />}><ProblemEditorPage /></Suspense></RequireMember>} />
+      <Route path="/bloques/:id/editar" element={<RequireMember><Suspense fallback={<Loading />}><ProblemEditorPage /></Suspense></RequireMember>} />
       {/* Solo admin */}
-      <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
-      <Route path="/admin/paredes" element={<RequireAdmin><VersionsPage /></RequireAdmin>} />
-      <Route path="/admin/insignias" element={<RequireAdmin><BadgesPage /></RequireAdmin>} />
-      <Route path="/admin/puntos" element={<RequireAdmin><GradePointsPage /></RequireAdmin>} />
-      <Route path="/admin/usuarios" element={<RequireAdmin><UsersPage /></RequireAdmin>} />
-      <Route path="/admin/usuarios/:id" element={<RequireAdmin><UserProgressPage /></RequireAdmin>} />
+      <Route path="/admin" element={<Admin><AdminPage /></Admin>} />
+      <Route path="/admin/paredes" element={<Admin><VersionsPage /></Admin>} />
+      <Route path="/admin/insignias" element={<Admin><BadgesPage /></Admin>} />
+      <Route path="/admin/puntos" element={<Admin><GradePointsPage /></Admin>} />
+      <Route path="/admin/usuarios" element={<Admin><UsersPage /></Admin>} />
+      <Route path="/admin/usuarios/:id" element={<Admin><UserProgressPage /></Admin>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

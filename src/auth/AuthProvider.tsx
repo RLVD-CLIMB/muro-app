@@ -7,6 +7,8 @@ type AuthState = {
   session: Session | null
   profile: Profile | null
   loading: boolean
+  /** No se pudo leer el perfil (p. ej. sin red): no es lo mismo que no tenerlo */
+  profileFailed: boolean
   /** Vuelve a leer el perfil con la sesión actual (p. ej. justo después de unirse). */
   refreshProfile: () => Promise<void>
   signOut: () => Promise<void>
@@ -18,14 +20,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [profileFailed, setProfileFailed] = useState(false)
   // Cada lectura de perfil lleva un número; solo cuenta la última (evita que una
   // respuesta antigua sobrescriba a una más reciente)
   const lastRequest = useRef(0)
 
   const loadProfile = useCallback(async (s: Session | null) => {
     const id = ++lastRequest.current
-    const p = s ? await getProfile(s.user.id) : null
-    if (id === lastRequest.current) setProfile(p)
+    try {
+      const p = s ? await getProfile(s.user.id) : null
+      if (id === lastRequest.current) { setProfile(p); setProfileFailed(false) }
+    } catch {
+      // Se conserva el perfil que hubiera: un fallo de red no saca a nadie del grupo
+      if (id === lastRequest.current) setProfileFailed(true)
+    }
   }, [])
 
   useEffect(() => {
@@ -34,8 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!alive) return
       setSession(data.session)
       await loadProfile(data.session)
-      if (alive) setLoading(false)
-    })
+    }).catch(() => { if (alive) setProfileFailed(true) })
+      .finally(() => { if (alive) setLoading(false) })
     const { data } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s)
       // Fuera del callback: Supabase recomienda no llamar a su API dentro de él
@@ -59,11 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     profile,
     loading,
+    profileFailed,
     refreshProfile,
     signOut: async () => {
       await supabase.auth.signOut()
     },
-  }), [session, profile, loading, refreshProfile])
+  }), [session, profile, loading, profileFailed, refreshProfile])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

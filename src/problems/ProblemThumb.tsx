@@ -1,3 +1,4 @@
+import { useEffect, useId, useState } from 'react'
 import type { HoldRole } from '../lib/roles.ts'
 import { placementsById, wallBounds, type WallData } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
@@ -6,6 +7,7 @@ import { panelToWall, placementTransform } from '../lib/geometry/wall.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { HoldShapeView } from '../wall/HoldShape.tsx'
 import { PanelPhoto } from '../wall/PanelPhoto.tsx'
+import { thumbUrl } from './thumbImage.ts'
 
 const corners = (s: HoldShape) => s.type === 'ellipse'
   ? [{ x: s.cx - Math.max(s.rx, s.ry), y: s.cy - Math.max(s.rx, s.ry) }, { x: s.cx + Math.max(s.rx, s.ry), y: s.cy + Math.max(s.rx, s.ry) }]
@@ -13,6 +15,17 @@ const corners = (s: HoldShape) => s.type === 'ellipse'
 
 /** El muro en pequeño, recortado a las presas del bloque (con un margen) y en modo foco. */
 export function ProblemThumb({ wall, roles }: { wall: WallData; roles: Readonly<Record<string, HoldRole>> }) {
+  // Ids únicos por miniatura: en la lista hay muchas en la misma página
+  const uid = useId().replace(/[^\w-]/g, '')
+  /** Copia pequeña de cada foto; null = no se pudo, se usa la grande con filtro; sin clave = aún no está */
+  const [small, setSmall] = useState<Record<string, string | null>>({})
+  useEffect(() => {
+    let alive = true
+    for (const p of wall.panels) {
+      void thumbUrl(panelImageUrl(p)).then((url) => { if (alive) setSmall((s) => ({ ...s, [p.id]: url })) })
+    }
+    return () => { alive = false }
+  }, [wall.panels])
   const place = placementsById(wall.panels)
   const marked = wall.holds.filter((h) => roles[h.id] && place[h.panelId])
   const pts = marked.flatMap((h) => corners(h.shape).map((p) => panelToWall(p, place[h.panelId]!)))
@@ -24,12 +37,15 @@ export function ProblemThumb({ wall, roles }: { wall: WallData; roles: Readonly<
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
   return (
     <svg className="thumb" aria-hidden="true" viewBox={`${cx - side / 2} ${cy - side / 2} ${side} ${side}`} preserveAspectRatio="xMidYMid slice">
-      <filter id="thumb-foco"><feColorMatrix type="saturate" values="0" /><feComponentTransfer>
+      <filter id={`${uid}-foco`}><feColorMatrix type="saturate" values="0" /><feComponentTransfer>
         <feFuncR type="linear" slope="0.55" /><feFuncG type="linear" slope="0.55" /><feFuncB type="linear" slope="0.55" />
       </feComponentTransfer></filter>
       {wall.panels.map((p) => (
         <g key={p.id} transform={placementTransform(panelPlacement(p))}>
-          <PanelPhoto panel={p} id={`mini-${p.id}`}><image href={panelImageUrl(p)} width={p.width_px} height={p.height_px} filter="url(#thumb-foco)" /></PanelPhoto>
+          <PanelPhoto panel={p} id={`${uid}-${p.id}`}>
+            {small[p.id] ? <image href={small[p.id]!} width={p.width_px} height={p.height_px} preserveAspectRatio="none" />
+              : small[p.id] === null && <image href={panelImageUrl(p)} width={p.width_px} height={p.height_px} filter={`url(#${uid}-foco)`} />}
+          </PanelPhoto>
           {marked.filter((h) => h.panelId === p.id).map((h) => <HoldShapeView key={h.id} shape={h.shape} role={roles[h.id]!} thin />)}
         </g>
       ))}

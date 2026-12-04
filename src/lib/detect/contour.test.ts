@@ -1,5 +1,5 @@
 import {
-  acceptBoxContour, cropFor, maskToPolygon, MAX_POINTS, traceBorder, type Box,
+  acceptBoxContour, cropFor, fewerPoints, maskToPolygon, MAX_POINTS, traceBorder, type Box,
 } from './contour.ts'
 
 function mask(w: number, h: number, fill: (x: number, y: number) => boolean): Uint8Array {
@@ -118,4 +118,12 @@ describe('acceptBoxContour', () => {
   test('área por encima de 1,3 veces la elipse: rechazado', () => {
     expect(acceptBoxContour(0.9, 11000, box)).toBe(false)
   })
+})
+
+test('fewerPoints deja un círculo de 100 puntos en como mucho 12 sin deformarlo', () => {
+  const ring = Array.from({ length: 100 }, (_, i) => ({ x: 50 + 40 * Math.cos(i / 16), y: 50 + 40 * Math.sin(i / 16) }))
+  const out = fewerPoints(ring, 12)
+  expect(out.length).toBeLessThanOrEqual(12)
+  expect(out.length).toBeGreaterThanOrEqual(3)
+  for (const p of out) expect(Math.hypot(p.x - 50, p.y - 50)).toBeCloseTo(40, 0)
 })

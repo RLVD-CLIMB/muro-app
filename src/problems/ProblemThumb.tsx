@@ -5,6 +5,7 @@ import { panelPlacement } from '../data/walls.ts'
 import { panelToWall, placementTransform } from '../lib/geometry/wall.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { HoldShapeView } from '../wall/HoldShape.tsx'
+import { PanelPhoto } from '../wall/PanelPhoto.tsx'
 
 const corners = (s: HoldShape) => s.type === 'ellipse'
   ? [{ x: s.cx - Math.max(s.rx, s.ry), y: s.cy - Math.max(s.rx, s.ry) }, { x: s.cx + Math.max(s.rx, s.ry), y: s.cy + Math.max(s.rx, s.ry) }]
@@ -28,7 +29,7 @@ export function ProblemThumb({ wall, roles }: { wall: WallData; roles: Readonly<
       </feComponentTransfer></filter>
       {wall.panels.map((p) => (
         <g key={p.id} transform={placementTransform(panelPlacement(p))}>
-          <image href={panelImageUrl(p)} width={p.width_px} height={p.height_px} filter="url(#thumb-foco)" />
+          <PanelPhoto panel={p} id={`mini-${p.id}`}><image href={panelImageUrl(p)} width={p.width_px} height={p.height_px} filter="url(#thumb-foco)" /></PanelPhoto>
           {marked.filter((h) => h.panelId === p.id).map((h) => <HoldShapeView key={h.id} shape={h.shape} role={roles[h.id]!} thin />)}
         </g>
       ))}

@@ -1,6 +1,6 @@
 import { allRows } from './allRows.ts'
 import { supabase } from './supabase.ts'
-import { toHold, type Panel, type WallData } from './walls.ts'
+import { toHold, visibleHolds, type Panel, type WallData } from './walls.ts'
 
 export const WALL_PHOTOS_BUCKET = 'wall-photos'
 
@@ -29,7 +29,7 @@ export async function loadVersion(versionId?: string): Promise<WallData | null> 
     ? await allRows((from, to) => supabase.from('holds').select('*').in('panel_id', panelIds).order('id').range(from, to))
     : []
 
-  return { version, panels: panels ?? [], holds: holds.map(toHold) }
+  return { version, panels: panels ?? [], holds: visibleHolds(panels ?? [], holds.map(toHold)) }
 }
 
 export type PublishedWall = { id: string; name: string; is_active: boolean }

@@ -51,6 +51,15 @@ export function AdminPage() {
     }
   }
 
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(s.code!)
+      setNotice('Código copiado')
+    } catch {
+      setNotice('No se pudo copiar: mantén pulsado el código para copiarlo')
+    }
+  }
+
   const rows = [
     { to: '/admin/paredes', name: 'Paredes', value: s.drafts ? count(s.drafts, 'borrador', 'borradores') : s.walls !== undefined ? count(s.walls, 'pared', 'paredes') : '' },
     { to: '/admin/usuarios', name: 'Usuarios', value: s.members !== undefined ? count(s.members, 'miembro', 'miembros') : '' },
@@ -84,7 +93,10 @@ export function AdminPage() {
       <section className="card admin-status" aria-labelledby="codigo-titulo">
         <h2 id="codigo-titulo" className="muted">Código de invitación</h2>
         <div className="admin-code-row">
-          <p className="admin-big admin-code">{s.code ?? '—'}</p>
+          {/* Tocar el código lo copia */}
+          <button type="button" className="admin-big admin-code" aria-label="Copiar código" title="Toca para copiar" disabled={!s.code} onClick={copy}>
+            {s.code ?? '—'}
+          </button>
           <button type="button" className="link" aria-label="Renovar código" disabled={!s.code} onClick={renew}>Renovar</button>
         </div>
         {notice && <p role="status" className="muted">{notice}</p>}

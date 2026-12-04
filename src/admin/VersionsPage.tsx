@@ -5,12 +5,13 @@ import {
   createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive,
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
-import type { Panel, WallData } from '../data/walls.ts'
+import type { Hold, Panel, WallData } from '../data/walls.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { HoldEditor } from './HoldEditor.tsx'
 import { LayoutEditor } from './LayoutEditor.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { nextPosition } from './rectification.ts'
 
 function formatDate(iso: string | null): string {
@@ -33,6 +34,26 @@ function photosLeftMessage(deleted: string, n: number): string {
 
 type WallToDelete = { wall: VersionWithPanels; summary: WallDeletionSummary }
 
+type DraftAction = { key: string; label: string; run: () => void }
+
+/** Menú de acciones y, aparte, la papelera: borrar no se elige por descuido en la lista */
+function WallActions({ name, actions, deleteLabel, onDelete, disabled }: {
+  name: string; actions: DraftAction[]; deleteLabel: string; onDelete: () => void; disabled: boolean
+}) {
+  return (
+    <div className="wall-actions">
+      {actions.length > 0 && (
+        <MenuSelect label={`Acciones de ${name}`} text="Acciones" chosen={[]}
+          options={actions.map((x) => ({ value: x.key, label: x.label }))}
+          onChange={([k]) => actions.find((x) => x.key === k)?.run()} />
+      )}
+      <button type="button" className="trash" aria-label={deleteLabel} disabled={disabled} onClick={onDelete}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+      </button>
+    </div>
+  )
+}
+
 export function VersionsPage() {
   const [versions, setVersions] = useState<VersionWithPanels[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -40,6 +61,13 @@ export function VersionsPage() {
   const [newName, setNewName] = useState('')
   const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
   const [arranging, setArranging] = useState<VersionWithPanels | null>(null)
+  /** Presas del borrador que se coloca, para unir paneles por presas comunes; llegan después */
+  const [arrangeHolds, setArrangeHolds] = useState<Hold[]>([])
+  function openLayout(draft: VersionWithPanels) {
+    setArranging(draft)
+    setArrangeHolds([])
+    Promise.resolve(loadVersion(draft.id)).then((d) => setArrangeHolds(d?.holds ?? [])).catch(() => {})
+  }
   const [editingHolds, setEditingHolds] = useState<WallData | null>(null)
 
   async function openHoldEditor(versionId: string) {
@@ -163,6 +191,7 @@ export function VersionsPage() {
       <main className="full">
         <LayoutEditor
           panels={arranging.panels}
+          holds={arrangeHolds}
           imageUrl={panelImageUrl}
           busy={busy}
           onCancel={() => setArranging(null)}
@@ -173,6 +202,17 @@ export function VersionsPage() {
     )
   }
 
+  /** Solo las que se pueden hacer ahora: el menú no enseña opciones apagadas */
+  function draftActions(draft: VersionWithPanels): DraftAction[] {
+    const n = draft.panels.length
+    const all: (DraftAction | false)[] = [
+      { key: 'caras', label: 'Añadir caras', run: () => setAddingTo(draft) },
+      n > 0 && { key: 'presas', label: 'Marcar presas', run: () => openHoldEditor(draft.id) },
+      n > 1 && { key: 'colocar', label: 'Colocar paneles', run: () => openLayout(draft) },
+      n > 0 && { key: 'publicar', label: 'Publicar', run: () => setConfirmPublish(draft.id) },
+    ]
+    return busy ? [] : all.filter((x): x is DraftAction => x !== false)
+  }
   const drafts = versions?.filter((v) => !v.published_at) ?? []
   const published = versions?.filter((v) => v.published_at) ?? []
 
@@ -181,6 +221,20 @@ export function VersionsPage() {
       <p><Link to="/admin">← Administración</Link></p>
       <h1>Paredes</h1>
       {versions === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
+
+      {versions !== null && (
+        <section className="card" aria-labelledby="nueva-titulo">
+          <h2 id="nueva-titulo">Pared nueva</h2>
+          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala. Puedes tener varias en preparación y publicarlas de una en una.</p>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName); setNewName('') }) }}>
+            <label>
+              Nombre de la pared nueva
+              <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            </label>
+            <button type="submit" disabled={busy}>Crear pared nueva</button>
+          </form>
+        </section>
+      )}
 
       {drafts.map((draft) => (
         <section key={draft.id} aria-labelledby={`borrador-${draft.id}`} className="card">
@@ -199,18 +253,9 @@ export function VersionsPage() {
               </li>
             ))}
           </ul>
-          <div className="row">
-            <button type="button" disabled={busy} onClick={() => setAddingTo(draft)}>Añadir paneles</button>
-            {draft.panels.length >= 1 && (
-              <button type="button" className="secondary" disabled={busy} onClick={() => openHoldEditor(draft.id)}>Marcar presas</button>
-            )}
-            {draft.panels.length >= 2 && (
-              <button type="button" className="secondary" disabled={busy} onClick={() => setArranging(draft)}>Colocar paneles</button>
-            )}
-            <button type="button" className="secondary" disabled={busy || draft.panels.length === 0} onClick={() => setConfirmPublish(draft.id)}>
-              Publicar
-            </button>
-          </div>
+          <WallActions name={draft.name} actions={draftActions(draft)} disabled={busy}
+            deleteLabel={`Borrar el borrador ${draft.name}`}
+            onDelete={() => { if (window.confirm(`¿Borrar el borrador «${draft.name}» y sus paneles? No se puede deshacer.`)) run(() => removeDraft(draft.id)) }} />
           {confirmPublish === draft.id && (
             <div className="confirm">
               <p>
@@ -223,26 +268,8 @@ export function VersionsPage() {
               </div>
             </div>
           )}
-          <button type="button" className="link danger" disabled={busy}
-            onClick={() => { if (window.confirm(`¿Borrar el borrador "${draft.name}" y sus paneles?`)) run(() => removeDraft(draft.id)) }}>
-            Borrar este borrador
-          </button>
         </section>
       ))}
-
-      {versions !== null && (
-        <section className="card" aria-labelledby="nueva-titulo">
-          <h2 id="nueva-titulo">Pared nueva</h2>
-          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala. Puedes tener varias en preparación y publicarlas de una en una.</p>
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName); setNewName('') }) }}>
-            <label>
-              Nombre de la pared nueva
-              <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            </label>
-            <button type="submit" disabled={busy}>Crear pared nueva</button>
-          </form>
-        </section>
-      )}
 
       {published.length > 0 && (
         <section aria-labelledby="publicadas-titulo">
@@ -254,12 +281,8 @@ export function VersionsPage() {
                 <div className="version-info">
                   <strong>{v.name}</strong> {v.is_active && <span className="badge">Actual</span>}
                   <div className="muted">Publicada el {formatDate(v.published_at)} · {count(v.panels.length, 'panel', 'paneles')}</div>
-                  <div className="version-actions">
-                    {v.is_active && (
-                      <button type="button" className="link" disabled={busy} onClick={() => openHoldEditor(v.id)}>Corregir presas</button>
-                    )}
-                    <button type="button" className="link danger" disabled={busy} onClick={() => askDeleteWall(v)}>Borrar muro</button>
-                  </div>
+                  <WallActions name={v.name} disabled={busy} deleteLabel={`Borrar el muro ${v.name}`} onDelete={() => askDeleteWall(v)}
+                    actions={v.is_active && !busy ? [{ key: 'presas', label: 'Corregir presas', run: () => openHoldEditor(v.id) }] : []} />
                 </div>
                 <button type="button" role="switch" className="switch" aria-checked={v.is_active} aria-label={`Activa: ${v.name}`}
                   disabled={busy} onClick={() => toggleActive(v)} />

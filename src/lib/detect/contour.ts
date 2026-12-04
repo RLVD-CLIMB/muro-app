@@ -178,14 +178,18 @@ export function maskToPolygon(
 ): { points: Point[]; area: number } | null {
   const blob = largestBlob(mask, w, h)
   if (blob.length <= MIN_BLOB_PX) return null
-  const ring = traceBorder(blob, w, h)
+  return { points: fewerPoints(traceBorder(blob, w, h), MAX_POINTS), area: blob.length }
+}
+
+/** Simplifica un contorno cerrado hasta que tenga como mucho `max` puntos. */
+export function fewerPoints(ring: Point[], max: number): Point[] {
   let eps = 1.5
   let simplified = simplifyRing(ring, eps)
-  while (simplified.length > MAX_POINTS) {
+  while (simplified.length > max) {
     eps *= 1.3
     simplified = simplifyRing(ring, eps)
   }
-  return { points: simplified, area: blob.length }
+  return simplified
 }
 
 /** Acepta el contorno de una caja si la puntuación y el área relativa a la elipse inscrita están en rango. */

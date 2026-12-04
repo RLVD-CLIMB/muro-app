@@ -2,6 +2,7 @@
 // La base de datos impide estas operaciones a quien no sea admin (RLS).
 import type { Point } from '../lib/geometry/homography.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
+import type { Cut } from '../lib/geometry/cut.ts'
 import type { Json } from './types.ts'
 import { supabase } from './supabase.ts'
 import type { Hold, Panel, WallVersion } from './walls.ts'
@@ -150,10 +151,15 @@ export async function deletePanel(panel: Pick<Panel, 'id' | 'image_path'>): Prom
 }
 
 /** Guarda la colocación de los paneles en el muro desplegado. */
-export async function updatePanelOffsets(offsets: Record<string, { offsetX: number; offsetY: number; rotation?: number }>): Promise<void> {
+/** Con giro o cortes, `joint` se reescribe entero: hay que pasar los dos si el panel tiene ambos. */
+export async function updatePanelOffsets(offsets: Record<string, { offsetX: number; offsetY: number; rotation?: number; pxPerStep?: number; cuts?: Cut[] }>): Promise<void> {
   const results = await Promise.all(Object.entries(offsets).map(([id, o]) =>
     supabase.from('panels').update({
-      offset_x: o.offsetX, offset_y: o.offsetY, ...(o.rotation === undefined ? {} : { joint: { rotation: o.rotation } }),
+      offset_x: o.offsetX, offset_y: o.offsetY,
+      ...(o.rotation === undefined && o.cuts === undefined ? {} : {
+        joint: { ...(o.rotation === undefined ? {} : { rotation: o.rotation }), ...(o.cuts === undefined ? {} : { cuts: o.cuts as unknown as Json }) },
+      }),
+      ...(o.pxPerStep === undefined ? {} : { px_per_step: o.pxPerStep }),
     }).eq('id', id)))
   if (results.some((r) => r.error)) throw new Error('No se pudo guardar la posición de los paneles')
 }

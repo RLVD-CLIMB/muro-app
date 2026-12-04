@@ -1,7 +1,8 @@
 import { placementTransform } from '../lib/geometry/wall.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
-import { panelOutline, panelPlacement, placementsById, wallBounds, type Hold, type Panel, type WallData } from '../data/walls.ts'
+import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from 'react-zoom-pan-pinch'
+import { PanelPhoto } from './PanelPhoto.tsx'
+import { panelPlacement, placementsById, wallBounds, type Hold, type Panel, type WallData } from '../data/walls.ts'
 import type { Point } from '../lib/geometry/homography.ts'
 import { nearestHold } from '../lib/geometry/wall.ts'
 import type { HoldRole } from '../lib/roles.ts'
@@ -35,13 +36,19 @@ type Props = {
   onHoldTap?: (hold: Hold) => void
   onWallTap?: (wallPoint: Point) => void
   /** Presa que se puede mover arrastrándola con el dedo (en vez de desplazar el muro) */
-  drag?: { holdId: string; onDrag: (dx: number, dy: number) => void; onDragEnd: () => void }
+  drag?: {
+    holdId: string; onDrag: (dx: number, dy: number) => void; onDragEnd: () => void
+    /** Editar el contorno: se arrastran sus puntos (el elegido, `selected`) en vez de la presa entera */
+    points?: { selected: number | null; onPick: (i: number) => void }
+  }
   /** Cada toque, con la presa elegida o null si no hay ninguna cerca */
   onTap?: (wallPoint: Point, hold: Hold | null) => void
   /** Avisa al pasar de la vista entera a ampliada, y al volver */
   onZoomChange?: (zoomed: boolean) => void
   /** Apoyar el muro abajo en vez de centrarlo */
   alignBottom?: boolean
+  /** Cada vez que cambia, la vista vuelve a la pared entera y centrada */
+  recenter?: number
 }
 
 type Press = { x: number; y: number; timer?: ReturnType<typeof setTimeout> }
@@ -59,8 +66,10 @@ export function zoomOptions(selectingHolds: boolean) {
   }
 }
 
-export function WallViewer({ data, roles, focus = false, showAllHolds = false, ghostIds, thinIds, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange, alignBottom }: Props) {
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, ghostIds, thinIds, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange, alignBottom, recenter }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
+  const zoom = useRef<ReactZoomPanPinchRef>(null)
+  useEffect(() => { if (recenter) zoom.current?.resetTransform() }, [recenter])
   const press = useRef<Press | null>(null)
   /** Arrastre de una presa: último punto en px y si ya ha pasado de un simple toque */
   const dragging = useRef<{ x: number; y: number; moved: boolean } | null>(null)
@@ -150,7 +159,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
 
   return (
     <div className="wall-viewer">
-      <TransformWrapper {...zoomOptions(Boolean(onHoldTap || onTap))} panning={{ excluded: ['hold-drag'] }}
+      <TransformWrapper ref={zoom} {...zoomOptions(Boolean(onHoldTap || onTap))} panning={{ excluded: ['hold-drag'] }}
         onTransformed={(_ref, state) => onZoomChange?.(state.scale > 1.01)}>
         <TransformComponent wrapperClass="wall-viewport" contentClass="wall-content">
           <svg
@@ -175,11 +184,6 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
                   <feFuncB type="linear" slope="0.55" />
                 </feComponentTransfer>
               </filter>
-              {data.panels.map((p) => (
-                <clipPath key={`c-${p.id}`} id={`contorno-${p.id}`}>
-                  <polygon points={panelOutline(p).map((q) => `${q.x},${q.y}`).join(' ')} />
-                </clipPath>
-              ))}
               {focus && data.panels.map((p) => {
                 const marked = data.holds.filter((h) => h.panelId === p.id && roles[h.id])
                 return marked.length > 0 && (
@@ -195,21 +199,28 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
               const inPanel = data.holds.filter((h) => h.panelId === p.id)
               const marked = inPanel.filter((h) => roles[h.id])
               const visible = showAllHolds ? inPanel : marked
-              const outline = panelOutline(p)
               return (
                 <g key={p.id} data-panel={p.id} transform={placementTransform(placement)}>
-                  <g clipPath={outline.length >= 3 ? `url(#contorno-${p.id})` : undefined}>
+                  <PanelPhoto panel={p} id={`muro-${p.id}`}>
                     <image data-layer="base" href={imageUrl(p)} width={p.width_px} height={p.height_px}
                       filter={focus ? 'url(#muro-foco)' : undefined} />
                     {focus && marked.length > 0 && (
                       <image data-layer="color" href={imageUrl(p)} width={p.width_px} height={p.height_px}
                         clipPath={`url(#presas-${p.id})`} />
                     )}
-                  </g>
+                  </PanelPhoto>
                   {visible.map((h) => (
                     <g key={h.id} data-hold={h.id}>
                       <HoldShapeView shape={h.shape} role={roles[h.id] ?? null} ghost={ghostIds?.has(h.id)} thin={thinIds?.has(h.id)} badge={(10 * unitsPerPx) / placement.scale || undefined} />
-                      {drag?.holdId === h.id && (
+                      {drag?.holdId === h.id && drag.points && h.shape.type === 'polygon' && h.shape.points.map((q, i) => (
+                        // Línea de largo cero con trazo que no escala: un punto del mismo tamaño en pantalla con cualquier zoom
+                        <g key={i} className="hold-drag" data-point={i} onPointerDown={(e) => { drag.points!.onPick(i); startDrag(e) }}>
+                          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke="transparent" strokeWidth={28} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="all" />
+                          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke="#000" strokeWidth={12} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke={drag.points!.selected === i ? 'var(--accent)' : '#fff'} strokeWidth={9} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                        </g>
+                      ))}
+                      {drag?.holdId === h.id && !drag.points && (
                         // Zona de agarre invisible, algo más ancha que la presa para el dedo
                         <ShapeGeometry shape={h.shape} className="hold-drag" data-drag fill="transparent" stroke="transparent"
                           strokeWidth={28} vectorEffect="non-scaling-stroke" pointerEvents="all" onPointerDown={startDrag} />

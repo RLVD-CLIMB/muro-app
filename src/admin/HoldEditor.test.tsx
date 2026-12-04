@@ -99,6 +99,13 @@ describe('HoldEditor', () => {
     expect(screen.getByText(/Presa seleccionada/)).toBeInTheDocument()
   })
 
+  test('«Soltar» deselecciona la presa elegida', () => {
+    const { tap } = setup()
+    tap(205, 200)
+    fireEvent.click(screen.getByRole('button', { name: 'Soltar' }))
+    expect(screen.queryByText(/Presa seleccionada/)).not.toBeInTheDocument()
+  })
+
   test('en modo añadir, tocar cerca pero fuera de una presa añade otra en vez de seleccionar la vecina', async () => {
     const { add } = setup()
     await add(235, 200, '2 presas') // a 15 px del borde de h1
@@ -564,4 +571,31 @@ describe('Sugerir presas', () => {
     await user.click(button('Sugerir presas'))
     expect(await screen.findByText('No hay sugerencias nuevas')).toBeInTheDocument()
   })
+})
+
+test('editar el contorno: tocar añade un punto, se arrastra y se quita, y se guarda', async () => {
+  const square: Hold = { id: 'h1', panelId: 'p1', kind: 'hold', shape: { type: 'polygon', points: [{ x: 180, y: 180 }, { x: 220, y: 180 }, { x: 220, y: 220 }, { x: 180, y: 220 }] } }
+  const onSave = vi.fn(async (_changes: unknown) => {})
+  const { tap, container } = setup(onSave, { ...data, holds: [square] })
+  fireEvent.click(button('Añadir presas'))
+  tap(200, 200)
+  fireEvent.click(button('Editar contorno'))
+  expect(container.querySelectorAll('[data-point]')).toHaveLength(4)
+  // Un toque fuera, junto al lado derecho: nuevo punto ahí, no una presa nueva
+  tap(240, 200)
+  expect(container.querySelectorAll('[data-point]')).toHaveLength(5)
+  expect(screen.getByText('1 presa')).toBeInTheDocument()
+  // Arrastrar el punto nuevo (ya elegido) 10 unidades a la derecha
+  const svg = container.querySelector('svg.wall-svg')!
+  fireEvent.pointerDown(container.querySelector('[data-point="2"]')!, { clientX: 240, clientY: 200 })
+  fireEvent.pointerMove(svg, { clientX: 250, clientY: 200 })
+  fireEvent.pointerUp(svg, { clientX: 250, clientY: 200 })
+  fireEvent.click(button('Quitar punto'))
+  expect(container.querySelectorAll('[data-point]')).toHaveLength(4)
+  fireEvent.click(button('Deshacer'))
+  fireEvent.click(button('Listo'))
+  fireEvent.click(button(/Guardar/))
+  await vi.waitFor(() => expect(onSave).toHaveBeenCalled())
+  const changes = onSave.mock.calls[0]![0] as { updated: Hold[] }
+  expect(changes.updated[0]!.shape).toEqual({ type: 'polygon', points: [{ x: 180, y: 180 }, { x: 220, y: 180 }, { x: 250, y: 200 }, { x: 220, y: 220 }, { x: 180, y: 220 }] })
 })

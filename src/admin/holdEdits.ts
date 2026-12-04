@@ -1,7 +1,7 @@
 import type { HoldChanges } from '../data/adminApi.ts'
-import { panelOutline, panelPlacement, type Hold, type Panel } from '../data/walls.ts'
+import { panelPlacement, visibleOutline, type Hold, type Panel } from '../data/walls.ts'
 import type { Point } from '../lib/geometry/homography.ts'
-import { distanceToShape } from '../lib/geometry/shapes.ts'
+import { distanceToSegment, distanceToShape } from '../lib/geometry/shapes.ts'
 import { wallToPanel } from '../lib/geometry/wall.ts'
 
 /** Radio de una presa nueva, en unidades de muro (¼ de hueco de rejilla). */
@@ -11,7 +11,7 @@ export const DEFAULT_HOLD_RADIUS = 25
 export function panelAt(point: Point, panels: readonly Panel[]): Panel | null {
   for (const p of panels) {
     const local = wallToPanel(point, panelPlacement(p))
-    const outline = panelOutline(p)
+    const outline = visibleOutline(p)
     const inside = outline.length >= 3
       ? distanceToShape(local, { type: 'polygon', points: outline }) === 0
       : local.x >= 0 && local.y >= 0 && local.x <= p.width_px && local.y <= p.height_px
@@ -38,6 +38,34 @@ export function moveHold(h: Hold, dx: number, dy: number, scale: number): Hold {
   const my = dy / scale
   if (h.shape.type === 'ellipse') return { ...h, shape: { ...h.shape, cx: h.shape.cx + mx, cy: h.shape.cy + my } }
   return { ...h, shape: { ...h.shape, points: h.shape.points.map((p) => ({ x: p.x + mx, y: p.y + my })) } }
+}
+
+/** Mueve un vértice de un contorno (dx, dy en unidades de muro, ya sin el giro del panel) */
+export function movePoint(h: Hold, i: number, dx: number, dy: number, scale: number): Hold {
+  if (h.shape.type !== 'polygon') return h
+  const points = h.shape.points.map((p, j) => (j === i ? { x: p.x + dx / scale, y: p.y + dy / scale } : p))
+  return { ...h, shape: { type: 'polygon', points } }
+}
+
+/** Mete `p` (px del panel) en el lado del contorno más cercano; devuelve la presa y el índice del punto nuevo */
+export function insertPoint(h: Hold, p: Point): { hold: Hold; index: number } | null {
+  if (h.shape.type !== 'polygon') return null
+  const pts = h.shape.points
+  let best = 0
+  let bestDist = Infinity
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length]!
+    const d = distanceToSegment(p, a, b)
+    if (d < bestDist) { bestDist = d; best = i }
+  })
+  const points = [...pts.slice(0, best + 1), p, ...pts.slice(best + 1)]
+  return { hold: { ...h, shape: { type: 'polygon', points } }, index: best + 1 }
+}
+
+/** Quita un vértice; un contorno nunca baja de 3 puntos */
+export function removePoint(h: Hold, i: number): Hold {
+  if (h.shape.type !== 'polygon' || h.shape.points.length <= 3) return h
+  return { ...h, shape: { type: 'polygon', points: h.shape.points.filter((_, j) => j !== i) } }
 }
 
 /** Ancho y alto (diámetros, en unidades de muro) y giro en grados de una presa elíptica. */

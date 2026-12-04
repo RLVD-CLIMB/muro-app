@@ -1,5 +1,5 @@
 import type { Hold, Panel } from '../data/walls.ts'
-import { diffHolds, moveHold, newHoldAt, panelAt, setHoldSize, DEFAULT_HOLD_RADIUS } from './holdEdits.ts'
+import { diffHolds, insertPoint, movePoint, removePoint, moveHold, newHoldAt, panelAt, setHoldSize, DEFAULT_HOLD_RADIUS } from './holdEdits.ts'
 
 const panel = (over: Partial<Panel>): Panel => ({
   id: 'p', version_id: 'v', position: 1, name: 'P', angle_deg: 0, image_path: 'x',
@@ -62,5 +62,29 @@ describe('diffHolds', () => {
   })
   test('sin cambios, todo vacío', () => {
     expect(diffHolds([ellipse('a')], [ellipse('a')])).toEqual({ created: [], updated: [], deleted: [] })
+  })
+})
+
+describe('editar puntos del contorno', () => {
+  const square: Hold = { id: 'h', panelId: 'p', kind: 'hold', shape: { type: 'polygon', points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }] } }
+  const pts = (h: Hold) => (h.shape.type === 'polygon' ? h.shape.points : [])
+
+  test('mover un punto pasa de unidades de muro a px del panel', () => {
+    expect(pts(movePoint(square, 2, 4, -2, 2))[2]).toEqual({ x: 12, y: 9 })
+    expect(pts(movePoint(square, 2, 4, -2, 2))[0]).toEqual({ x: 0, y: 0 })
+  })
+
+  test('un punto nuevo entra en el lado más cercano', () => {
+    const r = insertPoint(square, { x: 12, y: 5 })!
+    expect(r.index).toBe(2)
+    expect(pts(r.hold)).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 12, y: 5 }, { x: 10, y: 10 }, { x: 0, y: 10 }])
+    // Lado de cierre: del último al primero
+    expect(insertPoint(square, { x: -1, y: 5 })!.index).toBe(4)
+  })
+
+  test('quitar un punto, pero nunca por debajo de 3', () => {
+    const three = removePoint(square, 0)
+    expect(pts(three)).toHaveLength(3)
+    expect(removePoint(three, 0)).toBe(three)
   })
 })

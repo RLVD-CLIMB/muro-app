@@ -11,7 +11,9 @@ import type { Point } from '../lib/geometry/homography.ts'
 import { wallToPanel } from '../lib/geometry/wall.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { NUDGE_UNITS } from './LayoutEditor.tsx'
-import { diffHolds, moveHold, newHoldAt, panelAt, setHoldSize } from './holdEdits.ts'
+import { diffHolds, insertPoint, moveHold, movePoint, newHoldAt, panelAt, removePoint, setHoldSize } from './holdEdits.ts'
+import { fewerPoints } from '../lib/detect/contour.ts'
+import { ActionFan } from './ActionFan.tsx'
 
 /** Añadiendo, solo un toque sobre una presa o casi la selecciona: al lado puede haber otra sin marcar. */
 const ADDING_TAP_RADIUS_PX = 6
@@ -41,6 +43,10 @@ type Edit = { holds: Hold[]; past: Hold[][]; merge: string | null }
  * Los cambios se guardan juntos con "Guardar".
  * "Deshacer" no toca lo guardado: tras guardar, lo deshecho vuelve a quedar como cambio pendiente.
  */
+const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
+
+/** Puntos de un contorno al editarlo a mano */
+const EDIT_MAX_POINTS = 12
 const THIN_SKETCH: ReadonlySet<string> = new Set(['dibujo'])
 
 export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
@@ -48,6 +54,11 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const [{ holds, past }, setEdit] = useState<Edit>({ holds: data.holds, past: [], merge: null })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [help, setHelp] = useState(false)
+  const [recenter, setRecenter] = useState(0)
+  /** Presa cuyo contorno se edita punto a punto, y el punto elegido */
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [pointIdx, setPointIdx] = useState<number | null>(null)
+  const pointRef = useRef<number | null>(null)
   const [adding, setAdding] = useState(true)
   /** Contorno que se está dibujando a mano (px de la foto de su panel), o null */
   const [drawing, setDrawing] = useState<{ panel: Panel | null; points: Point[] } | null>(null)
@@ -75,6 +86,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const selected = holds.find((h) => h.id === selectedId) ?? null
   const selectedPanel = selected ? data.panels.find((p) => p.id === selected.panelId) ?? null : null
   const scale = selectedPanel ? panelPlacement(selectedPanel).scale : 1
+  const editing = selected?.shape.type === 'polygon' && editingId === selected.id
 
   /** Aplica una acción deshacible. Las seguidas con la misma clave `merge` cuentan como una sola. */
   function act(change: (all: Hold[]) => Hold[], merge: string | null = null) {
@@ -112,8 +124,23 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
 
   /** Mueve una presa según la pantalla, aunque su panel esté girado */
   function shift(h: Hold, dx: number, dy: number) {
-    const d = rotate({ x: dx, y: dy }, -(selectedPanel ? panelRotation(selectedPanel) : 0))
+    const d = unturn(dx, dy)
     return moveHold(h, d.x, d.y, scale)
+  }
+
+  const unturn = (dx: number, dy: number) => rotate({ x: dx, y: dy }, -(selectedPanel ? panelRotation(selectedPanel) : 0))
+
+  function pickPoint(i: number | null) {
+    pointRef.current = i
+    setPointIdx(i)
+  }
+
+  /** Los contornos automáticos traen hasta 48 puntos: con menos se pueden mover a dedo */
+  function startEditing(h: Hold) {
+    if (h.shape.type !== 'polygon') return
+    if (h.shape.points.length > EDIT_MAX_POINTS) update({ ...h, shape: { type: 'polygon', points: fewerPoints(h.shape.points, EDIT_MAX_POINTS) } })
+    setEditingId(h.id)
+    pickPoint(null)
   }
 
   function startComputing(text: string) {
@@ -271,6 +298,15 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       if (panel) setDrawing({ panel, points: [...drawing.points, wallToPanel(point, panelPlacement(panel))] })
       return
     }
+    // Editando el contorno, cada toque añade un punto en el lado más cercano
+    if (editing && selectedPanel) {
+      const r = insertPoint(selected, wallToPanel(point, panelPlacement(selectedPanel)))
+      if (r) {
+        update(r.hold)
+        pickPoint(r.index)
+      }
+      return
+    }
     if (hit) {
       if (ghostIds.has(hit.id)) acceptSuggestion(hit)
       else setSelectedId(hit.id)
@@ -347,17 +383,6 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           {pending === 0 ? 'Guardar' : `Guardar (${pending})`}
         </button>
       </header>
-      <div className="hold-toolbar">
-        <button type="button" className="secondary" disabled={past.length === 0} onClick={undo}>Deshacer</button>
-        <button type="button" className={adding ? '' : 'secondary'} aria-pressed={adding} aria-label="Añadir presas"
-          onClick={() => setAdding((a) => !a)}>Añadir</button>
-        <button type="button" className={drawing ? '' : 'secondary'} aria-pressed={drawing !== null} aria-label="Dibujar a mano"
-          onClick={() => { setSelectedId(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) }}>A mano</button>
-        <button type="button" className="secondary" onClick={adjustContours} aria-label="Ajustar contornos"
-          disabled={computing !== null || !holds.some((h) => h.shape.type === 'ellipse')}>Contornos</button>
-        <button type="button" className="secondary" onClick={suggest} aria-label="Sugerir presas" disabled={computing !== null}>Sugerir</button>
-        <button type="button" className="secondary" aria-label="Ayuda" onClick={() => setHelp(true)}>?</button>
-      </div>
 
       {/* El muro ocupa todo; lo demás va por encima y solo cuando hace falta */}
       <div className="hold-stage">
@@ -369,7 +394,17 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
             roles={drawing ? { dibujo: 'hand' } : selected ? { [selected.id]: 'hand' } : {}}
             showAllHolds
             loupe
-            drag={selected ? {
+            drag={editing ? {
+              holdId: selected.id,
+              onDrag: (dx, dy) => {
+                const i = pointRef.current
+                if (i === null) return
+                const d = unturn(dx, dy)
+                act((all) => all.map((h) => (h.id === selected.id ? movePoint(h, i, d.x, d.y, scale) : h)), `${selected.id}:punto${i}`)
+              },
+              onDragEnd: endMerge,
+              points: { selected: pointIdx, onPick: pickPoint },
+            } : selected ? {
               holdId: selected.id,
               // Todo un arrastre cuenta como una sola acción para "Deshacer"
               onDrag: (dx, dy) => act((all) => all.map((h) => (h.id === selected.id ? shift(h, dx, dy) : h)), `${selected.id}:drag`),
@@ -378,6 +413,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
             imageUrl={imageUrl}
             tapRadiusPx={adding ? ADDING_TAP_RADIUS_PX : undefined}
             onTap={onTap}
+            recenter={recenter}
           />
         </div>
         <span className="hold-count">{plural(holds.length, 'presa', 'presas')}</span>
@@ -389,6 +425,19 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           )}
           {error && <p role="alert" className="error">{error}</p>}
         </div>
+        <div className="hold-bottom">
+        <ActionFan label="Acciones del editor" items={[
+          { key: 'deshacer', label: 'Deshacer', short: 'Deshacer', icon: <Icon d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />, disabled: past.length === 0, run: undo },
+          { key: 'anadir', label: 'Añadir presas', short: 'Añadir', icon: <Icon d="M12 5v14M5 12h14" />, pressed: adding, run: () => setAdding((a) => !a) },
+          { key: 'mano', label: 'Dibujar a mano', short: 'A mano', icon: <Icon d="m4 20 4-1L19 8l-3-3L5 16Z" />, pressed: drawing !== null,
+            run: () => { setSelectedId(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) } },
+          { key: 'contornos', label: 'Ajustar contornos', short: 'Contornos', icon: <Icon d="M12 3c5 0 8 3 8 8s-4 9-9 9-7-3-7-8 3-9 8-9Z" />,
+            disabled: computing !== null || !holds.some((h) => h.shape.type === 'ellipse'), run: adjustContours },
+          { key: 'sugerir', label: 'Sugerir presas', short: 'Sugerir', icon: <Icon d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />,
+            disabled: computing !== null, run: suggest },
+          { key: 'centrar', label: 'Centrar', short: 'Centrar', icon: <Icon d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />, run: () => setRecenter((n) => n + 1) },
+          { key: 'ayuda', label: 'Ayuda', short: 'Ayuda', icon: <Icon d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7V14M12 17.5v.5" />, run: () => setHelp(true) },
+        ]} />
         {(drawing || selected) && (
           <div className="hold-controls">
             {drawing && (<>
@@ -401,7 +450,21 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
               </div>
             </>)}
             {selected && (<>
-          <p className="muted">Presa seleccionada{selectedPanel ? ` · ${selectedPanel.name}` : ''}</p>
+          <div className="row">
+            <p className="muted">Presa seleccionada{selectedPanel ? ` · ${selectedPanel.name}` : ''}</p>
+            <button type="button" className="link" onClick={() => { setSelectedId(null); setEditingId(null) }}>Soltar</button>
+          </div>
+          {editing && (<>
+            <p className="muted">Arrastra un punto para moverlo. Toca junto al borde para añadir otro.</p>
+            <div className="row">
+              <button type="button" className="secondary" disabled={pointIdx === null || selected.shape.type !== 'polygon' || selected.shape.points.length <= 3}
+                onClick={() => { if (pointIdx !== null) { update(removePoint(selected, pointIdx)); pickPoint(null) } }}>Quitar punto</button>
+              <button type="button" onClick={() => setEditingId(null)}>Listo</button>
+            </div>
+          </>)}
+          {!editing && shape?.type === 'polygon' && (
+            <button type="button" className="secondary" onClick={() => startEditing(selected)}>Editar contorno</button>
+          )}
           <div className="nudge" role="group" aria-label="Mover">
             <button type="button" className="secondary" aria-label="Mover a la izquierda" onClick={() => update(shift(selected, -NUDGE_UNITS, 0))}>←</button>
             <button type="button" className="secondary" aria-label="Mover arriba" onClick={() => update(shift(selected, 0, -NUDGE_UNITS))}>↑</button>
@@ -441,10 +504,12 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
             </>)}
           </div>
         )}
+        </div>
       </div>
 
       {help && (
         <Sheet title="Cómo corregir las presas" onClose={() => setHelp(false)}>
+          <p>Las herramientas están en el botón «+» de abajo a la derecha: tócalo, o mantenlo pulsado y suelta el dedo sobre una opción.</p>
           <p>Con «Añadir», toca una presa sin contorno para añadirla. Toca un contorno para ajustarlo, moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>
           <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con trazo punteado, presas grandes que el detector no da por seguras: toca una para añadirla o pulsa «Descartar sugerencias». Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
           <div className="sheet-actions">

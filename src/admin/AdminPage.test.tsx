@@ -59,6 +59,14 @@ describe('AdminPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Código cambiado')
   })
 
+  test('copiar el código lo deja en el portapapeles', async () => {
+    const user = userEvent.setup()
+    page()
+    await user.click(await screen.findByRole('button', { name: 'Copiar código' }))
+    expect(await navigator.clipboard.readText()).toBe('K7M2Q9XB')
+    expect(screen.getByRole('status')).toHaveTextContent('Código copiado')
+  })
+
   test('si un dato falla, el resto de la portada se ve igual', async () => {
     api.listMembers.mockRejectedValue(new Error('x'))
     page()

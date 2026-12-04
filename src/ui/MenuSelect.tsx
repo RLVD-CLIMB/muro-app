@@ -15,13 +15,15 @@ type Props = {
   /** Varias a la vez: el menú sigue abierto y nunca se queda sin ninguna */
   multiple?: boolean
   onChange: (values: string[]) => void
+  /** Texto fijo del botón: sin él muestra lo elegido (con él sirve de menú de acciones) */
+  text?: string
 }
 
 /**
  * Desplegable al estilo del menú de iOS. Flota por encima de todo (hojas y tarjetas no lo recortan),
  * se abre hacia donde quepa y se cierra tocando fuera, con el botón, con Escape o al desplazar.
  */
-export function MenuSelect({ label, options, chosen, multiple, onChange }: Props) {
+export function MenuSelect({ label, options, chosen, multiple, onChange, text: fixedText }: Props) {
   const [open, setOpenNow] = useState(false)
   // Al cerrar, el menú sigue un instante para su animación de salida
   const [closing, setClosing] = useState(false)
@@ -97,7 +99,7 @@ export function MenuSelect({ label, options, chosen, multiple, onChange }: Props
     if (next.length) onChange(next)
   }
 
-  const text = options.filter((o) => chosen.includes(o.value)).map((o) => o.label).join(', ') || 'Ninguna'
+  const text = fixedText ?? (options.filter((o) => chosen.includes(o.value)).map((o) => o.label).join(', ') || 'Ninguna')
   return (
     <div className="menu-select" role="group" aria-label={label} ref={box}>
       <button type="button" className="select-button" aria-haspopup="true" aria-expanded={shown} aria-controls={open ? id : undefined}

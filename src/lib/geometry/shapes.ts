@@ -50,7 +50,7 @@ function pointInPolygon(p: Point, pts: Point[]): boolean {
   return inside
 }
 
-function distanceToSegment(p: Point, a: Point, b: Point): number {
+export function distanceToSegment(p: Point, a: Point, b: Point): number {
   const vx = b.x - a.x
   const vy = b.y - a.y
   const len2 = vx * vx + vy * vy

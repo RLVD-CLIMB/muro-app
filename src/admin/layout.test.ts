@@ -1,5 +1,5 @@
-import type { Panel } from '../data/walls.ts'
-import { autoLayout, nextPanelOffset, withOffsets } from './layout.ts'
+import { photoPieces, visibleHolds, visibleOutline, type Panel } from '../data/walls.ts'
+import { alignPanel, autoLayout, joinCuts, nextPanelOffset, withOffsets } from './layout.ts'
 
 const panel = (over: Partial<Panel>): Panel => ({
   id: 'p', version_id: 'v', position: 1, name: 'P', angle_deg: 0, image_path: 'x',
@@ -46,4 +46,48 @@ describe('withOffsets', () => {
     const [r] = withOffsets([a], { a: { offsetX: 12, offsetY: -3 } })
     expect(r).toMatchObject({ id: 'a', offset_x: 12, offset_y: -3, width_px: 600 })
   })
+})
+
+describe('unir paneles', () => {
+  const a = panel({ id: 'a', position: 1 })
+  const b = panel({ id: 'b', position: 2, width_px: 480, offset_x: 400 })
+  const hold = (id: string, panelId: string, cx: number) =>
+    ({ id, panelId, kind: 'hold' as const, shape: { type: 'ellipse' as const, cx, cy: 100, rx: 10, ry: 10, rot: 0 } })
+
+  test('alignPanel coloca B sobre A por los pares de presas', () => {
+    const pairs = [{ a: { x: 500, y: 100 }, b: { x: 100, y: 100 } }, { a: { x: 550, y: 600 }, b: { x: 150, y: 600 } }]
+    const { offset, error } = alignPanel(a, pairs)
+    expect(offset.offsetX).toBeCloseTo(400)
+    expect(offset.offsetY).toBeCloseTo(0)
+    expect(offset.rotation).toBeCloseTo(0)
+    expect(offset.pxPerStep).toBeCloseTo(100)
+    expect(error).toBeCloseTo(0)
+  })
+
+  test('el corte esconde de cada panel lo que queda del lado del otro y funde el de encima', () => {
+    const cuts = joinCuts(a, b, { x: 500, y: 300 }, 0, 0, true)
+    expect(cuts.b.soft).toBe(true)
+    expect(cuts.a.soft).toBeUndefined()
+    const placed = withOffsets([a, b], { a: { offsetX: 0, offsetY: 0, cuts: [cuts.a] }, b: { offsetX: 400, offsetY: 0, cuts: [cuts.b] } })
+    const holds = [hold('a-izq', 'a', 100), hold('a-tapada', 'a', 550), hold('b-tapada', 'b', 50), hold('b-der', 'b', 300)]
+    expect(visibleHolds(placed, holds).map((h) => h.id)).toEqual(['a-izq', 'b-der'])
+    // La foto de A llega hasta el corte más el fundido (25 unidades)
+    expect(Math.max(...photoPieces(placed[0]!).flat().map((p) => p.x))).toBeCloseTo(525)
+    expect(Math.max(...visibleOutline(placed[0]!).map((p) => p.x))).toBeCloseTo(500)
+  })
+
+  test('mover el corte lo desplaza hacia B', () => {
+    const cuts = joinCuts(a, b, { x: 500, y: 300 }, 40, 0, true)
+    const placed = withOffsets([a], { a: { offsetX: 0, offsetY: 0, cuts: [cuts.a] } })
+    expect(Math.max(...visibleOutline(placed[0]!).map((p) => p.x))).toBeCloseTo(540)
+  })
+})
+
+test('la franja del fundido no sale de la foto del vecino', () => {
+  // B solo llega hasta y = 360: por debajo, A no puede asomar más allá del corte
+  const a = panel({ id: 'a', position: 1 })
+  const b = panel({ id: 'b', position: 2, width_px: 480, height_px: 360, offset_x: 400 })
+  const cuts = joinCuts(a, b, { x: 500, y: 100 }, 0, 0, true)
+  const [, band] = photoPieces(withOffsets([a], { a: { offsetX: 0, offsetY: 0, cuts: [cuts.a] } })[0]!)
+  expect(Math.max(...band!.map((p) => p.y))).toBeCloseTo(360)
 })

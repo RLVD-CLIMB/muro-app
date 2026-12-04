@@ -49,6 +49,17 @@ const { VersionsPage: Page } = await import('./VersionsPage.tsx')
 const { MemoryRouter } = await import('react-router')
 const VersionsPage = () => <MemoryRouter><Page /></MemoryRouter>
 
+type Scope = Pick<typeof screen, 'findAllByRole'>
+/** Las acciones de un borrador viven en su menú «Acciones» */
+async function openActions(user: ReturnType<typeof userEvent.setup>, scope: Scope = screen) {
+  // El primero es el del borrador: va antes que las publicadas
+  await user.click((await scope.findAllByRole('button', { name: 'Acciones' }))[0]!)
+}
+async function action(user: ReturnType<typeof userEvent.setup>, name: string, scope: Scope = screen) {
+  await openActions(user, scope)
+  await user.click(await screen.findByRole('button', { name }))
+}
+
 const panel = (id: string, position: number) => ({
   id, position, name: `Panel ${position}`, image_path: `v/${id}.jpg`, version_id: 'v', angle_deg: 0,
   width_px: 100, height_px: 100, grid_cols: 1, grid_rows: 1, px_per_step: 100, outline: [], offset_x: 0, offset_y: 0,
@@ -71,7 +82,10 @@ describe('VersionsPage', () => {
     const publicadas = screen.getByRole('region', { name: 'Paredes publicadas' })
     expect(within(publicadas).getByText('Muro de noviembre')).toBeInTheDocument()
     expect(within(publicadas).getByText('Actual')).toBeInTheDocument()
-    expect(within(publicadas).queryByRole('button', { name: 'Añadir paneles' })).not.toBeInTheDocument()
+    expect(within(publicadas).queryByRole('button', { name: /^Borrar el borrador/ })).not.toBeInTheDocument()
+    // Crear va siempre primero, antes de los borradores
+    const nueva = screen.getByRole('region', { name: 'Pared nueva' })
+    expect(nueva.compareDocumentPosition(borrador) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   test('con un borrador en marcha se puede crear otro: hay varios a la vez y se publican de uno en uno', async () => {
@@ -82,7 +96,7 @@ describe('VersionsPage', () => {
     expect(await screen.findByLabelText('Nombre de la pared nueva')).toBeInTheDocument()
     const a = screen.getByRole('region', { name: 'Borrador «Muro de mayo»' })
     const b = screen.getByRole('region', { name: 'Borrador «Muro de junio»' })
-    await user.click(within(b).getByRole('button', { name: 'Publicar' }))
+    await action(user, 'Publicar', within(b))
     expect(within(a).queryByText(/será la pared actual/)).not.toBeInTheDocument()
     await user.click(within(b).getByRole('button', { name: 'Sí, publicar' }))
     expect(api.publishVersion).toHaveBeenCalledWith('v4')
@@ -102,7 +116,7 @@ describe('VersionsPage', () => {
   test('añadir panel abre el asistente detrás del último panel y vuelve al terminar', async () => {
     const user = userEvent.setup()
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Añadir paneles' }))
+    await action(user, 'Añadir caras')
     expect(screen.getByText('Asistente para v3 en posición 3')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Terminar asistente' }))
     await waitFor(() => expect(api.listVersions).toHaveBeenCalledTimes(2))
@@ -112,7 +126,7 @@ describe('VersionsPage', () => {
   test('publicar pide confirmación y avisa de que la actual pasa a Paredes Anteriores', async () => {
     const user = userEvent.setup()
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Publicar' }))
+    await action(user, 'Publicar')
     expect(api.publishVersion).not.toHaveBeenCalled()
     expect(screen.getByText(/pasará a ser anterior/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sí, publicar' }))
@@ -122,7 +136,7 @@ describe('VersionsPage', () => {
   test('con 2 o más paneles se pueden colocar, y se guardan las posiciones', async () => {
     const user = userEvent.setup()
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Colocar paneles' }))
+    await action(user, 'Colocar paneles')
     expect(screen.getByText('Editor con 2 paneles')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar editor' }))
     expect(api.updatePanelOffsets).toHaveBeenCalledWith({ a: { offsetX: 0, offsetY: 0 } })
@@ -132,7 +146,8 @@ describe('VersionsPage', () => {
   test('con un solo panel no hay nada que colocar', async () => {
     api.listVersions.mockResolvedValue([{ ...draft, panels: [draft.panels[0]] }])
     render(<VersionsPage />)
-    await screen.findByText('Muro de mayo')
+    await openActions(userEvent.setup())
+    expect(screen.getByRole('button', { name: 'Marcar presas' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Colocar paneles' })).not.toBeInTheDocument()
   })
 
@@ -140,7 +155,7 @@ describe('VersionsPage', () => {
     const user = userEvent.setup()
     walls.loadVersion.mockResolvedValue({ version: { id: 'v3' }, panels: draft.panels, holds: [{}, {}] })
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Marcar presas' }))
+    await action(user, 'Marcar presas')
     expect(walls.loadVersion).toHaveBeenCalledWith('v3')
     expect(await screen.findByText('Editor de presas de v3 con 2 presas')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar presas' }))
@@ -153,16 +168,19 @@ describe('VersionsPage', () => {
     const user = userEvent.setup()
     walls.loadVersion.mockResolvedValue({ version: { id: 'v2' }, panels: active.panels, holds: [] })
     render(<VersionsPage />)
-    const buttons = await screen.findAllByRole('button', { name: 'Corregir presas' })
-    expect(buttons).toHaveLength(1)
-    await user.click(buttons[0]!)
+    const publicadas = await screen.findByRole('region', { name: 'Paredes publicadas' })
+    // Solo la actual tiene menú de acciones (el borrador tiene el suyo, fuera de esta lista)
+    expect(within(publicadas).getAllByRole('button', { name: 'Acciones' })).toHaveLength(1)
+    await action(user, 'Corregir presas', within(publicadas))
     expect(walls.loadVersion).toHaveBeenCalledWith('v2')
   })
 
   test('un borrador sin paneles no se puede publicar', async () => {
     api.listVersions.mockResolvedValue([{ ...draft, panels: [] }])
     render(<VersionsPage />)
-    expect(await screen.findByRole('button', { name: 'Publicar' })).toBeDisabled()
+    await openActions(userEvent.setup())
+    expect(screen.getByRole('button', { name: 'Añadir caras' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publicar' })).not.toBeInTheDocument()
   })
 
   test('se puede borrar un panel del borrador, con confirmación', async () => {
@@ -190,7 +208,7 @@ describe('VersionsPage', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     api.deleteVersion.mockResolvedValueOnce({ photosLeft })
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Borrar este borrador' }))
+    await user.click(await screen.findByRole('button', { name: 'Borrar el borrador Muro de mayo' }))
     expect(api.deleteVersion).toHaveBeenCalledWith('v3')
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
@@ -205,7 +223,7 @@ describe('VersionsPage', () => {
     const user = userEvent.setup()
     api.publishVersion.mockRejectedValueOnce(new Error('La versión no tiene paneles'))
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Publicar' }))
+    await action(user, 'Publicar')
     await user.click(screen.getByRole('button', { name: 'Sí, publicar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('La versión no tiene paneles')
   })
@@ -262,7 +280,8 @@ describe('VersionsPage: interruptor de pared activa', () => {
     api.listVersions.mockResolvedValueOnce([active, old]).mockResolvedValue([{ ...active, is_active: false }, old])
     render(<VersionsPage />)
     await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de noviembre' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Corregir presas' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Activa: Muro de noviembre' })).not.toBeChecked())
+    expect(screen.queryByRole('button', { name: 'Acciones' })).not.toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Activa: Muro de noviembre' })).not.toBeChecked()
   })
 
@@ -280,7 +299,7 @@ describe('VersionsPage: interruptor de pared activa', () => {
 describe('VersionsPage: borrar muro', () => {
   async function openSheet(user: ReturnType<typeof userEvent.setup>) {
     render(<VersionsPage />)
-    await user.click((await screen.findAllByRole('button', { name: 'Borrar muro' }))[0]!)
+    await user.click(await screen.findByRole('button', { name: 'Borrar el muro Muro de noviembre' }))
     return screen.findByRole('dialog')
   }
 
@@ -334,7 +353,7 @@ describe('VersionsPage: borrar muro', () => {
     const user = userEvent.setup()
     api.wallDeletionSummary.mockRejectedValueOnce(new Error('No se pudo calcular lo que se borra'))
     render(<VersionsPage />)
-    await user.click((await screen.findAllByRole('button', { name: 'Borrar muro' }))[0]!)
+    await user.click(await screen.findByRole('button', { name: 'Borrar el muro Muro de noviembre' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo calcular lo que se borra')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })

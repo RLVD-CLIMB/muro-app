@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, monthGrid, mondayOf, planDays, planEnd, prescriptionText, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { addDays, fingersBackToBack, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -66,5 +66,44 @@ describe('prescripción y vídeo', () => {
     expect(videoThumb('https://www.youtube.com/shorts/abcDEF12345')).toBe('https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg')
     expect(videoThumb('https://vimeo.com/123')).toBeNull()
     expect(videoSource('https://www.instagram.com/reel/x')).toBe('Instagram')
+  })
+})
+
+describe('sesión', () => {
+  const none = { sets: null, reps: null, work_s: null, rest_s: null, set_rest_s: null }
+
+  it('pasos del temporizador: repeticiones 7″/3″ en series', () => {
+    const steps = timerSteps({ ...none, sets: 2, reps: 2, work_s: 7, rest_s: 3, set_rest_s: 120 })
+    expect(steps.map((s) => `${s.kind}${s.seconds ?? ''} s${s.set}r${s.rep}`)).toEqual([
+      'work7 s1r1', 'rest3 s1r1', 'work7 s1r2', 'setRest120 s1r2',
+      'work7 s2r1', 'rest3 s2r1', 'work7 s2r2',
+    ])
+  })
+
+  it('sin tiempo de trabajo, cada serie se marca a mano', () => {
+    expect(timerSteps({ ...none, sets: 2, reps: 6, set_rest_s: 90 }).map((s) => `${s.kind}${s.seconds ?? ''}`))
+      .toEqual(['manual', 'setRest90', 'manual'])
+    expect(timerSteps(none)).toEqual([])
+  })
+
+  it('la carga en % sale de la última marca del test', () => {
+    const logs = [{ exercise_id: 't', date: '2027-01-01', value: 20 }, { exercise_id: 't', date: '2027-02-01', value: 24 }, { exercise_id: 'x', date: '2027-03-01', value: 99 }]
+    expect(latestMark(logs, 't')).toEqual({ date: '2027-02-01', value: 24 })
+    expect(loadFromTest(85, 24)).toBe(20.5) // 20,4 → al medio kilo
+    expect(latestMark(logs, 'nada')).toBeNull()
+  })
+
+  it('progreso: la mejor marca de cada día, en orden', () => {
+    const logs = [
+      { exercise_id: 'x', date: '2027-01-02', value: 10 }, { exercise_id: 'x', date: '2027-01-01', value: 8 },
+      { exercise_id: 'x', date: '2027-01-02', value: 12 }, { exercise_id: 'x', date: '2027-01-03', value: null },
+    ]
+    expect(progressSeries(logs, 'x')).toEqual([{ date: '2027-01-01', value: 8 }, { date: '2027-01-02', value: 12 }])
+  })
+
+  it('avisa de dos días seguidos de dedos', () => {
+    const day = (date: string, kind: string) => ({ date, session: { kind } })
+    expect(fingersBackToBack([day('2027-01-04', 'dedos'), day('2027-01-05', 'maximos'), day('2027-01-07', 'dedos'), day('2027-01-08', 'gimnasio')]))
+      .toEqual(['2027-01-05'])
   })
 })

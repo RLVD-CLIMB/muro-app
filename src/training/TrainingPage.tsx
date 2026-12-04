@@ -7,6 +7,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { Calendar } from './Calendar.tsx'
 import { Clients } from './Clients.tsx'
 import { Library } from './Library.tsx'
+import { Marks } from './Marks.tsx'
 import { PlansList } from './PlansList.tsx'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE')
@@ -48,7 +49,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const invites = data?.links.filter((l) => l.client_id === me && l.status === 'invitado') ?? []
 
   const tabs = [
-    ...(myPlans.length || profile!.is_self_coached ? [['plan', 'Mi plan']] : []),
+    ...(myPlans.length || profile!.is_self_coached ? [['plan', 'Mi plan'], ['marcas', 'Marcas']] : []),
     ...(coach ? [['clientes', 'Clientes']] : []),
     ...(planner ? [['planes', 'Planes'], ['biblioteca', 'Biblioteca']] : []),
   ] as [string, string][]
@@ -92,6 +93,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
         </div>
       )}
       {data && current === 'plan' && <Calendar plans={myPlans} clientId={me} today={today} />}
+      {data && current === 'marcas' && <Marks clientId={me} today={today} />}
       {data && current === 'clientes' && <Clients data={data} me={me} onChange={load} />}
       {data && current === 'planes' && <PlansList data={data} me={me} coach={coach} />}
       {data && current === 'biblioteca' && <Library me={me} />}

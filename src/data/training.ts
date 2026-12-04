@@ -164,7 +164,20 @@ export const deleteSession = (id: string) => remove('plan_sessions', id)
 export const saveSessionExercise = (v: Partial<SessionExercise>, id?: string) => put<SessionExercise>('session_exercises', v, id)
 export const deleteSessionExercise = (id: string) => remove('session_exercises', id)
 
-// ───────── Registro (las vistas del calendario solo leen lo hecho y lo movido)
+// ───────── Registro del entrenado
 
-export const listSessionLogs = (clientId: string) =>
-  rows<SessionLogRef & { plan_id: string | null }>('session_logs', 'plan_id, plan_session_id, week, date, done, id', { col: 'client_id', is: clientId })
+export type SessionLog = SessionLogRef & {
+  id: string; plan_id: string | null; scheduled_date: string | null; rpe: number | null; comment: string
+}
+export type ExerciseLog = {
+  id: string; client_id: string; session_log_id: string | null; session_exercise_id: string | null; exercise_id: string
+  date: string; value: number | null; rpe: number | null; note: string
+}
+
+export const listSessionLogs = (clientId: string) => rows<SessionLog>('session_logs', '*', { col: 'client_id', is: clientId })
+export const listExerciseLogs = (clientId: string) => rows<ExerciseLog>('exercise_logs', '*', { col: 'client_id', is: clientId })
+
+type SessionLogInput = Pick<SessionLog, 'plan_id' | 'plan_session_id' | 'week' | 'scheduled_date' | 'date' | 'done'> & Partial<Pick<SessionLog, 'rpe' | 'comment'>>
+/** Guarda lo hecho (o el día al que se mueve) de una sesión; `id` si ya estaba apuntada. */
+export const saveSessionLog = (v: SessionLogInput, id?: string) => put<SessionLog>('session_logs', v, id)
+export const saveExerciseLog = (v: Omit<ExerciseLog, 'id' | 'client_id'>) => put<ExerciseLog>('exercise_logs', v)

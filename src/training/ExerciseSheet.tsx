@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react'
 import { exercisePhotoUrl, type Exercise } from '../data/training.ts'
 import { EXERCISE_CATEGORIES, MEASURES, videoSource, videoThumb, type ExerciseCategory, type Measure } from '../lib/training.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 
 /** Ficha de un ejercicio: foto, vídeo de demostración y explicación. */
-export function ExerciseSheet({ exercise: x, onClose, onEdit }: { exercise: Exercise; onClose: () => void; onEdit?: () => void }) {
+export function ExerciseSheet({ exercise: x, onClose, onEdit, children }: { exercise: Exercise; onClose: () => void; onEdit?: () => void; children?: ReactNode }) {
   const thumb = x.video_url ? videoThumb(x.video_url) : null
   return (
     <Sheet title={x.name} onClose={onClose}>
@@ -19,6 +20,7 @@ export function ExerciseSheet({ exercise: x, onClose, onEdit }: { exercise: Exer
         </a>
       )}
       {x.description && <p className="exercise-text">{x.description}</p>}
+      {children}
       <div className="sheet-actions">
         {onEdit && <button type="button" className="secondary" onClick={onEdit}>Editar</button>}
         <button type="button" className="link" onClick={onClose}>Cerrar</button>

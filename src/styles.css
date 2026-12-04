@@ -1079,3 +1079,27 @@ button.google svg { width: 20px; height: 20px; flex: none; }
 .exercise-video img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); }
 .exercise-text { white-space: pre-line; }
 section[aria-label='Biblioteca'] input[type='search'] { width: 100%; }
+.warn { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 12px; padding: 10px 12px; font-size: 0.9rem; }
+.session .row-buttons { margin-top: 14px; }
+.session-run { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto; display: grid; grid-template-rows: auto 1fr auto; padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+.session-run > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.session-run > section { display: grid; align-content: start; gap: 10px; padding: 12px 0; max-width: 560px; width: 100%; margin: 0 auto; }
+.session-run > section h2, .session-run > section p { margin: 0; }
+.session-run > footer { justify-content: space-between; max-width: 560px; width: 100%; margin: 0 auto; }
+.session-run label { display: grid; gap: 6px; }
+.load { font-weight: 600; color: var(--accent); }
+.field-label { font-size: 0.9rem; color: var(--muted); }
+.rpe { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.rpe button { min-height: 40px; padding: 0; background: var(--fill); color: var(--text); border-radius: 10px; }
+.rpe button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.timer { display: grid; justify-items: center; gap: 8px; padding: 16px; background: var(--surface); border-radius: var(--radius); }
+.timer-label { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.85rem; }
+.timer.work .timer-label { color: var(--accent); }
+.timer-clock { font-size: 3.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.mark-chart { margin: 0 0 12px; }
+.mark-chart svg { width: 100%; height: auto; }
+.mark-chart polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.mark-chart circle { fill: var(--accent); }
+.mark-chart text { fill: var(--muted); font-size: 11px; }
+.mark-chart text.value { fill: var(--text); font-weight: 600; }
+.add-mark input { flex: 1; min-width: 0; }

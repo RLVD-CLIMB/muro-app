@@ -144,3 +144,55 @@ export function videoSource(url: string): string {
   if (host.endsWith('tiktok.com')) return 'TikTok'
   return host || 'Vídeo'
 }
+
+// ───────── Sesión del día
+
+export type TimerStep = { kind: 'work' | 'rest' | 'setRest' | 'manual'; seconds: number | null; set: number; rep: number }
+
+/**
+ * Pasos del temporizador según la prescripción. Con tiempo de trabajo, cada repetición es trabajo
+ * y descanso (7″/3″); sin él, cada serie se marca a mano. Entre series, el descanso de series.
+ */
+export function timerSteps(p: Pick<Prescription, 'sets' | 'reps' | 'work_s' | 'rest_s' | 'set_rest_s'>): TimerStep[] {
+  if (!p.sets && !p.work_s) return []
+  const sets = p.sets ?? 1
+  const reps = p.work_s && p.rest_s ? p.reps ?? 1 : 1
+  const steps: TimerStep[] = []
+  for (let set = 1; set <= sets; set++) {
+    for (let rep = 1; rep <= reps; rep++) {
+      steps.push(p.work_s ? { kind: 'work', seconds: p.work_s, set, rep } : { kind: 'manual', seconds: null, set, rep })
+      if (rep < reps) steps.push({ kind: 'rest', seconds: p.rest_s, set, rep })
+    }
+    if (set < sets && p.set_rest_s) steps.push({ kind: 'setRest', seconds: p.set_rest_s, set, rep: reps })
+  }
+  return steps
+}
+
+type Mark = { exercise_id: string; date: string; value: number | null }
+
+/** La última marca apuntada de un ejercicio (la de un test máximo, para las cargas en %). */
+export function latestMark(logs: Mark[], exerciseId: string): { date: string; value: number } | null {
+  const last = logs.filter((l) => l.exercise_id === exerciseId && l.value != null).sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+  return last ? { date: last.date, value: last.value! } : null
+}
+
+/** shortcut: el % se aplica a la marca del test tal cual (p. ej. el lastre), sin peso corporal; añadirlo si los entrenadores lo piden. */
+export const loadFromTest = (pct: number, test: number) => Math.round((test * pct) / 100 * 2) / 2
+
+/** La mejor marca de cada día de un ejercicio, por fecha. */
+export function progressSeries(logs: Mark[], exerciseId: string): { date: string; value: number }[] {
+  const best = new Map<string, number>()
+  for (const l of logs) {
+    if (l.exercise_id !== exerciseId || l.value == null) continue
+    best.set(l.date, Math.max(best.get(l.date) ?? -Infinity, l.value))
+  }
+  return [...best].sort((a, b) => a[0].localeCompare(b[0])).map(([date, value]) => ({ date, value }))
+}
+
+const FINGER_KINDS = ['dedos', 'maximos']
+
+/** Días con dedos (o máximos) justo después de otro: conviene dejar 48 h. */
+export function fingersBackToBack(days: { date: string; session: { kind: string } }[]): string[] {
+  const fingerDays = new Set(days.filter((d) => FINGER_KINDS.includes(d.session.kind)).map((d) => d.date))
+  return [...fingerDays].filter((d) => fingerDays.has(addDays(d, -1))).sort()
+}

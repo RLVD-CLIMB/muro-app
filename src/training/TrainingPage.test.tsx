@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
+import { choose } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
   listLinks: vi.fn(async () => [] as unknown[]),
@@ -8,6 +9,9 @@ const api = vi.hoisted(() => ({
   listGroups: vi.fn(async () => [] as unknown[]),
   listExercises: vi.fn(async () => [] as unknown[]),
   listSessionLogs: vi.fn(async () => [] as unknown[]),
+  listExerciseLogs: vi.fn(async () => [] as unknown[]),
+  saveSessionLog: vi.fn(async (..._a: unknown[]) => ({ id: 'L1' })),
+  saveExerciseLog: vi.fn(async (..._a: unknown[]) => ({})),
   getPlan: vi.fn(),
   respondInvite: vi.fn(async (..._a: unknown[]) => {}),
   exercisePhotoUrl: (p: string) => `https://fotos/${p}`,
@@ -89,4 +93,73 @@ test('el entrenador tiene clientes, planes y biblioteca', async () => {
   renderPage()
   const tabs = await screen.findAllByRole('tab')
   expect(tabs.map((t) => t.textContent)).toEqual(['Clientes', 'Planes', 'Biblioteca'])
+})
+
+const press = { id: 'x', owner_id: null, name: 'Press banca', category: 'empuje', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false }
+
+test('hacer la sesión de hoy: marca, esfuerzo y comentario', async () => {
+  const user = userEvent.setup()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([press])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar sesión' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  expect(within(run).getByText('Serie 1 de 4')).toBeInTheDocument()
+  await user.type(within(run).getByLabelText('Tu marca (kg)'), '22.5')
+  await user.click(within(within(run).getByRole('group', { name: 'Esfuerzo del ejercicio' })).getByRole('button', { name: '8' }))
+  await user.click(within(run).getByRole('button', { name: 'Terminar' }))
+  await user.click(within(within(run).getByRole('group', { name: 'Esfuerzo de la sesión' })).getByRole('button', { name: '7' }))
+  await user.type(within(run).getByLabelText('Comentario para tu entrenador'), 'Bien')
+  api.listSessionLogs.mockResolvedValue([{ id: 'L1', plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06', date: '2027-01-06', done: true, rpe: 7, comment: 'Bien' }])
+  await user.click(within(run).getByRole('button', { name: 'Terminar sesión' }))
+  expect(api.saveSessionLog).toHaveBeenCalledWith({ plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06',
+    date: '2027-01-06', done: true, rpe: 7, comment: 'Bien' }, undefined)
+  expect(api.saveExerciseLog).toHaveBeenCalledWith({ session_log_id: 'L1', session_exercise_id: 'e1', exercise_id: 'x', date: '2027-01-06', value: 22.5, rpe: 8, note: '' })
+  expect(await screen.findByText(/hecha ✓ · esfuerzo 7\/10/)).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('mover una sesión a otro día avisa si quedan dos días de dedos seguidos', async () => {
+  const user = userEvent.setup()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue({ ...detail, sessions: [...detail.sessions,
+    { id: 's3', block_id: 'b', week: null, weekday: 2, position: 1, kind: 'dedos', title: 'Dedos res', notes: '' }] })
+  api.listExercises.mockResolvedValue([press])
+  renderPage()
+  await screen.findByRole('heading', { name: 'Gimnasio' })
+  expect(screen.queryByText(/Dedos dos días seguidos/)).not.toBeInTheDocument()
+  api.listSessionLogs.mockResolvedValue([{ id: 'L2', plan_id: 'p', plan_session_id: 's1', week: 1, scheduled_date: '2027-01-04', date: '2027-01-05', done: false, rpe: null, comment: '' }])
+  // el lunes (dedos) se mueve al martes; luego se mueve gimnasio y se comprueba el aviso
+  await user.click(screen.getByRole('button', { name: 'Anterior' }))
+  await user.click(screen.getByRole('button', { name: 'Anterior' }))
+  await choose(user, 'Mover a', 'Mar 5 de enero')
+  expect(api.saveSessionLog).toHaveBeenCalledWith({ plan_id: 'p', plan_session_id: 's1', week: 1, scheduled_date: '2027-01-04', date: '2027-01-05', done: false }, undefined)
+  expect(await screen.findByText('Descanso')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Dedos dos días seguidos (Mié 6 de enero)')
+})
+
+test('las marcas: tests máximos y la gráfica de un ejercicio', async () => {
+  const user = userEvent.setup()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([press, { ...press, id: 't', name: 'Suspensión máxima', measure: 'kg', is_test: true }])
+  api.listExerciseLogs.mockResolvedValue([
+    { id: '1', exercise_id: 't', date: '2027-01-02', value: 20, rpe: 9, note: '' },
+    { id: '2', exercise_id: 'x', date: '2027-01-01', value: 40, rpe: 8, note: '' },
+    { id: '3', exercise_id: 'x', date: '2027-01-05', value: 45, rpe: 8, note: '' },
+  ])
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Marcas' }))
+  expect(await screen.findByRole('list', { name: 'Tests máximos' })).toHaveTextContent('Suspensión máxima20 kg · 2 ene')
+  await user.click(within(screen.getByRole('list', { name: 'Ejercicios con marcas' })).getByRole('button', { name: 'Press banca' }))
+  const sheet = screen.getByRole('dialog', { name: 'Press banca' })
+  expect(within(sheet).getByRole('img', { name: 'Evolución de Press banca' })).toBeInTheDocument()
+  expect(sheet).toHaveTextContent('Última: 45 kg (5 ene) · mejor: 45 kg')
+  await user.click(within(sheet).getByRole('button', { name: 'Cerrar' }))
+
+  await user.click(screen.getByRole('button', { name: 'Suspensión máxima' }))
+  await user.type(screen.getByLabelText('Marca de hoy'), '22')
+  await user.click(screen.getByRole('button', { name: 'Apuntar marca' }))
+  expect(api.saveExerciseLog).toHaveBeenCalledWith({ session_log_id: null, session_exercise_id: null, exercise_id: 't', date: '2027-01-06', value: 22, rpe: null, note: '' })
 })

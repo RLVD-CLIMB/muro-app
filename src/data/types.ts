@@ -122,6 +122,160 @@ export type Database = {
         }
         Relationships: []
       }
+      coach_clients: {
+        Row: {
+          client_id: string
+          coach_id: string
+          created_at: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          coach_id: string
+          created_at?: string
+          status?: string
+        }
+        Update: {
+          client_id?: string
+          coach_id?: string
+          created_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coach_clients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coach_clients_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exercise_logs: {
+        Row: {
+          client_id: string
+          created_at: string
+          date: string
+          exercise_id: string
+          id: string
+          note: string
+          rpe: number | null
+          session_exercise_id: string | null
+          session_log_id: string | null
+          value: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string
+          created_at?: string
+          date: string
+          exercise_id: string
+          id?: string
+          note?: string
+          rpe?: number | null
+          session_exercise_id?: string | null
+          session_log_id?: string | null
+          value?: number | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          date?: string
+          exercise_id?: string
+          id?: string
+          note?: string
+          rpe?: number | null
+          session_exercise_id?: string | null
+          session_log_id?: string | null
+          value?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exercise_logs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exercise_logs_exercise_id_fkey"
+            columns: ["exercise_id"]
+            isOneToOne: false
+            referencedRelation: "exercises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exercise_logs_session_exercise_id_fkey"
+            columns: ["session_exercise_id"]
+            isOneToOne: false
+            referencedRelation: "session_exercises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exercise_logs_session_log_id_fkey"
+            columns: ["session_log_id"]
+            isOneToOne: false
+            referencedRelation: "session_logs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exercises: {
+        Row: {
+          category: string
+          created_at: string
+          description: string
+          id: string
+          is_test: boolean
+          measure: string
+          name: string
+          owner_id: string | null
+          photo_path: string | null
+          video_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_test?: boolean
+          measure: string
+          name: string
+          owner_id?: string | null
+          photo_path?: string | null
+          video_url?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_test?: boolean
+          measure?: string
+          name?: string
+          owner_id?: string | null
+          photo_path?: string | null
+          video_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exercises_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       folder_problems: {
         Row: {
           added_at: string
@@ -257,6 +411,69 @@ export type Database = {
           },
         ]
       }
+      messages: {
+        Row: {
+          attachments: NonNullable<Json>
+          body: string
+          client_id: string
+          coach_id: string
+          created_at: string
+          id: string
+          sender_id: string
+          session_log_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attachments?: NonNullable<Json>
+          body: string
+          client_id: string
+          coach_id: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+          session_log_id?: string | null
+        }
+        Update: {
+          attachments?: NonNullable<Json>
+          body?: string
+          client_id?: string
+          coach_id?: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+          session_log_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_session_log_id_fkey"
+            columns: ["session_log_id"]
+            isOneToOne: false
+            referencedRelation: "session_logs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       panel_detections: {
         Row: {
           candidates: NonNullable<Json>
@@ -352,6 +569,153 @@ export type Database = {
             columns: ["version_id"]
             isOneToOne: false
             referencedRelation: "wall_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_blocks: {
+        Row: {
+          custom_weeks: number[]
+          goal: string
+          id: string
+          name: string
+          plan_id: string
+          position: number
+          weeks: number
+        }
+        ComputedFields: never
+        Insert: {
+          custom_weeks?: number[]
+          goal: string
+          id?: string
+          name: string
+          plan_id: string
+          position: number
+          weeks: number
+        }
+        Update: {
+          custom_weeks?: number[]
+          goal?: string
+          id?: string
+          name?: string
+          plan_id?: string
+          position?: number
+          weeks?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_blocks_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_sessions: {
+        Row: {
+          block_id: string
+          id: string
+          kind: string
+          notes: string
+          position: number
+          title: string
+          week: number | null
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          block_id: string
+          id?: string
+          kind: string
+          notes?: string
+          position?: number
+          title: string
+          week?: number | null
+          weekday: number
+        }
+        Update: {
+          block_id?: string
+          id?: string
+          kind?: string
+          notes?: string
+          position?: number
+          title?: string
+          week?: number | null
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_sessions_block_id_fkey"
+            columns: ["block_id"]
+            isOneToOne: false
+            referencedRelation: "plan_blocks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plans: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          group_id: string | null
+          id: string
+          name: string
+          notes: string
+          owner_id: string
+          parent_plan_id: string | null
+          start_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          name: string
+          notes?: string
+          owner_id?: string
+          parent_plan_id?: string | null
+          start_date: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          name?: string
+          notes?: string
+          owner_id?: string
+          parent_plan_id?: string | null
+          start_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plans_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plans_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "training_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plans_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plans_parent_plan_id_fkey"
+            columns: ["parent_plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
             referencedColumns: ["id"]
           },
         ]
@@ -467,9 +831,9 @@ export type Database = {
           id: string
           is_admin: boolean
           is_coach: boolean
-          is_self_coached: boolean
           is_generic: boolean
           is_owner: boolean
+          is_self_coached: boolean
           last_name: string | null
           must_change_password: boolean
           nickname: string | null
@@ -485,9 +849,9 @@ export type Database = {
           id: string
           is_admin?: boolean
           is_coach?: boolean
-          is_self_coached?: boolean
           is_generic?: boolean
           is_owner?: boolean
+          is_self_coached?: boolean
           last_name?: string | null
           must_change_password?: boolean
           nickname?: string | null
@@ -502,15 +866,224 @@ export type Database = {
           id?: string
           is_admin?: boolean
           is_coach?: boolean
-          is_self_coached?: boolean
           is_generic?: boolean
           is_owner?: boolean
+          is_self_coached?: boolean
           last_name?: string | null
           must_change_password?: boolean
           nickname?: string | null
           training_consent_at?: string | null
         }
         Relationships: []
+      }
+      session_exercises: {
+        Row: {
+          exercise_id: string
+          grade_max: number | null
+          grade_min: number | null
+          id: string
+          load_kg: number | null
+          load_pct: number | null
+          notes: string
+          position: number
+          problem_ids: string[]
+          reps: number | null
+          rest_s: number | null
+          rpe_target: number | null
+          session_id: string
+          set_rest_s: number | null
+          sets: number | null
+          test_exercise_id: string | null
+          work_s: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          exercise_id: string
+          grade_max?: number | null
+          grade_min?: number | null
+          id?: string
+          load_kg?: number | null
+          load_pct?: number | null
+          notes?: string
+          position: number
+          problem_ids?: string[]
+          reps?: number | null
+          rest_s?: number | null
+          rpe_target?: number | null
+          session_id: string
+          set_rest_s?: number | null
+          sets?: number | null
+          test_exercise_id?: string | null
+          work_s?: number | null
+        }
+        Update: {
+          exercise_id?: string
+          grade_max?: number | null
+          grade_min?: number | null
+          id?: string
+          load_kg?: number | null
+          load_pct?: number | null
+          notes?: string
+          position?: number
+          problem_ids?: string[]
+          reps?: number | null
+          rest_s?: number | null
+          rpe_target?: number | null
+          session_id?: string
+          set_rest_s?: number | null
+          sets?: number | null
+          test_exercise_id?: string | null
+          work_s?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_exercises_exercise_id_fkey"
+            columns: ["exercise_id"]
+            isOneToOne: false
+            referencedRelation: "exercises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_exercises_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "plan_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_exercises_test_exercise_id_fkey"
+            columns: ["test_exercise_id"]
+            isOneToOne: false
+            referencedRelation: "exercises"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_logs: {
+        Row: {
+          client_id: string
+          comment: string
+          created_at: string
+          date: string
+          done: boolean
+          id: string
+          plan_id: string | null
+          plan_session_id: string | null
+          rpe: number | null
+          scheduled_date: string | null
+          week: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string
+          comment?: string
+          created_at?: string
+          date: string
+          done?: boolean
+          id?: string
+          plan_id?: string | null
+          plan_session_id?: string | null
+          rpe?: number | null
+          scheduled_date?: string | null
+          week?: number | null
+        }
+        Update: {
+          client_id?: string
+          comment?: string
+          created_at?: string
+          date?: string
+          done?: boolean
+          id?: string
+          plan_id?: string | null
+          plan_session_id?: string | null
+          rpe?: number | null
+          scheduled_date?: string | null
+          week?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_logs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_logs_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_logs_plan_session_id_fkey"
+            columns: ["plan_session_id"]
+            isOneToOne: false
+            referencedRelation: "plan_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      training_group_members: {
+        Row: {
+          client_id: string
+          group_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          group_id: string
+        }
+        Update: {
+          client_id?: string
+          group_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_group_members_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "training_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      training_groups: {
+        Row: {
+          coach_id: string
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          coach_id?: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          coach_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_groups_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wall_versions: {
         Row: {
@@ -543,10 +1116,16 @@ export type Database = {
     }
     Functions: {
       check_published_problem: { Args: { pid: string }; Returns: undefined }
+      copy_plan: {
+        Args: { p: string; start: string; to_client: string; to_group: string }
+        Returns: string
+      }
       create_generic_user: { Args: { name: string }; Returns: string }
       delete_problem: { Args: { p: string }; Returns: undefined }
       delete_user: { Args: { heir?: string; u: string }; Returns: undefined }
       delete_wall: { Args: { v: string }; Returns: string[] }
+      end_coaching: { Args: { other: string }; Returns: undefined }
+      invite_client: { Args: { client: string }; Returns: undefined }
       join_group: {
         Args: { code: string; name: string }
         Returns: {
@@ -557,11 +1136,14 @@ export type Database = {
           hide_ranking: boolean
           id: string
           is_admin: boolean
+          is_coach: boolean
           is_generic: boolean
           is_owner: boolean
+          is_self_coached: boolean
           last_name: string | null
           must_change_password: boolean
           nickname: string | null
+          training_consent_at: string | null
         }
         SetofOptions: {
           from: "*"
@@ -573,6 +1155,10 @@ export type Database = {
       publish_version: { Args: { v: string }; Returns: undefined }
       reset_password: {
         Args: { new_password: string; u: string }
+        Returns: undefined
+      }
+      respond_invite: {
+        Args: { accept: boolean; coach: string }
         Returns: undefined
       }
       rotate_invite_code: { Args: Record<PropertyKey, never>; Returns: string }
@@ -590,7 +1176,10 @@ export type Database = {
         Returns: string
       }
       set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
-      set_training_roles: { Args: { u: string; coach: boolean; self_coached: boolean }; Returns: undefined }
+      set_training_roles: {
+        Args: { coach: boolean; self_coached: boolean; u: string }
+        Returns: undefined
+      }
       set_version_active: {
         Args: { active: boolean; v: string }
         Returns: undefined

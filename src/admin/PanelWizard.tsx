@@ -64,7 +64,10 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [corners, setCorners] = useState<Point[]>([])
   const [rect, setRect] = useState<Rectification | null>(null)
-  const [rectified, setRectified] = useState<{ blob: Blob; url: string } | null>(null)
+  // La foto enderezada: cruda (para el detector) y con luz y color corregidos (para el muro)
+  const [rectified, setRectified] = useState<{ blob: Blob; url: string; enhanced: Blob; enhancedUrl: string } | null>(null)
+  const [enhance, setEnhance] = useState(true)
+  const shownUrl = rectified && (enhance ? rectified.enhancedUrl : rectified.url)
   /** Contorno de la cara, en px de la foto original */
   const [outline, setOutline] = useState<Point[]>([])
   /** Contorno definitivo, en px de la imagen que se guarda */
@@ -152,9 +155,9 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
     try {
       const result = buildRectification(corners as Quad, outline)
       // El worker consume el bitmap: se le pasa una copia para poder volver atrás
-      const blob = await rectifyInWorker(await cloneBitmap(bitmap), result.h, result.out)
+      const { blob, enhanced } = await rectifyInWorker(await cloneBitmap(bitmap), result.h, result.out)
       setRect(result)
-      setRectified({ blob, url: URL.createObjectURL(blob) })
+      setRectified({ blob, url: URL.createObjectURL(blob), enhanced, enhancedUrl: URL.createObjectURL(enhanced) })
       setPanelShape(result.outlineOut)
       detect(blob, result.outlineOut)
     } catch {
@@ -217,7 +220,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       const offset = placeAfter(pxPerStep)
       const panel = await addPanel({
         versionId,
-        image: rectified.blob,
+        image: enhance ? rectified.enhanced : rectified.blob,
         name: name.trim() || `Panel ${position}`,
         angleDeg: Number(angle) || 0,
         // La rejilla ya no se mide: la escala va en px_per_step
@@ -344,7 +347,12 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
             {!detecting && detected && detected.length === 0 && 'No se ha encontrado ninguna presa. Podrás marcarlas a mano después.'}
           </p>
           <div className="picker">
-            <WallViewer data={previewWall(rect, rectified.url, panelShape, detected ?? [])} roles={{}} showAllHolds imageUrl={() => rectified.url} />
+            <WallViewer data={previewWall(rect, shownUrl!, panelShape, detected ?? [])} roles={{}} showAllHolds imageUrl={() => shownUrl!} />
+          </div>
+          <div className="wizard-toggle">
+            <span>Mejorar luz y color</span>
+            <button type="button" role="switch" className="switch" aria-checked={enhance} aria-label="Mejorar luz y color"
+              onClick={() => setEnhance(!enhance)} />
           </div>
           {detectError && <p role="alert" className="error wizard-error">{detectError}</p>}
           <div className="wizard-actions">
@@ -369,8 +377,8 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
                 <input type="range" min={50} max={150} step={1} value={size} onChange={(e) => setSize(Number(e.target.value))} />
               </label>
               <div className="wall-preview">
-                <WallViewer data={wallWith(rect, rectified.url, panelShape, [...existingPanels, ...saved], rect.pxPerStep * (100 / size), placeAfter(rect.pxPerStep * (100 / size)))}
-                  roles={{}} imageUrl={(p) => (p.id === 'vista-previa' ? rectified.url : panelImageUrl(p))} />
+                <WallViewer data={wallWith(rect, shownUrl!, panelShape, [...existingPanels, ...saved], rect.pxPerStep * (100 / size), placeAfter(rect.pxPerStep * (100 / size)))}
+                  roles={{}} imageUrl={(p) => (p.id === 'vista-previa' ? shownUrl! : panelImageUrl(p))} />
               </div>
             </>
           )}

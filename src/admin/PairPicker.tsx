@@ -3,22 +3,13 @@ import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { panelVisibleRect, type Hold, type Panel } from '../data/walls.ts'
 import type { Point } from '../lib/geometry/homography.ts'
 import { shapeCenter } from '../lib/geometry/cut.ts'
-import { distanceToShape } from '../lib/geometry/shapes.ts'
+import { nearestHold } from '../lib/geometry/wall.ts'
 import { HoldShapeView } from '../wall/HoldShape.tsx'
 import { clientToWall } from '../wall/viewport.ts'
 
 const TAP_SLOP_PX = 8
-
-/** Centro de la presa tocada (más preciso que el dedo); si no hay ninguna cerca, el punto tocado */
-export function snapToHold(p: Point, holds: readonly Hold[], maxDist: number): Point {
-  let best: Hold | null = null
-  let bestDist = maxDist
-  for (const h of holds) {
-    const d = distanceToShape(p, h.shape)
-    if (d <= bestDist) { best = h; bestDist = d }
-  }
-  return best ? shapeCenter(best.shape) : p
-}
+/** Las presas ya están en px de la foto que se ve */
+const SAME = { offsetX: 0, offsetY: 0, scale: 1 }
 
 /** Foto de un panel para tocar las presas comunes; los pares tocados llevan su número. */
 export function PairPicker({ panel, holds, imageUrl, points, label, onPick }: {
@@ -41,7 +32,9 @@ export function PairPicker({ panel, holds, imageUrl, points, label, onPick }: {
               down.current = null
               if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_SLOP_PX) return
               const p = clientToWall(e.clientX, e.clientY, svg.current!.getBoundingClientRect(), r)
-              onPick(snapToHold(p, holds, size * 0.02))
+              // Centro de la presa tocada (más preciso que el dedo); si no hay ninguna cerca, el punto tocado
+              const hit = nearestHold(p, holds, { [panel.id]: SAME }, size * 0.02)
+              onPick(hit ? shapeCenter(hit.shape) : p)
             }}>
             <image href={imageUrl} width={panel.width_px} height={panel.height_px} />
             {holds.map((h) => <HoldShapeView key={h.id} shape={h.shape} role={null} thin />)}

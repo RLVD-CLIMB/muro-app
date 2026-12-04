@@ -66,8 +66,9 @@ export const FADE_UNITS = 25
 export const FIT_WARNING_UNITS = 15
 
 /** Coloca B sobre A por los pares de presas comunes (`a` en px de A, `b` en px de B). */
-export function alignPanel(a: Panel, pairs: readonly { a: Point; b: Point }[]): { offset: Offset; error: number } {
+export function alignPanel(a: Panel, pairs: readonly { a: Point; b: Point }[]): { offset: Offset; error: number } | null {
   const fit = fitSimilarity(pairs.map((p) => ({ from: p.b, to: panelToWall(p.a, panelPlacement(a)) })))
+  if (!fit || fit.scale < 1e-6) return null
   return {
     offset: { offsetX: fit.offsetX, offsetY: fit.offsetY, rotation: Math.round(fit.angle * 100) / 100, pxPerStep: WALL_UNITS_PER_STEP / fit.scale },
     error: fit.error,
@@ -86,8 +87,9 @@ const centerOf = (p: Panel) => {
 export function joinCuts(a: Panel, b: Panel, pivot: Point, shift: number, turn: number, bOnTop: boolean): { a: Cut; b: Cut } {
   const ca = centerOf(a)
   const cb = centerOf(b)
-  const len = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1
-  const dir = { x: (cb.x - ca.x) / len, y: (cb.y - ca.y) / len }
+  const len = Math.hypot(cb.x - ca.x, cb.y - ca.y)
+  // Con los centros juntos no hay dirección: corte vertical
+  const dir = len > 1e-6 ? { x: (cb.x - ca.x) / len, y: (cb.y - ca.y) / len } : { x: 1, y: 0 }
   const along = rotate({ x: -dir.y, y: dir.x }, turn)
   const p0 = { x: pivot.x + dir.x * shift, y: pivot.y + dir.y * shift }
   let line = { a: p0, b: { x: p0.x + along.x * 100, y: p0.y + along.y * 100 } }

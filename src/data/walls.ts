@@ -42,12 +42,8 @@ export function wallBounds(panels: readonly Panel[]): Rect {
   let maxY = -Infinity
   for (const p of panels) {
     const placement = panelPlacement(p)
-    const r = panelVisibleRect(p)
     // Girada, hacen falta todos los vértices, no solo dos esquinas
-    const outline = panelOutline(p)
-    const pts = outline.length >= 3 ? outline
-      : [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }]
-    for (const q of pts.map((pt) => panelToWall(pt, placement))) {
+    for (const q of panelShape(p).map((pt) => panelToWall(pt, placement))) {
       minX = Math.min(minX, q.x)
       minY = Math.min(minY, q.y)
       maxX = Math.max(maxX, q.x)

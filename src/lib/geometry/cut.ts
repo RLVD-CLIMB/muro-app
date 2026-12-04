@@ -32,18 +32,19 @@ export function clipByCut(poly: readonly Point[], cut: Pick<Cut, 'a' | 'b'>, mar
   return out
 }
 
+/** Área con signo (positiva si el interior queda en el lado positivo de cada borde, ver `sideOf`) */
+const signedArea = (poly: readonly Point[]) =>
+  poly.reduce((t, p, i) => { const q = poly[(i + 1) % poly.length]!; return t + p.x * q.y - q.x * p.y }, 0) / 2
+
 /** Recorta un polígono por otro convexo (el contorno de una cara) */
 export function clipToConvex(poly: readonly Point[], clip: readonly Point[]): Point[] {
-  // Área con signo: el interior debe quedar en el lado positivo de cada borde
-  const area = clip.reduce((t, p, i) => { const q = clip[(i + 1) % clip.length]!; return t + p.x * q.y - q.x * p.y }, 0)
-  const ring = area < 0 ? [...clip].reverse() : clip
+  const ring = signedArea(clip) < 0 ? [...clip].reverse() : clip
   return ring.reduce<Point[]>((out, a, i) => (out.length ? clipByCut(out, { a, b: ring[(i + 1) % ring.length]! }) : out), [...poly])
 }
 
 /** Triángulos de un polígono simple, convexo o no (por orejas), para recortar con `clipToConvex` */
 export function triangulate(poly: readonly Point[]): Point[][] {
-  const area = poly.reduce((t, p, i) => { const q = poly[(i + 1) % poly.length]!; return t + p.x * q.y - q.x * p.y }, 0)
-  const pts = area < 0 ? [...poly].reverse() : [...poly]
+  const pts = signedArea(poly) < 0 ? [...poly].reverse() : [...poly]
   const turn = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
   const tris: Point[][] = []
   while (pts.length > 3) {
@@ -74,6 +75,7 @@ export function fadeLine({ a, b, fade }: Cut): [Point, Point] {
 /**
  * Semejanza (giro, escala y traslado) que mejor lleva cada `from` a su `to`, por mínimos cuadrados.
  * `to ≈ rotate(from · scale, angle) + offset`, igual que `panelToWall`. `error`: distancia media que queda.
+ * null si los `from` coinciden todos (p. ej. la misma presa tocada dos veces): no hay giro ni escala.
  */
 export function fitSimilarity(pairs: readonly { from: Point; to: Point }[]) {
   const n = pairs.length
@@ -89,6 +91,7 @@ export function fitSimilarity(pairs: readonly { from: Point; to: Point }[]) {
     im += ty * fx - tx * fy
     den += fx * fx + fy * fy
   }
+  if (den < 1e-9) return null
   const cr = re / den
   const ci = im / den
   const offsetX = mt.x - (cr * mf.x - ci * mf.y)

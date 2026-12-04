@@ -145,17 +145,7 @@ a.button { display: inline-block; background: var(--accent); color: var(--on-acc
 /* ── Marcar bloque: paleta a la derecha ── */
 .editor-stage { position: relative; flex: 1; min-height: 0; display: flex; }
 .editor-stage .picker { flex: 1; }
-.role-palette {
-  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-  display: grid; gap: 8px; z-index: 2;
-}
-.role-palette button {
-  display: grid; justify-items: center; gap: 2px; width: 72px; min-height: 64px; padding: 6px 4px;
-  background: rgba(28, 28, 30, 0.82); color: #fff; border: 2px solid transparent;
-  border-radius: 14px; font-size: 0.8rem; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-}
-.role-palette button.active { border-color: var(--role); background: rgba(28, 28, 30, 0.96); }
-.role-palette strong { font-size: 0.85rem; }
+
 .role-swatch { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--role); }
 .role-swatch.role-foot { border-style: dashed; }
 
@@ -181,15 +171,9 @@ a.button { display: inline-block; background: var(--accent); color: var(--on-acc
 
 /* ── Principal: pared activa y recorrido de bloques ── */
 a.button.secondary { background: var(--fill); }
-.home-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px;
-  padding: max(6px, env(safe-area-inset-top)) 16px 2px;
-}
-.home-head h1 { margin: 0; font-size: 1.25rem; }
-.home-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 14px; min-height: 44px; font-size: 0.92rem; }
+
 .home-message { flex: 1; min-height: 0; display: grid; place-content: center; text-align: center; padding: 16px; }
-.problem-head { display: flex; align-items: center; gap: 8px; padding: 4px 12px 8px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.problem-head > button { flex: 0 0 44px; padding: 0; font-size: 1.5rem; }
+
 .problem-title { flex: 1; min-width: 0; text-align: center; overflow-wrap: anywhere; }
 .problem-title h2 { margin: 0; font-size: 1rem; }
 .problem-title p { margin: 0; }
@@ -198,11 +182,6 @@ a.button.secondary { background: var(--fill); }
 .browser-error { margin: 0; padding: 0 16px 6px; text-align: center; }
 .browser-wall { position: relative; flex: 1; min-height: 0; }
 .browser-wall > .wall-viewer { position: absolute; inset: 0; }
-.action-bar {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px;
-  width: 100%; max-width: 560px; margin: 0 auto; padding: 8px 12px max(8px, env(safe-area-inset-bottom));
-}
-.action-bar a.button { display: grid; place-content: center; min-height: 52px; padding: 6px; text-align: center; line-height: 1.2; font-size: 0.92rem; }
 
 /* ── Lista de bloques ── */
 .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
@@ -212,9 +191,6 @@ a.button.secondary { background: var(--fill); }
 .problem-list li { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: var(--radius); padding: 0 12px; }
 .problem-item { flex: 1; min-width: 0; display: grid; justify-items: start; padding: 10px 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .problem-list .badge { margin: 0; }
-.archive-list .problem-item { display: flex; align-items: center; gap: 12px; }
-.archive-list img { flex: 0 0 64px; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #000; }
-.archive-list span span { display: block; }
 
 /* ── Detalle del bloque ── */
 .detail-wall { position: relative; height: 55dvh; display: grid; place-items: center; }
@@ -230,7 +206,6 @@ a.button { text-align: center; }
 
 .profile { display: grid; gap: 28px; }
 .profile-form { display: grid; gap: 12px; }
-.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ── Acabado iOS ── */
 .narrow { max-width: 520px; }
@@ -261,14 +236,12 @@ label { font-weight: 500; }
 .detail-data dd { text-align: right; }
 
 /* Barras */
-.action-bar, .wizard-actions {
+.wizard-actions {
   border-top: 0.5px solid var(--sep); background: color-mix(in srgb, var(--surface) 80%, transparent);
   backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
-.action-bar { max-width: none; justify-content: center; grid-auto-columns: minmax(0, 180px); }
-.home-head h1 { font-size: 1.75rem; }
+
 .problem-title h2 { font-size: 1.1rem; font-weight: 700; }
-.problem-head > button { min-height: 44px; border-radius: 50%; background: var(--fill); color: var(--accent); }
 
 /* Hojas modales */
 .sheet-backdrop { background: rgba(0,0,0,0.4); }
@@ -281,7 +254,6 @@ button.switch:active:not(:disabled) { transform: none; }
 
 /* La paleta de roles ya no tapa el borde del muro */
 .editor-stage .picker { margin-right: 84px; }
-.role-palette { right: 6px; }
 
 /* ── Reglas de pies y manos ── */
 .rule-icons { display: flex; justify-content: center; gap: 14px; margin: 4px 0; }
@@ -293,9 +265,7 @@ button.switch:active:not(:disabled) { transform: none; }
 
 /* ── Marcar puntos: lupa al arrastrar ── */
 .point-loupe { position: absolute; top: 10px; left: 10px; width: 140px; height: 140px; border-radius: 50%; border: 2px solid #fff; background: #000; box-shadow: 0 4px 16px rgba(0,0,0,0.6); pointer-events: none; }
-.seam-pickers { flex: 1; min-height: 0; display: flex; gap: 8px; }
-.seam-pickers > .picker { flex: 1; min-width: 0; }
-.join-pairs { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 16px 8px; }
+
 /* Unir paneles: A arriba, B abajo */
 .pair-pickers { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; background: #000; }
 .pair-picker { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
@@ -324,9 +294,7 @@ button.switch:active:not(:disabled) { transform: none; }
 .narrow:has(.tab-bar) { padding-bottom: 96px; }
 
 /* ── Mini barra del bloque actual ── */
-.problem-head { margin: 8px 8px; padding: 8px; background: var(--surface); border-radius: 16px; }
-.problem-head .rule-icon { width: 24px; height: 24px; }
-.problem-head .rule-icons { margin: 2px 0; }
+
 .problem-actions { column-gap: 8px; }
 .problem-actions > a { padding: 8px 14px; border-radius: 999px; background: var(--fill); font-weight: 600; }
 .more { position: relative; }
@@ -424,7 +392,7 @@ button.switch:active:not(:disabled) { transform: none; }
 .editor-head button.link:last-child { justify-self: end; }
 .editor-head button.strong { font-weight: 700; }
 .wizard.editor .editor-stage .picker { margin: 0; }
-.editor-toast { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--surface); font-size: 0.85rem; white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+
 .role-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 6px 8px max(8px, env(safe-area-inset-bottom)); }
 .role-bar button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 48px; padding: 4px; background: var(--fill); color: var(--text); border: 2px solid transparent; font-size: 0.82rem; }
 .role-bar button.active { border-color: var(--role); }
@@ -495,10 +463,7 @@ details.group section > h2 { display: none; }
 .periods button { min-height: 36px; padding: 4px 10px; font-size: 0.8rem; }
 
 /* ── Comunidad ── */
-.month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
-.month-nav span::first-letter { text-transform: uppercase; }
-.month-nav span { display: inline-block; }
-.month-nav button { flex: 0 0 44px; padding: 0; font-size: 1.3rem; }
+
 .ranking { list-style: none; margin: 0 0 14px; padding: 0 12px; background: var(--surface); border-radius: var(--radius); }
 .ranking li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; min-height: 40px; border-bottom: 0.5px solid var(--sep); }
 .ranking li:last-child { border-bottom: 0; }
@@ -708,10 +673,7 @@ details.group section > h2 { display: none; }
 .ring circle { fill: none; stroke: var(--fill); stroke-width: 7; }
 .ring circle.on { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
 .ring text { fill: var(--text); font-size: 13px; font-weight: 700; text-anchor: middle; }
-.challenge .adjust { width: 100%; }
-.challenge .adjust summary { cursor: pointer; color: var(--accent); font-size: 0.8125rem; min-height: 32px; display: grid; place-content: center; list-style: none; }
-.challenge .adjust summary::-webkit-details-marker { display: none; }
-.challenge .adjust .filters { text-align: left; }
+
 .seg { display: flex; gap: 2px; padding: 3px; margin: 0 0 8px; background: var(--fill); border-radius: 12px; }
 .seg button { flex: 1; min-height: 44px; padding: 4px; border-radius: 9px; background: none; color: var(--text); font-size: 0.8125rem; font-weight: 500; }
 .seg button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }

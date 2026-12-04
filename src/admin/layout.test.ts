@@ -56,12 +56,16 @@ describe('unir paneles', () => {
 
   test('alignPanel coloca B sobre A por los pares de presas', () => {
     const pairs = [{ a: { x: 500, y: 100 }, b: { x: 100, y: 100 } }, { a: { x: 550, y: 600 }, b: { x: 150, y: 600 } }]
-    const { offset, error } = alignPanel(a, pairs)
+    const { offset, error } = alignPanel(a, pairs)!
     expect(offset.offsetX).toBeCloseTo(400)
     expect(offset.offsetY).toBeCloseTo(0)
     expect(offset.rotation).toBeCloseTo(0)
     expect(offset.pxPerStep).toBeCloseTo(100)
     expect(error).toBeCloseTo(0)
+  })
+
+  test('alignPanel no alinea si todos los pares de B están en el mismo punto', () => {
+    expect(alignPanel(a, [{ a: { x: 500, y: 100 }, b: { x: 100, y: 100 } }, { a: { x: 550, y: 600 }, b: { x: 100, y: 100 } }])).toBeNull()
   })
 
   test('el corte esconde de cada panel lo que queda del lado del otro y funde el de encima', () => {

@@ -51,6 +51,8 @@ type Join = {
   pivot?: Point
   shift: number
   turn: number
+  /** Los pares no daban para alinear (todos en el mismo punto) */
+  failed?: boolean
 }
 
 /**
@@ -137,7 +139,12 @@ export function LayoutEditor({ panels, holds = [], imageUrl, onSave, onCancel, b
   function align() {
     if (!join) return
     const a = byId(join.a)
-    const { offset, error } = alignPanel(a, complete)
+    const fit = alignPanel(a, complete)
+    if (!fit) {
+      setJoin({ ...join, pairs: [], failed: true })
+      return
+    }
+    const { offset, error } = fit
     const aligned = { ...offsets, [join.b!]: { ...offset, cuts: offsets[join.b!]!.cuts } }
     const pa = panelPlacement(a)
     const wallPts = complete.map((p) => panelToWall(p.a, pa))
@@ -183,7 +190,7 @@ export function LayoutEditor({ panels, holds = [], imageUrl, onSave, onCancel, b
     const sized = withOffsets(panels, Object.fromEntries(panels.map((p) => [p.id, { offsetX: p.offset_x, offsetY: p.offset_y, pxPerStep: offsets[p.id]?.pxPerStep }])))
     // Las uniones dejan de valer: se quitan los cortes
     const auto = Object.fromEntries(Object.entries(autoLayout(sized)).map(([id, o]) =>
-      [id, { ...o, pxPerStep: offsets[id]?.pxPerStep, ...(offsets[id]?.cuts ? { cuts: [] } : {}) }]))
+      [id, { ...o, pxPerStep: offsets[id]?.pxPerStep, rotation: offsets[id]?.rotation, ...(offsets[id]?.cuts ? { cuts: [] } : {}) }]))
     setOffsets(auto)
     setFrame(editorFrame(withOffsets(panels, auto)))
   }
@@ -256,6 +263,7 @@ export function LayoutEditor({ panels, holds = [], imageUrl, onSave, onCancel, b
         <div className="wizard-actions">
           {join.step === 'pares' && (
             <>
+              {join.failed && <p role="alert" className="error">No se pudo alinear: toca presas distintas y separadas entre sí.</p>}
               <p className="wizard-hint">Pares: {complete.length}</p>
               <button type="button" className="secondary" disabled={!join.pairs.length}
                 onClick={() => setJoin({ ...join, pairs: join.pairs.slice(0, -1) })}>Quitar el último</button>

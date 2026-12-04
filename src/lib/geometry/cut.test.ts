@@ -26,7 +26,7 @@ test('fadeLine va de transparente (fuera) a opaco (dentro)', () => {
 test('fitSimilarity recupera giro, escala y traslado, sin error', () => {
   const pl = { offsetX: 300, offsetY: -20, scale: 0.5, angle: 12 }
   const pts = [{ x: 10, y: 20 }, { x: 400, y: 80 }, { x: 150, y: 600 }]
-  const fit = fitSimilarity(pts.map((p) => ({ from: p, to: panelToWall(p, pl) })))
+  const fit = fitSimilarity(pts.map((p) => ({ from: p, to: panelToWall(p, pl) })))!
   expect(fit.scale).toBeCloseTo(0.5)
   expect(fit.angle).toBeCloseTo(12)
   expect(fit.offsetX).toBeCloseTo(300)
@@ -40,7 +40,7 @@ test('fitSimilarity mide el desajuste de un par mal tocado', () => {
     { from: { x: 100, y: 0 }, to: { x: 100, y: 0 } },
     { from: { x: 0, y: 100 }, to: { x: 0, y: 130 } },
   ]
-  expect(fitSimilarity(pairs).error).toBeGreaterThan(5)
+  expect(fitSimilarity(pairs)!.error).toBeGreaterThan(5)
 })
 
 test('triangulate parte un contorno con muesca sin salirse de él', () => {

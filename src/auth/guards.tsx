@@ -7,6 +7,17 @@ export function Loading() {
   return <p className="center muted" aria-busy="true">Cargando…</p>
 }
 
+/** Sin red no se sabe si es miembro: se ofrece reintentar en vez de mandarlo a unirse */
+function ProfileFailed() {
+  const { refreshProfile } = useAuth()
+  return (
+    <div className="center">
+      <p role="alert">No se pudo comprobar tu cuenta. Revisa la conexión.</p>
+      <button type="button" onClick={() => { void refreshProfile() }}>Reintentar</button>
+    </div>
+  )
+}
+
 /** Ruta de entrar que, al terminar, vuelve a la pantalla actual. */
 export function useLoginPath(): string {
   const loc = useLocation()
@@ -15,10 +26,11 @@ export function useLoginPath(): string {
 
 /** Solo para quien tiene sesión y se ha unido al grupo. */
 export function RequireMember({ children }: { children: ReactNode }) {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, profileFailed } = useAuth()
   const loginPath = useLoginPath()
   if (loading) return <Loading />
   if (!session) return <Navigate to={loginPath} replace />
+  if (!profile && profileFailed) return <ProfileFailed />
   if (!profile) return <Navigate to="/unirse" replace />
   return children
 }
@@ -32,11 +44,12 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
 
 /** Pantalla de unirse: requiere sesión y no ser miembro todavía. */
 export function RequireNotMember({ children }: { children: ReactNode }) {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, profileFailed } = useAuth()
   const [params] = useSearchParams()
   const volver = safeReturnPath(params.get('volver'))
   if (loading) return <Loading />
   if (!session) return <Navigate to={withReturn('/login', volver)} replace />
+  if (!profile && profileFailed) return <ProfileFailed />
   // También al terminar de unirse: se vuelve adonde se iba
   if (profile) return <Navigate to={volver} replace />
   return children

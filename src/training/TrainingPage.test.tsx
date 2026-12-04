@@ -231,12 +231,14 @@ test('en una sesión de escalada, encadenar un bloque del muro lo apunta como as
   // Solo los del rango 6B–6B+, de fácil a difícil
   expect(within(wall).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Arista 6BEncadenado', 'Canto 6B+Encadenado'])
   await user.click(within(wall).getAllByRole('button', { name: 'Encadenado' })[1]!)
-  // Su grado propone el del bloque; lo cambia a 6C
-  expect(menuValue('Tu grado para Canto')).toBe('6B+')
-  await choose(user, 'Tu grado para Canto', '6C')
-  await user.click(within(wall).getByRole('button', { name: '4 estrellas' }))
-  expect(ascents.logAscent).toHaveBeenCalledWith({ problemId: 'w3', stars: 4, grade: 8 })
-  expect(within(wall).getByText('Encadenado ✓')).toBeInTheDocument()
+  // La misma hoja que en el bloque: estrellas, intentos y su grado (propone el del bloque)
+  expect(menuValue('Grado propuesto')).toBe('6B+')
+  await user.click(screen.getByRole('button', { name: '4 estrellas' }))
+  await user.click(screen.getByRole('button', { name: '3 intentos' }))
+  await choose(user, 'Grado propuesto', '6C')
+  await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+  expect(ascents.logAscent).toHaveBeenCalledWith({ problemId: 'w3', stars: 4, grade: 8, attempts: 3 })
+  expect(await within(wall).findByText('Encadenado ✓')).toBeInTheDocument()
   expect(menuValue('Tu marca')).toBe('6C')
 })
 

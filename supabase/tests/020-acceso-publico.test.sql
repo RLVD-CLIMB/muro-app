@@ -128,27 +128,36 @@ begin
   return next ok((public.join_group(nuevo, 'Eva')).id is not null, 'el nuevo sí');
 end $$;
 
-create function tests.test_30_comprobar_codigo() returns setof text language plpgsql as $$
+create function tests.test_30_sin_comprobar_codigo_sin_cuenta() returns setof text language plpgsql as $$
 begin
-  perform tests.as_anon();
-  return next is(public.check_invite_code('123456'), true, 'un visitante puede comprobar el código bueno');
-  return next is(public.check_invite_code('000000'), false, 'y el malo da falso');
+  return next hasnt_function('public', 'check_invite_code', 'el código ya no se puede probar sin cuenta');
+  perform tests.as_user('O');
+  return next ok((public.join_group('000000', 'Olga')).id is null, 'un código malo no une');
   perform tests.as_owner();
-  return next is((select failed_attempts from public.group_settings), 1, 'el fallo queda contado');
+  return next is((select failed_attempts from public.group_settings), 1, 'el fallo cuenta en el total');
+  return next is((select failures from private.invite_failures where user_id = tests.uid('O')), 1, 'y en los de esa persona');
 end $$;
 
 create function tests.test_31_limite_de_intentos() returns setof text language plpgsql as $$
+declare i int;
 begin
+  -- 5 fallos de una persona la bloquean a ella, no a las demás
+  perform tests.as_user('O');
+  for i in 1..5 loop perform public.join_group('000000', 'Olga'); end loop;
+  return next throws_ok($q$ select public.join_group('123456', 'Olga') $q$, 'P0001',
+    'Demasiados intentos, prueba más tarde', 'con 5 fallos en la hora, esa persona se bloquea');
+  perform tests.as_user('E');
+  return next ok((public.join_group('123456', 'Eva')).id is not null, 'otra persona sí puede unirse');
+  -- El límite común sigue de red de seguridad
   perform tests.as_owner();
-  update public.group_settings set failed_attempts = 20, attempts_window_start = now();
-  perform tests.as_anon();
-  return next throws_ok($q$ select public.check_invite_code('123456') $q$, 'P0001',
-    'Demasiados intentos, prueba más tarde', 'con 20 fallos en la hora, se bloquea');
+  update public.group_settings set failed_attempts = 100, attempts_window_start = now();
+  delete from private.invite_failures;
   perform tests.as_user('O');
   return next throws_ok($q$ select public.join_group('123456', 'Olga') $q$, 'P0001',
-    'Demasiados intentos, prueba más tarde', 'también para unirse');
+    'Demasiados intentos, prueba más tarde', 'con 100 fallos en la hora entre todos, se bloquea');
   perform tests.as_owner();
   update public.group_settings set attempts_window_start = now() - interval '61 minutes';
-  perform tests.as_anon();
-  return next is(public.check_invite_code('123456'), true, 'pasada la hora, vuelve a funcionar');
+  update public.group_settings set invite_code = '123456';
+  perform tests.as_user('O');
+  return next ok((public.join_group('123456', 'Olga')).id is not null, 'pasada la hora, vuelve a funcionar');
 end $$;

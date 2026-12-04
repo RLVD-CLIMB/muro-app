@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { MyAscent } from '../data/ascents.ts'
 import { gradeLabel } from '../lib/grades.ts'
+import { MAX_ATTEMPTS } from '../lib/attempts.ts'
+import { BoltIcon } from '../ui/BoltIcon.tsx'
 import { GradeRange } from '../problems/GradeRange.tsx'
 import { filterAscents, totals, type AscentFilter } from './ascentFilter.ts'
 
@@ -39,7 +41,7 @@ export function AscentTable({ rows }: { rows: MyAscent[] }) {
       {shown.length === 0 ? <p className="muted">Ninguna ascensión con esos filtros</p> : (
         <div className="table-scroll">
           <table className="ascent-table" aria-label="Mis ascensiones">
-            <thead><tr><th scope="col">Fecha</th><th scope="col">Bloque</th><th scope="col">Estrellas</th><th scope="col">Grado</th></tr></thead>
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Bloque</th><th scope="col">Estrellas</th><th scope="col">Grado</th><th scope="col">Intentos</th></tr></thead>
             <tbody>
               {shown.map((a) => (
                 <tr key={a.id}>
@@ -47,6 +49,7 @@ export function AscentTable({ rows }: { rows: MyAscent[] }) {
                   <td><Link to={`/bloques/${a.problemId}`}>{a.problemName}</Link></td>
                   <td>★ {a.stars}</td>
                   <td>{gradeLabel(a.grade)}</td>
+                  <td>{!a.attempts ? '–' : a.attempts === 1 ? <><BoltIcon />Flash</> : a.attempts >= MAX_ATTEMPTS ? `${MAX_ATTEMPTS}+` : a.attempts}</td>
                 </tr>
               ))}
             </tbody>

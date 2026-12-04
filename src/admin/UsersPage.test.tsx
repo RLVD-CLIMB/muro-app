@@ -144,6 +144,13 @@ test('restablece la contraseña con una provisional que escribe el admin', async
   expect(screen.getByRole('status')).toHaveTextContent('Zoe')
 })
 
+test('un admin que no es el principal no restablece contraseñas', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'a', is_owner: false }
+  renderPage()
+  expect(within(await acciones(user, 'Zoe')).queryByRole('button', { name: /Restablecer/ })).not.toBeInTheDocument()
+})
+
 test('no se restablece la del principal ni la de un genérico; cada persona tiene su progreso', async () => {
   const user = userEvent.setup()
   renderPage()

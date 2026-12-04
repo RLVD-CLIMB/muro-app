@@ -50,8 +50,8 @@ const problem: ProblemListItem = {
   created_at: '2026-03-01T00:00:00Z', updated_at: '2026-03-01T00:00:00Z', roles: { h1: 'start' }, setterName: 'Ana',
 }
 const ascents: Ascent[] = [
-  { id: 'x1', userId: 'u1', name: 'Yo', hidden: false, createdAt: '', climbedOn: '2026-11-30', stars: 4, grade: 10 },
-  { id: 'x2', userId: 'u8', name: 'Blas', hidden: false, createdAt: '', climbedOn: '2026-11-02', stars: 3, grade: 11 },
+  { id: 'x1', userId: 'u1', name: 'Yo', hidden: false, createdAt: '', climbedOn: '2026-11-30', stars: 4, grade: 10, attempts: 1 },
+  { id: 'x2', userId: 'u8', name: 'Blas', hidden: false, createdAt: '', climbedOn: '2026-11-02', stars: 3, grade: 11, attempts: null },
 ]
 const me = { id: 'u1', display_name: 'Yo', is_admin: false }
 function signIn(over: Partial<typeof me> = {}) {
@@ -151,9 +151,9 @@ test('un miembro ve quién lo ha hecho, con fecha, estrellas y grado propuesto',
   const list = await screen.findByRole('list', { name: 'Quién lo ha hecho' })
   const [mine, other] = within(list).getAllByRole('listitem')
   expect(mine).toHaveTextContent('Yo')
-  expect(mine).toHaveTextContent('30/11/2026 · ★4 · 7A')
+  expect(mine).toHaveTextContent('30/11/2026 · ★4 · 7A · Flash')
   expect(other).toHaveTextContent('Blas')
-  expect(other).toHaveTextContent('02/11/2026 · ★3 · 7A+')
+  expect(other).toHaveTextContent(/02\/11\/2026 · ★3 · 7A\+$/)
   expect(within(mine!).getByRole('button', { name: 'Borrar' })).toBeInTheDocument()
   expect(within(other!).queryByRole('button')).not.toBeInTheDocument()
 })
@@ -168,9 +168,10 @@ test('¡Hecho!: el grado empieza en el consenso; 4 estrellas y 7A llegan a logAs
   expect(menuValue('Grado propuesto')).toBe('7A+')
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
   await choose(user, 'Grado propuesto', '7A')
+  await user.click(screen.getByRole('button', { name: 'Flash' }))
   m.loadProblem.mockResolvedValue({ ...problem, repeats: 13 })
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
-  expect(m.logAscent).toHaveBeenCalledWith({ problemId: 'a', stars: 4, grade: 10 })
+  expect(m.logAscent).toHaveBeenCalledWith({ problemId: 'a', stars: 4, grade: 10, attempts: 1 })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(await screen.findByText('13', { selector: 'dd' })).toBeInTheDocument()
   expect(m.listAscents).toHaveBeenCalledTimes(2)
@@ -189,6 +190,27 @@ test('sin consenso, el grado empieza en el del autor; sin estrellas no se apunta
   expect(m.logAscent).not.toHaveBeenCalled()
 })
 
+test('los intentos son obligatorios: Flash, del 2 al 9 y 10+; uno solo elegido', async () => {
+  const user = userEvent.setup()
+  signIn()
+  renderAt()
+  await ready()
+  await user.click(done()!)
+  const group = screen.getByRole('group', { name: 'Intentos' })
+  expect(within(group).getAllByRole('button').map((b) => b.textContent))
+    .toEqual(['Flash', '2', '3', '4', '5', '6', '7', '8', '9', '10+'])
+  await user.click(screen.getByRole('button', { name: '4 estrellas' }))
+  await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Elige en cuántos intentos')
+  expect(m.logAscent).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: '2 intentos' }))
+  await user.click(screen.getByRole('button', { name: '10 o más intentos' }))
+  expect(screen.getByRole('button', { name: '10 o más intentos' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: '2 intentos' })).toHaveAttribute('aria-pressed', 'false')
+  await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+  expect(m.logAscent).toHaveBeenCalledWith(expect.objectContaining({ attempts: 10 }))
+})
+
 test('si no se puede apuntar, lo dice y el formulario sigue', async () => {
   const user = userEvent.setup()
   signIn()
@@ -197,6 +219,7 @@ test('si no se puede apuntar, lo dice y el formulario sigue', async () => {
   await ready()
   await user.click(done()!)
   await user.click(screen.getByRole('button', { name: '5 estrellas' }))
+  await user.click(screen.getByRole('button', { name: '3 intentos' }))
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo apuntar la ascensión')
   expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -290,6 +313,7 @@ test('al volver al muro se conservan los filtros y «hechos» cuenta la ascensi�
   await ready()
   await user.click(done()!)
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
+  await user.click(screen.getByRole('button', { name: 'Flash' }))
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   m.myAscentIds.mockResolvedValue(new Set(['a']))
   await user.click(screen.getByRole('link', { name: 'Volver al muro' }))
@@ -306,6 +330,7 @@ function deferred() {
 
 async function logWithStars(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
+  await user.click(screen.getByRole('button', { name: 'Flash' }))
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
 }
 

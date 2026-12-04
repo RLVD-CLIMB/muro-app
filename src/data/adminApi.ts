@@ -4,6 +4,7 @@ import type { Point } from '../lib/geometry/homography.ts'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import type { Cut } from '../lib/geometry/cut.ts'
 import type { Json } from './types.ts'
+import { allRows, PAGE_SIZE } from './allRows.ts'
 import { supabase } from './supabase.ts'
 import type { Hold, Panel, WallVersion } from './walls.ts'
 import { WALL_PHOTOS_BUCKET } from './wallsApi.ts'
@@ -79,7 +80,7 @@ async function removePhotos(paths: string[]): Promise<string[]> {
 }
 
 /** Borra las fotos reintentando una vez las que falten. Devuelve cuántas quedan. */
-async function removeAllPhotos(paths: string[]): Promise<number> {
+export async function removeAllPhotos(paths: string[]): Promise<number> {
   if (paths.length === 0) return 0
   let left = await removePhotos(paths)
   if (left.length > 0) left = await removePhotos(left)
@@ -215,5 +216,32 @@ export async function saveHolds({ created, updated, deleted }: HoldChanges): Pro
     // Una sola petición: "Ajustar contornos" cambia cientos de presas a la vez
     const { error } = await supabase.from('holds').upsert(updated.map(holdRow), { onConflict: 'id' })
     if (error) throw new Error('No se pudieron guardar los cambios de las presas')
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Fotos del bucket sin panel. Solo las de más de un día: una recién subida puede ser de un alta a medias. */
+export function orphanPhotos(files: readonly { path: string; createdAt: string | null }[], used: ReadonlySet<string>, now = Date.now()): string[] {
+  return files.filter((f) => !used.has(f.path) && f.createdAt !== null && now - Date.parse(f.createdAt) > DAY_MS).map((f) => f.path)
+}
+
+/** Busca las fotos que quedaron en Storage sin panel (si falló su borrado). */
+export async function findOrphanPhotos(): Promise<string[]> {
+  const bucket = supabase.storage.from(WALL_PHOTOS_BUCKET)
+  const list = async (prefix: string) => {
+    const { data, error } = await bucket.list(prefix, { limit: PAGE_SIZE })
+    if (error) throw error
+    // shortcut: hasta 1.000 carpetas o fotos por carpeta; de sobra para un grupo de amigos
+    return data ?? []
+  }
+  try {
+    const folders = (await list('')).filter((f) => f.id === null).map((f) => f.name)
+    const files = (await Promise.all(folders.map(async (dir) =>
+      (await list(dir)).filter((f) => f.id !== null).map((f) => ({ path: `${dir}/${f.name}`, createdAt: f.created_at ?? null }))))).flat()
+    const panels = await allRows<{ image_path: string }>((from, to) => supabase.from('panels').select('image_path').order('id').range(from, to))
+    return orphanPhotos(files, new Set(panels.map((p) => p.image_path)))
+  } catch {
+    throw new Error('No se pudieron revisar las fotos')
   }
 }

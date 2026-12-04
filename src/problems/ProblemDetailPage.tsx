@@ -1,20 +1,21 @@
 import { TabBar } from '../ui/TabBar.tsx'
 import { RuleIcons } from '../ui/RuleIcons.tsx'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
-import { deleteAscent, listAscents, logAscent, type Ascent } from '../data/ascents.ts'
-import { loadProblem, type ProblemListItem } from '../data/problems.ts'
+import { deleteAscent, listAscents, type Ascent } from '../data/ascents.ts'
+import { loadProblem } from '../data/problems.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
 import { king } from '../lib/community.ts'
-import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
-import { Sheet } from '../ui/Sheet.tsx'
+import { gradeLabel } from '../lib/grades.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { problemGrade } from './filters.ts'
-import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { BoltIcon } from '../ui/BoltIcon.tsx'
+import { AscentSheet } from './AscentSheet.tsx'
+import { attemptsLabel } from '../lib/attempts.ts'
 
 /** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
 const shortDate = (iso: string) => iso.split('-').reverse().join('/')
@@ -192,7 +193,10 @@ export function ProblemDetailPage() {
                   <li key={a.id}>
                     <div className="problem-item">
                       <strong>{a.name}</strong>
-                      <span className="muted">{shortDate(a.climbedOn)} · ★{a.stars} · {gradeLabel(a.grade)}</span>
+                      <span className="muted">
+                        {shortDate(a.climbedOn)} · ★{a.stars} · {gradeLabel(a.grade)}
+                        {a.attempts ? <> · {a.attempts === 1 && <BoltIcon />}{attemptsLabel(a.attempts)}</> : null}
+                      </span>
                     </div>
                     {/* La base no deja tocar ascensiones de una pared apagada */}
                     {active && a.userId === userId && (
@@ -206,60 +210,10 @@ export function ProblemDetailPage() {
       )}
 
       {logging && canLog && profile && (
-        <AscentSheet problem={problem} onClose={closeForm} onSaved={logged} />
+        <AscentSheet problemId={problem.id} grade={problemGrade(problem)} onClose={closeForm} onSaved={logged} />
       )}
       <TabBar />
     </main>
   )
 }
 
-type AscentSheetProps = { problem: ProblemListItem; onClose: () => void; onSaved: () => void }
-
-function AscentSheet({ problem, onClose, onSaved }: AscentSheetProps) {
-  const [stars, setStars] = useState(0)
-  const [grade, setGrade] = useState(problemGrade(problem))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!stars) return setError('Elige las estrellas')
-    setBusy(true)
-    setError(null)
-    try {
-      await logAscent({ problemId: problem.id, stars, grade })
-      onSaved()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo apuntar la ascensión')
-      setBusy(false)
-    }
-  }
-
-  // Mientras guarda no se cierra: reabrirla permitiría apuntar lo mismo dos veces
-  const close = () => { if (!busy) onClose() }
-
-  return (
-    <Sheet title="¡Hecho!" onClose={close}>
-      <form onSubmit={submit}>
-        <div className="stars" role="group" aria-label="Estrellas">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} type="button" aria-label={n === 1 ? '1 estrella' : `${n} estrellas`}
-              aria-pressed={stars === n} className={n <= stars ? 'on' : ''}
-              onClick={() => { setStars(n); setError(null) }}>
-              {n <= stars ? '★' : '☆'}
-            </button>
-          ))}
-        </div>
-        <label>
-          Grado propuesto
-          <MenuSelect label="Grado propuesto" chosen={[String(grade)]} options={FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))} onChange={([v]) => setGrade(Number(v))} />
-        </label>
-        {error && <p role="alert" className="error">{error}</p>}
-        <div className="sheet-actions">
-          <button type="submit" disabled={busy}>Apuntar</button>
-          <button type="button" className="link" disabled={busy} onClick={close}>Cancelar</button>
-        </div>
-      </form>
-    </Sheet>
-  )
-}

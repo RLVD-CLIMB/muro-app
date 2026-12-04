@@ -2,7 +2,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
-  createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive,
+  createVersion, deletePanel, deleteVersion, deleteWall, findOrphanPhotos, listVersions, removeAllPhotos, publishVersion, saveHolds, setVersionActive,
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
@@ -125,6 +125,16 @@ export function VersionsPage() {
   async function removeDraft(id: string) {
     const { photosLeft } = await deleteVersion(id)
     if (photosLeft > 0) setNotice(photosLeftMessage('Borrador borrado', photosLeft))
+  }
+
+  /** Fotos que quedaron en Storage sin panel porque falló su borrado */
+  async function cleanOrphans() {
+    const paths = await findOrphanPhotos()
+    if (paths.length === 0) return setNotice('No hay fotos sueltas.')
+    if (!window.confirm(`Hay ${count(paths.length, 'foto', 'fotos')} sin pared. ¿${paths.length === 1 ? 'Borrarla' : 'Borrarlas'}?`)) return
+    const left = await removeAllPhotos(paths)
+    const done = count(paths.length - left, 'foto borrada', 'fotos borradas')
+    setNotice(left > 0 ? `${done}; ${left} no se pudieron eliminar.` : `${done}.`)
   }
 
   function toggleActive(v: VersionWithPanels) {
@@ -291,6 +301,8 @@ export function VersionsPage() {
           </ul>
         </section>
       )}
+
+      <button type="button" className="link" disabled={busy} onClick={() => run(cleanOrphans)}>Buscar fotos sueltas</button>
 
       {notice && <p role="alert" className="error">{notice}</p>}
       {error && !deleting && <p role="alert" className="error">{error}</p>}

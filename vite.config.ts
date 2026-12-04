@@ -21,12 +21,16 @@ function omitOnnxWasm(): Plugin {
   }
 }
 
-/** GitHub Pages sirve 404.html para cualquier ruta; una copia de index.html deja que el router de la app resuelva la ruta. */
-function spaFallbackFor404(): Plugin {
+/**
+ * GitHub Pages sirve 404.html para cualquier ruta; una copia de index.html deja que el router de la app resuelva la ruta.
+ * En la raíz (Cloudflare Pages) no se copia: sin 404.html, Cloudflare ya responde index.html con estado 200.
+ */
+function spaFallbackFor404(base: string): Plugin {
   return {
     name: 'muro-spa-404',
     apply: 'build',
     writeBundle(options) {
+      if (base === '/') return
       const dir = options.dir ?? 'dist'
       copyFileSync(join(dir, 'index.html'), join(dir, '404.html'))
     },
@@ -35,10 +39,11 @@ function spaFallbackFor404(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
+  // En GitHub Pages el sitio vive en /<repo>/; en Cloudflare Pages y en local, en la raíz.
+  const base = env.VITE_BASE || '/'
   return {
-    // En GitHub Pages el sitio vive en /<repo>/; en local, en la raíz.
-    base: env.VITE_BASE || '/',
-    plugins: [react(), omitOnnxWasm(), spaFallbackFor404(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '')],
+    base,
+    plugins: [react(), omitOnnxWasm(), spaFallbackFor404(base), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '')],
     test: {
       environment: 'jsdom',
       globals: true,

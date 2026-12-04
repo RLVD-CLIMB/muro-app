@@ -41,6 +41,7 @@ export type Database = {
     Tables: {
       ascents: {
         Row: {
+          attempts: number | null
           climbed_on: string
           created_at: string
           grade: number
@@ -52,6 +53,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attempts?: number | null
           climbed_on?: string
           created_at?: string
           grade: number
@@ -62,6 +64,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          attempts?: number | null
           climbed_on?: string
           created_at?: string
           grade?: number
@@ -539,7 +542,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      check_invite_code: { Args: { code: string }; Returns: boolean }
       check_published_problem: { Args: { pid: string }; Returns: undefined }
       create_generic_user: { Args: { name: string }; Returns: string }
       delete_problem: { Args: { p: string }; Returns: undefined }

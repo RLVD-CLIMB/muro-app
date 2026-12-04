@@ -89,3 +89,11 @@ test('las pruebas usan sus propios valores de Supabase, no los de .env.local', (
   expect(import.meta.env.VITE_SUPABASE_URL).toBe('http://supabase.test.invalid')
   expect(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY).toBe('clave-de-pruebas')
 })
+
+test('deploy-cloudflare.yml: a mano, en la raíz y con wrangler fijado', () => {
+  const yml = read('.github/workflows/deploy-cloudflare.yml')
+  expect(yml).toMatch(/^on:\n\s{2}workflow_dispatch:\n\n/m)
+  expect(yml).not.toMatch(/VITE_BASE:/)
+  expect(yml).toMatch(/wrangler@\d+\.\d+\.\d+ pages deploy dist/)
+  expect(yml).toContain('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}')
+})

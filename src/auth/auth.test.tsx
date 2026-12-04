@@ -75,6 +75,18 @@ describe('qué pantalla ve cada uno', () => {
     expect(await screen.findByRole('heading', { name: 'Unirse al grupo' })).toBeInTheDocument()
   })
 
+  test('si no se puede leer el perfil (sin red), ofrece reintentar en vez de mandar a unirse', async () => {
+    const user = userEvent.setup()
+    fake.current!.state.session = fakeSession()
+    fake.current!.state.profile = fakeProfile()
+    fake.current!.maybeSingle.mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } })
+    renderAt('/perfil')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo comprobar tu cuenta')
+    expect(ruta()).toBe('/perfil')
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('heading', { name: 'Yo' })).toBeInTheDocument()
+  })
+
   test('la zona de admin no se abre a un miembro normal', async () => {
     fake.current!.state.session = fakeSession()
     fake.current!.state.profile = fakeProfile({ is_admin: false })
@@ -177,29 +189,22 @@ describe('crear cuenta', () => {
     await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
   }
 
-  test('con un código erróneo avisa y no crea la cuenta', async () => {
-    const user = userEvent.setup()
-    fake.current!.client.rpc.mockResolvedValue({ data: false, error: null })
-    renderAt('/login')
-    await fillSignup(user, '000000')
-    expect(fake.current!.client.rpc).toHaveBeenCalledWith('check_invite_code', { code: '000000' })
-    expect(await screen.findByRole('alert')).toHaveTextContent('Código de invitación no válido')
-    expect(fake.current!.client.auth.signUp).not.toHaveBeenCalled()
-  })
-
-  test('con demasiados intentos lo dice', async () => {
+  test('con demasiados intentos al unirse lo dice', async () => {
     const user = userEvent.setup()
     fake.current!.client.rpc.mockResolvedValue({ data: null, error: { message: 'Demasiados intentos, prueba más tarde' } })
+    fake.current!.client.auth.signUp.mockImplementation(async () => {
+      fake.current!.emitAuth('SIGNED_IN', fakeSession())
+      return { data: { session: fakeSession() }, error: null }
+    })
     renderAt('/login')
     await fillSignup(user)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos, prueba más tarde')
-    expect(fake.current!.client.auth.signUp).not.toHaveBeenCalled()
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('join_group', { code: '123456', name: 'Ana' })
+    expect(fake.current!.client.rpc).not.toHaveBeenCalledWith('check_invite_code', expect.anything())
   })
 
   test('con el código bueno crea la cuenta, se une al grupo y entra', async () => {
     const user = userEvent.setup()
-    fake.current!.client.rpc.mockImplementation(async (fn: string) => {
-      if (fn === 'check_invite_code') return { data: true, error: null }
+    fake.current!.client.rpc.mockImplementation(async () => {
       fake.current!.state.profile = fakeProfile({ display_name: 'Ana' })
       return { data: fake.current!.state.profile, error: null }
     })
@@ -223,10 +228,9 @@ describe('crear cuenta', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe una cuenta con ese email')
   })
 
-  test('si el código se gasta justo antes, pasa a unirse con otro código', async () => {
+  test('si el código no vale, la cuenta queda creada y pasa a unirse con otro código', async () => {
     const user = userEvent.setup()
-    fake.current!.client.rpc.mockImplementation(async (fn: string) =>
-      fn === 'check_invite_code' ? { data: true, error: null } : { data: null, error: null })
+    fake.current!.client.rpc.mockResolvedValue({ data: null, error: null })
     fake.current!.client.auth.signUp.mockImplementation(async () => {
       fake.current!.emitAuth('SIGNED_IN', fakeSession())
       return { data: { session: fakeSession() }, error: null }
@@ -261,8 +265,7 @@ describe('crear cuenta', () => {
 
   test('sin sesión tras registrarse pide el código del email, lo confirma y se une', async () => {
     const user = userEvent.setup()
-    fake.current!.client.rpc.mockImplementation(async (fn: string) => {
-      if (fn === 'check_invite_code') return { data: true, error: null }
+    fake.current!.client.rpc.mockImplementation(async () => {
       fake.current!.state.profile = fakeProfile({ display_name: 'Ana' })
       return { data: fake.current!.state.profile, error: null }
     })

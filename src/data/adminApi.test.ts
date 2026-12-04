@@ -20,7 +20,7 @@ const mock = vi.hoisted(() => {
 })
 vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
 
-const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets, setVersionActive, wallDeletionSummary, deleteWall, deleteVersion } = await import('./adminApi.ts')
+const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets, setVersionActive, wallDeletionSummary, deleteWall, deleteVersion, orphanPhotos } = await import('./adminApi.ts')
 
 const input = {
   versionId: 'v1',
@@ -244,4 +244,15 @@ describe('deleteVersion', () => {
     expect(await deleteVersion('v1')).toEqual({ photosLeft: 1 })
     expect(mock.remove.mock.calls).toEqual([[['v1/a.jpg', 'v1/b.jpg']], [['v1/b.jpg']]])
   })
+})
+
+test('orphanPhotos: solo las fotos sin panel y con más de un día (una subida a medias no cuenta)', () => {
+  const now = Date.parse('2026-12-04T12:00:00Z')
+  const files = [
+    { path: 'v1/a.jpg', createdAt: '2026-12-01T00:00:00Z' },
+    { path: 'v1/b.jpg', createdAt: '2026-12-01T00:00:00Z' },
+    { path: 'v2/c.jpg', createdAt: '2026-12-04T11:00:00Z' },
+    { path: 'v2/d.jpg', createdAt: null },
+  ]
+  expect(orphanPhotos(files, new Set(['v1/a.jpg']), now)).toEqual(['v1/b.jpg'])
 })

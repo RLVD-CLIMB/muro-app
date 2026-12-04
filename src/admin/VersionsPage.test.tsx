@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   setVersionActive: vi.fn(async () => {}),
   wallDeletionSummary: vi.fn(async () => ({ problems: 5, drafts: 2, ascents: 7 })),
   deleteWall: vi.fn(async () => ({ photosLeft: 0 })),
+  findOrphanPhotos: vi.fn(async () => [] as string[]),
+  removeAllPhotos: vi.fn(async () => 0),
 }))
 const walls = vi.hoisted(() => ({ loadVersion: vi.fn() }))
 vi.mock('../data/adminApi.ts', () => api)
@@ -211,6 +213,25 @@ describe('VersionsPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Borrar el borrador Muro de mayo' }))
     expect(api.deleteVersion).toHaveBeenCalledWith('v3')
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  })
+
+  test('busca fotos sueltas y, si hay, las borra tras confirmar', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.findOrphanPhotos.mockResolvedValueOnce(['v9/a.jpg', 'v9/b.jpg'])
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Buscar fotos sueltas' }))
+    expect(confirm).toHaveBeenCalledWith('Hay 2 fotos sin pared. ¿Borrarlas?')
+    expect(api.removeAllPhotos).toHaveBeenCalledWith(['v9/a.jpg', 'v9/b.jpg'])
+    expect(await screen.findByRole('alert')).toHaveTextContent('2 fotos borradas.')
+  })
+
+  test('sin fotos sueltas lo dice y no borra nada', async () => {
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Buscar fotos sueltas' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No hay fotos sueltas.')
+    expect(api.removeAllPhotos).not.toHaveBeenCalled()
   })
 
   test('el número de paneles usa el singular cuando hay uno', async () => {

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { Progress } from './Progress.tsx'
 
 const ascent = (problemId: string, climbedOn: string, problemGrade: number) =>
-  ({ id: problemId + climbedOn, problemId, problemName: problemId, climbedOn, stars: 3, grade: problemGrade, problemGrade })
+  ({ id: problemId + climbedOn, problemId, problemName: problemId, climbedOn, stars: 3, grade: problemGrade, problemGrade, attempts: null })
 
 test('enseña el nivel, la progresión con su tabla y los bloques por grado', () => {
   render(<Progress today="2026-03-10" ascents={[ascent('a', '2026-01-05', 4), ascent('b', '2026-03-01', 10), ascent('c', '2026-03-02', 8)]} />)

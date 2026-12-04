@@ -29,7 +29,9 @@ En el panel de Supabase: **Authentication → URL Configuration**.
 - **Site URL:** `https://rlvd-climb.github.io/muro-app/`
 - **Redirect URLs:** añade `https://rlvd-climb.github.io/muro-app/restablecer` (el enlace de recuperar contraseña) y, si se usa, `https://rlvd-climb.github.io/muro-app/**`.
 
-Si además se quiere el email de recuperar contraseña, hay que tener configurado el SMTP propio y poner `VITE_PASSWORD_RESET_ENABLED=true` en el entorno de construcción. Por defecto está desactivado.
+El email de recuperar contraseña está activado en los dos workflows (`VITE_PASSWORD_RESET_ENABLED=true`); necesita el SMTP propio configurado en Supabase.
+
+**Requisitos de contraseña** (Authentication → Sign In / Providers → Email → Password requirements): longitud mínima 8 y «Lowercase, uppercase letters, digits and symbols», igual que la app y `reset_password`. Activa también **Leaked password protection**.
 
 ## 4. Primer despliegue
 
@@ -40,6 +42,18 @@ Si además se quiere el email de recuperar contraseña, hay que tener configurad
 ## 5. Comprobar el keepalive
 
 En **Actions → Mantener Supabase activo → Run workflow**. Tiene que quedar en verde. Las ejecuciones programadas solo se lanzan desde la rama por defecto.
+
+## 6. Cloudflare Pages (sustituye a GitHub Pages)
+
+Cloudflare deja poner cabeceras: el build genera `dist/_headers` con la CSP, `frame-ancestors 'none'` y `X-Frame-Options: DENY`, así ninguna web puede meter la app en un iframe. La app vive en la raíz del dominio y las rutas profundas responden 200.
+
+1. Crea una cuenta en Cloudflare. En **Workers & Pages → Create → Pages → Direct Upload**, crea el proyecto `spraywall` (si el nombre está cogido, usa otro y cámbialo en `--project-name` de `deploy-cloudflare.yml`). La app quedará en `https://spraywall.pages.dev`.
+2. **My Profile → API Tokens → Create Token → Custom token**, con el permiso *Account → Cloudflare Pages → Edit* sobre tu cuenta. Copia el token.
+3. El *Account ID* sale en la barra lateral de **Workers & Pages**.
+4. En GitHub, añade los secretos `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
+5. Actions → **Desplegar en Cloudflare Pages** → Run workflow, rama `main`.
+6. En Supabase (Authentication → URL Configuration) cambia **Site URL** a `https://spraywall.pages.dev` y añade a **Redirect URLs** `https://spraywall.pages.dev/restablecer`.
+7. Comprueba que funciona y, después, en GitHub **Settings → Pages**, desactiva Pages. La app instalada en los móviles hay que volver a instalarla desde la dirección nueva.
 
 ## Notas
 

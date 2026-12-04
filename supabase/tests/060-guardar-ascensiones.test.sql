@@ -109,3 +109,17 @@ begin
   return next throws_ok(format($q$ select * from private.problem_state(%L) $q$, tests.id('PR1')),
     '42501', null, 'un visitante no puede preguntar por el estado de un bloque');
 end $$;
+
+create function tests.apuntar_con(n int) returns text language sql as $$
+  select format($q$ insert into public.ascents (problem_id, user_id, stars, grade, attempts)
+    values (%L, auth.uid(), 4, 10, %s) $q$, tests.id('PR1'), n)
+$$;
+
+create function tests.test_85_intentos_de_1_a_10() returns setof text language plpgsql as $$
+begin
+  perform tests.as_user('B');
+  return next lives_ok(tests.apuntar_con(1), 'flash (1 intento) vale');
+  return next lives_ok(tests.apuntar_con(10), '10 («10+») vale');
+  return next throws_ok(tests.apuntar_con(11), '23514', null, 'más de 10 no vale');
+  return next throws_ok(tests.apuntar_con(0), '23514', null, 'cero no vale');
+end $$;

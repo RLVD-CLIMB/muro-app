@@ -1,7 +1,7 @@
 import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { checkInviteCode, INVALID_CODE_MESSAGE, joinGroup, JoinError } from '../data/profiles.ts'
+import { INVALID_CODE_MESSAGE, joinGroup, JoinError } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from './password.ts'
@@ -75,8 +75,7 @@ export function LoginPage() {
       if (code.trim() && name.trim()) await joinGroup(code.trim(), name.trim(), { last_name: lastName.trim(), nickname: nickname.trim() })
       await refreshProfile()
     } catch (err) {
-      // Si el código se gastó entre la comprobación y el alta, la cuenta ya existe:
-      // el efecto de arriba la lleva a /unirse para meter otro código
+      // Con un código que no vale la cuenta ya existe: el efecto de arriba la lleva a /unirse para meter otro
       if (!(err instanceof JoinError) || err.message !== INVALID_CODE_MESSAGE) {
         setError(err instanceof JoinError ? err.message : 'No se pudo crear la cuenta')
       }
@@ -91,12 +90,7 @@ export function LoginPage() {
     if (weak) return setError(`${weak} ${PASSWORD_HINT}`)
     setBusy(true)
     try {
-      // 1) Comprobar el código antes de crear la cuenta
-      if (!(await checkInviteCode(code.trim()))) {
-        setError(INVALID_CODE_MESSAGE)
-        return
-      }
-      // 2) Crear la cuenta; Supabase manda un código al email y no da sesión hasta confirmarlo
+      // 1) Crear la cuenta (el código se comprueba al unirse: sin cuenta no se puede probar); Supabase manda un código al email y no da sesión hasta confirmarlo
       const { data, error } = await supabase.auth.signUp({ email: email.trim(), password })
       if (error) {
         setError(weakPasswordMessage(error) ?? (/already|registered|exists/i.test(error.message)
@@ -109,7 +103,7 @@ export function LoginPage() {
         setNotice(`Te hemos enviado un código de verificación a ${email.trim()}. Escríbelo aquí.`)
         return
       }
-      // 3) Unirse al grupo (gasta el código)
+      // 2) Unirse al grupo (gasta el código); si no vale, /unirse pide otro
       await finishJoin()
     } catch (err) {
       setError(err instanceof JoinError ? err.message : 'No se pudo crear la cuenta')

@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   createGenericUser: vi.fn(async (_name: string) => {}),
   setAdmin: vi.fn(async (_id: string, _v: boolean) => {}),
   resetPassword: vi.fn(async (_id: string, _pw: string) => {}),
+  setTrainingRoles: vi.fn(async (_id: string, _coach: boolean, _self: boolean) => {}),
 }))
 vi.mock('../data/members.ts', () => api)
 const auth = vi.hoisted(() => ({ profile: { id: 'a', is_owner: true } }))
@@ -17,7 +18,7 @@ vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 const { UsersPage } = await import('./UsersPage.tsx')
 
 const member = (id: string, name: string, over: object = {}) =>
-  ({ id, name, isAdmin: false, isGeneric: false, isOwner: false, joinedAt: '2026-02-01T10:00:00Z', problems: 0, firstName: null, lastName: null, nickname: null, ...over })
+  ({ id, name, isAdmin: false, isGeneric: false, isOwner: false, joinedAt: '2026-02-01T10:00:00Z', problems: 0, firstName: null, lastName: null, nickname: null, isCoach: false, isSelfCoached: false, ...over })
 const members = [
   member('a', 'Ana', { isAdmin: true, isOwner: true, problems: 3 }),
   member('g', 'Antiguos', { isGeneric: true }),
@@ -279,4 +280,22 @@ test('si falla uno al eliminar varios, se ve lo que sí se hizo y el error', asy
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo eliminar el usuario')
   expect(api.deleteUser).toHaveBeenCalledTimes(2)
   expect(api.listMembers).toHaveBeenCalled()
+})
+
+test('los roles de entrenamiento van en su propia carpeta', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  const sheet = await acciones(user, 'Zoe')
+  expect(within(sheet).queryByRole('switch')).not.toBeInTheDocument()
+  await user.click(within(sheet).getByRole('button', { name: 'Entrenamiento de Zoe' }))
+  const training = screen.getByRole('dialog', { name: 'Entrenamiento de «Zoe»' })
+  const coach = within(training).getByRole('switch', { name: 'Entrenador: Zoe' })
+  expect(coach).toHaveAttribute('aria-checked', 'false')
+  await user.click(coach)
+  expect(api.setTrainingRoles).toHaveBeenCalledWith('z', true, false)
+  expect(coach).toHaveAttribute('aria-checked', 'true')
+  await user.click(within(training).getByRole('switch', { name: 'Autoentrenamiento: Zoe' }))
+  expect(api.setTrainingRoles).toHaveBeenLastCalledWith('z', true, true)
+  await user.click(within(training).getByRole('button', { name: 'Volver' }))
+  expect(screen.getByRole('dialog', { name: 'Acciones de «Zoe»' })).toBeInTheDocument()
 })

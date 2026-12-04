@@ -58,6 +58,8 @@ test('quien no entrena ve la presentación', async () => {
   renderPage()
   expect(await screen.findByRole('heading', { name: 'Entrena con un plan' })).toBeInTheDocument()
   expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  // Relee el perfil: un rol que le haya dado el admin vale sin cerrar sesión
+  expect(auth.refreshProfile).toHaveBeenCalledTimes(1)
 })
 
 test('el cliente acepta la invitación de su entrenador', async () => {

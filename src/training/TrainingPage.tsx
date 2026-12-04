@@ -55,6 +55,9 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
 
   const load = useCallback(() => loadTrainingData().then(setData).catch(() => setError('No se pudo cargar el entreno')), [])
   useEffect(() => { load() }, [load])
+  // El perfil se lee al entrar: un rol que el admin acabe de dar no se vería sin recargar
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir la pestaña
+  useEffect(() => { void refreshProfile() }, [])
 
   const myPlans = useMemo(() => (data ? plansFor(data, me) : []), [data, me])
   const myCoaches = data?.links.filter((l) => l.client_id === me && l.status === 'activo').map((l) => l.coach_id) ?? []

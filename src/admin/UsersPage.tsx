@@ -28,6 +28,7 @@ export function UsersPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [resetting, setResetting] = useState<Member | null>(null)
+  const [training, setTraining] = useState<Member | null>(null)
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -65,6 +66,7 @@ export function UsersPage() {
     if (busy) return
     setRemoving([])
     setResetting(null)
+    setTraining(null)
     setActing(null)
     setError(null)
   }
@@ -212,20 +214,8 @@ export function UsersPage() {
                 onClick={() => toggleAdmin(acting)}>{acting.isAdmin ? 'Quitar administrador' : 'Hacer administrador'}</button>
             )}
             {!acting.isGeneric && (
-              <>
-                <label className="hide-row">
-                  <span>Entrenador</span>
-                  <button type="button" role="switch" className="switch" aria-checked={acting.isCoach} aria-label={`Entrenador: ${acting.name}`}
-                    disabled={busy} onClick={() => run(() => setTrainingRoles(acting.id, !acting.isCoach, acting.isSelfCoached))
-                      .then((ok) => { if (ok) setActing({ ...acting, isCoach: !acting.isCoach }) })} />
-                </label>
-                <label className="hide-row">
-                  <span>Autoentrenamiento</span>
-                  <button type="button" role="switch" className="switch" aria-checked={acting.isSelfCoached} aria-label={`Autoentrenamiento: ${acting.name}`}
-                    disabled={busy} onClick={() => run(() => setTrainingRoles(acting.id, acting.isCoach, !acting.isSelfCoached))
-                      .then((ok) => { if (ok) setActing({ ...acting, isSelfCoached: !acting.isSelfCoached }) })} />
-                </label>
-              </>
+              <button type="button" className="secondary" aria-label={`Entrenamiento de ${acting.name}`}
+                onClick={() => { setTraining(acting); setActing(null) }}>Entrenamiento</button>
             )}
             {canDelete(acting) && (
               <button type="button" className="secondary danger" aria-label={`Eliminar a ${acting.name}`}
@@ -234,6 +224,28 @@ export function UsersPage() {
             {acting.isAdmin && !canReset(acting) && !canToggleAdmin(acting) && <p className="muted">No hay más acciones disponibles para este administrador.</p>}
           </div>
           <div className="sheet-actions"><button type="button" className="link" onClick={close}>Cerrar</button></div>
+        </Sheet>
+      )}
+
+      {training && (
+        <Sheet title={`Entrenamiento de «${training.name}»`} onClose={close}>
+          <label className="hide-row">
+            <span>Entrenador</span>
+            <button type="button" role="switch" className="switch" aria-checked={training.isCoach} aria-label={`Entrenador: ${training.name}`}
+              disabled={busy} onClick={() => run(() => setTrainingRoles(training.id, !training.isCoach, training.isSelfCoached))
+                .then((ok) => { if (ok) setTraining({ ...training, isCoach: !training.isCoach }) })} />
+          </label>
+          <label className="hide-row">
+            <span>Autoentrenamiento</span>
+            <button type="button" role="switch" className="switch" aria-checked={training.isSelfCoached} aria-label={`Autoentrenamiento: ${training.name}`}
+              disabled={busy} onClick={() => run(() => setTrainingRoles(training.id, training.isCoach, !training.isSelfCoached))
+                .then((ok) => { if (ok) setTraining({ ...training, isSelfCoached: !training.isSelfCoached }) })} />
+          </label>
+          <p className="muted">Entrenador: prepara planes y sigue a sus clientes. Autoentrenamiento: se hace sus propios planes.</p>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="sheet-actions">
+            <button type="button" className="link" disabled={busy} onClick={() => { setActing(training); setTraining(null) }}>Volver</button>
+          </div>
         </Sheet>
       )}
 

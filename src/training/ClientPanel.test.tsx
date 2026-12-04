@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
@@ -52,8 +52,9 @@ test('el entrenador ve el cumplimiento, las sesiones y responde a un comentario 
   renderAt('c')
   expect(await screen.findByRole('heading', { name: 'Clara' })).toBeInTheDocument()
   // Hasta el miércoles 6 tocaban lunes y miércoles; hizo el lunes
-  expect(await screen.findByLabelText('Resumen')).toHaveTextContent('Últimas 4 semanas: 1 de 2 sesiones (50 %) · esfuerzo medio 8')
-  const done = screen.getByRole('list', { name: 'Sesiones hechas' })
+  // El resumen sale antes de que lleguen las sesiones: se espera al contenido, no solo a la caja
+  await waitFor(() => expect(screen.getByLabelText('Resumen')).toHaveTextContent('Últimas 4 semanas: 1 de 2 sesiones (50 %) · esfuerzo medio 8'))
+  const done = await screen.findByRole('list', { name: 'Sesiones hechas' })
   expect(done).toHaveTextContent('Dedos máx4 ene · esfuerzo 8/10«Me dolió un dedo»')
 
   await user.click(within(done).getByRole('button', { name: 'Responder' }))

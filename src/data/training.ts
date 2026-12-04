@@ -17,13 +17,15 @@ function check(error: { message: string; code?: string } | null, otherwise = 'No
   if (error.code === '23503') throw new TrainingError('Está en uso: quítalo antes de los planes o registros que lo usan')
   throw new TrainingError(KNOWN.find((m) => error.message.includes(m)) ?? otherwise)
 }
-/** Todas las filas visibles de la tabla, con un filtro opcional: igual a un valor o dentro de una lista. */
-async function rows<T>(table: string, cols = '*', where?: { col: string; is?: unknown; in?: unknown[] }): Promise<T[]> {
+/** Todas las filas visibles de la tabla, con un filtro opcional: igual a un valor o dentro de una lista.
+ * `order` es la clave única de la tabla (las tandas la necesitan): `id`, o la compuesta si no tiene. */
+async function rows<T>(table: string, cols = '*', where?: { col: string; is?: unknown; in?: unknown[] }, order = ['id']): Promise<T[]> {
   return (await allRows((from, to) => {
     let q = db().from(table).select(cols)
     if (where?.in) q = q.in(where.col, where.in)
     else if (where) q = q.eq(where.col, where.is)
-    return q.order('id').range(from, to)
+    for (const col of order) q = q.order(col)
+    return q.range(from, to)
   })) as T[]
 }
 
@@ -32,12 +34,12 @@ async function rows<T>(table: string, cols = '*', where?: { col: string; is?: un
 export type Link = { coach_id: string; client_id: string; status: 'invitado' | 'activo' | 'terminado'; created_at: string }
 export type Group = { id: string; coach_id: string; name: string; members: string[] }
 
-export const listLinks = () => rows<Link>('coach_clients')
+export const listLinks = () => rows<Link>('coach_clients', '*', undefined, ['coach_id', 'client_id'])
 
 export async function listGroups(): Promise<Group[]> {
   const [groups, members] = await Promise.all([
     rows<Omit<Group, 'members'>>('training_groups'),
-    rows<{ group_id: string; client_id: string }>('training_group_members'),
+    rows<{ group_id: string; client_id: string }>('training_group_members', '*', undefined, ['group_id', 'client_id']),
   ])
   return groups.map((g) => ({ ...g, members: members.filter((m) => m.group_id === g.id).map((m) => m.client_id) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))

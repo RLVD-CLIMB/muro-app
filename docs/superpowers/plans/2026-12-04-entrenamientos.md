@@ -88,7 +88,7 @@ ENTRENADOR · Editor de plan (línea de tiempo: Mes | Semestre | Año)
 └──────────────────────────────────────────────────────────────┘
 ```
 
-## Modelo de datos (migración `20261218100000_entrenamientos.sql`)
+## Modelo de datos (migración `20261220100000_entrenamientos.sql`)
 - `profiles`: + `is_coach`, `is_self_coached`, `training_consent_at timestamptz`.
 - `exercises`:
   - `owner_id`, que es null en la biblioteca base;

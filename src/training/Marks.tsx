@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
 import { listExerciseLogs, listExercises, saveExerciseLog, type Exercise, type ExerciseLog } from '../data/training.ts'
-import { FONT_GRADES } from '../lib/grades.ts'
-import { latestMark, progressSeries, shortDate } from '../lib/training.ts'
-import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { latestMark, markText, progressSeries, shortDate } from '../lib/training.ts'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
+import { MarkInput } from './MarkInput.tsx'
 
-const UNIT: Record<string, string> = { kg: ' kg', segundos: ' s', reps: ' reps' }
-export const markText = (x: Exercise, v: number) => (x.measure === 'grado' ? FONT_GRADES[v] ?? String(v) : `${v}${UNIT[x.measure] ?? ''}`)
 
 const W = 300
 const H = 150
@@ -28,14 +25,14 @@ export function MarkChart({ exercise, series }: { exercise: Exercise; series: { 
         {series.map((p, i) => (
           <g key={p.date}>
             <circle cx={x(i)} cy={y(p.value)} r={4} />
-            <text className="value" x={x(i)} y={y(p.value) - 8} textAnchor="middle">{markText(exercise, p.value)}</text>
+            <text className="value" x={x(i)} y={y(p.value) - 8} textAnchor="middle">{markText(exercise.measure, p.value)}</text>
           </g>
         ))}
         <text x={x(0)} y={H - 4} textAnchor="start">{shortDate(series[0]!.date)}</text>
         {series.length > 1 && <text x={x(series.length - 1)} y={H - 4} textAnchor="end">{shortDate(last.date)}</text>}
       </svg>
       <figcaption className="muted">
-        Última: {markText(exercise, last.value)} ({shortDate(last.date)}) · mejor: {markText(exercise, Math.max(...values))}
+        Última: {markText(exercise.measure, last.value)} ({shortDate(last.date)}) · mejor: {markText(exercise.measure, Math.max(...values))}
       </figcaption>
     </figure>
   )
@@ -60,10 +57,7 @@ function AddMark({ exercise, today, onSaved }: { exercise: Exercise; today: stri
   }
   return (
     <div className="row-buttons add-mark">
-      {exercise.measure === 'grado'
-        ? <MenuSelect label="Marca de hoy" chosen={value === '' ? [] : [value]} options={FONT_GRADES.map((g, k) => ({ value: String(k), label: g }))}
-            onChange={([g]) => setValue(g ?? '')} />
-        : <input aria-label="Marca de hoy" type="number" inputMode="decimal" step="0.5" value={value} onChange={(e) => setValue(e.target.value)} />}
+      <MarkInput label="Marca de hoy" measure={exercise.measure} value={value} onChange={setValue} />
       <button type="button" disabled={busy || value === ''} onClick={save}>Apuntar marca</button>
       {error && <p role="alert" className="error">{error}</p>}
     </div>
@@ -104,7 +98,7 @@ export function Marks({ logs, exercises, today, onSaved }: {
     return (
       <li key={x.id}>
         <button type="button" className="link" onClick={() => setOpen(x)}>{x.name}</button>
-        <span className="muted">{m ? `${markText(x, m.value)} · ${shortDate(m.date)}` : 'Sin hacer'}</span>
+        <span className="muted">{m ? `${markText(x.measure, m.value)} · ${shortDate(m.date)}` : 'Sin hacer'}</span>
       </li>
     )
   }

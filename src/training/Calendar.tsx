@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlan, listExerciseLogs, listExercises, listSessionLogs, saveSessionLog, type Exercise, type ExerciseLog, type Plan, type PlanDetail, type SessionLog } from '../data/training.ts'
-import { addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, prescriptionText, type PlannedDay } from '../lib/training.ts'
+import { addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, prescriptionText, weekdayOf, type PlannedDay } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { SessionRun } from './SessionRun.tsx'
@@ -8,7 +8,6 @@ import { SessionRun } from './SessionRun.tsx'
 const SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const dayNum = (d: string) => Number(d.slice(8))
-const weekdayOf = (d: string) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7
 const longDate = (d: string) => `${SHORT[weekdayOf(d)]} ${dayNum(d)} de ${MONTHS[Number(d.slice(5, 7)) - 1]!.toLowerCase()}`
 const shiftMonth = (m: string, by: number) => {
   const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + by

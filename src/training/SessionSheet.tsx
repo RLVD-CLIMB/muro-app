@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   deleteSession, deleteSessionExercise, listWallProblems, saveSession, saveSessionExercise, type Exercise, type PlanDetail, type SessionExercise,
 } from '../data/training.ts'
-import { FONT_GRADES } from '../lib/grades.ts'
+import { FONT_GRADES, GRADE_OPTIONS } from '../lib/grades.ts'
 import { prescriptionText, SESSION_KINDS, WEEKDAYS, type WallProblem } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -122,7 +122,6 @@ function PrescriptionForm({ value, exercise, tests, onSave, onCancel }: {
   const [v, setV] = useState(value)
   const [load, setLoad] = useState<'none' | 'kg' | 'pct'>(value.load_pct != null ? 'pct' : value.load_kg != null ? 'kg' : 'none')
   const num = (s: string) => (s.trim() === '' ? null : Number(s))
-  const grades = FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))
   const climbing = exercise?.measure === 'grado'
   const [wall, setWall] = useState<WallProblem[]>()
   useEffect(() => {
@@ -179,11 +178,11 @@ function PrescriptionForm({ value, exercise, tests, onSave, onCancel }: {
         {climbing && (
           <div className="grid-2">
             <label>Grado desde
-              <MenuSelect label="Grado desde" chosen={v.grade_min != null ? [String(v.grade_min)] : []} options={grades}
+              <MenuSelect label="Grado desde" chosen={v.grade_min != null ? [String(v.grade_min)] : []} options={GRADE_OPTIONS}
                 onChange={([g]) => setV({ ...v, grade_min: Number(g) })} />
             </label>
             <label>Grado hasta
-              <MenuSelect label="Grado hasta" chosen={v.grade_max != null ? [String(v.grade_max)] : []} options={grades}
+              <MenuSelect label="Grado hasta" chosen={v.grade_max != null ? [String(v.grade_max)] : []} options={GRADE_OPTIONS}
                 onChange={([g]) => setV({ ...v, grade_max: Number(g) })} />
             </label>
           </div>

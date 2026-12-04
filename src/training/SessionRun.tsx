@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react'
 import { logAscent } from '../data/ascents.ts'
 import { listWallProblems, saveExerciseLog, saveSessionLog, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { latestMark, loadFromTest, type PlannedDay, prescriptionText, shortDate, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
-import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { latestMark, loadFromTest, type PlannedDay, MEASURE_UNIT, prescriptionText, shortDate, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
+import { MarkInput } from './MarkInput.tsx'
 import { Timer } from './Timer.tsx'
 
-const UNIT: Record<string, string> = { kg: 'kg', segundos: 's', reps: 'reps' }
 type Entry = { value: string; rpe: number | null; note: string }
 const EMPTY: Entry = { value: '', rpe: null, note: '' }
 
@@ -142,11 +141,8 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
             <WallProblems problems={wallProblemsFor(wall, se)} sent={sent} onSent={(p) => { setSent((old) => [...old, p.id]); sentGrade(se.id, p.grade) }} />
           )}
           {x.measure !== 'libre' && (
-            <label>Tu marca{UNIT[x.measure] ? ` (${UNIT[x.measure]})` : ''}
-              {x.measure === 'grado'
-                ? <MenuSelect label="Tu marca" chosen={entry.value === '' ? [] : [entry.value]} options={FONT_GRADES.map((g, k) => ({ value: String(k), label: g }))}
-                    onChange={([g]) => set({ value: g ?? '' })} />
-                : <input type="number" inputMode="decimal" step="0.5" value={entry.value} onChange={(e) => set({ value: e.target.value })} />}
+            <label>Tu marca{MEASURE_UNIT[x.measure] ? ` (${MEASURE_UNIT[x.measure]})` : ''}
+              <MarkInput label={MEASURE_UNIT[x.measure] ? `Tu marca (${MEASURE_UNIT[x.measure]})` : 'Tu marca'} measure={x.measure} value={entry.value} onChange={(v) => set({ value: v })} />
             </label>
           )}
           <span className="field-label">Esfuerzo (RPE)</span>

@@ -22,3 +22,6 @@ export function medianGrade(grades: readonly number[]): number | null {
   const sorted = [...grades].sort((a, b) => a - b)
   return sorted[Math.floor((sorted.length - 1) / 2)] ?? null
 }
+
+/** Los grados como opciones de un menú: el valor es el índice. */
+export const GRADE_OPTIONS = FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))

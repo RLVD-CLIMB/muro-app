@@ -1,4 +1,4 @@
-import { gradeLabel } from './grades.ts'
+import { FONT_GRADES, gradeLabel } from './grades.ts'
 // Lógica pura de los planes de entrenamiento. Fechas como 'AAAA-MM-DD', calculadas en UTC
 // para que el cambio de hora no mueva ningún día.
 
@@ -22,6 +22,12 @@ export type ExerciseCategory = keyof typeof EXERCISE_CATEGORIES
 
 export const MEASURES = { kg: 'kg', segundos: 'segundos', reps: 'repeticiones', grado: 'grado', libre: 'libre' } as const
 export type Measure = keyof typeof MEASURES
+
+/** Unidad corta de cada forma de medir (el grado y lo libre no llevan). */
+export const MEASURE_UNIT: Record<string, string> = { kg: 'kg', segundos: 's', reps: 'reps' }
+/** Una marca para leer: «6B+», «20 kg», «45 s». */
+export const markText = (measure: string, v: number) =>
+  (measure === 'grado' ? FONT_GRADES[v] ?? String(v) : MEASURE_UNIT[measure] ? `${v} ${MEASURE_UNIT[measure]}` : String(v))
 
 export const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const
 
@@ -53,11 +59,10 @@ export const shortDate = (d: string, year = false) =>
 
 export const addDays = (d: string, n: number) => fromTime(toTime(d) + n * 86_400_000)
 
+/** Día de la semana de `d`: 0 = lunes … 6 = domingo. */
+export const weekdayOf = (d: string) => (new Date(toTime(d)).getUTCDay() + 6) % 7
 /** Lunes de la semana de `d` (la semana empieza en lunes). */
-export function mondayOf(d: string): string {
-  const weekday = (new Date(toTime(d)).getUTCDay() + 6) % 7
-  return addDays(d, -weekday)
-}
+export const mondayOf = (d: string) => addDays(d, -weekdayOf(d))
 
 /** Semanas (lunes a domingo) que cubren el mes 'AAAA-MM'. */
 export function monthGrid(month: string): string[][] {

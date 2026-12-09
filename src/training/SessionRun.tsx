@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deleteSessionMarks, listWallProblems, saveExerciseLog, saveSessionLog, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { latestMark, loadFromTest, type PlannedDay, MEASURE_UNIT, prescriptionText, shortDate, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
+import { latestMark, loadFromTest, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, sortBySection, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { AscentSheet } from '../problems/AscentSheet.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { MarkInput } from './MarkInput.tsx'
@@ -51,7 +51,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   day: PlannedDay; detail: PlanDetail; exercises: Map<string, Exercise>; marks: ExerciseLog[]; log?: SessionLog; today: string
   onClose: () => void; onSaved: () => void
 }) {
-  const list = detail.exercises.filter((e) => e.session_id === day.session.id)
+  const list = sortBySection(detail.exercises.filter((e) => e.session_id === day.session.id))
   const [i, setI] = useState(0)
   // Si la sesión quedó a medias, se retoma con lo ya apuntado
   const [entries, setEntries] = useState<Record<string, Entry>>(() => Object.fromEntries(
@@ -124,8 +124,10 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       </header>
       {se && x ? (
         <section key={se.id} aria-label={x.name}>
+          {se.section && se.section !== 'principal' && <p className="muted section-title">{SESSION_SECTIONS[se.section as keyof typeof SESSION_SECTIONS] ?? se.section}</p>}
           <h2>{x.name}</h2>
           <p className="muted">{prescriptionText(se)}</p>
+          {se.ce_max && <p className="muted">CE: haces lo indicado con margen hasta {se.ce_max}. Solemos quedarnos cortos al estimar cuánto podemos hacer: ajusta con prudencia.</p>}
           {load && <p className="load">{load}</p>}
           {se.notes && <p>{se.notes}</p>}
           <button type="button" className="link" onClick={() => setInfo(x)}>Cómo se hace</button>

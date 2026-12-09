@@ -75,8 +75,10 @@ export async function removeFromGroup(group_id: string, client_id: string) {
 export type Exercise = {
   id: string; owner_id: string | null; name: string; category: string; description: string
   photo_path: string | null; video_url: string | null; measure: string; is_test: boolean
+  evidence: string; min_level: string | null
 }
-export type ExerciseInput = Omit<Exercise, 'id' | 'owner_id'>
+/** Lo que edita el entrenador; la evidencia y el nivel mínimo solo vienen de la biblioteca base. */
+export type ExerciseInput = Omit<Exercise, 'id' | 'owner_id' | 'evidence' | 'min_level'>
 
 export const listExercises = async () =>
   (await rows<Exercise>('exercises')).sort((a, b) => a.name.localeCompare(b.name, 'es'))
@@ -109,7 +111,7 @@ export type Plan = {
 }
 export type SessionExercise = Prescription & {
   id: string; session_id: string; position: number; exercise_id: string; test_exercise_id: string | null
-  problem_ids: string[]; notes: string
+  problem_ids: string[]; notes: string; section: string
 }
 export type PlanDetail = { plan: Plan; blocks: PlanBlock[]; sessions: (PlanSession & { notes: string })[]; exercises: SessionExercise[] }
 
@@ -242,4 +244,9 @@ export async function listWallProblems(): Promise<WallProblem[]> {
 export async function setTrainingConsent(userId: string, on: boolean) {
   const { error } = await supabase.from('profiles').update({ training_consent_at: on ? new Date().toISOString() : null }).eq('id', userId)
   check(error, 'No se pudo guardar el permiso')
+}
+
+/** Nivel que cada uno indica de sí mismo (orienta los avisos de ejercicios exigentes). */
+export async function setClimbLevel(userId: string, level: string | null) {
+  check((await supabase.from('profiles').update({ climb_level: level }).eq('id', userId)).error, 'No se pudo guardar el nivel')
 }

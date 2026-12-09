@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
   sessionTitles: vi.fn(async () => new Map([['s1', 'Dedos máx']])),
   setTrainingConsent: vi.fn(async (..._a: unknown[]) => {}),
+  setClimbLevel: vi.fn(async (..._a: unknown[]) => {}),
   listWallProblems: vi.fn(async () => [{ id: 'w1', name: 'Arista', grade: 6 }, { id: 'w2', name: 'Bola', grade: 9 }, { id: 'w3', name: 'Canto', grade: 7 }]),
 }))
 vi.mock('../data/training.ts', () => api)
@@ -283,4 +284,40 @@ test('salir guardando deja la sesión a medias y se retoma con lo apuntado', asy
   expect(await screen.findByText(/a medias/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Continuar sesión' }))
   expect(within(screen.getByRole('dialog', { name: 'Gimnasio' })).getByLabelText('Tu marca (kg)')).toHaveValue(20)
+})
+
+test('la sesión sale por secciones, avisa del nivel y la ficha trae la evidencia', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: false, climb_level: 'principiante' }
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue({ ...detail, exercises: [
+    { ...detail.exercises[0], id: 'e2', position: 0, exercise_id: 'camp', section: 'principal', sets: 3, sets_max: 5, reps: 8, reps_max: 10, ce_max: 12 },
+    { ...detail.exercises[0], id: 'e3', position: 5, exercise_id: 'x', section: 'calentamiento' },
+  ] })
+  api.listExercises.mockResolvedValue([
+    { id: 'x', owner_id: null, name: 'Press banca', category: 'empuje', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false, evidence: '', min_level: null },
+    { id: 'camp', owner_id: null, name: 'Campus board', category: 'escalada', description: '', photo_path: null, video_url: null, measure: 'reps', is_test: false,
+      evidence: 'Hay que tener buena base.', min_level: 'avanzado' },
+  ])
+  renderPage()
+  await screen.findByRole('heading', { name: 'Gimnasio' })
+  const names = screen.getAllByRole('listitem').map((li) => li.textContent ?? '')
+  expect(names[0]).toContain('Calentamiento')
+  expect(names[0]).toContain('Press banca')
+  expect(names[1]).toContain('Campus board')
+  expect(names[1]).toContain('3–5 × 8–10 · CE 8(12)')
+  expect(screen.getByRole('status')).toHaveTextContent('Pide más nivel del que indicas (Campus board)')
+  await user.click(screen.getByRole('button', { name: 'Campus board' }))
+  expect(screen.getByRole('dialog', { name: 'Campus board' })).toHaveTextContent('Pensado para nivel avanzado o superior')
+  expect(screen.getByRole('dialog', { name: 'Campus board' })).toHaveTextContent('Hay que tener buena base.')
+})
+
+test('cada uno indica su nivel', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: true }
+  renderPage()
+  await screen.findByText(/Se usa para avisarte/)
+  await choose(user, 'Mi nivel', 'Intermedio')
+  expect(api.setClimbLevel).toHaveBeenCalledWith('u1', 'intermedio')
+  expect(auth.refreshProfile).toHaveBeenCalled()
 })

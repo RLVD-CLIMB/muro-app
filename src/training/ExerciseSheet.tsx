@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { exercisePhotoUrl, type Exercise } from '../data/training.ts'
-import { EXERCISE_CATEGORIES, MEASURES, videoSource, videoThumb, type ExerciseCategory, type Measure } from '../lib/training.ts'
+import { CLIMB_LEVELS, EXERCISE_CATEGORIES, MEASURES, videoSource, videoThumb, type ClimbLevel, type ExerciseCategory, type Measure } from '../lib/training.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 
 /** Ficha de un ejercicio: foto, vídeo de demostración y explicación. */
@@ -20,6 +20,8 @@ export function ExerciseSheet({ exercise: x, onClose, onEdit, children }: { exer
         </a>
       )}
       {x.description && <p className="exercise-text">{x.description}</p>}
+      {x.min_level && <p className="muted">Pensado para nivel {CLIMB_LEVELS[x.min_level as ClimbLevel]?.toLowerCase() ?? x.min_level} o superior.</p>}
+      {x.evidence && <p className="muted"><strong>Qué dice la evidencia:</strong> {x.evidence}</p>}
       {children}
       <div className="sheet-actions">
         {onEdit && <button type="button" className="secondary" onClick={onEdit}>Editar</button>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { addDays, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -129,5 +129,32 @@ describe('muro', () => {
     expect(wallProblemsFor(wall, { grade_min: 6, grade_max: 8, problem_ids: [] }).map((p) => p.id)).toEqual(['a', 'b'])
     expect(wallProblemsFor(wall, { grade_min: 8, grade_max: null, problem_ids: [] }).map((p) => p.id)).toEqual(['b', 'd'])
     expect(wallProblemsFor(wall, { grade_min: null, grade_max: null, problem_ids: [] })).toEqual([])
+  })
+})
+
+describe('prescripción del libro: rangos, carácter de esfuerzo y secciones', () => {
+  const base = { sets: null, reps: null, work_s: null, rest_s: null, set_rest_s: null, load_kg: null, load_pct: null,
+    rpe_target: null, grade_min: null, grade_max: null }
+  it('rangos de series y repeticiones', () => {
+    expect(prescriptionText({ ...base, sets: 3, sets_max: 5, reps: 4, reps_max: 5 })).toBe('3–5 × 4–5')
+    expect(prescriptionText({ ...base, sets: 3, sets_max: 4 })).toBe('3–4 series')
+  })
+  it('el carácter de esfuerzo se escribe «hechas(posibles)», en segundos si hay tiempo', () => {
+    expect(prescriptionText({ ...base, sets: 4, reps: 10, ce_max: 14 })).toBe('4 × 10 · CE 10(14)')
+    expect(prescriptionText({ ...base, sets: 3, work_s: 10, ce_max: 13 })).toBe('3 series · 10″ · CE 10″(13″)')
+  })
+  it('ordena por sección y luego por posición', () => {
+    const list = [
+      { id: 'a', section: 'compensatorio', position: 0 }, { id: 'b', section: 'principal', position: 5 },
+      { id: 'c', section: 'calentamiento', position: 9 }, { id: 'd', section: 'principal', position: 2 }, { id: 'e', position: 1 },
+    ]
+    expect(sortBySection(list).map((x) => x.id)).toEqual(['c', 'e', 'd', 'b', 'a'])
+  })
+  it('avisa si el ejercicio pide más nivel del que tiene la persona, y no avisa sin nivel indicado', () => {
+    const ex = [{ name: 'Campus', min_level: 'avanzado' }, { name: 'Lastre', min_level: 'intermedio' }, { name: 'Plancha', min_level: null }]
+    expect(levelWarnings(ex, 'principiante')).toEqual(['Campus', 'Lastre'])
+    expect(levelWarnings(ex, 'intermedio')).toEqual(['Campus'])
+    expect(levelWarnings(ex, 'avanzado')).toEqual([])
+    expect(levelWarnings(ex, null)).toEqual([])
   })
 })

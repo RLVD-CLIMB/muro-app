@@ -10,7 +10,9 @@ export type SessionKind = keyof typeof SESSION_KINDS
 
 export const BLOCK_GOALS = {
   base: 'Base', fuerza: 'Fuerza', potencia: 'Potencia', resistencia: 'Resistencia',
-  resistencia_potencia: 'Resistencia de potencia', descarga: 'Descarga', mantenimiento: 'Mantenimiento', otro: 'Otro',
+  resistencia_potencia: 'Resistencia de potencia', descarga: 'Descarga', mantenimiento: 'Mantenimiento',
+  acumulacion: 'Acumulación', transformacion: 'Transformación', realizacion: 'Realización', tapering: 'Tapering',
+  recuperacion: 'Recuperación', otro: 'Otro',
 } as const
 export type BlockGoal = keyof typeof BLOCK_GOALS
 
@@ -115,6 +117,31 @@ export type Prescription = {
   sets: number | null; reps: number | null; work_s: number | null; rest_s: number | null; set_rest_s: number | null
   load_kg: number | null; load_pct: number | null; rpe_target: number | null; grade_min: number | null; grade_max: number | null
   problem_ids?: string[]
+  sets_max?: number | null; reps_max?: number | null; ce_max?: number | null // rangos y carácter de esfuerzo
+}
+
+/** Secciones de una sesión, en el orden en que se hacen. */
+export const SESSION_SECTIONS = {
+  calentamiento: 'Calentamiento', pared: 'Calentamiento en pared', principal: 'Parte principal',
+  compensatorio: 'Compensatorio', vuelta: 'Vuelta a la calma',
+} as const
+export type SessionSection = keyof typeof SESSION_SECTIONS
+const SECTION_ORDER = Object.keys(SESSION_SECTIONS)
+
+/** Ejercicios en el orden de la sesión: por sección y, dentro de ella, por posición. Sin sección = parte principal. */
+export function sortBySection<T extends { section?: string; position: number }>(list: T[]): T[] {
+  const at = (x: T) => SECTION_ORDER.indexOf(x.section ?? 'principal')
+  return [...list].sort((a, b) => at(a) - at(b) || a.position - b.position)
+}
+
+export const CLIMB_LEVELS = { principiante: 'Principiante', intermedio: 'Intermedio', avanzado: 'Avanzado' } as const
+export type ClimbLevel = keyof typeof CLIMB_LEVELS
+const LEVEL_RANK: Record<string, number> = { principiante: 0, intermedio: 1, avanzado: 2 }
+
+/** Ejercicios que piden más nivel del que tiene la persona. Sin nivel indicado no se avisa: son orientaciones, no reglas. */
+export function levelWarnings(exercises: { name: string; min_level: string | null }[], level: string | null): string[] {
+  if (level == null) return []
+  return exercises.filter((x) => x.min_level != null && (LEVEL_RANK[x.min_level] ?? 0) > (LEVEL_RANK[level] ?? 0)).map((x) => x.name)
 }
 
 /** 90 → 1′30″; 10 → 10″; 180 → 3′ */
@@ -127,10 +154,13 @@ export function duration(s: number): string {
 /** La prescripción de un ejercicio en una línea: «4 × 6 · +20 kg · RPE 8 · descanso 1′30″». */
 export function prescriptionText(p: Prescription): string {
   const parts: string[] = []
-  if (p.sets && p.reps) parts.push(`${p.sets} × ${p.reps}`)
-  else if (p.sets) parts.push(`${p.sets} ${p.sets === 1 ? 'serie' : 'series'}`)
-  else if (p.reps) parts.push(`${p.reps} reps`)
+  const range = (n: number, max?: number | null) => (max && max !== n ? `${n}–${max}` : String(n))
+  if (p.sets && p.reps) parts.push(`${range(p.sets, p.sets_max)} × ${range(p.reps, p.reps_max)}`)
+  else if (p.sets) parts.push(`${range(p.sets, p.sets_max)} ${p.sets === 1 && !p.sets_max ? 'serie' : 'series'}`)
+  else if (p.reps) parts.push(`${range(p.reps, p.reps_max)} reps`)
   if (p.work_s) parts.push(p.rest_s ? `${duration(p.work_s)}/${duration(p.rest_s)}` : duration(p.work_s))
+  if (p.ce_max && p.work_s) parts.push(`CE ${duration(p.work_s)}(${duration(p.ce_max)})`)
+  else if (p.ce_max && p.reps) parts.push(`CE ${p.reps}(${p.ce_max})`)
   if (p.load_pct != null) parts.push(`${p.load_pct} % del test`)
   else if (p.load_kg != null) parts.push(`${p.load_kg < 0 ? '−' : '+'}${Math.abs(p.load_kg)} kg`)
   if (p.rpe_target) parts.push(`RPE ${p.rpe_target}`)

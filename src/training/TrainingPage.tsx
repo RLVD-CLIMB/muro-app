@@ -7,6 +7,7 @@ import { listGroups, listLinks, listPlans, respondInvite, setTrainingConsent, ty
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { MyCalendar } from './Calendar.tsx'
+import { LevelPicker } from './Level.tsx'
 import { Chat } from './Chat.tsx'
 import { Clients } from './Clients.tsx'
 import { CONSENT_TEXT } from './Consent.tsx'
@@ -115,7 +116,8 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
           ))}
         </div>
       )}
-      {data && current === 'plan' && <MyCalendar plans={myPlans} clientId={me} today={today} />}
+      {data && current === 'plan' && <LevelPicker />}
+      {data && current === 'plan' && <MyCalendar plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null} />}
       {data && current === 'marcas' && <MyMarks clientId={me} today={today} />}
       {data && current === 'entrenador' && myCoaches.map((c) => (
         <Chat key={c} coachId={c} clientId={me} me={me} title={`Chat con ${data.names.get(c) ?? 'tu entrenador'}`} />

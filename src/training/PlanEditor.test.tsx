@@ -81,3 +81,20 @@ test('añadir una sesión a un día de la semana tipo', async () => {
   await user.click(within(sheet).getByRole('button', { name: 'Crear sesión' }))
   expect(api.saveSession).toHaveBeenCalledWith({ title: 'Pesas', kind: 'dedos', weekday: 2, notes: '', block_id: 'b', week: null, position: 0 }, undefined)
 })
+
+test('la prescripción guarda rangos, carácter de esfuerzo y sección', async () => {
+  const user = userEvent.setup()
+  api.listExercises.mockResolvedValue([{ id: 'x', owner_id: null, name: 'Suspensión', category: 'dedos', description: '', photo_path: null, video_url: null,
+    measure: 'segundos', is_test: false, evidence: '', min_level: null }, { id: 't', owner_id: null, name: 'Test', category: 'dedos', description: '', photo_path: null,
+    video_url: null, measure: 'kg', is_test: true, evidence: '', min_level: null }])
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: /Dedos máx/ }))
+  const sheet = screen.getByRole('dialog', { name: 'Dedos máx' })
+  await user.click(within(sheet).getByRole('button', { name: 'Editar' }))
+  const form = screen.getByRole('dialog', { name: 'Suspensión' })
+  await user.type(within(form).getByLabelText('Series hasta (opcional)'), '6')
+  await user.type(within(form).getByLabelText('Esfuerzo CE: máximo posible'), '13')
+  await choose(user, 'Sección de la sesión', 'Compensatorio')
+  await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+  expect(api.saveSessionExercise).toHaveBeenCalledWith(expect.objectContaining({ sets: 5, sets_max: 6, work_s: 10, ce_max: 13, section: 'compensatorio' }), 'e1')
+})

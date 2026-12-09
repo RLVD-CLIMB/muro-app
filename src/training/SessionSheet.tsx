@@ -3,7 +3,7 @@ import {
   deleteSession, deleteSessionExercise, listWallProblems, saveSession, saveSessionExercise, type Exercise, type PlanDetail, type SessionExercise,
 } from '../data/training.ts'
 import { FONT_GRADES, GRADE_OPTIONS } from '../lib/grades.ts'
-import { prescriptionText, SESSION_KINDS, WEEKDAYS, type WallProblem } from '../lib/training.ts'
+import { prescriptionText, SESSION_KINDS, SESSION_SECTIONS, sortBySection, WEEKDAYS, type WallProblem } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 
@@ -19,7 +19,7 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
   const [editing, setEditing] = useState<SessionExercise | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const list = detail.exercises.filter((e) => e.session_id === sessionId)
+  const list = sortBySection(detail.exercises.filter((e) => e.session_id === sessionId))
   const byId = new Map(exercises.map((x) => [x.id, x]))
 
   async function run(action: () => Promise<unknown>) {
@@ -79,6 +79,7 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
             {list.map((e, i) => (
               <li key={e.id}>
                 <strong>{byId.get(e.exercise_id)?.name ?? 'Ejercicio'}</strong>
+                {e.section && e.section !== 'principal' && <span className="muted">{SESSION_SECTIONS[e.section as keyof typeof SESSION_SECTIONS] ?? e.section}</span>}
                 <span className="muted">{prescriptionText(e) || 'Sin prescripción'}</span>
                 <div className="row-buttons">
                   <button type="button" className="link" disabled={busy || i === 0} aria-label="Subir" onClick={() => swap(e, list[i - 1])}>↑</button>
@@ -93,7 +94,8 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
           <MenuSelect label="Añadir ejercicio" text="Añadir ejercicio" chosen={[]}
             options={exercises.map((x) => ({ value: x.id, label: x.name }))}
             onChange={([x]) => x && run(async () => {
-              const added = await saveSessionExercise({ session_id: session.id, position: (list.at(-1)?.position ?? -1) + 1, exercise_id: x, sets: 3 })
+              const added = await saveSessionExercise({ session_id: session.id, position: (Math.max(-1, ...list.map((e) => e.position)) + 1), exercise_id: x, sets: 3,
+                section: byId.get(x)?.category === 'calentamiento' ? 'calentamiento' : 'principal' })
               await onChanged()
               setEditing(added)
             })} />
@@ -112,7 +114,8 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
 }
 
 const NUMBERS = [
-  ['sets', 'Series', 50], ['reps', 'Repeticiones', 500], ['work_s', 'Trabajo (s)', 3600],
+  ['sets', 'Series', 50], ['sets_max', 'Series hasta (opcional)', 50], ['reps', 'Repeticiones', 500], ['reps_max', 'Repeticiones hasta (opcional)', 500],
+  ['work_s', 'Trabajo (s)', 3600], ['ce_max', 'Esfuerzo CE: máximo posible', 3600],
   ['rest_s', 'Descanso entre reps (s)', 3600], ['set_rest_s', 'Descanso entre series (s)', 3600], ['rpe_target', 'RPE objetivo (1–10)', 10],
 ] as const
 
@@ -134,9 +137,9 @@ function PrescriptionForm({ value, exercise, tests, onSave, onCancel }: {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const { sets, reps, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, problem_ids, notes } = v
+    const { sets, sets_max, reps, reps_max, ce_max, section, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, problem_ids, notes } = v
     onSave({
-      sets, reps, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, problem_ids, notes: notes.trim(),
+      sets, sets_max, reps, reps_max, ce_max, section, work_s, rest_s, set_rest_s, rpe_target, grade_min, grade_max, problem_ids, notes: notes.trim(),
       load_kg: load === 'kg' ? v.load_kg : null,
       load_pct: load === 'pct' ? v.load_pct : null,
       test_exercise_id: load === 'pct' ? v.test_exercise_id : null,
@@ -154,6 +157,12 @@ function PrescriptionForm({ value, exercise, tests, onSave, onCancel }: {
             </label>
           ))}
         </div>
+        <p className="muted">Carácter de esfuerzo (CE): 10 hechas de 14 posibles se escribe 10(14) — pon 10 en repeticiones (o en trabajo, si son segundos) y 14 aquí. Solemos quedarnos cortos al estimar lo que podemos hacer.</p>
+        <label>Sección de la sesión
+          <MenuSelect label="Sección de la sesión" chosen={[v.section ?? 'principal']}
+            options={Object.entries(SESSION_SECTIONS).map(([value, label]) => ({ value, label }))}
+            onChange={([sec]) => setV({ ...v, section: sec ?? 'principal' })} />
+        </label>
         <div className="seg" role="group" aria-label="Carga">
           <button type="button" aria-pressed={load === 'none'} onClick={() => setLoad('none')}>Sin carga</button>
           <button type="button" aria-pressed={load === 'kg'} onClick={() => setLoad('kg')}>kg</button>

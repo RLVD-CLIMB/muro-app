@@ -233,3 +233,24 @@ begin
   return next ok((select count(*) from public.session_logs where id = '55000000-0000-0000-0000-0000000000a1') = 1,
     'el entrenador la ve');
 end $$;
+
+create function tests.test_200_metodos_del_libro() returns setof text language plpgsql as $$
+begin
+  perform tests.entreno_base();
+  perform tests.as_user('B');
+  return next lives_ok($q$ insert into public.session_exercises (session_id, position, exercise_id, sets, sets_max, reps, reps_max, ce_max, section)
+    select '54000000-0000-0000-0000-000000000001', 40, id, 3, 5, 8, 10, 12, 'compensatorio' from public.exercises where owner_id is null limit 1 $q$,
+    'rangos y carácter de esfuerzo válidos');
+  return next throws_ok($q$ insert into public.session_exercises (session_id, position, exercise_id, sets, sets_max)
+    select '54000000-0000-0000-0000-000000000001', 41, id, 5, 3 from public.exercises where owner_id is null limit 1 $q$,
+    '23514', null, 'el máximo de series no puede ser menor');
+  return next throws_ok($q$ insert into public.session_exercises (session_id, position, exercise_id, reps, ce_max)
+    select '54000000-0000-0000-0000-000000000001', 42, id, 10, 8 from public.exercises where owner_id is null limit 1 $q$,
+    '23514', null, 'las posibles no pueden ser menos que las hechas');
+  return next throws_ok($q$ insert into public.session_exercises (session_id, position, exercise_id, section)
+    select '54000000-0000-0000-0000-000000000001', 43, id, 'otra' from public.exercises where owner_id is null limit 1 $q$,
+    '23514', null, 'sección desconocida');
+  return next lives_ok($q$ update public.profiles set climb_level = 'intermedio' where id = auth.uid() $q$, 'cada uno pone su nivel');
+  return next throws_ok($q$ update public.profiles set climb_level = 'experto' where id = auth.uid() $q$, '23514', null, 'nivel desconocido');
+  return next ok((select count(*) from public.exercises where owner_id is null and evidence <> '') >= 8, 'la biblioteca base trae notas de evidencia');
+end $$;

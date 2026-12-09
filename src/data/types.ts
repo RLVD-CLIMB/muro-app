@@ -234,6 +234,8 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          evidence: string
+          min_level: string | null
           is_test: boolean
           measure: string
           name: string
@@ -247,6 +249,8 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          evidence?: string
+          min_level?: string | null
           is_test?: boolean
           measure: string
           name: string
@@ -259,6 +263,8 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          evidence?: string
+          min_level?: string | null
           is_test?: boolean
           measure?: string
           name?: string
@@ -837,6 +843,7 @@ export type Database = {
           last_name: string | null
           must_change_password: boolean
           nickname: string | null
+          climb_level: string | null
           training_consent_at: string | null
         }
         ComputedFields: never
@@ -855,6 +862,7 @@ export type Database = {
           last_name?: string | null
           must_change_password?: boolean
           nickname?: string | null
+          climb_level?: string | null
           training_consent_at?: string | null
         }
         Update: {
@@ -872,12 +880,17 @@ export type Database = {
           last_name?: string | null
           must_change_password?: boolean
           nickname?: string | null
+          climb_level?: string | null
           training_consent_at?: string | null
         }
         Relationships: []
       }
       session_exercises: {
         Row: {
+          ce_max: number | null
+          section: string
+          sets_max: number | null
+          reps_max: number | null
           exercise_id: string
           grade_max: number | null
           grade_min: number | null
@@ -898,6 +911,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ce_max?: number | null
+          section?: string
+          sets_max?: number | null
+          reps_max?: number | null
           exercise_id: string
           grade_max?: number | null
           grade_min?: number | null
@@ -917,6 +934,10 @@ export type Database = {
           work_s?: number | null
         }
         Update: {
+          ce_max?: number | null
+          section?: string
+          sets_max?: number | null
+          reps_max?: number | null
           exercise_id?: string
           grade_max?: number | null
           grade_min?: number | null
@@ -1146,6 +1167,7 @@ export type Database = {
           last_name: string | null
           must_change_password: boolean
           nickname: string | null
+          climb_level: string | null
           training_consent_at: string | null
         }
         SetofOptions: {

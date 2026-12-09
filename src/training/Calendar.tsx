@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlan, listExerciseLogs, listExercises, listSessionLogs, saveSessionLog, type Exercise, type ExerciseLog, type Plan, type PlanDetail, type SessionLog } from '../data/training.ts'
-import { addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, prescriptionText, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { SessionRun } from './SessionRun.tsx'
@@ -56,12 +56,12 @@ export function useTrainingData(plans: Plan[], clientId: string) {
 export type TrainingLoad = ReturnType<typeof useTrainingData>
 
 /** El calendario del propio entrenado. */
-export function MyCalendar({ plans, clientId, today }: { plans: Plan[]; clientId: string; today: string }) {
-  return <Calendar plans={plans} data={useTrainingData(plans, clientId)} today={today} />
+export function MyCalendar({ plans, clientId, today, level }: { plans: Plan[]; clientId: string; today: string; level?: string | null }) {
+  return <Calendar plans={plans} data={useTrainingData(plans, clientId)} today={today} level={level} />
 }
 
 /** Lo que le toca al entrenado: por día, semana o mes. Con `readOnly` (el entrenador) no se hace ni se mueve nada. */
-export function Calendar({ plans, data, today, readOnly }: { plans: Plan[]; data: TrainingLoad; today: string; readOnly?: boolean }) {
+export function Calendar({ plans, data, today, readOnly, level }: { plans: Plan[]; data: TrainingLoad; today: string; readOnly?: boolean; level?: string | null }) {
   const { details, logs, marks, exercises, error, setError, reload } = data
   const [running, setRunning] = useState<PlannedDay | null>(null)
   const [chosen, setChosen] = useState<string>()
@@ -122,7 +122,7 @@ export function Calendar({ plans, data, today, readOnly }: { plans: Plan[]; data
         <p className="warn" role="status">Dedos dos días seguidos ({tight.map(longDate).join(', ')}): mejor dejar 48 h entre sesiones de dedos.</p>
       )}
 
-      {view === 'dia' && <Day sessions={on(date)} detail={detail} exercises={exercises} weekDays={weekDays} logOf={logOf}
+      {view === 'dia' && <Day sessions={on(date)} detail={detail} exercises={exercises} weekDays={weekDays} logOf={logOf} level={level ?? null}
         onOpen={setOpen} onStart={readOnly ? undefined : setRunning} onMove={move} />}
 
       {view === 'semana' && (
@@ -153,8 +153,8 @@ export function Calendar({ plans, data, today, readOnly }: { plans: Plan[]; data
   )
 }
 
-function Day({ sessions, detail, exercises, weekDays, logOf, onOpen, onStart, onMove }: {
-  sessions: PlannedDay[]; detail: PlanDetail; exercises: Map<string, Exercise>; weekDays: string[]
+function Day({ sessions, detail, exercises, weekDays, logOf, level, onOpen, onStart, onMove }: {
+  sessions: PlannedDay[]; detail: PlanDetail; exercises: Map<string, Exercise>; weekDays: string[]; level: string | null
   logOf: (s: PlannedDay) => SessionLog | undefined
   onOpen: (x: Exercise) => void; onStart?: (s: PlannedDay) => void; onMove: (s: PlannedDay, to: string) => void
 }) {
@@ -171,18 +171,32 @@ function Day({ sessions, detail, exercises, weekDays, logOf, onOpen, onStart, on
               {s.done && log?.rpe != null && ` · esfuerzo ${log.rpe}/10`}</p>
             {notes && <p>{notes}</p>}
             {s.done && log?.comment && <p className="muted">«{log.comment}»</p>}
-            <ol className="session-exercises">
-              {detail.exercises.filter((e) => e.session_id === s.session.id).map((e) => {
-                const x = exercises.get(e.exercise_id)
-                return (
-                  <li key={e.id}>
-                    <button type="button" className="link" disabled={!x} onClick={() => x && onOpen(x)}>{x?.name ?? 'Ejercicio'}</button>
-                    <p className="muted">{prescriptionText(e)}</p>
-                    {e.notes && <p className="muted">{e.notes}</p>}
-                  </li>
-                )
-              })}
-            </ol>
+            {(() => {
+              const list = sortBySection(detail.exercises.filter((e) => e.session_id === s.session.id))
+              const heavy = levelWarnings(list.flatMap((e) => { const x = exercises.get(e.exercise_id); return x ? [x] : [] }), level)
+              return (
+                <>
+                  {heavy.length > 0 && (
+                    <p className="warn" role="status">Pide más nivel del que indicas ({heavy.join(', ')}): es una orientación, hazlo solo si tu entrenador lo ve bien.</p>
+                  )}
+                  <ol className="session-exercises">
+                    {list.map((e, i) => {
+                      const x = exercises.get(e.exercise_id)
+                      const sec = e.section ?? 'principal'
+                      const heading = sec !== (list[i - 1] ? list[i - 1]!.section ?? 'principal' : '') && (sec !== 'principal' || i > 0)
+                      return (
+                        <li key={e.id}>
+                          {heading && <span className="muted section-title">{SESSION_SECTIONS[sec as keyof typeof SESSION_SECTIONS] ?? sec}</span>}
+                          <button type="button" className="link" disabled={!x} onClick={() => x && onOpen(x)}>{x?.name ?? 'Ejercicio'}</button>
+                          <p className="muted">{prescriptionText(e)}</p>
+                          {e.notes && <p className="muted">{e.notes}</p>}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </>
+              )
+            })()}
             {onStart && <div className="row-buttons">
               <button type="button" className={s.done ? 'secondary' : ''} onClick={() => onStart(s)}>{s.done ? 'Repetir sesión' : log?.partial ? 'Continuar sesión' : 'Empezar sesión'}</button>
               {!s.done && (

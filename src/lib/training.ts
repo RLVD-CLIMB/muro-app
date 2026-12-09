@@ -35,7 +35,7 @@ export type PlanBlock = { id: string; position: number; name: string; goal: stri
 export type PlanSession = {
   id: string; block_id: string; week: number | null; weekday: number; position: number; kind: string; title: string
 }
-export type SessionLogRef = { plan_session_id: string | null; week: number | null; date: string; done: boolean }
+export type SessionLogRef = { plan_session_id: string | null; week: number | null; date: string; done: boolean; partial?: boolean }
 
 export type PlannedDay = {
   date: string

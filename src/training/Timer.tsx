@@ -27,7 +27,7 @@ function beep(high: boolean) {
 }
 
 /** Temporizador de un ejercicio: trabajo, descansos y series, con sonido, vibración y la pantalla encendida. */
-export function Timer({ steps, sets, reps }: { steps: TimerStep[]; sets: number; reps: number }) {
+export function Timer({ steps, sets, reps, onDone }: { steps: TimerStep[]; sets: number; reps: number; onDone?: () => void }) {
   // Se empieza con el mínimo de series (`sets`); los pasos llegan hasta el máximo del rango
   const [allowed, setAllowed] = useState(sets)
   const max = steps.at(-1)?.set ?? sets
@@ -41,6 +41,9 @@ export function Timer({ steps, sets, reps }: { steps: TimerStep[]; sets: number;
   const [running, setRunning] = useState(false)
   const endAt = useRef(0)
   const step = steps[i]
+  const done = !step
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al llegar al final
+  useEffect(() => { if (done) onDone?.() }, [done])
 
   const go = (next: number, run: boolean) => {
     setI(next)

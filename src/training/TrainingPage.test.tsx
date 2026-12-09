@@ -120,6 +120,9 @@ test('hacer la sesión de hoy: marca, esfuerzo y comentario', async () => {
   const run = screen.getByRole('dialog', { name: 'Gimnasio' })
   expect(within(run).getByText('Serie 1 de 4')).toBeInTheDocument()
   await user.type(within(run).getByLabelText('Tu marca (kg)'), '22.5')
+  // El esfuerzo solo se pregunta al terminar el ejercicio
+  expect(within(run).queryByRole('group', { name: 'Esfuerzo del ejercicio' })).not.toBeInTheDocument()
+  await user.click(within(run).getByRole('button', { name: 'He terminado el ejercicio' }))
   await user.click(within(within(run).getByRole('group', { name: 'Esfuerzo del ejercicio' })).getByRole('button', { name: '8' }))
   await user.click(within(run).getByRole('button', { name: 'Terminar' }))
   await user.click(within(within(run).getByRole('group', { name: 'Esfuerzo de la sesión' })).getByRole('button', { name: '7' }))

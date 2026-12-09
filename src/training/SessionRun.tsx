@@ -62,6 +62,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   const [rpe, setRpe] = useState<number | null>(log?.rpe ?? null)
   const [comment, setComment] = useState(log?.comment ?? '')
   const [info, setInfo] = useState<Exercise | null>(null)
+  const [finished, setFinished] = useState<string[]>([]) // ejercicios acabados: solo entonces se pregunta el esfuerzo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [wall, setWall] = useState<WallProblem[]>()
@@ -113,6 +114,9 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   const unit = se?.work_s ? 's' : 'reps'
   const setCe = (n: number, patch: Partial<typeof NO_SET>) => set({ sets: Array.from({ length: setRows }, (_, k) => ({ ...(entry.sets[k] ?? NO_SET), ...(k === n ? patch : {}) })) })
 
+  const askRpe = se && (timerSteps(se).length === 0 || finished.includes(se.id) || entry.rpe != null)
+  const finish = (id: string) => setFinished((old) => [...old, id])
+
   let load: string | null = null
   if (se?.load_pct != null && se.test_exercise_id) {
     const test = latestMark(marks, se.test_exercise_id)
@@ -139,7 +143,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           {load && <p className="load">{load}</p>}
           {se.notes && <p>{se.notes}</p>}
           <button type="button" className="link" onClick={() => setInfo(x)}>Cómo se hace</button>
-          {timerSteps(se).length > 0 && <Timer steps={timerSteps(se)} sets={se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} />}
+          {timerSteps(se).length > 0 && <Timer steps={timerSteps(se)} sets={se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} onDone={() => finish(se.id)} />}
           {wall && (se.problem_ids.length > 0 || se.grade_min != null || se.grade_max != null) && (
             <WallProblems problems={wallProblemsFor(wall, se)} sent={sent} onSent={(p, grade) => { setSent((old) => [...old, p.id]); sentGrade(se.id, grade) }} />
           )}
@@ -163,8 +167,12 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
               <MarkInput label={MEASURE_UNIT[x.measure] ? `Tu marca (${MEASURE_UNIT[x.measure]})` : 'Tu marca'} measure={x.measure} value={entry.value} onChange={(v) => set({ value: v })} />
             </label>
           )}
-          <span className="field-label">Esfuerzo (RPE)</span>
-          <Rpe label="Esfuerzo del ejercicio" value={entry.rpe} onChange={(n) => set({ rpe: n })} />
+          {askRpe ? (
+            <>
+              <span className="field-label">Esfuerzo del ejercicio (RPE)</span>
+              <Rpe label="Esfuerzo del ejercicio" value={entry.rpe} onChange={(n) => set({ rpe: n })} />
+            </>
+          ) : <button type="button" className="link" onClick={() => finish(se.id)}>He terminado el ejercicio</button>}
           <label>Nota<input maxLength={500} value={entry.note} onChange={(e) => set({ note: e.target.value })} /></label>
         </section>
       ) : (

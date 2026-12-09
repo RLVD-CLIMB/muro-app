@@ -1136,3 +1136,7 @@ section[aria-label='Biblioteca'] input[type='search'] { width: 100%; }
 /* Secciones de una sesión de entreno y selector de nivel */
 .section-title { display: block; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; margin-top: 0.5rem; }
 .level-picker { margin-bottom: 0.75rem; }
+
+.ce-sets { border: 0; padding: 0; margin: 0.5rem 0; }
+.ce-set { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+.ce-set input { width: 5rem; }

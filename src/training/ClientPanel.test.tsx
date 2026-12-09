@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
   watchMessages: vi.fn((_c: string, _k: string, cb: (m: unknown) => void) => { live.push = cb; return () => {} }),
 }))
 vi.mock('../data/training.ts', () => api)
-vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Kike' }, { id: 'c', name: 'Clara' }]) }))
+vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Kike' }, { id: 'c', name: 'Clara', climbLevel: 'intermedio' }]) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'k', is_coach: true } }) }))
 
 const { ClientPanel } = await import('./ClientPanel.tsx')
@@ -51,6 +51,7 @@ test('el entrenador ve el cumplimiento, las sesiones y responde a un comentario 
   const user = userEvent.setup()
   renderAt('c')
   expect(await screen.findByRole('heading', { name: 'Clara' })).toBeInTheDocument()
+  expect(screen.getByText('Nivel: Intermedio')).toBeInTheDocument()
   // Hasta el miércoles 6 tocaban lunes y miércoles; hizo el lunes
   // El resumen sale antes de que lleguen las sesiones: se espera al contenido, no solo a la caja
   await waitFor(() => expect(screen.getByLabelText('Resumen')).toHaveTextContent('Últimas 4 semanas: 1 de 2 sesiones (50 %) · esfuerzo medio 8'))

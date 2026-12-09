@@ -254,3 +254,19 @@ begin
   return next throws_ok($q$ update public.profiles set climb_level = 'experto' where id = auth.uid() $q$, '23514', null, 'nivel desconocido');
   return next ok((select count(*) from public.exercises where owner_id is null and evidence <> '') >= 8, 'la biblioteca base trae notas de evidencia');
 end $$;
+
+create function tests.test_200_ce_por_serie() returns setof text language plpgsql as $$
+begin
+  perform tests.entreno_base();
+  perform tests.as_user('B');
+  return next lives_ok($q$ insert into public.exercise_logs (exercise_id, date, sets_done)
+    select id, '2027-01-04', '[{"d":10,"p":14},{"d":9,"p":null}]' from public.exercises where owner_id is null limit 1 $q$,
+    'se apunta el esfuerzo serie a serie');
+  return next throws_ok($q$ insert into public.exercise_logs (exercise_id, date, sets_done)
+    select id, '2027-01-04', '{"d":10}' from public.exercises where owner_id is null limit 1 $q$,
+    '23514', null, 'tiene que ser una lista');
+  return next throws_ok($q$ insert into public.exercise_logs (exercise_id, date, sets_done)
+    select id, '2027-01-04', (select jsonb_agg(1) from generate_series(1, 51)) from public.exercises where owner_id is null limit 1 $q$,
+    '23514', null, 'como mucho 50 series');
+  return next ok((select count(*) from public.exercises where owner_id is null and capacity = 'potencia') >= 2, 'la biblioteca dice qué es potencia');
+end $$;

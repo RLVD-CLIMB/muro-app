@@ -161,6 +161,7 @@ export type Database = {
       }
       exercise_logs: {
         Row: {
+          sets_done: Json
           client_id: string
           created_at: string
           date: string
@@ -174,6 +175,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          sets_done?: Json
           client_id?: string
           created_at?: string
           date: string
@@ -186,6 +188,7 @@ export type Database = {
           value?: number | null
         }
         Update: {
+          sets_done?: Json
           client_id?: string
           created_at?: string
           date?: string
@@ -230,6 +233,7 @@ export type Database = {
       }
       exercises: {
         Row: {
+          capacity: string | null
           category: string
           created_at: string
           description: string
@@ -245,6 +249,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          capacity?: string | null
           category: string
           created_at?: string
           description?: string
@@ -259,6 +264,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          capacity?: string | null
           category?: string
           created_at?: string
           description?: string

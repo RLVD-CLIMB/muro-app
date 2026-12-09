@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link as RouterLink, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import type { Plan } from '../data/training.ts'
-import { compliance, shortDate, todayLocal } from '../lib/training.ts'
+import { ceText, CLIMB_LEVELS, compliance, shortDate, todayLocal, type ClimbLevel } from '../lib/training.ts'
 import { TabBar } from '../ui/TabBar.tsx'
 import { Calendar, useTrainingData } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
@@ -24,10 +24,11 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
     <main className="narrow">
       <p><RouterLink to="/entreno?tab=clientes">← Clientes</RouterLink></p>
       <h1>{data?.names.get(id) ?? 'Cliente'}</h1>
+      {data && active && <p className="muted">Nivel: {CLIMB_LEVELS[data.levels.get(id) as ClimbLevel] ?? 'sin indicar'}</p>}
       {error && <p role="alert" className="error">{error}</p>}
       {!data && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {data && !active && <p className="muted">No entrenas a esta persona.</p>}
-      {data && active && <Panel clientId={id} me={profile!.id} name={data.names.get(id) ?? 'tu cliente'} plans={plans} today={today} />}
+      {data && active && <Panel clientId={id} level={data.levels.get(id) ?? null} me={profile!.id} name={data.names.get(id) ?? 'tu cliente'} plans={plans} today={today} />}
       <TabBar />
     </main>
   )
@@ -35,7 +36,7 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
 
 type Tab = 'sesiones' | 'plan' | 'marcas' | 'chat'
 
-function Panel({ clientId, me, name, plans, today }: { clientId: string; me: string; name: string; plans: Plan[]; today: string }) {
+function Panel({ clientId, level, me, name, plans, today }: { clientId: string; level: string | null; me: string; name: string; plans: Plan[]; today: string }) {
   const data = useTrainingData(plans, clientId)
   const [tab, setTab] = useState<Tab>('sesiones')
   const [reply, setReply] = useState<{ id: string; label: string } | null>(null)
@@ -70,13 +71,16 @@ function Panel({ clientId, me, name, plans, today }: { clientId: string; me: str
                 <strong>{titles.get(l.plan_session_id ?? '') ?? 'Sesión'}</strong>
                 <span className="muted">{shortDate(l.date)}{l.rpe != null && ` · esfuerzo ${l.rpe}/10`}</span>
                 {l.comment && <p>«{l.comment}»</p>}
+                {data.marks.filter((m) => m.session_log_id === l.id && m.sets_done?.length).map((m) => (
+                  <p key={m.id} className="muted">{data.exercises.get(m.exercise_id)?.name ?? 'Ejercicio'}: CE {ceText(m.sets_done!)}</p>
+                ))}
                 <button type="button" className="link" onClick={() => { setReply({ id: l.id, label: label(l.id)! }); setTab('chat') }}>Responder</button>
               </li>
             ))}
           </ul>
         )
       )}
-      {tab === 'plan' && <Calendar plans={plans} data={data} today={today} readOnly />}
+      {tab === 'plan' && <Calendar plans={plans} data={data} today={today} readOnly level={level} />}
       {tab === 'marcas' && <Marks logs={data.marks} exercises={[...data.exercises.values()]} today={today} />}
       {tab === 'chat' && <Chat coachId={me} clientId={clientId} me={me} title={`Chat con ${name}`}
         reply={reply} onReplied={() => setReply(null)} sessionLabel={label} />}

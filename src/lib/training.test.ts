@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { addDays, ceText, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -156,5 +156,34 @@ describe('prescripción del libro: rangos, carácter de esfuerzo y secciones', (
     expect(levelWarnings(ex, 'intermedio')).toEqual(['Campus'])
     expect(levelWarnings(ex, 'avanzado')).toEqual([])
     expect(levelWarnings(ex, null)).toEqual([])
+  })
+})
+
+describe('avisos de orden y descanso', () => {
+  const x = (capacity: string | null) => ({ capacity })
+  it('resistencia junto a fuerza o potencia', () => {
+    expect(orderWarnings([x('fuerza'), x('resistencia')])).toHaveLength(1)
+    expect(orderWarnings([x('resistencia'), x('compensatorio'), x(null)])).toEqual([])
+  })
+  it('potencia antes que fuerza', () => {
+    expect(orderWarnings([x('potencia'), x('fuerza')])[0]).toMatch(/fuerza antes que la potencia/)
+    expect(orderWarnings([x('fuerza'), x('potencia')])).toEqual([])
+  })
+  it('dos días seguidos de dedos, aunque la sesión sea de gimnasio', () => {
+    const day = (date: string, id: string, kind: string) => ({ date, session: { id, kind } })
+    const days = [day('2027-01-04', 'a', 'dedos'), day('2027-01-05', 'b', 'gimnasio')]
+    expect(fingersBackToBack(days)).toEqual([])
+    expect(fingersBackToBack(days, new Set(['b']))).toEqual(['2027-01-05'])
+  })
+})
+
+describe('temporizador con rangos y esfuerzo por serie', () => {
+  it('llega hasta el máximo y marca las series opcionales', () => {
+    const steps = timerSteps({ sets: 3, sets_max: 5, reps: null, work_s: 10, rest_s: null, set_rest_s: 180 })
+    expect(steps.filter((s) => s.kind === 'work').map((s) => Boolean(s.optional))).toEqual([false, false, false, true, true])
+  })
+  it('escribe lo hecho de lo posible', () => {
+    expect(ceText([{ d: 10, p: 14 }, { d: 9, p: null }])).toBe('10(14), 9')
+    expect(ceText([])).toBe('')
   })
 })

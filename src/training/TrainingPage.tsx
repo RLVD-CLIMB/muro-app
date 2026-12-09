@@ -16,10 +16,10 @@ import { MyMarks } from './Marks.tsx'
 import { PlansList } from './PlansList.tsx'
 
 
-export type TrainingData = { links: Link[]; plans: Plan[]; groups: Group[]; names: Map<string, string> }
+export type TrainingData = { links: Link[]; plans: Plan[]; groups: Group[]; names: Map<string, string>; levels: Map<string, string | null | undefined> }
 
 export const loadTrainingData = (): Promise<TrainingData> => Promise.all([listLinks(), listPlans(), listGroups(), listMembers()])
-  .then(([links, plans, groups, members]) => ({ links, plans, groups, names: new Map(members.map((m) => [m.id, m.name])) }))
+  .then(([links, plans, groups, members]) => ({ links, plans, groups, names: new Map(members.map((m) => [m.id, m.name])), levels: new Map(members.map((m) => [m.id, m.climbLevel])) }))
 
 /** Los planes de una persona: los suyos y los de sus grupos. */
 export function plansFor(data: TrainingData, id: string): Plan[] {

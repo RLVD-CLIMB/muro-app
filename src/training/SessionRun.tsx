@@ -7,8 +7,9 @@ import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { MarkInput } from './MarkInput.tsx'
 import { Timer } from './Timer.tsx'
 
-type Entry = { value: string; rpe: number | null; note: string }
-const EMPTY: Entry = { value: '', rpe: null, note: '' }
+type Entry = { value: string; rpe: number | null; note: string; sets: { d: string; p: string }[] }
+const EMPTY: Entry = { value: '', rpe: null, note: '', sets: [] }
+const NO_SET = { d: '', p: '' }
 
 function Rpe({ value, onChange, label }: { value: number | null; onChange: (v: number) => void; label: string }) {
   return (
@@ -56,7 +57,8 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   // Si la sesión quedó a medias, se retoma con lo ya apuntado
   const [entries, setEntries] = useState<Record<string, Entry>>(() => Object.fromEntries(
     marks.filter((m) => log && m.session_log_id === log.id && m.session_exercise_id)
-      .map((m) => [m.session_exercise_id!, { value: m.value == null ? '' : String(m.value), rpe: m.rpe, note: m.note }])))
+      .map((m) => [m.session_exercise_id!, { value: m.value == null ? '' : String(m.value), rpe: m.rpe, note: m.note,
+        sets: (m.sets_done ?? []).map((s) => ({ d: String(s.d), p: s.p == null ? '' : String(s.p) })) }])))
   const [rpe, setRpe] = useState<number | null>(log?.rpe ?? null)
   const [comment, setComment] = useState(log?.comment ?? '')
   const [info, setInfo] = useState<Exercise | null>(null)
@@ -94,9 +96,10 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       await deleteSessionMarks(saved.id)
       for (const e of list) {
         const v = entries[e.id]
-        if (!v || (v.value === '' && v.rpe == null && !v.note.trim())) continue
+        const sets = v?.sets.filter((s) => s?.d).map((s) => ({ d: Number(s.d), p: s.p ? Number(s.p) : null })) ?? []
+        if (!v || (v.value === '' && v.rpe == null && !v.note.trim() && sets.length === 0)) continue
         await saveExerciseLog({ session_log_id: saved.id, session_exercise_id: e.id, exercise_id: e.exercise_id, date: today,
-          value: v.value === '' ? null : Number(v.value), rpe: v.rpe, note: v.note.trim() })
+          value: v.value === '' ? null : Number(v.value), rpe: v.rpe, note: v.note.trim(), sets_done: sets })
       }
       onSaved()
     } catch {
@@ -104,6 +107,11 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       setBusy(false)
     }
   }
+
+  // Con carácter de esfuerzo, se apunta serie a serie
+  const setRows = se?.ce_max ? Math.max(se.sets_max ?? se.sets ?? 1, entry.sets.length) : 0
+  const unit = se?.work_s ? 's' : 'reps'
+  const setCe = (n: number, patch: Partial<typeof NO_SET>) => set({ sets: Array.from({ length: setRows }, (_, k) => ({ ...(entry.sets[k] ?? NO_SET), ...(k === n ? patch : {}) })) })
 
   let load: string | null = null
   if (se?.load_pct != null && se.test_exercise_id) {
@@ -131,9 +139,24 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           {load && <p className="load">{load}</p>}
           {se.notes && <p>{se.notes}</p>}
           <button type="button" className="link" onClick={() => setInfo(x)}>Cómo se hace</button>
-          {timerSteps(se).length > 0 && <Timer steps={timerSteps(se)} sets={se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} />}
+          {timerSteps(se).length > 0 && <Timer steps={timerSteps(se)} sets={se.sets_max ? `${se.sets ?? 1}–${se.sets_max}` : se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} />}
           {wall && (se.problem_ids.length > 0 || se.grade_min != null || se.grade_max != null) && (
             <WallProblems problems={wallProblemsFor(wall, se)} sent={sent} onSent={(p, grade) => { setSent((old) => [...old, p.id]); sentGrade(se.id, grade) }} />
+          )}
+          {setRows > 0 && (
+            <fieldset className="ce-sets">
+              <legend>Esfuerzo por serie ({unit}): hechas y cuántas podrías</legend>
+              {Array.from({ length: setRows }, (_, n) => (
+                <div key={n} className="ce-set">
+                  <span className="muted">Serie {n + 1}</span>
+                  <input type="number" inputMode="numeric" min={0} max={3600} aria-label={`Serie ${n + 1}: hechas`} placeholder={String(se.work_s ?? se.reps ?? '')}
+                    value={entry.sets[n]?.d ?? ''} onChange={(e) => setCe(n, { d: e.target.value })} />
+                  <span>de</span>
+                  <input type="number" inputMode="numeric" min={0} max={3600} aria-label={`Serie ${n + 1}: posibles`} placeholder={String(se.ce_max)}
+                    value={entry.sets[n]?.p ?? ''} onChange={(e) => setCe(n, { p: e.target.value })} />
+                </div>
+              ))}
+            </fieldset>
           )}
           {x.measure !== 'libre' && (
             <label>Tu marca{MEASURE_UNIT[x.measure] ? ` (${MEASURE_UNIT[x.measure]})` : ''}

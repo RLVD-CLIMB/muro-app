@@ -191,15 +191,16 @@ export function videoSource(url: string): string {
 
 // ───────── Sesión del día
 
-export type TimerStep = { kind: 'work' | 'rest' | 'setRest' | 'manual'; seconds: number | null; set: number; rep: number }
+export type TimerStep = { kind: 'work' | 'rest' | 'setRest' | 'manual'; seconds: number | null; set: number; rep: number; optional?: boolean }
 
 /**
  * Pasos del temporizador según la prescripción. Con tiempo de trabajo, cada repetición es trabajo
  * y descanso (7″/3″); sin él, cada serie se marca a mano. Entre series, el descanso de series.
  */
-export function timerSteps(p: Pick<Prescription, 'sets' | 'reps' | 'work_s' | 'rest_s' | 'set_rest_s'>): TimerStep[] {
+export function timerSteps(p: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 'work_s' | 'rest_s' | 'set_rest_s'>): TimerStep[] {
   if (!p.sets && !p.work_s) return []
-  const sets = p.sets ?? 1
+  const min = p.sets ?? 1
+  const sets = p.sets_max ?? min // con rango, las series por encima del mínimo son opcionales
   const reps = p.work_s && p.rest_s ? p.reps ?? 1 : 1
   const steps: TimerStep[] = []
   for (let set = 1; set <= sets; set++) {
@@ -209,8 +210,12 @@ export function timerSteps(p: Pick<Prescription, 'sets' | 'reps' | 'work_s' | 'r
     }
     if (set < sets && p.set_rest_s) steps.push({ kind: 'setRest', seconds: p.set_rest_s, set, rep: reps })
   }
-  return steps
+  return steps.map((x) => (x.set > min ? { ...x, optional: true } : x))
 }
+
+/** El esfuerzo apuntado de una serie: lo hecho y lo que habría podido hacer. */
+export type SetDone = { d: number; p: number | null }
+export const ceText = (sets: SetDone[]) => sets.map((s) => (s.p ? `${s.d}(${s.p})` : String(s.d))).join(', ')
 
 type Mark = { exercise_id: string; date: string; value: number | null }
 
@@ -235,10 +240,22 @@ export function progressSeries(logs: Mark[], exerciseId: string): { date: string
 
 const FINGER_KINDS = ['dedos', 'maximos']
 
-/** Días con dedos (o máximos) justo después de otro: conviene dejar 48 h. */
-export function fingersBackToBack(days: { date: string; session: { kind: string } }[]): string[] {
-  const fingerDays = new Set(days.filter((d) => FINGER_KINDS.includes(d.session.kind)).map((d) => d.date))
+/** Días con dedos (o máximos) justo después de otro: conviene dejar 48 h. `extra`: sesiones de otro tipo que llevan fuerza de dedos. */
+export function fingersBackToBack(days: { date: string; session: { id?: string; kind: string } }[], extra?: Set<string>): string[] {
+  const fingerDays = new Set(days.filter((d) => FINGER_KINDS.includes(d.session.kind) || extra?.has(d.session.id ?? '')).map((d) => d.date))
   return [...fingerDays].filter((d) => fingerDays.has(addDays(d, -1))).sort()
+}
+
+/** Recomendaciones sobre el orden de una sesión, con sus ejercicios ya en orden. Orientan; no bloquean nada. */
+export function orderWarnings(list: { capacity?: string | null }[]): string[] {
+  const caps = list.map((x) => x.capacity)
+  const out: string[] = []
+  const power = caps.indexOf('potencia')
+  if (power >= 0 && caps.indexOf('fuerza', power + 1) >= 0) out.push('Pon la fuerza antes que la potencia.')
+  if (caps.includes('resistencia') && (caps.includes('fuerza') || caps.includes('potencia'))) {
+    out.push('Mezclas resistencia con fuerza o potencia: la fatiga les quita calidad. Mejor en sesiones distintas.')
+  }
+  return out
 }
 
 /** Cumplimiento de las últimas 4 semanas hasta hoy: sesiones que tocaban, hechas y esfuerzo medio. */

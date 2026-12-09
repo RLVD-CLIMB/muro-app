@@ -27,7 +27,7 @@ function beep(high: boolean) {
 }
 
 /** Temporizador de un ejercicio: trabajo, descansos y series, con sonido, vibración y la pantalla encendida. */
-export function Timer({ steps, sets, reps }: { steps: TimerStep[]; sets: number; reps: number }) {
+export function Timer({ steps, sets, reps }: { steps: TimerStep[]; sets: number | string; reps: number }) {
   const [i, setI] = useState(0)
   const [left, setLeft] = useState(steps[0]?.seconds ?? 0)
   const [running, setRunning] = useState(false)
@@ -77,13 +77,17 @@ export function Timer({ steps, sets, reps }: { steps: TimerStep[]; sets: number;
       </div>
     )
   }
-  const where = `Serie ${step.set} de ${sets}${reps > 1 ? ` · rep ${step.rep} de ${reps}` : ''}`
+  const where = `Serie ${step.set} de ${sets}${reps > 1 ? ` · rep ${step.rep} de ${reps}` : ''}${step.optional ? ' · opcional' : ''}`
+  // Cumplido el mínimo del rango, se puede dejar aquí
+  const enough = step.optional || (step.kind === 'setRest' && steps[i + 1]?.optional)
+  const stop = enough && <button type="button" className="link" onClick={() => go(steps.length, false)}>Terminar aquí</button>
   return (
     <div className={`timer ${step.kind}`}>
       {step.kind === 'manual' ? (
         <>
           <strong>{where}</strong>
           <button type="button" onClick={() => { unlock(); beep(true); go(i + 1, true) }}>Serie hecha</button>
+          {stop}
         </>
       ) : (
         <>
@@ -95,6 +99,7 @@ export function Timer({ steps, sets, reps }: { steps: TimerStep[]; sets: number;
               ? <button type="button" className="secondary" onClick={() => setRunning(false)}>Pausa</button>
               : <button type="button" onClick={() => { unlock(); endAt.current = Date.now() + left * 1000; setRunning(true) }}>{left === step.seconds && i === 0 ? 'Empezar' : 'Seguir'}</button>}
             <button type="button" className="link" onClick={() => go(i + 1, running || step.kind !== 'work')}>Saltar</button>
+            {stop}
           </div>
         </>
       )}

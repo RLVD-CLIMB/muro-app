@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlan, listExerciseLogs, listExercises, listSessionLogs, saveSessionLog, type Exercise, type ExerciseLog, type Plan, type PlanDetail, type SessionLog } from '../data/training.ts'
-import { addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { SessionRun } from './SessionRun.tsx'
@@ -95,7 +95,11 @@ export function Calendar({ plans, data, today, readOnly, level }: { plans: Plan[
   const go = (d: string, v: View = 'dia') => { setDate(d); setView(v) }
   const step = view === 'dia' ? 1 : 7
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(date), i))
-  const tight = fingersBackToBack(days.filter((x) => mondayOf(x.date) === mondayOf(date)))
+  const fingerSessions = new Set(detail.exercises.filter((e) => {
+    const x = exercises.get(e.exercise_id)
+    return x?.category === 'dedos' && x.capacity === 'fuerza'
+  }).map((e) => e.session_id))
+  const tight = fingersBackToBack(days.filter((x) => mondayOf(x.date) === mondayOf(date)), fingerSessions)
 
   return (
     <section className="calendar" aria-label={readOnly ? 'Su plan' : 'Mi plan'}>
@@ -122,7 +126,7 @@ export function Calendar({ plans, data, today, readOnly, level }: { plans: Plan[
         <p className="warn" role="status">Dedos dos días seguidos ({tight.map(longDate).join(', ')}): mejor dejar 48 h entre sesiones de dedos.</p>
       )}
 
-      {view === 'dia' && <Day sessions={on(date)} detail={detail} exercises={exercises} weekDays={weekDays} logOf={logOf} level={level ?? null}
+      {view === 'dia' && <Day readOnly={readOnly} sessions={on(date)} detail={detail} exercises={exercises} weekDays={weekDays} logOf={logOf} level={level ?? null}
         onOpen={setOpen} onStart={readOnly ? undefined : setRunning} onMove={move} />}
 
       {view === 'semana' && (
@@ -153,8 +157,8 @@ export function Calendar({ plans, data, today, readOnly, level }: { plans: Plan[
   )
 }
 
-function Day({ sessions, detail, exercises, weekDays, logOf, level, onOpen, onStart, onMove }: {
-  sessions: PlannedDay[]; detail: PlanDetail; exercises: Map<string, Exercise>; weekDays: string[]; level: string | null
+function Day({ readOnly, sessions, detail, exercises, weekDays, logOf, level, onOpen, onStart, onMove }: {
+  readOnly?: boolean; sessions: PlannedDay[]; detail: PlanDetail; exercises: Map<string, Exercise>; weekDays: string[]; level: string | null
   logOf: (s: PlannedDay) => SessionLog | undefined
   onOpen: (x: Exercise) => void; onStart?: (s: PlannedDay) => void; onMove: (s: PlannedDay, to: string) => void
 }) {
@@ -173,12 +177,16 @@ function Day({ sessions, detail, exercises, weekDays, logOf, level, onOpen, onSt
             {s.done && log?.comment && <p className="muted">«{log.comment}»</p>}
             {(() => {
               const list = sortBySection(detail.exercises.filter((e) => e.session_id === s.session.id))
-              const heavy = levelWarnings(list.flatMap((e) => { const x = exercises.get(e.exercise_id); return x ? [x] : [] }), level)
+              const done = list.flatMap((e) => { const x = exercises.get(e.exercise_id); return x ? [x] : [] })
+              const heavy = levelWarnings(done, level)
               return (
                 <>
                   {heavy.length > 0 && (
-                    <p className="warn" role="status">Pide más nivel del que indicas ({heavy.join(', ')}): es una orientación, hazlo solo si tu entrenador lo ve bien.</p>
+                    <p className="warn" role="status">{readOnly
+                      ? `Pide más nivel del que tiene (${heavy.join(', ')}).`
+                      : `Pide más nivel del que indicas (${heavy.join(', ')}): es una orientación, hazlo solo si tu entrenador lo ve bien.`}</p>
                   )}
+                  {orderWarnings(done).map((w) => <p key={w} className="warn">Consejo: {w}</p>)}
                   <ol className="session-exercises">
                     {list.map((e, i) => {
                       const x = exercises.get(e.exercise_id)

@@ -3,7 +3,7 @@ import {
   deleteSession, deleteSessionExercise, listWallProblems, saveSession, saveSessionExercise, type Exercise, type PlanDetail, type SessionExercise,
 } from '../data/training.ts'
 import { FONT_GRADES, GRADE_OPTIONS } from '../lib/grades.ts'
-import { prescriptionText, SESSION_KINDS, SESSION_SECTIONS, sortBySection, WEEKDAYS, type WallProblem } from '../lib/training.ts'
+import { orderWarnings, prescriptionText, SESSION_KINDS, SESSION_SECTIONS, sortBySection, WEEKDAYS, type WallProblem } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 
@@ -76,6 +76,7 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
       {session && (
         <>
           <h3>Ejercicios</h3>
+          {orderWarnings(list.flatMap((e) => byId.get(e.exercise_id) ?? [])).map((w) => <p key={w} className="warn">Consejo: {w}</p>)}
           <ol className="session-exercises" aria-label="Ejercicios de la sesión">
             {list.map((e, i) => (
               <li key={e.id}>

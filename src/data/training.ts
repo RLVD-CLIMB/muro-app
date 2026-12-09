@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { PlanBlock, PlanSession, Prescription, SessionLogRef, WallProblem } from '../lib/training.ts'
+import type { PlanBlock, PlanSession, Prescription, SessionLogRef, SetDone, WallProblem } from '../lib/training.ts'
 import { allRows } from './allRows.ts'
 import { supabase } from './supabase.ts'
 
@@ -75,10 +75,10 @@ export async function removeFromGroup(group_id: string, client_id: string) {
 export type Exercise = {
   id: string; owner_id: string | null; name: string; category: string; description: string
   photo_path: string | null; video_url: string | null; measure: string; is_test: boolean
-  evidence: string; min_level: string | null
+  evidence: string; min_level: string | null; capacity?: string | null
 }
 /** Lo que edita el entrenador; la evidencia y el nivel mínimo solo vienen de la biblioteca base. */
-export type ExerciseInput = Omit<Exercise, 'id' | 'owner_id' | 'evidence' | 'min_level'>
+export type ExerciseInput = Omit<Exercise, 'id' | 'owner_id' | 'evidence' | 'min_level' | 'capacity'>
 
 export const listExercises = async () =>
   (await rows<Exercise>('exercises')).sort((a, b) => a.name.localeCompare(b.name, 'es'))
@@ -176,6 +176,8 @@ export type SessionLog = SessionLogRef & {
 export type ExerciseLog = {
   id: string; client_id: string; session_log_id: string | null; session_exercise_id: string | null; exercise_id: string
   date: string; value: number | null; rpe: number | null; note: string
+  /** Carácter de esfuerzo apuntado serie a serie */
+  sets_done?: SetDone[]
 }
 
 export const listSessionLogs = (clientId: string) => rows<SessionLog>('session_logs', '*', { col: 'client_id', is: clientId })

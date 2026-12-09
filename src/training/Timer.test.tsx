@@ -30,3 +30,13 @@ test('una serie sin tiempo se marca a mano y luego corre el descanso', async () 
   await user.click(screen.getByRole('button', { name: 'Saltar' }))
   expect(screen.getByText('Serie 2 de 2')).toBeInTheDocument()
 })
+
+test('con un rango de series, cumplido el mínimo se puede terminar', async () => {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(<Timer steps={[{ kind: 'manual', seconds: null, set: 1, rep: 1 }, { kind: 'manual', seconds: null, set: 2, rep: 1, optional: true }]} sets="1–2" reps={1} />)
+  expect(screen.queryByRole('button', { name: 'Terminar aquí' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Serie hecha' }))
+  expect(screen.getByText('Serie 2 de 1–2 · opcional')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Terminar aquí' }))
+  expect(screen.getByText('¡Hecho!')).toBeInTheDocument()
+})

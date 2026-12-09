@@ -967,6 +967,7 @@ export type Database = {
           date: string
           done: boolean
           id: string
+          partial: boolean
           plan_id: string | null
           plan_session_id: string | null
           rpe: number | null
@@ -981,6 +982,7 @@ export type Database = {
           date: string
           done?: boolean
           id?: string
+          partial?: boolean
           plan_id?: string | null
           plan_session_id?: string | null
           rpe?: number | null
@@ -994,6 +996,7 @@ export type Database = {
           date?: string
           done?: boolean
           id?: string
+          partial?: boolean
           plan_id?: string | null
           plan_session_id?: string | null
           rpe?: number | null

@@ -217,3 +217,19 @@ begin
   return next ok((select owner_id is null from public.exercises where id = '51000000-0000-0000-0000-000000000001'),
     'su ejercicio con marcas de otros pasa a la biblioteca base');
 end $$;
+
+create function tests.test_200_sesion_a_medias() returns setof text language plpgsql as $$
+begin
+  perform tests.entreno_base();
+  perform tests.as_user('C');
+  return next lives_ok($q$ insert into public.session_logs (id, plan_session_id, plan_id, week, scheduled_date, date, done, partial)
+    values ('55000000-0000-0000-0000-0000000000a1', '54000000-0000-0000-0000-000000000001', '52000000-0000-0000-0000-000000000001', 1, '2027-01-04', '2027-01-05', false, true) $q$,
+    'C deja una sesión a medias');
+  return next throws_ok($q$ update public.session_logs set done = true where id = '55000000-0000-0000-0000-0000000000a1' $q$,
+    '23514', null, 'pero no puede estar a medias y hecha a la vez');
+  return next lives_ok($q$ update public.session_logs set done = true, partial = false where id = '55000000-0000-0000-0000-0000000000a1' $q$,
+    'al terminarla pasa a hecha');
+  perform tests.as_user('B');
+  return next ok((select count(*) from public.session_logs where id = '55000000-0000-0000-0000-0000000000a1') = 1,
+    'el entrenador la ve');
+end $$;

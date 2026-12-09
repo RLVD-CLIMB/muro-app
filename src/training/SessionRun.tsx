@@ -53,9 +53,12 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
 }) {
   const list = detail.exercises.filter((e) => e.session_id === day.session.id)
   const [i, setI] = useState(0)
-  const [entries, setEntries] = useState<Record<string, Entry>>({})
-  const [rpe, setRpe] = useState<number | null>(null)
-  const [comment, setComment] = useState('')
+  // Si la sesión quedó a medias, se retoma con lo ya apuntado
+  const [entries, setEntries] = useState<Record<string, Entry>>(() => Object.fromEntries(
+    marks.filter((m) => log && m.session_log_id === log.id && m.session_exercise_id)
+      .map((m) => [m.session_exercise_id!, { value: m.value == null ? '' : String(m.value), rpe: m.rpe, note: m.note }])))
+  const [rpe, setRpe] = useState<number | null>(log?.rpe ?? null)
+  const [comment, setComment] = useState(log?.comment ?? '')
   const [info, setInfo] = useState<Exercise | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -79,13 +82,13 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     return { ...old, [id]: { ...e, value: e.value !== '' && Number(e.value) >= grade ? e.value : String(grade) } }
   })
 
-  async function finish() {
+  async function save(done: boolean) {
     setBusy(true)
     setError(null)
     try {
       const saved = await saveSessionLog({
         plan_id: detail.plan.id, plan_session_id: day.session.id, week: day.planWeek, scheduled_date: day.scheduledDate,
-        date: today, done: true, rpe, comment: comment.trim(),
+        date: today, done, partial: !done, rpe, comment: comment.trim(),
       }, savedId)
       setSavedId(saved.id)
       await deleteSessionMarks(saved.id)
@@ -115,6 +118,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     <div className="session-run" role="dialog" aria-modal="true" aria-label={day.session.title}>
       <header>
         <button type="button" className="link" onClick={onClose}>Salir</button>
+        <button type="button" className="link" disabled={busy} onClick={() => save(false)}>Guardar y salir</button>
         <strong>{day.session.title}</strong>
         <span className="muted">{Math.min(i + 1, list.length)}/{list.length}</span>
       </header>
@@ -145,7 +149,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           <Rpe label="Esfuerzo de la sesión" value={rpe} onChange={setRpe} />
           <label>Comentario para tu entrenador<textarea rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
           {error && <p role="alert" className="error">{error}</p>}
-          <button type="button" disabled={busy} onClick={finish}>Terminar sesión</button>
+          <button type="button" disabled={busy} onClick={() => save(true)}>Terminar sesión</button>
         </section>
       )}
       <footer className="row-buttons">

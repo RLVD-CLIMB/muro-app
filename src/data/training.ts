@@ -179,7 +179,7 @@ export type ExerciseLog = {
 export const listSessionLogs = (clientId: string) => rows<SessionLog>('session_logs', '*', { col: 'client_id', is: clientId })
 export const listExerciseLogs = (clientId: string) => rows<ExerciseLog>('exercise_logs', '*', { col: 'client_id', is: clientId })
 
-type SessionLogInput = Pick<SessionLog, 'plan_id' | 'plan_session_id' | 'week' | 'scheduled_date' | 'date' | 'done'> & Partial<Pick<SessionLog, 'rpe' | 'comment'>>
+type SessionLogInput = Pick<SessionLog, 'plan_id' | 'plan_session_id' | 'week' | 'scheduled_date' | 'date' | 'done'> & Partial<Pick<SessionLog, 'rpe' | 'comment' | 'partial'>>
 /** Guarda lo hecho (o el día al que se mueve) de una sesión; `id` si ya estaba apuntada. */
 export const saveSessionLog = (v: SessionLogInput, id?: string) => put<SessionLog>('session_logs', v, id)
 export const saveExerciseLog = (v: Omit<ExerciseLog, 'id' | 'client_id'>) => put<ExerciseLog>('exercise_logs', v)

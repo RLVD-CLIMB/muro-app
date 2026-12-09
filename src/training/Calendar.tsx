@@ -167,7 +167,7 @@ function Day({ sessions, detail, exercises, weekDays, logOf, onOpen, onStart, on
         return (
           <article key={s.session.id} className={`card session kind-${s.session.kind}`}>
             <h2>{s.session.title}</h2>
-            <p className="muted">{s.block.name} · semana {s.blockWeek} de {s.block.weeks}{s.moved && ' · movida'}{s.done && ' · hecha ✓'}
+            <p className="muted">{s.block.name} · semana {s.blockWeek} de {s.block.weeks}{s.moved && ' · movida'}{s.done && ' · hecha ✓'}{log?.partial && ' · a medias'}
               {s.done && log?.rpe != null && ` · esfuerzo ${log.rpe}/10`}</p>
             {notes && <p>{notes}</p>}
             {s.done && log?.comment && <p className="muted">«{log.comment}»</p>}
@@ -184,7 +184,7 @@ function Day({ sessions, detail, exercises, weekDays, logOf, onOpen, onStart, on
               })}
             </ol>
             {onStart && <div className="row-buttons">
-              <button type="button" className={s.done ? 'secondary' : ''} onClick={() => onStart(s)}>{s.done ? 'Repetir sesión' : 'Empezar sesión'}</button>
+              <button type="button" className={s.done ? 'secondary' : ''} onClick={() => onStart(s)}>{s.done ? 'Repetir sesión' : log?.partial ? 'Continuar sesión' : 'Empezar sesión'}</button>
               {!s.done && (
                 <MenuSelect label="Mover a" text="Mover a otro día" chosen={[s.date]} options={weekDays.map((d) => ({ value: d, label: longDate(d) }))}
                   onChange={([d]) => d && d !== s.date && onMove(s, d)} />

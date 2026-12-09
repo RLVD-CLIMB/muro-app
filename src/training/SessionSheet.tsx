@@ -39,6 +39,7 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
     run(async () => {
       const saved = await saveSession({ ...v, title, ...(session ? {} : { block_id: blockId, week, position: 0 }) }, session?.id)
       await onChanged(session ? undefined : saved.id)
+      if (session) onClose()
     })
   }
   const swap = (a: SessionExercise, b: SessionExercise | undefined) => b && run(async () => {

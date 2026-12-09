@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
 import {
-  copyPlan, deleteBlock, deletePlan, deleteSession, getPlan, listExercises, listGroups, listLinks, saveBlock, savePlan,
+  copyPlan, deleteBlock, deletePlan, deleteSession, getPlan, listExercises, listGroups, listLinks, removeFromGroup, saveBlock, savePlan,
   saveSession, saveSessionExercise, type Exercise, type Group, type PlanDetail,
 } from '../data/training.ts'
 import { addDays, BLOCK_GOALS, mondayOf, type PlanBlock, planEnd, SESSION_KINDS, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
@@ -224,7 +224,11 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
         {group && group.members.length > 0 && (
           <MenuSelect label="Personalizar para" text="Personalizar para…" chosen={[]}
             options={group.members.map((c) => ({ value: c, label: targets.clients.find((x) => x.id === c)?.name ?? 'Cliente' }))}
-            onChange={([c]) => c && run(async () => navigate(`/entreno/planes/${await copyPlan(plan.id, { client: c })}`))} />
+            onChange={([c]) => c && run(async () => {
+              const copy = await copyPlan(plan.id, { client: c })
+              await removeFromGroup(group.id, c) // si no, vería el plan del grupo y su copia
+              navigate(`/entreno/planes/${copy}`)
+            })} />
         )}
         {coach && (
           <MenuSelect label="Asignar una copia a" text="Asignar una copia a…" chosen={[]}
@@ -233,7 +237,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
               navigate(`/entreno/planes/${await copyPlan(plan.id, { client: to.client_id ?? undefined, group: to.group_id ?? undefined })}`)
             })} />
         )}
-        <p className="muted">Un plan de grupo es el mismo para todos: lo que cambies llega a todos. «Personalizar» hace una copia solo para esa persona.</p>
+        <p className="muted">Un plan de grupo es el mismo para todos: lo que cambies llega a todos. «Personalizar» hace una copia solo para esa persona y la saca del grupo.</p>
         <button type="button" className="secondary danger" disabled={busy}
           onClick={() => window.confirm(`¿Borrar el plan «${plan.name}»?`) && run(async () => { await deletePlan(plan.id); navigate('/entreno', { replace: true }) })}>
           Borrar plan

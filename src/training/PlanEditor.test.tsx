@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   saveBlock: vi.fn(async (..._a: unknown[]) => ({ id: 'b2' })),
   saveSession: vi.fn(async (..._a: unknown[]) => ({ id: 's9' })),
   saveSessionExercise: vi.fn(async (..._a: unknown[]) => ({})),
+  removeFromGroup: vi.fn(async (..._a: unknown[]) => {}),
   deleteBlock: vi.fn(), deletePlan: vi.fn(), deleteSession: vi.fn(), deleteSessionExercise: vi.fn(), copyPlan: vi.fn(),
 }))
 vi.mock('../data/training.ts', () => api)
@@ -97,4 +98,16 @@ test('la prescripción guarda rangos, carácter de esfuerzo y sección', async (
   await choose(user, 'Sección de la sesión', 'Compensatorio')
   await user.click(within(form).getByRole('button', { name: 'Guardar' }))
   expect(api.saveSessionExercise).toHaveBeenCalledWith(expect.objectContaining({ sets: 5, sets_max: 6, work_s: 10, ce_max: 13, section: 'compensatorio' }), 'e1')
+})
+
+test('personalizar para alguien copia el plan y lo saca del grupo, para que no vea dos', async () => {
+  const user = userEvent.setup()
+  api.getPlan.mockResolvedValue({ ...detail, plan: { ...detail.plan, client_id: null, group_id: 'g' } })
+  api.listGroups.mockResolvedValue([{ id: 'g', coach_id: 'k', name: 'Martes', members: ['c'] }])
+  api.copyPlan.mockResolvedValue('p2')
+  renderAt('/entreno/planes/p')
+  await screen.findByRole('heading', { name: 'Asignar y copiar' })
+  await choose(user, 'Personalizar para', 'Clara')
+  expect(api.copyPlan).toHaveBeenCalledWith('p', { client: 'c' })
+  expect(api.removeFromGroup).toHaveBeenCalledWith('g', 'c')
 })

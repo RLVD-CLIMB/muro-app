@@ -139,7 +139,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           {load && <p className="load">{load}</p>}
           {se.notes && <p>{se.notes}</p>}
           <button type="button" className="link" onClick={() => setInfo(x)}>Cómo se hace</button>
-          {timerSteps(se).length > 0 && <Timer steps={timerSteps(se)} sets={se.sets_max ? `${se.sets ?? 1}–${se.sets_max}` : se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} />}
+          {timerSteps(se).length > 0 && <Timer steps={timerSteps(se)} sets={se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} />}
           {wall && (se.problem_ids.length > 0 || se.grade_min != null || se.grade_max != null) && (
             <WallProblems problems={wallProblemsFor(wall, se)} sent={sent} onSent={(p, grade) => { setSent((old) => [...old, p.id]); sentGrade(se.id, grade) }} />
           )}

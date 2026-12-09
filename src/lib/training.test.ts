@@ -178,9 +178,9 @@ describe('avisos de orden y descanso', () => {
 })
 
 describe('temporizador con rangos y esfuerzo por serie', () => {
-  it('llega hasta el máximo y marca las series opcionales', () => {
+  it('prepara hasta el máximo de series, con las repeticiones del mínimo', () => {
     const steps = timerSteps({ sets: 3, sets_max: 5, reps: null, work_s: 10, rest_s: null, set_rest_s: 180 })
-    expect(steps.filter((s) => s.kind === 'work').map((s) => Boolean(s.optional))).toEqual([false, false, false, true, true])
+    expect(steps.filter((s) => s.kind === 'work').map((s) => s.set)).toEqual([1, 2, 3, 4, 5])
   })
   it('escribe lo hecho de lo posible', () => {
     expect(ceText([{ d: 10, p: 14 }, { d: 9, p: null }])).toBe('10(14), 9')

@@ -191,7 +191,7 @@ export function videoSource(url: string): string {
 
 // ───────── Sesión del día
 
-export type TimerStep = { kind: 'work' | 'rest' | 'setRest' | 'manual'; seconds: number | null; set: number; rep: number; optional?: boolean }
+export type TimerStep = { kind: 'work' | 'rest' | 'setRest' | 'manual'; seconds: number | null; set: number; rep: number }
 
 /**
  * Pasos del temporizador según la prescripción. Con tiempo de trabajo, cada repetición es trabajo
@@ -200,7 +200,7 @@ export type TimerStep = { kind: 'work' | 'rest' | 'setRest' | 'manual'; seconds:
 export function timerSteps(p: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 'work_s' | 'rest_s' | 'set_rest_s'>): TimerStep[] {
   if (!p.sets && !p.work_s) return []
   const min = p.sets ?? 1
-  const sets = p.sets_max ?? min // con rango, las series por encima del mínimo son opcionales
+  const sets = p.sets_max ?? min // con rango, el temporizador solo pasa del mínimo si la última repetición costó poco
   const reps = p.work_s && p.rest_s ? p.reps ?? 1 : 1
   const steps: TimerStep[] = []
   for (let set = 1; set <= sets; set++) {
@@ -210,7 +210,7 @@ export function timerSteps(p: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 
     }
     if (set < sets && p.set_rest_s) steps.push({ kind: 'setRest', seconds: p.set_rest_s, set, rep: reps })
   }
-  return steps.map((x) => (x.set > min ? { ...x, optional: true } : x))
+  return steps
 }
 
 /** El esfuerzo apuntado de una serie: lo hecho y lo que habría podido hacer. */

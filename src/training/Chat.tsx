@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { listMessages, sendMessage, watchMessages, type Message } from '../data/training.ts'
+import { listMessages, markRead, sendMessage, watchMessages, type Message } from '../data/training.ts'
 
-const when = (t: string) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const add = (list: Message[], m: Message) => (list.some((x) => x.id === m.id) ? list : [...list, m])
 
 /** Conversación entre un entrenador y un cliente, en vivo. Un mensaje puede ir sobre una sesión apuntada. */
-export function Chat({ coachId, clientId, me, title, reply, onReplied, sessionLabel }: {
-  coachId: string; clientId: string; me: string; title: string
-  reply?: { id: string; label: string } | null; onReplied?: () => void; sessionLabel?: (logId: string) => string | undefined
+export function Chat({ coachId, clientId, me, title, heading, reply, onReplied, sessionLabel, onRead }: {
+  coachId: string; clientId: string; me: string; title: string; heading?: boolean
+  reply?: { id: string; label: string } | null; onReplied?: () => void; sessionLabel?: (logId: string) => string | undefined; onRead?: () => void
 }) {
   const [list, setList] = useState<Message[]>()
   const [text, setText] = useState('')
@@ -24,6 +23,12 @@ export function Chat({ coachId, clientId, me, title, reply, onReplied, sessionLa
     return () => { alive = false; stop() }
   }, [coachId, clientId])
   useEffect(() => { end.current?.scrollIntoView?.({ block: 'nearest' }) }, [list])
+  // Abrir la conversación la da por leída hasta el último mensaje del otro
+  const last = list?.filter((m) => m.sender_id !== me).at(-1)?.created_at
+  useEffect(() => {
+    if (last) markRead(coachId, clientId, last).then(() => onRead?.()).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando llega algo nuevo
+  }, [coachId, clientId, last])
 
   async function send(e: FormEvent) {
     e.preventDefault()
@@ -42,16 +47,15 @@ export function Chat({ coachId, clientId, me, title, reply, onReplied, sessionLa
   }
 
   return (
-    <section className="card chat" aria-label={title}>
-      <h2>{title}</h2>
+    <section className="chat" aria-label={title}>
+      {heading && <h2>{title}</h2>}
       {!list && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {list?.length === 0 && <p className="muted">Aún no hay mensajes.</p>}
-      <ol className="messages" aria-label="Mensajes">
+      <ol className="talk" aria-label="Mensajes">
         {list?.map((m) => (
-          <li key={m.id} className={m.sender_id === me ? 'mine' : 'theirs'}>
-            {m.session_log_id && <small className="about">Sobre {sessionLabel?.(m.session_log_id) ?? 'una sesión'}</small>}
+          <li key={m.id} className={m.sender_id === me ? 'me' : 'them'}>
+            {m.session_log_id && <small>Sobre {sessionLabel?.(m.session_log_id) ?? 'una sesión'}</small>}
             <p>{m.body}</p>
-            <small>{when(m.created_at)}</small>
           </li>
         ))}
         <li ref={end} aria-hidden="true" className="end" />
@@ -63,8 +67,13 @@ export function Chat({ coachId, clientId, me, title, reply, onReplied, sessionLa
             <button type="button" className="link" aria-label="No responder a esa sesión" onClick={onReplied}>×</button>
           </p>
         )}
-        <textarea aria-label="Mensaje" rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" disabled={busy || !text.trim()}>Enviar</button>
+        <div className="send">
+          <textarea aria-label="Mensaje" placeholder="Mensaje" rows={1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} />
+          <button type="submit" aria-label="Enviar" disabled={busy || !text.trim()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7 3 3 7ZM10 13.5 21 3" /></svg>
+          </button>
+        </div>
       </form>
     </section>
   )

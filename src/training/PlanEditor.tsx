@@ -4,10 +4,12 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
 import {
   copyPlan, deleteBlock, deletePlan, deleteSession, getPlan, listExercises, listGroups, listLinks, removeFromGroup, saveBlock, savePlan,
-  saveSession, saveSessionExercise, type Exercise, type Group, type PlanDetail,
+  type Exercise, type Group, type PlanDetail,
 } from '../data/training.ts'
-import { addDays, BLOCK_GOALS, mondayOf, type PlanBlock, planEnd, SESSION_KINDS, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
+import { addDays, BLOCK_GOALS, mondayOf, type PlanBlock, kindLabel, phaseOf, planEnd, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { retouchWeek } from './editWeek.ts'
+import { kindProps } from './kinds.tsx'
 import { SessionSheet } from './SessionSheet.tsx'
 
 const SPANS = { mes: 5, semestre: 26, año: 52 } as const
@@ -126,15 +128,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
     await saveBlock({ position: b.position }, other.id)
   })
   // Retocar una semana: copia la semana tipo para cambiarla solo ahí
-  const retouch = (b: PlanBlock, n: number) => run(async () => {
-    for (const s of sessions.filter((x) => x.block_id === b.id && x.week === null)) {
-      const copy = await saveSession({ block_id: b.id, week: n, weekday: s.weekday, position: s.position, kind: s.kind, title: s.title, notes: s.notes })
-      for (const { id: _id, session_id: _s, ...e } of detail.exercises.filter((x) => x.session_id === s.id)) {
-        await saveSessionExercise({ ...e, session_id: copy.id })
-      }
-    }
-    await saveBlock({ custom_weeks: [...b.custom_weeks, n] }, b.id)
-  })
+  const retouch = (b: PlanBlock, n: number) => run(async () => { await retouchWeek(detail, b, n) })
   const unretouch = (b: PlanBlock, n: number) => run(async () => {
     for (const s of sessions.filter((x) => x.block_id === b.id && x.week === n)) await deleteSession(s.id)
     await saveBlock({ custom_weeks: b.custom_weeks.filter((w) => w !== n) }, b.id)
@@ -156,7 +150,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
         </div>
         <div className="timeline" role="list" aria-label="Línea de tiempo">
           {blocks.map((b) => (
-            <button key={b.id} type="button" role="listitem" aria-pressed={b.id === block?.id} className={`goal-${b.goal}`}
+            <button key={b.id} type="button" role="listitem" aria-pressed={b.id === block?.id} data-fase={phaseOf(b.goal)}
               style={{ flex: `0 0 ${(b.weeks / SPANS[span]) * 100}%` }} onClick={() => { setBlockId(b.id); setWeek(null) }}>
               {b.name}<small>{b.weeks} sem</small>
             </button>
@@ -205,8 +199,8 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
                   <span>{day}</span>
                   <div>
                     {shownSessions.filter((s) => s.weekday === wd).map((s) => (
-                      <button key={s.id} type="button" className={`session-chip kind-${s.kind}`} onClick={() => setSheet({ id: s.id, weekday: wd })}>
-                        {s.title}<small>{SESSION_KINDS[s.kind as keyof typeof SESSION_KINDS]}</small>
+                      <button key={s.id} type="button" className={`session-chip kind-${s.kind}`} {...kindProps(s.kind)} onClick={() => setSheet({ id: s.id, weekday: wd })}>
+                        {s.title}<small>{kindLabel(s.kind)}</small>
                       </button>
                     ))}
                   </div>

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { unreadMessages, type Read } from '../lib/training.ts'
 import type { PlanBlock, PlanSession, Prescription, SessionLogRef, SetDone, WallProblem } from '../lib/training.ts'
 import { allRows } from './allRows.ts'
 import { supabase } from './supabase.ts'
@@ -31,9 +32,13 @@ async function rows<T>(table: string, cols = '*', where?: { col: string; is?: un
 
 // ───────── Clientes y grupos
 
-export type Link = { coach_id: string; client_id: string; status: 'invitado' | 'activo' | 'terminado'; created_at: string }
+export type Link = { coach_id: string; client_id: string; status: 'invitado' | 'activo' | 'terminado'; created_at: string; goal?: string }
 export type Group = { id: string; coach_id: string; name: string; members: string[] }
 
+/** Qué quiere conseguir un cliente; lo escribe su entrenador. */
+export async function setClientGoal(coach: string, client: string, goal: string) {
+  check((await db().from('coach_clients').update({ goal: goal.trim() }).eq('coach_id', coach).eq('client_id', client)).error, 'No se pudo guardar el objetivo')
+}
 export const listLinks = () => rows<Link>('coach_clients', '*', undefined, ['coach_id', 'client_id'])
 
 export async function listGroups(): Promise<Group[]> {
@@ -219,6 +224,21 @@ export async function sendMessage(coach: string, client: string, body: string, s
     .insert({ coach_id: coach, client_id: client, body: body.trim(), session_log_id: sessionLog ?? null }).select(MESSAGE_COLS).single()
   check(error, 'No se pudo enviar el mensaje')
   return data as Message
+}
+/** Los mensajes que me han escrito y aún no he leído, del más nuevo al más viejo. */
+export async function listUnread(): Promise<Message[]> {
+  const me = (await supabase.auth.getSession()).data.session?.user.id
+  if (!me) return []
+  const [messages, reads] = await Promise.all([
+    db().from('messages').select(MESSAGE_COLS).neq('sender_id', me).order('created_at', { ascending: false }).limit(100),
+    db().from('message_reads').select('coach_id,client_id,read_at'),
+  ])
+  if (messages.error || reads.error) return []
+  return unreadMessages(messages.data as Message[], reads.data as Read[])
+}
+export async function markRead(coach: string, client: string, upTo: string) {
+  check((await db().from('message_reads').upsert({ coach_id: coach, client_id: client, read_at: upTo }, { onConflict: 'user_id,coach_id,client_id' })).error,
+    'No se pudo marcar como leído')
 }
 /** Mensajes nuevos en vivo (Realtime, con las mismas reglas de lectura). Devuelve cómo dejar de escuchar. */
 export function watchMessages(coach: string, client: string, onNew: (m: Message) => void): () => void {

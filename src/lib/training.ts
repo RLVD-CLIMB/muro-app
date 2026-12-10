@@ -7,6 +7,9 @@ export const SESSION_KINDS = {
   movilidad: 'Movilidad', escalada: 'Escalada', test: 'Test máximos', otro: 'Otro',
 } as const
 export type SessionKind = keyof typeof SESSION_KINDS
+/** Un objetivo propio se guarda como `color-<tono>` y su nombre es el título de la sesión. */
+export const hueOf = (kind: string) => (kind.startsWith('color-') ? Number(kind.slice(6)) : null)
+export const kindLabel = (kind: string) => SESSION_KINDS[kind as SessionKind] ?? 'Objetivo propio'
 
 export const BLOCK_GOALS = {
   base: 'Base', fuerza: 'Fuerza', potencia: 'Potencia', resistencia: 'Resistencia',
@@ -15,6 +18,13 @@ export const BLOCK_GOALS = {
   recuperacion: 'Recuperación', otro: 'Otro',
 } as const
 export type BlockGoal = keyof typeof BLOCK_GOALS
+
+/** Color de la fase de un bloque de entrenamiento: verde construye, morado aprieta, gris descansa. */
+export function phaseOf(goal: string): 'verde' | 'morado' | 'gris' {
+  if (['base', 'acumulacion', 'mantenimiento', 'resistencia'].includes(goal)) return 'verde'
+  if (['fuerza', 'potencia', 'resistencia_potencia', 'transformacion', 'realizacion'].includes(goal)) return 'morado'
+  return 'gris'
+}
 
 export const EXERCISE_CATEGORIES = {
   calentamiento: 'Calentamiento', dedos: 'Dedos', tiron: 'Tirón', empuje: 'Empuje',
@@ -214,8 +224,11 @@ export function timerSteps(p: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 
 }
 
 /** El esfuerzo apuntado de una serie: lo hecho y lo que habría podido hacer. */
-export type SetDone = { d: number; p: number | null }
-export const ceText = (sets: SetDone[]) => sets.map((s) => (s.p ? `${s.d}(${s.p})` : String(s.d))).join(', ')
+/** Lo apuntado en una serie: lo hecho (`d`), lo que habría podido (`p`) y, si lo dijo en el descanso, cuánto costó (`e`). */
+export type SetDone = { d?: number; p: number | null; e?: number }
+export const ceText = (sets: SetDone[]) => sets.filter((s) => s.d != null).map((s) => (s.p ? `${s.d}(${s.p})` : String(s.d))).join(', ')
+export const SET_EFFORTS = [[5, 'Fácil'], [7, 'Justo'], [9, 'Muy duro']] as const
+export const effortText = (sets: SetDone[]) => sets.flatMap((s) => SET_EFFORTS.find(([v]) => v === s.e)?.[1].toLowerCase() ?? []).join(', ')
 
 type Mark = { exercise_id: string; date: string; value: number | null }
 
@@ -274,4 +287,35 @@ export function wallProblemsFor(wall: WallProblem[], p: { grade_min: number | nu
   if (p.grade_min == null && p.grade_max == null) return []
   return wall.filter((w) => w.grade >= (p.grade_min ?? 0) && w.grade <= (p.grade_max ?? Infinity))
     .sort((a, b) => a.grade - b.grade || a.name.localeCompare(b.name, 'es'))
+}
+
+/**
+ * Lo que dura y lo que lleva una sesión, para enseñarlo antes de empezar.
+ * shortcut: estimación (45 s por serie sin cronómetro, 2′30″ de cambio entre ejercicios, 10 min si no dice series); medirla con las sesiones hechas si se queda corta.
+ */
+export function sessionSummary(list: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 'work_s' | 'rest_s' | 'set_rest_s'>[]) {
+  let seconds = 0
+  let sets = 0
+  for (const p of list) {
+    const steps = timerSteps({ ...p, sets_max: null }) // el temporizador empieza con el mínimo
+    sets += steps.at(-1)?.set ?? 0
+    seconds += 150 + (steps.length ? steps.reduce((t, s) => t + (s.seconds ?? 45), 0) : 600)
+  }
+  return { exercises: list.length, sets, minutes: Math.round(seconds / 300) * 5 }
+}
+
+export type Read = { coach_id: string; client_id: string; read_at: string }
+/** Los posteriores a lo último que leí de esa conversación. */
+export function unreadMessages<M extends { coach_id: string; client_id: string; created_at: string }>(messages: M[], reads: Read[]): M[] {
+  const seen = new Map(reads.map((r) => [`${r.coach_id} ${r.client_id}`, Date.parse(r.read_at)]))
+  return messages.filter((m) => Date.parse(m.created_at) > (seen.get(`${m.coach_id} ${m.client_id}`) ?? 0))
+}
+
+const effortWord = (rpe: number) => (rpe <= 5 ? 'fácil' : rpe <= 7 ? 'justo' : 'muy duro')
+
+/** Dónde está un cliente en su plan: la fase de esta semana, cuánto lleva hecho y cómo le fue la última vez. */
+export function clientSummary(days: PlannedDay[], logs: { date: string; done: boolean; rpe: number | null }[], today: string) {
+  const week = days.filter((d) => mondayOf(d.scheduledDate) === mondayOf(today))
+  const last = logs.filter((l) => l.done && l.rpe != null).sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+  return { block: week[0]?.block, week: week[0]?.blockWeek, done: week.filter((d) => d.done).length, of: week.length, effort: last ? effortWord(last.rpe!) : null }
 }

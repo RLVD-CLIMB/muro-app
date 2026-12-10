@@ -14,9 +14,16 @@ const api = vi.hoisted(() => ({
   listMessages: vi.fn(async () => [] as unknown[]),
   sendMessage: vi.fn(async (..._a: unknown[]) => ({ id: 'm2', coach_id: 'k', client_id: 'c', sender_id: 'k', session_log_id: 'L1', body: 'Muy bien', created_at: '2027-01-06T10:00:00Z' })),
   watchMessages: vi.fn((_c: string, _k: string, cb: (m: unknown) => void) => { live.push = cb; return () => {} }),
+  markRead: vi.fn(async () => {}),
+  setClientGoal: vi.fn(async (..._a: unknown[]) => {}),
+  listUnread: vi.fn(async () => [] as unknown[]),
+  listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
+  copyPlan: vi.fn(),
+  removeFromGroup: vi.fn(),
+  endCoaching: vi.fn(),
 }))
 vi.mock('../data/training.ts', () => api)
-vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Kike' }, { id: 'c', name: 'Clara', climbLevel: 'intermedio' }]) }))
+vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'c', name: 'Clara', climbLevel: 'intermedio' }]) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'k', is_coach: true } }) }))
 
 const { ClientPanel } = await import('./ClientPanel.tsx')
@@ -47,18 +54,15 @@ beforeEach(() => {
   ])
 })
 
-test('el entrenador ve el cumplimiento, las sesiones y responde a un comentario por el chat', async () => {
+test('el entrenador ve cómo va y responde a su último comentario por el chat', async () => {
   const user = userEvent.setup()
   renderAt('c')
   expect(await screen.findByRole('heading', { name: 'Clara' })).toBeInTheDocument()
-  expect(screen.getByText('Nivel: Intermedio')).toBeInTheDocument()
-  // Hasta el miércoles 6 tocaban lunes y miércoles; hizo el lunes
-  // El resumen sale antes de que lleguen las sesiones: se espera al contenido, no solo a la caja
-  await waitFor(() => expect(screen.getByLabelText('Resumen')).toHaveTextContent('Últimas 4 semanas: 1 de 2 sesiones (50 %) · esfuerzo medio 8'))
-  const done = await screen.findByRole('list', { name: 'Sesiones hechas' })
-  expect(done).toHaveTextContent('Dedos máx4 ene · esfuerzo 8/10«Me dolió un dedo»')
+  expect(screen.getByText(/^Nivel intermedio/)).toBeInTheDocument()
+  const last = await screen.findByRole('region', { name: 'Última sesión' })
+  await waitFor(() => expect(last).toHaveTextContent('Lunes · Dedos máxEsfuerzo 8 de 10“Me dolió un dedo”'))
 
-  await user.click(within(done).getByRole('button', { name: 'Responder' }))
+  await user.click(screen.getByRole('button', { name: 'Responder' }))
   const chat = screen.getByRole('region', { name: 'Chat con Clara' })
   expect(chat).toHaveTextContent('Sobre «Dedos máx» del 4 ene')
   await user.type(within(chat).getByLabelText('Mensaje'), 'Muy bien')
@@ -70,9 +74,13 @@ test('el entrenador ve el cumplimiento, las sesiones y responde a un comentario 
   // Llega en vivo la respuesta del cliente
   act(() => live.push({ id: 'm3', coach_id: 'k', client_id: 'c', sender_id: 'c', session_log_id: null, body: 'Gracias', created_at: '2027-01-06T10:01:00Z' }))
   expect(messages).toHaveTextContent('Gracias')
+})
 
-  await user.click(screen.getByRole('tab', { name: 'Plan' }))
-  expect(screen.getByRole('region', { name: 'Su plan' })).toBeInTheDocument()
+test('su plan se ve sin poder hacer sus sesiones', async () => {
+  const user = userEvent.setup()
+  renderAt('c')
+  await user.click(await screen.findByRole('button', { name: 'Su calendario', hidden: true }))
+  expect(await screen.findByRole('region', { name: 'Su plan' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Empezar sesión' })).not.toBeInTheDocument()
 })
 
@@ -81,4 +89,13 @@ test('a quien no entrena no se le ve', async () => {
   renderAt('c')
   expect(await screen.findByText('No entrenas a esta persona.')).toBeInTheDocument()
   expect(api.listSessionLogs).not.toHaveBeenCalled()
+})
+
+test('el entrenador apunta qué quiere conseguir su cliente', async () => {
+  const user = userEvent.setup()
+  renderAt('c')
+  await user.type(await screen.findByLabelText('Qué quiere conseguir'), 'Hacer 10 dominadas')
+  await user.click(screen.getByRole('button', { name: 'Guardar objetivo' }))
+  expect(api.setClientGoal).toHaveBeenCalledWith('k', 'c', 'Hacer 10 dominadas')
+  expect(await screen.findByText('Guardado')).toBeInTheDocument()
 })

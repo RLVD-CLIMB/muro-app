@@ -1,0 +1,31 @@
+import { deleteSession, saveBlock, saveSession, saveSessionExercise, type PlanDetail } from '../data/training.ts'
+import type { PlanBlock } from '../lib/training.ts'
+
+type Session = PlanDetail['sessions'][number]
+
+async function copySession(detail: PlanDetail, from: Pick<Session, 'weekday' | 'position' | 'kind' | 'title' | 'notes'> & { id?: string }, block_id: string, week: number) {
+  const copy = await saveSession({ block_id, week, weekday: from.weekday, position: from.position, kind: from.kind, title: from.title, notes: from.notes })
+  for (const { id: _id, session_id: _s, ...e } of detail.exercises.filter((x) => x.session_id === from.id)) {
+    await saveSessionExercise({ ...e, session_id: copy.id })
+  }
+  return copy
+}
+
+/** Copia la semana tipo a la semana `n` para poder cambiarla solo ahí. Devuelve sus sesiones. */
+export async function retouchWeek(detail: PlanDetail, block: PlanBlock, n: number): Promise<{ id: string; weekday: number }[]> {
+  const copies = []
+  for (const s of detail.sessions.filter((x) => x.block_id === block.id && x.week === null)) {
+    copies.push({ id: (await copySession(detail, s, block.id, n)).id, weekday: s.weekday })
+  }
+  await saveBlock({ custom_weeks: [...block.custom_weeks, n] }, block.id)
+  return copies
+}
+
+/** Cambia un día de una sola semana: lo deja en descanso (`to` null) o le pone una sesión como `to`, con sus ejercicios. */
+export async function setDay(detail: PlanDetail, block: PlanBlock, n: number, weekday: number, to: { id?: string; kind: string; title: string; notes?: string } | null) {
+  const sessions = block.custom_weeks.includes(n)
+    ? detail.sessions.filter((x) => x.block_id === block.id && x.week === n)
+    : await retouchWeek(detail, block, n)
+  for (const s of sessions.filter((x) => x.weekday === weekday)) await deleteSession(s.id)
+  if (to) await copySession(detail, { notes: '', ...to, weekday, position: 0 }, block.id, n)
+}

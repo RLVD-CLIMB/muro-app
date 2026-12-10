@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { addDays, ceText, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { describe, expect, it, test } from 'vitest'
+import { sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -186,4 +186,49 @@ describe('temporizador con rangos y esfuerzo por serie', () => {
     expect(ceText([{ d: 10, p: 14 }, { d: 9, p: null }])).toBe('10(14), 9')
     expect(ceText([])).toBe('')
   })
+})
+
+describe('phaseOf', () => {
+  it('agrupa cada objetivo en un color de fase', () => {
+    expect(['base', 'acumulacion', 'mantenimiento', 'resistencia'].map((g) => phaseOf(g as BlockGoal))).toEqual(Array(4).fill('verde'))
+    expect(['fuerza', 'potencia', 'resistencia_potencia', 'transformacion', 'realizacion'].map((g) => phaseOf(g as BlockGoal))).toEqual(Array(5).fill('morado'))
+    expect(['descarga', 'tapering', 'recuperacion', 'otro'].map((g) => phaseOf(g as BlockGoal))).toEqual(Array(4).fill('gris'))
+  })
+})
+
+describe('sessionSummary', () => {
+  const p = (o: object) => ({ sets: null, sets_max: null, reps: null, work_s: null, rest_s: null, set_rest_s: null, ...o })
+
+  it('cuenta ejercicios, series y minutos redondeados a 5', () => {
+    // 4 series a mano (45 s) + 3 descansos de 90 s + 150 s de cambio = 10 min
+    expect(sessionSummary([p({ sets: 4, reps: 6, set_rest_s: 90 })])).toEqual({ exercises: 1, sets: 4, minutes: 10 })
+    // se suman 3 series de 6×7″/3″ con 3 min entre ellas
+    expect(sessionSummary([p({ sets: 4, reps: 6, set_rest_s: 90 }), p({ sets: 3, reps: 6, work_s: 7, rest_s: 3, set_rest_s: 180 })]))
+      .toEqual({ exercises: 2, sets: 7, minutes: 20 })
+  })
+
+  it('con rango de series usa el mínimo, y sin prescripción cuenta 10 minutos', () => {
+    expect(sessionSummary([p({ sets: 4, sets_max: 6, reps: 6, set_rest_s: 90 })]).sets).toBe(4)
+    expect(sessionSummary([p({})])).toEqual({ exercises: 1, sets: 0, minutes: 15 })
+    expect(sessionSummary([])).toEqual({ exercises: 0, sets: 0, minutes: 0 })
+  })
+})
+
+test('el esfuerzo por serie se lee en palabras y no ensucia el CE', () => {
+  const sets = [{ p: null, e: 5 }, { d: 8, p: 10, e: 9 }]
+  expect(ceText(sets)).toBe('8(10)')
+  expect(effortText(sets)).toBe('fácil, muy duro')
+})
+
+test('sin leer: lo posterior a mi última lectura de esa conversación', () => {
+  const m = (client_id: string, created_at: string) => ({ coach_id: 'k', client_id, created_at })
+  const list = [m('a', '2027-01-02T10:00:00Z'), m('a', '2027-01-01T10:00:00Z'), m('b', '2027-01-01T10:00:00Z')]
+  expect(unreadMessages(list, [{ coach_id: 'k', client_id: 'a', read_at: '2027-01-01T10:00:00+00:00' }])).toEqual([list[0], list[2]])
+})
+
+test('un objetivo propio es un tipo con su tono', () => {
+  expect(hueOf('color-330')).toBe(330)
+  expect(hueOf('dedos')).toBeNull()
+  expect(kindLabel('color-15')).toBe('Objetivo propio')
+  expect(kindLabel('dedos')).toBe('Dedos')
 })

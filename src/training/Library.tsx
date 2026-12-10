@@ -24,26 +24,27 @@ export function Library({ me }: { me: string }) {
   const shown = list?.filter((x) => (!category || x.category === category) && (!q || x.name.toLowerCase().includes(q))) ?? []
 
   return (
-    <section aria-label="Biblioteca">
+    <section className="library" aria-label="Biblioteca">
       {error && <p role="alert" className="error">{error}</p>}
-      <button type="button" onClick={() => setEditing({ input: EMPTY })}>Nuevo ejercicio</button>
-      <input type="search" aria-label="Buscar ejercicios" placeholder="Buscar" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input type="search" aria-label="Buscar ejercicios" placeholder="Buscar ejercicio" value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="chips" role="group" aria-label="Categoría">
+        <button type="button" aria-pressed={!category} onClick={() => setCategory(null)}>Todos</button>
         {Object.entries(EXERCISE_CATEGORIES).map(([k, label]) => (
           <button key={k} type="button" aria-pressed={category === k} onClick={() => setCategory(category === k ? null : k)}>{label}</button>
         ))}
       </div>
       {!list && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      <ul className="plain-list exercises" aria-label="Ejercicios">
+      <ul className="rows" aria-label="Ejercicios">
         {shown.map((x) => (
           <li key={x.id}>
-            <button type="button" className="link" onClick={() => setOpen(x)}>{x.name}</button>
-            <span className="muted">
-              {EXERCISE_CATEGORIES[x.category as ExerciseCategory]}{x.is_test && ' · test'}{x.owner_id === me ? ' · tuyo' : ''}
-            </span>
+            <button type="button" className="row" onClick={() => setOpen(x)}>
+              <span><b>{x.name}</b><small>{EXERCISE_CATEGORIES[x.category as ExerciseCategory]}{x.is_test && ' · test'}{x.owner_id === me ? ' · tuyo' : ''}</small></span>
+              <span className="chevron" aria-hidden="true">›</span>
+            </button>
           </li>
         ))}
       </ul>
+      <button type="button" className="ghost" onClick={() => setEditing({ input: EMPTY })}>Crear un ejercicio propio</button>
       {open && (
         <ExerciseSheet exercise={open} onClose={() => setOpen(null)}
           onEdit={open.owner_id === me ? () => { setEditing({ id: open.id, input: open }); setOpen(null) } : undefined} />

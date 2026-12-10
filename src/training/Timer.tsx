@@ -1,7 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
-import type { TimerStep } from '../lib/training.ts'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SET_EFFORTS, type TimerStep } from '../lib/training.ts'
 
-const LABEL = { work: 'Trabajo', rest: 'Descanso', setRest: 'Descanso entre series', manual: '' } as const
+/** Lo que le costó, en tres botones; el número es el que se guarda. */
+export function Efforts({ value, onPick, label }: { value?: number | null; onPick: (v: number) => void; label: string }) {
+  const hint = ['Me sobraba', 'Como debía', 'Casi no puedo']
+  return (
+    <div className="efforts" role="group" aria-label={label}>
+      {SET_EFFORTS.map(([v, l], i) => (
+        <button key={v} type="button" data-lvl={v} aria-pressed={value != null && (v === 5 ? value < 7 : v === 7 ? value >= 7 && value < 9 : value >= 9)} onClick={() => onPick(v)}>
+          <b>{l}</b><small>{hint[i]}</small>
+        </button>
+      ))}
+    </div>
+  )
+}
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 let audio: AudioContext | null = null
@@ -27,7 +39,12 @@ function beep(high: boolean) {
 }
 
 /** Temporizador de un ejercicio: trabajo, descansos y series, con sonido, vibración y la pantalla encendida. */
-export function Timer({ steps, sets, reps, onDone }: { steps: TimerStep[]; sets: number; reps: number; onDone?: () => void }) {
+export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, howto, onDone, onSetEffort, onProgress }: {
+  steps: TimerStep[]; sets: number; reps: number; onDone?: () => void
+  /** La orden en grande mientras trabaja («Cuelga»), los datos fijos, lo que viene luego y cómo se hace. */
+  verb?: string; facts?: [string, string][]; after?: ReactNode; howto?: ReactNode
+  onSetEffort?: (set: number, effort: number) => void; onProgress?: (fraction: number) => void
+}) {
   // Se empieza con el mínimo de series (`sets`); los pasos llegan hasta el máximo del rango
   const [allowed, setAllowed] = useState(sets)
   const max = steps.at(-1)?.set ?? sets
@@ -39,8 +56,12 @@ export function Timer({ steps, sets, reps, onDone }: { steps: TimerStep[]; sets:
   const [i, setI] = useState(0)
   const [left, setLeft] = useState(steps[0]?.seconds ?? 0)
   const [running, setRunning] = useState(false)
+  const [answered, setAnswered] = useState<number[]>([]) // series cuya pregunta de esfuerzo ya se contestó o se saltó
+  const [started, setStarted] = useState(false)
   const endAt = useRef(0)
   const step = steps[i]
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de paso
+  useEffect(() => { onProgress?.(Math.min(1, i / steps.length)) }, [i])
   const done = !step
   // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al llegar al final
   useEffect(() => { if (done) onDone?.() }, [done])
@@ -82,53 +103,75 @@ export function Timer({ steps, sets, reps, onDone }: { steps: TimerStep[]; sets:
 
   if (!step) {
     return (
-      <div className="timer done">
-        <strong>¡Hecho!</strong>
-        <button type="button" className="link" onClick={() => { setAllowed(sets); go(0, false) }}>Otra vez</button>
+      <div className="pl ready">
+        <p className="shout">¡Hecho!</p>
+        <button type="button" className="go" onClick={() => { setAllowed(sets); setStarted(false); go(0, false) }}>Otra vez</button>
       </div>
     )
   }
-  if (extra(i)) {
-    return (
-      <div className="timer">
-        <strong>¿Cuánto te ha costado la última repetición?</strong>
-        <span className="muted">Si es menos de 7, haces otra serie (hasta {max}).</span>
-        <div className="rpe" role="group" aria-label="Esfuerzo de la última repetición">
-          {Array.from({ length: 10 }, (_, k) => k + 1).map((n) => (
-            <button key={n} type="button" onClick={() => {
-              if (n >= 7) return go(steps.length, false)
-              unlock()
-              setAllowed(allowed + 1)
-              if (step.seconds) {
-                endAt.current = Date.now() + step.seconds * 1000
-                setRunning(true)
-              }
-            }}>{n}</button>
-          ))}
-        </div>
-      </div>
-    )
+  const asking = extra(i) // antes de una serie extra se pregunta cuánto ha costado la última
+  const resting = step.kind === 'rest' || step.kind === 'setRest'
+  const phase = !started ? 'ready' : resting ? 'rest' : 'work'
+  const word = !started ? 'Prepárate' : resting ? 'Descansa' : step.kind === 'manual' ? 'Tu turno' : verb
+  const all: [string, string][] = [[`${step.set}/${allowed}`, 'serie'], ...(reps > 1 ? [[`${step.rep}/${reps}`, 'repetición'] as [string, string]] : []), ...facts]
+  const next = steps[i + 1]
+  const then = !next || next.set > allowed ? 'Es lo último del ejercicio' : next.seconds && next.kind !== 'work' ? `Después: descanso ${clock(next.seconds)}` : `Después: serie ${next.set}`
+  const ask = onSetEffort && started && step.kind === 'setRest' && !answered.includes(step.set)
+  const start = () => {
+    unlock()
+    setStarted(true)
+    if (step.seconds) {
+      endAt.current = Date.now() + left * 1000
+      setRunning(true)
+    }
   }
-  const where = `Serie ${step.set} de ${allowed}${reps > 1 ? ` · rep ${step.rep} de ${reps}` : ''}`
   return (
-    <div className={`timer ${step.kind}`}>
-      {step.kind === 'manual' ? (
-        <>
-          <strong>{where}</strong>
-          <button type="button" onClick={() => { unlock(); beep(true); go(i + 1, true) }}>Serie hecha</button>
-        </>
+    <div className={`pl ${phase}`}>
+      <p className="shout">{word}</p>
+      <div className="mid">
+        {step.seconds && step.kind !== 'manual'
+          ? <p role="timer" aria-live="off" className="digits">{clock(left)}</p>
+          : <p className="digits text">{`Serie ${step.set}`}</p>}
+      </div>
+      <div className="facts">{all.map(([v, l]) => <div key={l}><b>{v}</b><small>{l}</small></div>)}</div>
+      <div className="after"><b>{then}</b>{after}</div>
+      {!started ? (
+        <div className="ctrl">
+          {howto && <p className="howto">{howto}</p>}
+          <button type="button" className="go" onClick={start}>▷ Empezar</button>
+        </div>
+      ) : step.kind === 'manual' ? (
+        <div className="ctrl"><button type="button" className="go" onClick={() => { unlock(); beep(true); go(i + 1, true) }}>✓ Serie hecha</button></div>
       ) : (
-        <>
-          <span className="timer-label">{LABEL[step.kind]}</span>
-          <span role="timer" aria-live="off" className="timer-clock">{clock(left)}</span>
-          <span className="muted">{where}</span>
-          <div className="row-buttons">
-            {running
-              ? <button type="button" className="secondary" onClick={() => setRunning(false)}>Pausa</button>
-              : <button type="button" onClick={() => { unlock(); endAt.current = Date.now() + left * 1000; setRunning(true) }}>{left === step.seconds && i === 0 ? 'Empezar' : 'Seguir'}</button>}
-            <button type="button" className="link" onClick={() => go(i + 1, running || step.kind !== 'work')}>Saltar</button>
-            </div>
-        </>
+        <div className="ctrl two">
+          {running
+            ? <button type="button" className="go" onClick={() => setRunning(false)}>Pausa</button>
+            : <button type="button" className="go" onClick={start}>Seguir</button>}
+          <button type="button" className="go alt" onClick={() => go(i + 1, running || step.kind !== 'work')}>Saltar</button>
+        </div>
+      )}
+      {asking ? (
+        <div className="run-sheet">
+          <h3>¿Cuánto te ha costado la última serie?</h3>
+          <p className="muted">{`Si te sobraba, haces otra (hasta ${max}).`}</p>
+          <Efforts label="Esfuerzo de la última serie" onPick={(n) => {
+            onSetEffort?.(allowed, n)
+            if (n >= 7) return go(steps.length, false)
+            unlock()
+            setAllowed(allowed + 1)
+            if (step.seconds) {
+              endAt.current = Date.now() + step.seconds * 1000
+              setRunning(true)
+            }
+          }} />
+        </div>
+      ) : ask && (
+        <div className="run-sheet">
+          <h3>{`Serie ${step.set} hecha`}</h3>
+          <p className="muted">¿Qué tal ha ido? Descanso: <b>{clock(left)}</b></p>
+          <Efforts label={`¿Qué tal la serie ${step.set}?`} onPick={(v) => { onSetEffort(step.set, v); setAnswered([...answered, step.set]) }} />
+          <button type="button" className="sheet-skip" aria-label="Saltar la pregunta" onClick={() => setAnswered([...answered, step.set])}>Saltar</button>
+        </div>
       )}
     </div>
   )

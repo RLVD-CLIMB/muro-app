@@ -72,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profileFailed,
     refreshProfile,
     signOut: async () => {
+      // Este móvil deja de recibir los avisos de la cuenta que sale
+      await import('../data/push.ts').then((m) => m.disablePush()).catch(() => {})
       await supabase.auth.signOut()
     },
   }), [session, profile, loading, profileFailed, refreshProfile])

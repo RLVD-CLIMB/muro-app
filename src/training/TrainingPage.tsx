@@ -1,20 +1,26 @@
-import { todayLocal } from '../lib/training.ts'
+import { kindLabel, todayLocal } from '../lib/training.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
-import { listGroups, listLinks, listPlans, respondInvite, setTrainingConsent, type Group, type Link, type Plan } from '../data/training.ts'
+import { listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, setTrainingConsent, type Group, type Link, type Message, type Plan } from '../data/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
-import { TabBar } from '../ui/TabBar.tsx'
-import { MyCalendar } from './Calendar.tsx'
-import { LevelPicker } from './Level.tsx'
+import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
+import { longDate } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
 import { Clients } from './Clients.tsx'
 import { CONSENT_TEXT } from './Consent.tsx'
 import { Library } from './Library.tsx'
 import { MyMarks } from './Marks.tsx'
+import { MyPlan } from './MyPlan.tsx'
+import { Onboarding } from './Onboarding.tsx'
+import { kindProps } from './kinds.tsx'
+import { Templates } from './Templates.tsx'
 import { PlansList } from './PlansList.tsx'
+import { Today } from './Today.tsx'
 
+
+export const COACH_TABS: [string, string][] = [['clientes', 'Clientes'], ['planes', 'Planes'], ['biblioteca', 'Ejercicios']]
 
 export type TrainingData = { links: Link[]; plans: Plan[]; groups: Group[]; names: Map<string, string>; levels: Map<string, string | null | undefined> }
 
@@ -53,6 +59,10 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const [tab, setTab] = useState(params.get('tab') ?? undefined)
   const [error, setError] = useState<string | null>(null)
   const [consent, setConsent] = useState(false)
+  const [planDay, setPlanDay] = useState<string>()
+  const [unread, setUnread] = useState<Message[]>([])
+  const readUnread = useCallback(() => { listUnread().then(setUnread).catch(() => {}) }, [])
+  useEffect(() => { readUnread() }, [readUnread, tab])
 
   const load = useCallback(() => loadTrainingData().then(setData).catch(() => setError('No se pudo cargar el entreno')), [])
   useEffect(() => { load() }, [load])
@@ -64,13 +74,34 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const myCoaches = data?.links.filter((l) => l.client_id === me && l.status === 'activo').map((l) => l.coach_id) ?? []
   const invites = data?.links.filter((l) => l.client_id === me && l.status === 'invitado') ?? []
 
-  const tabs = [
-    ...(myPlans.length || profile!.is_self_coached ? [['plan', 'Mi plan'], ['marcas', 'Marcas']] : []),
-    ...(myCoaches.length ? [['entrenador', 'Entrenador']] : []),
-    ...(coach ? [['clientes', 'Clientes']] : []),
-    ...(planner ? [['planes', 'Planes'], ['biblioteca', 'Biblioteca']] : []),
-  ] as [string, string][]
-  const current = tabs.find(([t]) => t === tab)?.[0] ?? tabs[0]?.[0]
+  // «Mi entreno»: lo que uno entrena. «Mis clientes»: lo que prepara como entrenador.
+  const trains = myPlans.length > 0 || Boolean(profile!.is_self_coached) || myCoaches.length > 0
+  const mine: [string, string][] = trains
+    ? [['hoy', 'Hoy'], ['plan', 'Plan'], ['marcas', 'Marcas'], ...(myCoaches.length ? [['entrenador', 'Chat'] as [string, string]] : [])]
+    : []
+  const theirs = coach ? COACH_TABS : []
+  // Quien se entrena solo (sin ser entrenador) edita sus planes desde «Plan»
+  const editing = planner && !coach && (tab === 'planes' || tab === 'biblioteca')
+  const current = editing ? tab! : [...mine, ...theirs].find(([t]) => t === tab)?.[0] ?? mine[0]?.[0] ?? theirs[0]?.[0]
+  const inClients = theirs.some(([t]) => t === current)
+  const bar = inClients ? theirs : mine
+  // En el chat el título es la persona; en el resto, el apartado
+  const oneCoach = current === 'entrenador' && myCoaches.length === 1 ? data?.names.get(myCoaches[0]!) ?? 'Tu entrenador' : null
+  const title = editing ? 'Mis planes' : oneCoach ?? { plan: 'Tu plan', planes: 'Crear plan', biblioteca: 'Biblioteca' }[current as string]
+    ?? bar.find(([t]) => t === current)?.[1] ?? 'Entreno'
+  const subtitle = oneCoach ? 'Tu entrenador' : {
+    hoy: longDate(today), marcas: 'Cómo vas mejorando', clientes: 'Dónde está cada uno, de un vistazo',
+    planes: 'Empieza con uno hecho', biblioteca: 'Toca uno para ver cómo se hace',
+  }[current as string]
+  const go = (t: string) => { setPlanDay(undefined); setTab(t) }
+
+  const fromCoach = unread.filter((m) => m.client_id === me)
+  const fromClients = unread.filter((m) => m.coach_id === me)
+  const note = fromCoach[0]
+  const badges = { entrenador: fromCoach.length, clientes: fromClients.length }
+
+  // Quien se entrena solo y aún no tiene plan empieza por las preguntas
+  const starting = Boolean(data && profile!.is_self_coached && myPlans.length === 0 && myCoaches.length === 0 && (current === 'hoy' || current === 'plan'))
 
   async function answer(coachId: string, accept: boolean) {
     setError(null)
@@ -84,9 +115,16 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   }
 
   return (
-    <main className="narrow">
-      <h1>Entreno</h1>
-      <ProfileButton />
+    <main className="narrow training">
+      {data && coach && trains && (
+        <div className="seg mode" role="group" aria-label="Mi entreno o mis clientes">
+          <button type="button" aria-pressed={!inClients} onClick={() => go('hoy')}>Mi entreno</button>
+          <button type="button" aria-pressed={inClients} onClick={() => go('clientes')}>Mis clientes</button>
+        </div>
+      )}
+      <h1>{data ? title : 'Entreno'}</h1>
+      {data && subtitle && <p className="muted page-sub">{subtitle}</p>}
+      {(current === 'hoy' || !current) && <ProfileButton />}
       {error && <p role="alert" className="error">{error}</p>}
       {!data && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {invites.length > 0 && (
@@ -108,24 +146,46 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
           )}
         </section>
       )}
-      {data && tabs.length === 0 && <Intro />}
-      {data && tabs.length > 1 && (
-        <div className="seg" role="tablist" aria-label="Apartados">
-          {tabs.map(([t, label]) => (
-            <button key={t} type="button" role="tab" aria-selected={current === t} aria-pressed={current === t} onClick={() => setTab(t)}>{label}</button>
-          ))}
+      {data && !current && <Intro />}
+      {editing && (
+        <div className="seg" role="group" aria-label="Qué editar">
+          <button type="button" aria-pressed={current === 'planes'} onClick={() => setTab('planes')}>Planes</button>
+          <button type="button" aria-pressed={current === 'biblioteca'} onClick={() => setTab('biblioteca')}>Ejercicios</button>
         </div>
       )}
-      {data && current === 'plan' && <LevelPicker />}
-      {data && current === 'plan' && <MyCalendar plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null} />}
+      {data && current === 'hoy' && note && (
+        <div className="coach-note">
+          <button type="button" onClick={() => go('entrenador')}>
+            <strong>{data.names.get(note.coach_id) ?? 'Tu entrenador'} <em>Nuevo</em></strong>
+            <span>«{note.body}»</span>
+          </button>
+          <button type="button" aria-label="Marcar como leído"
+            onClick={() => { markRead(note.coach_id, me, note.created_at).then(readUnread).catch(() => setError('No se pudo marcar como leído')) }}>×</button>
+        </div>
+      )}
+      {starting && <Onboarding me={me} today={today} onDone={() => { void load(); go('hoy') }} />}
+      {data && current === 'hoy' && !starting && <Today plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null}
+        onDay={(d) => { setPlanDay(d); setTab('plan') }} />}
+      {data && current === 'plan' && !starting && <MyPlan plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null} start={planDay}
+        onEdit={planner && !coach ? () => setTab('planes') : undefined} />}
       {data && current === 'marcas' && <MyMarks clientId={me} today={today} />}
       {data && current === 'entrenador' && myCoaches.map((c) => (
-        <Chat key={c} coachId={c} clientId={me} me={me} title={`Chat con ${data.names.get(c) ?? 'tu entrenador'}`} />
+        <Chat key={c} coachId={c} clientId={me} me={me} onRead={readUnread} heading={myCoaches.length > 1} title={`Chat con ${data.names.get(c) ?? 'tu entrenador'}`} />
       ))}
-      {data && current === 'clientes' && <Clients data={data} me={me} onChange={load} />}
-      {data && current === 'planes' && <PlansList data={data} me={me} coach={coach} />}
+      {data && current === 'clientes' && <Clients data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />}
+      {data && current === 'planes' && (
+        <>
+          <Templates clientId={coach ? null : me} today={today} />
+          <h3>Qué se puede mejorar</h3>
+          <p className="goal-pills">
+            {(['dedos', 'gimnasio', 'resistencia', 'movilidad'] as const).map((k) => <span key={k} {...kindProps(k)}>{k === 'gimnasio' ? 'Fuerza' : kindLabel(k)}</span>)}
+          </p>
+          <h3>Mis planes</h3>
+          <PlansList data={data} me={me} coach={coach} />
+        </>
+      )}
       {data && current === 'biblioteca' && <Library me={me} />}
-      <TabBar />
+      {data && current ? <TrainingBar items={bar} current={editing ? 'plan' : current} onChange={go} badges={badges} /> : <TabBar />}
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlan, listExerciseLogs, listExercises, listSessionLogs, saveSessionLog, type Exercise, type ExerciseLog, type Plan, type PlanDetail, type SessionLog } from '../data/training.ts'
-import { addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { phaseOf, addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { SessionRun } from './SessionRun.tsx'
@@ -8,7 +8,7 @@ import { SessionRun } from './SessionRun.tsx'
 const SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const dayNum = (d: string) => Number(d.slice(8))
-const longDate = (d: string) => `${SHORT[weekdayOf(d)]} ${dayNum(d)} de ${MONTHS[Number(d.slice(5, 7)) - 1]!.toLowerCase()}`
+export const longDate = (d: string) => `${SHORT[weekdayOf(d)]} ${dayNum(d)} de ${MONTHS[Number(d.slice(5, 7)) - 1]!.toLowerCase()}`
 const shiftMonth = (m: string, by: number) => {
   const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + by
   return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`
@@ -30,6 +30,7 @@ export function useTrainingData(plans: Plan[], clientId: string) {
   const [marks, setMarks] = useState<ExerciseLog[]>([])
   const [exercises, setExercises] = useState<Map<string, Exercise>>(new Map())
   const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0) // sube al cambiar un plan, para volver a leerlo
 
   useEffect(() => {
     let alive = true
@@ -43,7 +44,8 @@ export function useTrainingData(plans: Plan[], clientId: string) {
       })
       .catch(() => { if (alive) setError('No se pudo cargar el plan') })
     return () => { alive = false }
-  }, [plans, clientId])
+  }, [plans, clientId, version])
+  const refresh = useCallback(() => setVersion((v) => v + 1), [])
 
   const reload = useCallback(() => Promise.all([listSessionLogs(clientId), listExerciseLogs(clientId)])
     .then(([ls, ms]) => { setLogs(ls); setMarks(ms) })
@@ -51,18 +53,24 @@ export function useTrainingData(plans: Plan[], clientId: string) {
   /** Todas las sesiones de todos sus planes, con lo hecho y lo movido. */
   const allDays = useMemo(() => [...(details?.values() ?? [])].flatMap((d) =>
     planDays(d.plan, d.blocks, d.sessions, logs.filter((l) => l.plan_id === d.plan.id))), [details, logs])
-  return { details, logs, marks, exercises, error, setError, reload, allDays }
+  const logOf = (s: PlannedDay) => logs.find((l) => l.plan_session_id === s.session.id && l.week === s.planWeek)
+  async function move(planId: string, s: PlannedDay, to: string) {
+    setError(null)
+    try {
+      await saveSessionLog({ plan_id: planId, plan_session_id: s.session.id, week: s.planWeek, scheduled_date: s.scheduledDate,
+        date: to, done: false }, logOf(s)?.id)
+      await reload()
+    } catch {
+      setError('No se pudo mover la sesión')
+    }
+  }
+  return { details, logs, marks, exercises, error, setError, reload, refresh, allDays, logOf, move }
 }
 export type TrainingLoad = ReturnType<typeof useTrainingData>
 
-/** El calendario del propio entrenado. */
-export function MyCalendar({ plans, clientId, today, level }: { plans: Plan[]; clientId: string; today: string; level?: string | null }) {
-  return <Calendar plans={plans} data={useTrainingData(plans, clientId)} today={today} level={level} />
-}
-
 /** Lo que le toca al entrenado: por día, semana o mes. Con `readOnly` (el entrenador) no se hace ni se mueve nada. */
 export function Calendar({ plans, data, today, readOnly, level }: { plans: Plan[]; data: TrainingLoad; today: string; readOnly?: boolean; level?: string | null }) {
-  const { details, logs, marks, exercises, error, setError, reload } = data
+  const { details, marks, exercises, error, reload, logOf, move } = data
   const [running, setRunning] = useState<PlannedDay | null>(null)
   const [chosen, setChosen] = useState<string>()
   const [view, setView] = useState<View>('dia')
@@ -73,18 +81,6 @@ export function Calendar({ plans, data, today, readOnly, level }: { plans: Plan[
   const plan = plans.find((p) => p.id === chosen) ?? currentPlan(plans, ends, today)
   const detail = plan && details?.get(plan.id)
   const days = useMemo(() => data.allDays.filter((d) => detail?.sessions.some((x) => x.id === d.session.id)), [data.allDays, detail])
-  const logOf = (s: PlannedDay) => logs.find((l) => l.plan_session_id === s.session.id && l.week === s.planWeek)
-
-  async function move(s: PlannedDay, to: string) {
-    setError(null)
-    try {
-      await saveSessionLog({ plan_id: detail!.plan.id, plan_session_id: s.session.id, week: s.planWeek, scheduled_date: s.scheduledDate,
-        date: to, done: false }, logOf(s)?.id)
-      await reload()
-    } catch {
-      setError('No se pudo mover la sesión')
-    }
-  }
 
   if (error && !details) return <p role="alert" className="error">{error}</p>
   if (!details) return <p className="muted" aria-busy="true">Cargando…</p>
@@ -127,12 +123,12 @@ export function Calendar({ plans, data, today, readOnly, level }: { plans: Plan[
       )}
 
       {view === 'dia' && <Day readOnly={readOnly} sessions={on(date)} detail={detail} exercises={exercises} weekDays={weekDays} logOf={logOf} level={level ?? null}
-        onOpen={setOpen} onStart={readOnly ? undefined : setRunning} onMove={move} />}
+        onOpen={setOpen} onStart={readOnly ? undefined : setRunning} onMove={(s, to) => move(detail.plan.id, s, to)} />}
 
       {view === 'semana' && (
         <>
           {blockAt(date) && <p className="muted">{blockAt(date)!.block.name} · semana {blockAt(date)!.blockWeek} de {blockAt(date)!.block.weeks}</p>}
-          <ul className="cal-week" aria-label="Semana">
+          <ul className="cal-week" aria-label="Semana" data-fase={blockAt(date) && phaseOf(blockAt(date)!.block.goal)}>
             {weekDays.map((d) => (
               <li key={d} className={d === today ? 'today' : ''}>
                 <span>{SHORT[weekdayOf(d)]} {dayNum(d)}</span>
@@ -157,7 +153,7 @@ export function Calendar({ plans, data, today, readOnly, level }: { plans: Plan[
   )
 }
 
-function Day({ readOnly, sessions, detail, exercises, weekDays, logOf, level, onOpen, onStart, onMove }: {
+export function Day({ readOnly, sessions, detail, exercises, weekDays, logOf, level, onOpen, onStart, onMove }: {
   readOnly?: boolean; sessions: PlannedDay[]; detail: PlanDetail; exercises: Map<string, Exercise>; weekDays: string[]; level: string | null
   logOf: (s: PlannedDay) => SessionLog | undefined
   onOpen: (x: Exercise) => void; onStart?: (s: PlannedDay) => void; onMove: (s: PlannedDay, to: string) => void
@@ -169,7 +165,7 @@ function Day({ readOnly, sessions, detail, exercises, weekDays, logOf, level, on
         const notes = detail.sessions.find((x) => x.id === s.session.id)?.notes
         const log = logOf(s)
         return (
-          <article key={s.session.id} className={`card session kind-${s.session.kind}`}>
+          <article key={s.session.id} className={`card session kind-${s.session.kind}`} data-fase={phaseOf(s.block.goal)}>
             <h2>{s.session.title}</h2>
             <p className="muted">{s.block.name} · semana {s.blockWeek} de {s.block.weeks}{s.moved && ' · movida'}{s.done && ' · hecha ✓'}{log?.partial && ' · a medias'}
               {s.done && log?.rpe != null && ` · esfuerzo ${log.rpe}/10`}</p>
@@ -240,7 +236,7 @@ function Month({ month, today, on, blockAt, onMonth, onDay }: {
             const block = blocks[i]
             const band = block && block.id !== blocks[i - 1]?.id
             return [
-              band && <tr key={`b${week[0]}`} className="band"><td colSpan={7}>{block.name}</td></tr>,
+              band && <tr key={`b${week[0]}`} className="band" data-fase={phaseOf(block.goal)}><td colSpan={7}>{block.name}</td></tr>,
               <tr key={week[0]}>
                 {week.map((d) => {
                   const s = on(d)

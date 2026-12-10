@@ -15,6 +15,9 @@ import { kingCount, type GroupClimb } from '../lib/community.ts'
 import { AscentTable } from './AscentTable.tsx'
 import { Progress } from './Progress.tsx'
 import { TrainingConsent } from '../training/Consent.tsx'
+import { LevelPicker } from '../training/Level.tsx'
+import { PushToggle } from './PushToggle.tsx'
+import { SizeSlider } from './SizeSlider.tsx'
 
 const MAX_NAME = 40
 
@@ -318,8 +321,13 @@ export function ProfilePage() {
           <AccessInfo />
           <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
           <PasswordForm onChanged={refreshProfile} />
+          <LevelPicker />
           <TrainingConsent />
         </Group>
+        <Group title="Tamaño de la app">
+          <SizeSlider />
+        </Group>
+        <PushToggle />
         {profile.is_admin && <Link className="menu-link" to="/admin">Administración<span aria-hidden="true">›</span></Link>}
       </div>
       <section aria-label="Cuenta">

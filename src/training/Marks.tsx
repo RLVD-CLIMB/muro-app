@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listExerciseLogs, listExercises, saveExerciseLog, type Exercise, type ExerciseLog } from '../data/training.ts'
-import { latestMark, markText, progressSeries, shortDate } from '../lib/training.ts'
+import { markText, progressSeries, shortDate } from '../lib/training.ts'
+import { Sheet } from '../ui/Sheet.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { MarkInput } from './MarkInput.tsx'
 
@@ -84,33 +85,48 @@ export function MyMarks({ clientId, today }: { clientId: string; today: string }
   return <Marks logs={data.logs} exercises={data.exercises} today={today} onSaved={reload} />
 }
 
-/** Tests máximos y ejercicios con marcas, con su histórico. Sin `onSaved` (el entrenador) no se apunta nada. */
+function Sparkline({ values }: { values: number[] }) {
+  const lo = Math.min(...values)
+  const hi = Math.max(...values)
+  const points = (values.length === 1 ? [values[0]!, values[0]!] : values)
+    .map((v, i, all) => `${(i * 300) / (all.length - 1)},${hi === lo ? 27 : 50 - ((v - lo) * 46) / (hi - lo)}`)
+  return <svg className="spark" viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><polyline points={points.join(' ')} /></svg>
+}
+
+/** Cada marca con su evolución, los tests primero. Sin `onSaved` (el entrenador) no se apunta nada. */
 export function Marks({ logs, exercises, today, onSaved }: {
   logs: ExerciseLog[]; exercises: Exercise[]; today: string; onSaved?: () => void
 }) {
   const [open, setOpen] = useState<Exercise | null>(null)
-  const logged = new Set(logs.map((l) => l.exercise_id))
-  const tests = exercises.filter((x) => x.is_test)
-  const others = exercises.filter((x) => !x.is_test && logged.has(x.id))
-
-  const row = (x: Exercise) => {
-    const m = latestMark(logs, x.id)
-    return (
-      <li key={x.id}>
-        <button type="button" className="link" onClick={() => setOpen(x)}>{x.name}</button>
-        <span className="muted">{m ? `${markText(x.measure, m.value)} · ${shortDate(m.date)}` : 'Sin hacer'}</span>
-      </li>
-    )
-  }
+  const [picking, setPicking] = useState(false)
+  const marked = exercises.map((x) => ({ x, series: progressSeries(logs, x.id) })).filter((m) => m.series.length > 0)
+    .sort((a, b) => Number(b.x.is_test) - Number(a.x.is_test))
 
   return (
     <section aria-label="Marcas">
-      <h2>Tests máximos</h2>
-      <ul className="plain-list exercises" aria-label="Tests máximos">{tests.map(row)}</ul>
-      <h2>Ejercicios</h2>
-      {others.length === 0
-        ? <p className="muted">Cuando se apunten marcas en las sesiones, aparecerán aquí.</p>
-        : <ul className="plain-list exercises" aria-label="Ejercicios con marcas">{others.map(row)}</ul>}
+      {marked.length === 0 && <p className="muted">Cuando se apunten marcas, aparecerán aquí.</p>}
+      <ul className="mark-list" aria-label="Marcas apuntadas">
+        {marked.map(({ x, series }) => (
+          <li key={x.id}>
+            <button type="button" className="mark-card" onClick={() => setOpen(x)}>
+              <span><b>{x.name}</b><small>{`Empezaste en ${markText(x.measure, series[0]!.value)}`}</small></span>
+              <strong>{markText(x.measure, series.at(-1)!.value)}</strong>
+              <Sparkline values={series.map((p) => p.value)} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {onSaved && <button type="button" className="ghost" onClick={() => setPicking(true)}>+ Apuntar un test</button>}
+      {picking && (
+        <Sheet title="Apuntar un test" onClose={() => setPicking(false)}>
+          <ul className="rows" aria-label="Tests máximos">
+            {exercises.filter((x) => x.is_test).map((x) => (
+              <li key={x.id}><button type="button" className="row" onClick={() => { setPicking(false); setOpen(x) }}><b>{x.name}</b></button></li>
+            ))}
+          </ul>
+          <button type="button" className="link" onClick={() => setPicking(false)}>Cancelar</button>
+        </Sheet>
+      )}
       {open && (
         <ExerciseSheet exercise={open} onClose={() => setOpen(null)}>
           <MarkChart exercise={open} series={progressSeries(logs, open.id)} />

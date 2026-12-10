@@ -3,9 +3,10 @@ import {
   deleteSession, deleteSessionExercise, listWallProblems, saveSession, saveSessionExercise, type Exercise, type PlanDetail, type SessionExercise,
 } from '../data/training.ts'
 import { FONT_GRADES, GRADE_OPTIONS } from '../lib/grades.ts'
-import { orderWarnings, prescriptionText, SESSION_KINDS, SESSION_SECTIONS, sortBySection, WEEKDAYS, type WallProblem } from '../lib/training.ts'
+import { hueOf, kindLabel, orderWarnings, prescriptionText, SESSION_KINDS, SESSION_SECTIONS, sortBySection, WEEKDAYS, type WallProblem } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { KindIcon, kindProps } from './kinds.tsx'
 
 type Props = {
   detail: PlanDetail; blockId: string; week: number | null; weekday: number; sessionId?: string; exercises: Exercise[]
@@ -35,7 +36,7 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
   }
   function submit(e: FormEvent) {
     e.preventDefault()
-    const title = v.title.trim() || SESSION_KINDS[v.kind as keyof typeof SESSION_KINDS]
+    const title = v.title.trim() || kindLabel(v.kind)
     run(async () => {
       const saved = await saveSession({ ...v, title, ...(session ? {} : { block_id: blockId, week, position: 0 }) }, session?.id)
       await onChanged(session ? undefined : saved.id)
@@ -48,6 +49,9 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
     await onChanged()
   })
 
+  const hue = hueOf(v.kind)
+  // Los objetivos propios que ya usa este plan se pueden volver a elegir
+  const own = new Map(detail.sessions.filter((s) => hueOf(s.kind) != null).map((s) => [`${s.kind}|${s.title}`, s]))
   if (editing) {
     return (
       <PrescriptionForm value={editing} exercise={byId.get(editing.exercise_id)} tests={exercises.filter((x) => x.is_test)}
@@ -60,11 +64,22 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
     <Sheet title={session ? session.title : 'Nueva sesión'} onClose={onClose}>
       <form className="sheet-form" onSubmit={submit}>
         <label>Tipo
-          <MenuSelect label="Tipo" chosen={[v.kind]} options={Object.entries(SESSION_KINDS).map(([value, label]) => ({ value, label }))}
-            onChange={([k]) => setV({ ...v, kind: k! })} />
+          <MenuSelect label="Tipo" chosen={[hue == null ? v.kind : own.has(`${v.kind}|${v.title}`) ? `${v.kind}|${v.title}` : 'propio']}
+            options={[...Object.entries(SESSION_KINDS).map(([value, label]) => ({ value, label })),
+              ...[...own].map(([value, s]) => ({ value, label: s.title })), { value: 'propio', label: 'Objetivo propio nuevo' }]}
+            onChange={([k]) => {
+              const used = own.get(k!)
+              setV({ ...v, kind: used ? used.kind : k === 'propio' ? 'color-330' : k!, title: used ? used.title : k === 'propio' ? '' : v.title })
+            }} />
         </label>
-        <label>Título<input maxLength={60} placeholder={SESSION_KINDS[v.kind as keyof typeof SESSION_KINDS]} value={v.title}
+        <label>{hue == null ? 'Título' : 'Nombre del objetivo'}<input maxLength={60} required={hue != null} placeholder={hue == null ? kindLabel(v.kind) : 'Placa, hombro, cadera…'} value={v.title}
           onChange={(e) => setV({ ...v, title: e.target.value })} /></label>
+        {hue != null && (
+          <>
+            <label>Color<input type="range" className="hue" min={0} max={345} step={15} value={hue} onChange={(e) => setV({ ...v, kind: `color-${e.target.value}` })} /></label>
+            <p className="goal-preview" {...kindProps(v.kind)}><KindIcon kind={v.kind} /> Así se verá en tu plan</p>
+          </>
+        )}
         <label>Día
           <MenuSelect label="Día" chosen={[String(v.weekday)]} options={WEEKDAYS.map((d, i) => ({ value: String(i), label: d }))}
             onChange={([d]) => setV({ ...v, weekday: Number(d) })} />

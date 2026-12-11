@@ -1558,3 +1558,6 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .podium i { width: 100%; border-radius: 10px 10px 0 0; background: var(--fill); display: grid; place-items: center; height: 34px; margin-top: 4px; color: var(--text); }
 .podium .p0 i { height: 58px; background: var(--accent); color: var(--on-accent); }
 .podium .p2 i { height: 24px; }
+
+/* Flechas de bloque: chevron centrado y más arriba en la tarjeta */
+.pcard .card-row > .arrow { display: grid; place-items: center; margin-top: -10px; }

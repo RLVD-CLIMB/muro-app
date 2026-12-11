@@ -140,7 +140,7 @@ export function HomePage() {
   const head = (
     <div className="card-row">
       <button type="button" className="secondary arrow" aria-label="Bloque anterior"
-        disabled={list.length < 2} onClick={() => step(-1)}>‹</button>
+        disabled={list.length < 2} onClick={() => step(-1)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
       <div className="problem-title" aria-live="polite">
         {current ? (
           <>
@@ -150,7 +150,7 @@ export function HomePage() {
         ) : <p className="muted">{emptyText}</p>}
       </div>
       <button type="button" className="secondary arrow" aria-label="Bloque siguiente"
-        disabled={list.length < 2} onClick={() => step(1)}>›</button>
+        disabled={list.length < 2} onClick={() => step(1)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
     </div>
   )
   const actions = current && (

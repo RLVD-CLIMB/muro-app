@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
   copyPlan: vi.fn(),
   removeFromGroup: vi.fn(),
   endCoaching: vi.fn(),
+  listClimbLogs: vi.fn(async () => []),
 }))
 vi.mock('../data/training.ts', () => api)
 vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'c', name: 'Clara', climbLevel: 'intermedio' }]) }))

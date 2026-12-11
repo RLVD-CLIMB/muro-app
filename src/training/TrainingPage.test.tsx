@@ -24,6 +24,13 @@ const api = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   watchMessages: vi.fn(() => () => {}),
   listUnread: vi.fn(async () => [] as unknown[]),
+  listClimbLogs: vi.fn(async () => [] as unknown[]),
+  getAthlete: vi.fn(async () => null as unknown),
+  saveAthlete: vi.fn(async (..._a: unknown[]) => {}),
+  deleteSessionExercise: vi.fn(async (..._a: unknown[]) => {}),
+  savePlan: vi.fn(async (..._a: unknown[]) => ({ id: 'nuevo' })),
+  deletePlan: vi.fn(async (..._a: unknown[]) => {}),
+  deleteBlock: vi.fn(async (..._a: unknown[]) => {}),
   markRead: vi.fn(async (..._a: unknown[]) => {}),
   listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
   sessionTitles: vi.fn(async () => new Map([['s1', 'Dedos máx']])),
@@ -31,6 +38,7 @@ const api = vi.hoisted(() => ({
   listWallProblems: vi.fn(async () => [{ id: 'w1', name: 'Arista', grade: 6 }, { id: 'w2', name: 'Bola', grade: 9 }, { id: 'w3', name: 'Canto', grade: 7 }]),
 }))
 vi.mock('../data/training.ts', () => api)
+vi.mock('../data/community.ts', () => ({ listClimbs: vi.fn(async () => []) }))
 vi.mock('../data/members.ts', () => ({
   listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'u1', name: 'Yo' }]),
 }))
@@ -472,4 +480,176 @@ test('el entrenador ve dónde está cada cliente: fase, semana, objetivo, lo hec
   expect(card).toHaveAttribute('href', '/entreno/clientes/u1')
   expect(card).toHaveTextContent('Quiere: Encadenar un 7A')
   expect(card).toHaveTextContent('Esta semana 1 de 2 · último esfuerzo: muy duro')
+})
+
+const doneLog = { id: 'L1', plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06', date: '2027-01-05', done: true, partial: false, rpe: 7, comment: '' }
+const doneMark = { id: 'm', client_id: 'u1', session_log_id: 'L1', session_exercise_id: 'e1', exercise_id: 'x', date: '2027-01-05', value: 20, rpe: 7, note: '' }
+
+test('abrir una sesión hecha y cerrarla sin tocar nada no la cambia', async () => {
+  const user = userEvent.setup()
+  training()
+  api.listSessionLogs.mockResolvedValue([doneLog])
+  api.listExerciseLogs.mockResolvedValue([doneMark])
+  renderPage()
+  // Se hizo ayer en lugar de hoy: se abre desde Plan
+  await user.click(await screen.findByRole('tab', { name: 'Plan' }))
+  await user.click(await screen.findByRole('button', { name: 'Mar 5 de enero: Gimnasio, hecho' }))
+  await user.click(screen.getByRole('button', { name: 'Repetir' }))
+  await user.click(screen.getByRole('button', { name: 'Guardar y salir' }))
+  expect(api.saveSessionLog).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('salir a medias de una repetición no desmarca la sesión hecha ni le cambia el día', async () => {
+  const user = userEvent.setup()
+  training()
+  api.listSessionLogs.mockResolvedValue([doneLog])
+  api.listExerciseLogs.mockResolvedValue([doneMark])
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Plan' }))
+  await user.click(await screen.findByRole('button', { name: 'Mar 5 de enero: Gimnasio, hecho' }))
+  await user.click(screen.getByRole('button', { name: 'Repetir' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await endExercise(user, run)
+  await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
+  expect(api.saveSessionLog).toHaveBeenLastCalledWith(expect.objectContaining({ done: true, partial: false, date: '2027-01-05' }), 'L1')
+})
+
+test('si no se puede guardar al salir, se puede salir sin guardar', async () => {
+  const user = userEvent.setup()
+  training()
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await endExercise(user, run)
+  api.saveSessionLog.mockRejectedValueOnce(new Error('red'))
+  await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
+  await user.click(await within(run).findByRole('button', { name: 'Salir sin guardar' }))
+  expect(screen.queryByRole('dialog', { name: 'Gimnasio' })).not.toBeInTheDocument()
+})
+
+test('Hoy enseña lo que toca de todos los planes en marcha', async () => {
+  training()
+  const mine = { ...plan, id: 'p2', name: 'Propio', start_date: '2027-01-04' }
+  api.listPlans.mockResolvedValue([plan, mine])
+  api.getPlan.mockImplementation(async (id: string) => (id === 'p' ? detail : {
+    plan: mine, blocks: [{ ...detail.blocks[0], id: 'b2' }], exercises: [],
+    sessions: [{ id: 's9', block_id: 'b2', week: null, weekday: 2, position: 0, kind: 'movilidad', title: 'Estirar', notes: '' }],
+  }))
+  renderPage()
+  expect(await screen.findByRole('heading', { name: 'Gimnasio' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Estirar' })).toBeInTheDocument()
+})
+
+/** Entra a editar su propio plan, con la sesión del miércoles. */
+async function editing(user: ReturnType<typeof userEvent.setup>, change: Record<string, unknown> = {}) {
+  training()
+  auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: true }
+  const mine = { ...plan, owner_id: 'u1' }
+  api.listPlans.mockResolvedValue([mine])
+  api.getPlan.mockResolvedValue({ ...detail, plan: mine, ...change })
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Plan' }))
+  await user.click(await screen.findByRole('button', { name: 'Editar mi plan' }))
+}
+
+test('cambiar un día hecho avisa aunque esa semana ya estuviera retocada', async () => {
+  const user = userEvent.setup()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  api.listSessionLogs.mockResolvedValue([])
+  const editingRetouched = editing(user, { blocks: [{ ...detail.blocks[0], custom_weeks: [1] }], sessions: [{ ...detail.sessions[1], id: 's7', week: 1 }] })
+  api.listSessionLogs.mockResolvedValue([{ ...doneLog, plan_session_id: 's7', date: '2027-01-06' }])
+  await editingRetouched
+  await user.click(screen.getByRole('button', { name: 'Miércoles 6: Gimnasio, cambiar' }))
+  await user.click(within(screen.getByRole('dialog', { name: 'Miércoles 6' })).getByRole('button', { name: /Descanso/ }))
+  expect(confirm).toHaveBeenCalled()
+  expect(api.deleteSession).not.toHaveBeenCalled()
+  confirm.mockRestore()
+})
+
+test('un día con dos sesiones las enseña las dos y avisa antes de sustituirlas', async () => {
+  const user = userEvent.setup()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await editing(user, { sessions: [...detail.sessions, { ...detail.sessions[1], id: 's8', position: 1, kind: 'movilidad', title: 'Estirar' }] })
+  await user.click(screen.getByRole('button', { name: 'Miércoles 6: Gimnasio + Estirar, cambiar' }))
+  await user.click(within(screen.getByRole('dialog', { name: 'Miércoles 6' })).getByRole('button', { name: /Descanso/ }))
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Estirar'))
+  expect(api.deleteSession).not.toHaveBeenCalled()
+  confirm.mockRestore()
+})
+
+test('cambiar los días de un plan hecho por la app pregunta si reestructurarlo', async () => {
+  const user = userEvent.setup()
+  api.getAthlete.mockResolvedValue({ planId: 'p', answers: { dias: [0, 2], material: [], roca: [] } })
+  await editing(user)
+  await user.click(screen.getByRole('button', { name: 'Días de entreno' }))
+  const sheet = screen.getByRole('dialog', { name: 'Días de entreno' })
+  await user.click(within(sheet).getByRole('button', { name: 'Viernes' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Guardar' }))
+  const ask = screen.getByRole('dialog', { name: '¿Reestructuro el plan?' })
+  await user.click(within(ask).getByRole('button', { name: 'No, solo cambiar los días' }))
+  await waitFor(() => expect(api.saveSession.mock.calls.map((c) => (c[0] as { weekday: number }).weekday)).toEqual([0, 2, 4]))
+  expect(api.savePlan).toHaveBeenCalledWith({ name: 'Temporada', start_date: '2027-01-04', client_id: 'u1', group_id: null })
+})
+
+test('el jueves pregunta por la roca y deja el viernes libre sin perder lo ya hecho', async () => {
+  const user = userEvent.setup()
+  api.getAthlete.mockResolvedValue({ planId: 'p', answers: { dias: [0, 2], material: [], roca: [0], edad: 2, anos: 2, constante: 3, grado: 2, via: 2, dolor: 0, lesion: 0, domi: 2, regleta: 3, objetivo: 3, disciplina: 0, tiempo: 1, sueno: 2, fecha: 0 } })
+  training()
+  const mine = { ...plan, owner_id: 'u1' }
+  api.listPlans.mockResolvedValue([mine])
+  api.getPlan.mockResolvedValue({ ...detail, plan: mine })
+  api.listSessionLogs.mockResolvedValue([{ id: 'L', plan_id: 'p', plan_session_id: detail.sessions[0]!.id, week: 1, scheduled_date: '2027-01-04', date: '2027-01-04', done: true, rpe: null, comment: '' }])
+  api.saveSession.mockResolvedValue({ id: 'copia' })
+  render(<MemoryRouter><TrainingPage today="2027-01-07" /></MemoryRouter>)
+  await user.click(await screen.findByRole('button', { name: 'Sábado' }))
+  await waitFor(() => expect(api.saveAthlete).toHaveBeenCalledWith(expect.objectContaining({ weekend: '2027-01-04' })))
+  // El lunes ya hecho pasa a la copia de la semana
+  expect(api.saveSessionLog).toHaveBeenCalledWith(expect.objectContaining({ plan_session_id: 'copia' }), 'L')
+})
+
+test('a las cuatro semanas repasa el mes, pregunta por molestias y prepara lo siguiente', async () => {
+  const user = userEvent.setup()
+  training()
+  const mine = { ...plan, owner_id: 'u1' }
+  api.listPlans.mockResolvedValue([mine])
+  api.getPlan.mockResolvedValue({ ...detail, plan: mine })
+  api.getAthlete.mockResolvedValue({ planId: 'p', answers: { dias: [0, 2], material: [], roca: [], dolor: 0, grado: 1 } })
+  render(<MemoryRouter><TrainingPage today="2027-02-02" /></MemoryRouter>)
+  await user.click(await screen.findByRole('button', { name: 'Ver mi mes' }))
+  const sheet = screen.getByRole('dialog', { name: 'Tu mes' })
+  await user.click(within(sheet).getByRole('button', { name: 'Nada' }))
+  await user.click(await within(sheet).findByRole('button', { name: 'Dejarlo como está' }))
+  await waitFor(() => expect(api.saveAthlete).toHaveBeenCalledWith(expect.objectContaining({ reviewed: '2027-02-02' })))
+})
+
+test('en el plan propio dice cuánto poner según la última vez', async () => {
+  const user = userEvent.setup()
+  training()
+  const mine = { ...plan, owner_id: 'u1' }
+  api.listPlans.mockResolvedValue([mine])
+  api.getPlan.mockResolvedValue({ ...detail, plan: mine })
+  api.listExerciseLogs.mockResolvedValue([{ id: 'm', session_log_id: 'otra', session_exercise_id: 'e1', exercise_id: 'x', date: '2027-01-01', value: 20, rpe: 5, note: '' }])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  expect(screen.getByRole('dialog', { name: 'Gimnasio' })).toHaveTextContent('La última vez con 20 kg te sobraba: hoy prueba con 22,5 kg.')
+})
+
+test('decir que un ejercicio molesta lo quita del plan y lo recuerda', async () => {
+  const user = userEvent.setup()
+  training()
+  const mine = { ...plan, owner_id: 'u1' }
+  api.listPlans.mockResolvedValue([mine])
+  api.getPlan.mockResolvedValue({ ...detail, plan: mine })
+  api.getAthlete.mockResolvedValue({ planId: 'p', answers: { dias: [0, 2], material: [], roca: [] } })
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  await user.click(screen.getByRole('button', { name: 'Cómo se hace' }))
+  await user.click(screen.getByRole('button', { name: 'Dar por terminado' }))
+  await user.click(screen.getByRole('button', { name: /Como debía/ }))
+  await user.click(await screen.findByRole('button', { name: 'Me molesta' }))
+  await user.click(screen.getByRole('button', { name: /Siguiente ejercicio|Terminar/ }))
+  await user.click(screen.getByRole('button', { name: 'Guardar y salir' }))
+  await vi.waitFor(() => expect(api.deleteSessionExercise).toHaveBeenCalledWith('e1'))
+  expect(api.saveAthlete.mock.calls.at(-1)![0]).toMatchObject({ answers: { opinion: expect.anything() } })
 })

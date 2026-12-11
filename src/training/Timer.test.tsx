@@ -74,3 +74,23 @@ test('en el descanso entre series se puede decir qué tal fue, o saltarlo, sin p
   expect(screen.queryByRole('group', { name: /Qué tal la serie/ })).not.toBeInTheDocument()
   expect(effort).toHaveBeenCalledTimes(1)
 })
+
+test('tras contestar para la serie extra no vuelve a preguntar por la misma serie', async () => {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const set = (n: number) => ({ kind: 'manual' as const, seconds: null, set: n, rep: 1 })
+  render(<Timer steps={[set(1), { kind: 'setRest', seconds: 60, set: 1, rep: 1 }, set(2)]} sets={1} reps={1} onSetEffort={vi.fn()} />)
+  await user.click(screen.getByRole('button', { name: /Empezar/ }))
+  await user.click(screen.getByRole('button', { name: /Serie hecha/ }))
+  await user.click(screen.getByRole('button', { name: /Fácil/ }))
+  expect(screen.queryByRole('group', { name: /Qué tal/ })).not.toBeInTheDocument()
+})
+
+test('al acabar se puede continuar, aunque se haya cerrado la hoja del ejercicio', async () => {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const done = vi.fn()
+  render(<Timer steps={[{ kind: 'manual', seconds: null, set: 1, rep: 1 }]} sets={1} reps={1} onDone={done} />)
+  await user.click(screen.getByRole('button', { name: /Empezar/ }))
+  await user.click(screen.getByRole('button', { name: /Serie hecha/ }))
+  await user.click(screen.getByRole('button', { name: 'Continuar' }))
+  expect(done).toHaveBeenCalledTimes(2)
+})

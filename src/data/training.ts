@@ -1,4 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ClimbLog } from '../lib/climbing.ts'
+import type { Past } from '../lib/review.ts'
+import type { Answers } from '../lib/onboarding.ts'
 import { unreadMessages, type Read } from '../lib/training.ts'
 import type { PlanBlock, PlanSession, Prescription, SessionLogRef, SetDone, WallProblem } from '../lib/training.ts'
 import { allRows } from './allRows.ts'
@@ -207,6 +210,24 @@ export async function sessionTitles(ids: string[]): Promise<Map<string, string>>
   return new Map(list.map((s) => [s.id, s.title]))
 }
 
+// ───────── Días de escalada y cuestionario
+
+export const listClimbLogs = async (client: string) =>
+  (await rows<ClimbLog>('climb_logs', '*', { col: 'client_id', is: client })).sort((a, b) => b.date.localeCompare(a.date))
+export async function saveClimbLog(log: Omit<ClimbLog, 'id' | 'client_id'>) {
+  check((await db().from('climb_logs').insert(log)).error)
+}
+export async function deleteClimbLog(id: string) {
+  check((await db().from('climb_logs').delete().eq('id', id)).error, 'No se pudo borrar')
+}
+
+/** Lo que contestó en el cuestionario y qué plan salió de ahí. Solo lo ve su dueño. */
+export type Athlete = { answers: Answers; planId: string; weekend?: string; monday?: string; reviewed?: string; history?: Past[] }
+export const getAthlete = async () => (await rows<{ data: Athlete }>('athlete_profiles', 'data', undefined, ['user_id']))[0]?.data ?? null
+export async function saveAthlete(data: Athlete) {
+  check((await db().from('athlete_profiles').upsert({ data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })).error)
+}
+
 // ───────── Chat entre entrenador y cliente
 
 export type Message = {
@@ -229,12 +250,13 @@ export async function sendMessage(coach: string, client: string, body: string, s
 export async function listUnread(): Promise<Message[]> {
   const me = (await supabase.auth.getSession()).data.session?.user.id
   if (!me) return []
-  const [messages, reads] = await Promise.all([
+  const [messages, reads, links] = await Promise.all([
     db().from('messages').select(MESSAGE_COLS).neq('sender_id', me).order('created_at', { ascending: false }).limit(100),
     db().from('message_reads').select('coach_id,client_id,read_at'),
+    db().from('coach_clients').select('coach_id,client_id').eq('status', 'activo'),
   ])
-  if (messages.error || reads.error) return []
-  return unreadMessages(messages.data as Message[], reads.data as Read[])
+  if (messages.error || reads.error || links.error) return []
+  return unreadMessages(messages.data as Message[], reads.data as Read[], links.data as { coach_id: string; client_id: string }[])
 }
 export async function markRead(coach: string, client: string, upTo: string) {
   check((await db().from('message_reads').upsert({ coach_id: coach, client_id: client, read_at: upTo }, { onConflict: 'user_id,coach_id,client_id' })).error,

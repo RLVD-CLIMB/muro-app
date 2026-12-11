@@ -47,7 +47,7 @@ export function Chat({ coachId, clientId, me, title, heading, reply, onReplied, 
   }
 
   return (
-    <section className="chat" aria-label={title}>
+    <section className={heading ? 'chat several' : 'chat'} aria-label={title}>
       {heading && <h2>{title}</h2>}
       {!list && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {list?.length === 0 && <p className="muted">Aún no hay mensajes.</p>}

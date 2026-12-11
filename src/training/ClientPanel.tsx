@@ -6,6 +6,7 @@ import { addDays, ceText, CLIMB_LEVELS, effortText, mondayOf, shortDate, todayLo
 import { TrainingBar } from '../ui/TabBar.tsx'
 import { Calendar, longDate, useTrainingData } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
+import { ClimbList } from './Climbs.tsx'
 import { phaseAttr, SummaryLines, useClientSummary } from './Clients.tsx'
 import { WeekRow } from './kinds.tsx'
 import { Marks } from './Marks.tsx'
@@ -81,6 +82,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   if (view === 'chat') {
     return (
       <>
+        {back}
         <h1>{name}</h1>
         <p className="muted page-sub">Tu cliente</p>
         <Chat coachId={me} clientId={id} me={me} title={`Chat con ${name}`} reply={reply} onReplied={() => setReply(null)} sessionLabel={label} onRead={onRead} />
@@ -98,6 +100,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
       <>
         {back}
         <h1>Sesiones</h1>
+        <ClimbList clientId={id} today={today} readOnly />
         <p className="muted page-sub">{name}</p>
         <ul className="session-logs" aria-label="Sesiones hechas">
           {done.map((l) => (

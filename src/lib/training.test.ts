@@ -223,7 +223,11 @@ test('el esfuerzo por serie se lee en palabras y no ensucia el CE', () => {
 test('sin leer: lo posterior a mi última lectura de esa conversación', () => {
   const m = (client_id: string, created_at: string) => ({ coach_id: 'k', client_id, created_at })
   const list = [m('a', '2027-01-02T10:00:00Z'), m('a', '2027-01-01T10:00:00Z'), m('b', '2027-01-01T10:00:00Z')]
-  expect(unreadMessages(list, [{ coach_id: 'k', client_id: 'a', read_at: '2027-01-01T10:00:00+00:00' }])).toEqual([list[0], list[2]])
+  const reads = [{ coach_id: 'k', client_id: 'a', read_at: '2027-01-01T10:00:00+00:00' }]
+  const active = [{ coach_id: 'k', client_id: 'a' }, { coach_id: 'k', client_id: 'b' }]
+  expect(unreadMessages(list, reads, active)).toEqual([list[0], list[2]])
+  // Con la relación terminada ese chat ya no se puede abrir: no cuenta
+  expect(unreadMessages(list, reads, [active[0]!])).toEqual([list[0]])
 })
 
 test('un objetivo propio es un tipo con su tono', () => {

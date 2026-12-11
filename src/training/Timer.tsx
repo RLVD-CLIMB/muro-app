@@ -105,7 +105,8 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
     return (
       <div className="pl ready">
         <p className="shout">¡Hecho!</p>
-        <button type="button" className="go" onClick={() => { setAllowed(sets); setStarted(false); go(0, false) }}>Otra vez</button>
+        {onDone && <button type="button" className="go" onClick={onDone}>Continuar</button>}
+        <button type="button" className="go alt" onClick={() => { setAllowed(sets); setAnswered([]); setStarted(false); go(0, false) }}>Otra vez</button>
       </div>
     )
   }
@@ -156,6 +157,7 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
           <p className="muted">{`Si te sobraba, haces otra (hasta ${max}).`}</p>
           <Efforts label="Esfuerzo de la última serie" onPick={(n) => {
             onSetEffort?.(allowed, n)
+            setAnswered([...answered, allowed])
             if (n >= 7) return go(steps.length, false)
             unlock()
             setAllowed(allowed + 1)

@@ -305,10 +305,12 @@ export function sessionSummary(list: Pick<Prescription, 'sets' | 'sets_max' | 'r
 }
 
 export type Read = { coach_id: string; client_id: string; read_at: string }
-/** Los posteriores a lo último que leí de esa conversación. */
-export function unreadMessages<M extends { coach_id: string; client_id: string; created_at: string }>(messages: M[], reads: Read[]): M[] {
-  const seen = new Map(reads.map((r) => [`${r.coach_id} ${r.client_id}`, Date.parse(r.read_at)]))
-  return messages.filter((m) => Date.parse(m.created_at) > (seen.get(`${m.coach_id} ${m.client_id}`) ?? 0))
+/** Los posteriores a lo último que leí, solo de relaciones en marcha (un chat terminado ya no se puede abrir). */
+export function unreadMessages<M extends { coach_id: string; client_id: string; created_at: string }>(messages: M[], reads: Read[], active: { coach_id: string; client_id: string }[]): M[] {
+  const key = (x: { coach_id: string; client_id: string }) => `${x.coach_id} ${x.client_id}`
+  const seen = new Map(reads.map((r) => [key(r), Date.parse(r.read_at)]))
+  const open = new Set(active.map(key))
+  return messages.filter((m) => open.has(key(m)) && Date.parse(m.created_at) > (seen.get(key(m)) ?? 0))
 }
 
 const effortWord = (rpe: number) => (rpe <= 5 ? 'fácil' : rpe <= 7 ? 'justo' : 'muy duro')

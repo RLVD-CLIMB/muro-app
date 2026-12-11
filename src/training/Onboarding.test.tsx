@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   saveSessionExercise: vi.fn(async (..._a: unknown[]) => ({})),
   deletePlan: vi.fn(async (..._a: unknown[]) => {}),
   setClimbLevel: vi.fn(async (..._a: unknown[]) => {}),
+  saveAthlete: vi.fn(async (..._a: unknown[]) => {}),
+  getAthlete: vi.fn(async () => null),
 }))
 vi.mock('../data/training.ts', () => api)
 const { Onboarding } = await import('./Onboarding.tsx')
@@ -18,15 +20,13 @@ beforeEach(() => vi.clearAllMocks())
 
 async function answerAll(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Prepárame un plan' }))
-  for (const a of ['18 o más', 'Menos de 1 año', 'No entreno así', 'Hasta 5+', 'Nada', 'De 1 a 5', 'No lo sé', 'Un poco de todo', '2 días', 'Una hora']) {
-    await user.click(screen.getByRole('button', { name: a }))
-  }
-  await user.click(screen.getByRole('button', { name: 'Gimnasio' }))
-  await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+  const pick = async (...names: string[]) => { for (const name of names) await user.click(screen.getByRole('button', { name })) }
+  await pick('18 o más', 'Menos de 1 año', 'No entreno así', 'Hasta 5+', 'No hago cuerda', 'Bloque', 'Nada', 'Ninguna', 'De 1 a 5', 'No lo sé', 'Un poco de todo')
+  await pick('Lunes', 'Jueves', 'Siguiente', 'Sábado', 'Siguiente', 'Una hora', '6 o 7 horas', 'Gimnasio', 'Siguiente')
   await user.click(screen.getByRole('button', { name: 'No, solo mejorar' }))
 }
 
-test('doce preguntas y sale un plan; se guarda el plan y el nivel, no las respuestas', async () => {
+test('las preguntas dan un plan; se guardan el plan, el nivel y las respuestas', async () => {
   const user = userEvent.setup()
   const done = vi.fn()
   render(<MemoryRouter><Onboarding me="u1" today="2027-01-06" onDone={done} /></MemoryRouter>)
@@ -37,6 +37,7 @@ test('doce preguntas y sale un plan; se guarda el plan y el nivel, no las respue
   expect(api.savePlan).toHaveBeenCalledWith({ name: 'Mi plan', start_date: '2027-01-04', client_id: 'u1', group_id: null })
   expect(api.saveSessionExercise).toHaveBeenCalled()
   expect(api.setClimbLevel).toHaveBeenCalledWith('u1', 'principiante')
+  expect(api.saveAthlete).toHaveBeenCalledWith({ answers: expect.objectContaining({ dias: [0, 3], roca: [0] }), planId: 'P' })
 })
 
 test('si algo falla al crear el plan, no queda a medias', async () => {

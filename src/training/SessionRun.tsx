@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { deleteSessionMarks, listWallProblems, saveExerciseLog, saveSessionLog, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
+import { deleteSessionMarks, getAthlete, listWallProblems, saveExerciseLog, saveSessionLog, type Athlete, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
+import { swapFor, type Opinion } from '../lib/onboarding.ts'
+import { suggestLoad } from '../lib/progression.ts'
 import { latestMark, loadFromTest, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, sortBySection, effortText, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { AscentSheet } from '../problems/AscentSheet.tsx'
+import { applyOpinions } from './applyOpinions.ts'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { MarkInput } from './MarkInput.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -60,6 +63,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     marks.filter((m) => log && m.session_log_id === log.id && m.session_exercise_id)
       .map((m) => [m.session_exercise_id!, { value: m.value == null ? '' : String(m.value), rpe: m.rpe, note: m.note,
         sets: (m.sets_done ?? []).map((s) => ({ d: s.d == null ? '' : String(s.d), p: s.p == null ? '' : String(s.p), e: s.e })) }])))
+  const [initial] = useState(entries)
   const [rpe, setRpe] = useState<number | null>(log?.rpe ?? null)
   const [comment, setComment] = useState(log?.comment ?? '')
   const [info, setInfo] = useState<Exercise | null>(null)
@@ -77,6 +81,16 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     listWallProblems().then((w) => { if (alive) setWall(w) }).catch(() => { if (alive) setWall([]) })
     return () => { alive = false }
   }, [needsWall])
+  // Solo en el plan que preparó la app se le puede decir qué no va bien
+  const [athlete, setAthlete] = useState<Athlete | null>(null)
+  const [said, setSaid] = useState<Record<string, Opinion>>({}) // por ejercicio de la sesión
+  const own = detail.plan.owner_id === detail.plan.client_id
+  useEffect(() => {
+    if (!own) return
+    let alive = true
+    getAthlete().then((a) => { if (alive && a?.planId === detail.plan.id) setAthlete(a) }).catch(() => {})
+    return () => { alive = false }
+  }, [own, detail.plan.id])
   const se = list[i]
   const x = se && exercises.get(se.exercise_id)
   const entry = (se && entries[se.id]) ?? EMPTY
@@ -87,13 +101,13 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     return { ...old, [id]: { ...e, value: e.value !== '' && Number(e.value) >= grade ? e.value : String(grade) } }
   })
 
-  async function save(done: boolean) {
+  async function save(done: boolean, date = today) {
     setBusy(true)
     setError(null)
     try {
       const saved = await saveSessionLog({
         plan_id: detail.plan.id, plan_session_id: day.session.id, week: day.planWeek, scheduled_date: day.scheduledDate,
-        date: today, done, partial: !done, rpe, comment: comment.trim(),
+        date, done, partial: !done, rpe, comment: comment.trim(),
       }, savedId)
       setSavedId(saved.id)
       await deleteSessionMarks(saved.id)
@@ -101,9 +115,12 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
         const v = entries[e.id]
         const sets = v?.sets.filter((s) => s?.d || s?.e).map((s) => ({ ...(s.d ? { d: Number(s.d) } : {}), p: s.p ? Number(s.p) : null, ...(s.e ? { e: s.e } : {}) })) ?? []
         if (!v || (v.value === '' && v.rpe == null && !v.note.trim() && sets.length === 0)) continue
-        await saveExerciseLog({ session_log_id: saved.id, session_exercise_id: e.id, exercise_id: e.exercise_id, date: today,
+        await saveExerciseLog({ session_log_id: saved.id, session_exercise_id: e.id, exercise_id: e.exercise_id, date,
           value: v.value === '' ? null : Number(v.value), rpe: v.rpe, note: v.note.trim(), sets_done: sets })
       }
+      // Al final, para no quitar un ejercicio que aún se está apuntando
+      const opinions = list.flatMap((e) => (said[e.id] ? [{ exerciseId: e.exercise_id, name: exercises.get(e.exercise_id)!.name, opinion: said[e.id]! }] : []))
+      if (athlete && opinions.length) await applyOpinions(detail, athlete, opinions)
       onSaved()
     } catch {
       setError('No se pudo guardar la sesión')
@@ -136,6 +153,15 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       ? `Carga: ${kilos} (${se.load_pct} % de tu ${name}: ${test.value} kg, ${shortDate(test.date)})`
       : `Haz antes «${name}» para calcular la carga`
   }
+  // En el plan propio la app aprende de la última vez; en el de un entrenador manda el entrenador
+  const tip = own && se && x && !x.is_test && se.load_pct == null && (!se.section || se.section === 'principal')
+    ? suggestLoad(marks.filter((m) => !log || m.session_log_id !== log.id), x, Boolean(se.work_s)) : null
+  if (tip?.kg != null) kilos = `${tip.kg} kg`
+  const markField = x && x.measure !== 'libre' && (
+    <label>Tu marca{MEASURE_UNIT[x.measure] ? ` (${MEASURE_UNIT[x.measure]})` : ''}
+      <MarkInput label={MEASURE_UNIT[x.measure] ? `Tu marca (${MEASURE_UNIT[x.measure]})` : 'Tu marca'} measure={x.measure} value={entry.value} onChange={(v) => set({ value: v })} />
+    </label>
+  )
   const nextExercise = list[i + 1]
   const nextName = nextExercise && exercises.get(nextExercise.exercise_id)?.name
   const facts: [string, string][] = se ? [
@@ -147,14 +173,16 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       {se.section && se.section !== 'principal' && <b>{`${SESSION_SECTIONS[se.section as keyof typeof SESSION_SECTIONS] ?? se.section}. `}</b>}
       {se.notes || x?.description?.split('. ')[0]}
       {load && <span className="load">{load}</span>}
+      {tip && <span className="load">{tip.text}</span>}
       {se.ce_max && <span className="load">CE: haces lo indicado con margen hasta {se.ce_max}. Solemos quedarnos cortos al estimar cuánto podemos hacer: ajusta con prudencia.</span>}
     </>
   )
   const after = nextExercise && <small>{`Luego: ${nextName ?? 'Ejercicio'} · ${prescriptionText(nextExercise)}`}</small>
   const over = Boolean(se && finished.includes(se.id))
   const bySet = effortText(entry.sets.map((s) => ({ p: null, e: s?.e })))
-  const touched = Object.keys(entries).length > 0 || finished.length > 0 || i > 0
-  const exit = () => (touched ? save(false) : onClose())
+  const touched = entries !== initial || finished.length > 0 || i > 0
+  // Salir de una repetición no desmarca la sesión que ya estaba hecha, ni le cambia el día
+  const exit = () => (!touched ? onClose() : log?.done ? save(true, log.date) : save(false))
   const timed = se ? timerSteps(se) : []
 
   return (
@@ -167,7 +195,9 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           {list.map((e, k) => <i key={e.id}><b style={{ width: `${(k < i ? 1 : k === i ? (finished.includes(e.id) ? 1 : progress[e.id] ?? 0) : 0) * 100}%` }} /></i>)}
         </div>
       </header>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">{error} <button type="button" className="link" onClick={onClose}>Salir sin guardar</button></p>
+      )}
       {se && x ? (
         <section key={se.id} aria-label={x.name}>
           {timed.length > 0 ? (
@@ -193,6 +223,8 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
               )}
               <p className="muted">¿Qué tal ha ido?</p>
               <Efforts label="Qué tal ha ido el ejercicio" value={entry.rpe} onPick={(n) => set({ rpe: n })} />
+              {/* El peso va a la vista: es lo que enseña a la app cuánto ponerte la próxima vez */}
+              {x.measure === 'kg' && <div className="sheet-form">{markField}</div>}
               <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Ocultar detalles' : 'Apuntar más detalles'}</button>
               {more && (
                 <div className="sheet-form">
@@ -213,13 +245,21 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
                       ))}
                     </fieldset>
                   )}
-                  {x.measure !== 'libre' && (
-                    <label>Tu marca{MEASURE_UNIT[x.measure] ? ` (${MEASURE_UNIT[x.measure]})` : ''}
-                      <MarkInput label={MEASURE_UNIT[x.measure] ? `Tu marca (${MEASURE_UNIT[x.measure]})` : 'Tu marca'} measure={x.measure} value={entry.value} onChange={(v) => set({ value: v })} />
-                    </label>
-                  )}
+                  {x.measure !== 'kg' && markField}
                   <label>Nota<input maxLength={500} value={entry.note} onChange={(e) => set({ note: e.target.value })} /></label>
                 </div>
+              )}
+              {athlete && !x.is_test && (!se.section || se.section === 'principal') && (
+                <>
+                  <div className="chips" role="group" aria-label="Algo no va con este ejercicio">
+                    {([['molesta', 'Me molesta'], ...(swapFor(x.name, athlete.answers) ? [['gusta', 'No me gusta']] : [])] as [Opinion, string][]).map(([key, text]) => (
+                      <button key={key} type="button" aria-pressed={said[se.id] === key}
+                        onClick={() => setSaid(({ [se.id]: old, ...rest }) => (old === key ? rest : { ...rest, [se.id]: key }))}>{text}</button>
+                    ))}
+                  </div>
+                  {said[se.id] === 'molesta' && <p className="muted">Lo quito de tu plan. Si sigue molestando, ve a un fisio.</p>}
+                  {said[se.id] === 'gusta' && <p className="muted">{`La próxima vez harás «${swapFor(x.name, athlete.answers)!.name}».`}</p>}
+                </>
               )}
               <button type="button" className="big-button" disabled={entry.rpe == null} onClick={() => goTo(i + 1)}>
                 {entry.rpe == null ? 'Elige qué tal ha ido' : nextExercise ? 'Siguiente ejercicio' : 'Terminar'}

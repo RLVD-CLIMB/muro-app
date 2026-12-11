@@ -3,7 +3,7 @@ import type { PlanBlock } from '../lib/training.ts'
 
 type Session = PlanDetail['sessions'][number]
 
-async function copySession(detail: PlanDetail, from: Pick<Session, 'weekday' | 'position' | 'kind' | 'title' | 'notes'> & { id?: string }, block_id: string, week: number) {
+export async function copySession(detail: PlanDetail, from: Pick<Session, 'weekday' | 'position' | 'kind' | 'title' | 'notes'> & { id?: string }, block_id: string, week: number | null) {
   const copy = await saveSession({ block_id, week, weekday: from.weekday, position: from.position, kind: from.kind, title: from.title, notes: from.notes })
   for (const { id: _id, session_id: _s, ...e } of detail.exercises.filter((x) => x.session_id === from.id)) {
     await saveSessionExercise({ ...e, session_id: copy.id })

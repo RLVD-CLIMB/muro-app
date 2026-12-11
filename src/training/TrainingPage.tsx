@@ -9,6 +9,7 @@ import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { longDate } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
 import { Clients } from './Clients.tsx'
+import { ClimbList } from './Climbs.tsx'
 import { CONSENT_TEXT } from './Consent.tsx'
 import { Library } from './Library.tsx'
 import { MyMarks } from './Marks.tsx'
@@ -165,10 +166,11 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
       )}
       {starting && <Onboarding me={me} today={today} onDone={() => { void load(); go('hoy') }} />}
       {data && current === 'hoy' && !starting && <Today plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null}
-        onDay={(d) => { setPlanDay(d); setTab('plan') }} />}
-      {data && current === 'plan' && !starting && <MyPlan plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null} start={planDay}
+        onDay={(d) => { setPlanDay(d); setTab('plan') }} onReplaced={() => { void load() }} />}
+      {data && current === 'plan' && !starting && <MyPlan plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null} start={planDay} onReplaced={() => { void load() }}
         onEdit={planner && !coach ? () => setTab('planes') : undefined} />}
       {data && current === 'marcas' && <MyMarks clientId={me} today={today} />}
+      {data && (current === 'marcas' || (current === 'hoy' && !starting)) && <ClimbList key={current} clientId={me} today={today} />}
       {data && current === 'entrenador' && myCoaches.map((c) => (
         <Chat key={c} coachId={c} clientId={me} me={me} onRead={readUnread} heading={myCoaches.length > 1} title={`Chat con ${data.names.get(c) ?? 'tu entrenador'}`} />
       ))}

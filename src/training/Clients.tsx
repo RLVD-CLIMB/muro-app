@@ -56,7 +56,7 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [] 
         </ul>
         <button type="button" className="big-button" onClick={() => setAdding(true)}>+ Añadir cliente</button>
       </section>
-      {adding && <AddClient candidates={candidates} invited={invited.map((id) => [id, name(id)])} busy={busy}
+      {adding && <AddClient candidates={candidates} invited={invited.map((id) => [id, name(id)])} busy={busy} error={error}
         onInvite={(id) => run(() => inviteClient(id))} onClose={() => setAdding(false)} />}
 
       <details className="more">
@@ -151,13 +151,14 @@ function ClientCard({ id, data, name, goal, today, unread }: { id: string; data:
 }
 
 /** Buscar a un miembro e invitarle. */
-function AddClient({ candidates, invited, busy, onInvite, onClose }: {
-  candidates: [string, string][]; invited: [string, string][]; busy: boolean; onInvite: (id: string) => void; onClose: () => void
+function AddClient({ candidates, invited, busy, error, onInvite, onClose }: {
+  candidates: [string, string][]; invited: [string, string][]; busy: boolean; error: string | null; onInvite: (id: string) => void; onClose: () => void
 }) {
   const [q, setQ] = useState('')
   const found = [...candidates, ...invited].filter(([, n]) => n.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a[1].localeCompare(b[1], 'es'))
   return (
     <Sheet title="Añadir cliente" onClose={onClose}>
+      {error && <p role="alert" className="error">{error}</p>}
       <input type="search" aria-label="Buscar por nombre" placeholder="Buscar por nombre" value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="rows" aria-label="Miembros">
         {found.map(([id, n]) => (

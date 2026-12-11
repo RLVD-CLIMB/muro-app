@@ -16,10 +16,12 @@ const range = (monday: string) => `${monday.slice(5, 7) === addDays(monday, 6).s
 const hours = (minutes: number) => `${(minutes / 60).toFixed(1).replace('.', ',')} h`
 
 /** El plan del entrenado: cuatro semanas, en agenda o en calendario, y cada día por dentro. */
-export function MyPlan({ plans, clientId, today, level, start, onEdit }: {
+export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplaced }: {
   plans: Plan[]; clientId: string; today: string; level: string | null; start?: string
   /** Quien puede crear planes ve el lápiz; lleva a sus planes cuando el que ve no es suyo. */
   onEdit?: () => void
+  /** Al cambiar los días se crea un plan nuevo: hay que volver a leerlos. */
+  onReplaced: () => void
 }) {
   const { details, marks, exercises, error, reload, refresh, allDays, logOf, move } = useTrainingData(plans, clientId)
   const [editing, setEditing] = useState(false)
@@ -84,7 +86,8 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit }: {
       )}
       {editing ? (
         <PlanEdit detail={detail} me={clientId} today={today} weeks={weeks} onChanged={refresh} onMore={onEdit!}
-          done={new Set(weeks.filter((w) => w.sessions.some((s) => s.done)).map((w) => w.monday))} />
+          onReplaced={() => { setEditing(false); setChosen(undefined); onReplaced() }}
+          done={new Set(weeks.flatMap((w) => w.sessions).filter((s) => s.done).map((s) => s.scheduledDate))} />
       ) : day ? (
         <>
           {warning(mondayOf(day))}

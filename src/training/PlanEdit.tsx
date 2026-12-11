@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { saveBlock, type PlanDetail } from '../data/training.ts'
 import { addDays, BLOCK_GOALS, mondayOf, phaseOf, type PlanBlock, WEEKDAYS } from '../lib/training.ts'
 import { Sheet } from '../ui/Sheet.tsx'
+import { DaysSheet } from './DaysSheet.tsx'
 import { setDay } from './editWeek.ts'
 import { KindIcon, kindProps } from './kinds.tsx'
 import { Templates } from './Templates.tsx'
@@ -22,16 +23,19 @@ function slot(detail: PlanDetail, monday: string): { block: PlanBlock; n: number
 }
 
 /** El plan propio en modo edición: se toca un día para cambiarlo, o el nombre de la fase. */
-export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore }: {
+export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore, onReplaced }: {
   detail: PlanDetail; me: string; today: string; weeks: { monday: string; name: string }[]
-  /** Los lunes de las semanas que ya tienen algo hecho. */
+  /** Los días (según el plan) con una sesión hecha. */
   done: Set<string>; onChanged: () => void; onMore: () => void
+  /** El plan se ha sustituido por otro nuevo. */
+  onReplaced: () => void
 }) {
   const navigate = useNavigate()
   const [pick, setPick] = useState<Day | null>(null)
   const [goal, setGoal] = useState<Day | 'elegir' | null>(null)
   const [phase, setPhase] = useState<PlanBlock | null>(null)
   const [templates, setTemplates] = useState(false)
+  const [days, setDays] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,8 +56,12 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore }: 
   const change = (day: Day, to: To) => {
     const at = slot(detail, day.monday)
     if (!at) return
-    if (done.has(day.monday) && !at.block.custom_weeks.includes(at.n)
-      && !window.confirm('Esa semana ya tiene sesiones hechas. Si la cambias dejarán de salir como hechas en el plan; tus marcas se conservan.')) return
+    const there = on(day.monday, day.weekday)
+    if (there.length > 1 && !window.confirm(`Ese día tiene ${there.length} sesiones (${there.map((s) => s.title).join(', ')}). Se sustituyen todas.`)) return
+    // La primera vez que se retoca una semana se copia entera; después solo cambia ese día
+    const dates = at.block.custom_weeks.includes(at.n) ? [day.weekday] : [0, 1, 2, 3, 4, 5, 6]
+    if (dates.some((d) => done.has(addDays(day.monday, d)))
+      && !window.confirm('Ya hay sesiones hechas. Si lo cambias dejarán de salir como hechas en el plan; tus marcas se conservan.')) return
     void run(() => setDay(detail, at.block, at.n, day.weekday, to))
   }
   const on = (monday: string, weekday: number) => {
@@ -68,6 +76,7 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore }: 
   return (
     <div className="plan-edit">
       <p className="warn">Toca un día para cambiarlo, o el nombre de la fase.</p>
+      <button type="button" className="ghost" onClick={() => setDays(true)}>Días de entreno</button>
       <div className="duo">
         <button type="button" onClick={() => setTemplates(true)}>Plantillas</button>
         <button type="button" onClick={() => setGoal('elegir')}>+ Objetivo propio</button>
@@ -84,13 +93,15 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore }: 
             </header>
             <ol className="agenda">
               {WEEKDAYS.map((name, weekday) => {
-                const s = on(w.monday, weekday)[0]
+                const there = on(w.monday, weekday)
+                const s = there[0]
+                const title = there.map((x) => x.title).join(' + ')
                 const d = { monday: w.monday, weekday }
                 return (
                   <li key={name}>
-                    <button type="button" disabled={busy} aria-label={`${dayName(d)}: ${s?.title ?? 'descanso'}, cambiar`} onClick={() => setPick(d)}>
+                    <button type="button" disabled={busy} aria-label={`${dayName(d)}: ${title || 'descanso'}, cambiar`} onClick={() => setPick(d)}>
                       <span className="node" {...(s ? kindProps(s.kind) : {})}>{s ? <KindIcon kind={s.kind} size={16} /> : '+'}</span>
-                      <span><b>{s?.title ?? 'Añadir'}</b><small>{dayName(d)}</small></span>
+                      <span><b>{title || 'Añadir'}</b><small>{dayName(d)}</small></span>
                     </button>
                   </li>
                 )
@@ -134,6 +145,7 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore }: 
           <button type="button" className="link" onClick={() => setPhase(null)}>Cancelar</button>
         </Sheet>
       )}
+      {days && <DaysSheet detail={detail} me={me} today={today} done={done} onClose={() => setDays(false)} onChanged={() => { setDays(false); onReplaced() }} />}
       {templates && (
         <Sheet title="Plantillas" onClose={() => setTemplates(false)}>
           <p className="muted">Se crea un plan nuevo que luego puedes cambiar.</p>

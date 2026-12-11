@@ -1360,6 +1360,8 @@ input.hue::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; bac
 .talk li small { color: var(--muted); font-size: 0.75rem; }
 .talk li.end { padding: 0; }
 .chat-form { position: fixed; z-index: 4; left: 50%; transform: translateX(-50%); width: min(488px, calc(100vw - 32px)); bottom: calc(env(safe-area-inset-bottom) + 86px); display: grid; gap: 6px; margin: 0; }
+/* Con dos entrenadores, cada caja va debajo de su conversación: fijas se taparían */
+.chat.several .chat-form { position: static; transform: none; width: auto; margin: 0 0 18px; }
 .chat-form .replying { margin: 0; padding: 4px 12px; background: var(--surface); border-radius: 12px; font-size: 0.8125rem; display: flex; justify-content: space-between; align-items: center; }
 .send { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 0 6px 0 12px; }
 .send textarea { flex: 1; border: 0; background: transparent; resize: none; margin: 0; min-height: 44px; padding: 11px 8px; field-sizing: content; max-height: 7rem; }
@@ -1514,3 +1516,21 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .library input[type='search'] { min-height: 0; height: 2.8125rem; }
 .training .plan-range.muted { font-size: 0.9375rem; }
 .training .seg button { font-weight: 600; }
+
+/* Una palabra larguísima se parte en vez de ensanchar la pantalla */
+.training, .client-page, .session-run, .sheet { overflow-wrap: anywhere; }
+
+/* Días de escalada */
+.climb-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.climb-items li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.climb-items label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.climb-items input[type='number'] { width: 4.5rem; }
+.climb-day { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border-radius: var(--radius); padding: 10px 14px; }
+.climb-day > span { display: grid; min-width: 0; }
+.climb-day small { color: var(--muted); }
+.chips.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.weekend { display: grid; gap: 8px; margin-bottom: 12px; }
+.weekend p { margin: 0; }
+.climb-items li > .muted { flex-basis: 100%; }
+.climb-items .pill { margin-left: auto; }
+.climb-items button { width: auto; margin-block: 0; }

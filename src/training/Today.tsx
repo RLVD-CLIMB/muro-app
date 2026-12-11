@@ -1,19 +1,23 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { Exercise, Plan, PlanDetail } from '../data/training.ts'
 import { addDays, levelWarnings, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
 import { currentPlan, longDate, useTrainingData } from './Calendar.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { WeekRow } from './kinds.tsx'
+import { Review } from './Review.tsx'
 import { SessionPreview } from './SessionPreview.tsx'
 import { SessionRun } from './SessionRun.tsx'
+import { Weekend } from './Weekend.tsx'
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** La pantalla de Hoy: la semana de un vistazo, lo que toca y el botón de empezar. */
-export function Today({ plans, clientId, today, level, onDay }: {
+export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
   plans: Plan[]; clientId: string; today: string; level: string | null; onDay: (date: string) => void
+  /** La revisión mensual crea un plan nuevo. */
+  onReplaced: () => void
 }) {
-  const { details, marks, exercises, error, reload, allDays, logOf, move } = useTrainingData(plans, clientId)
+  const { details, logs, marks, exercises, error, reload, refresh, allDays, logOf, move } = useTrainingData(plans, clientId)
   const [running, setRunning] = useState<PlannedDay | null>(null)
   const [open, setOpen] = useState<Exercise | null>(null)
   const [list, setList] = useState(false)
@@ -22,24 +26,25 @@ export function Today({ plans, clientId, today, level, onDay }: {
   if (error && !details) return <p role="alert" className="error">{error}</p>
   if (!details) return <p className="muted" aria-busy="true">Cargando…</p>
   const plan = currentPlan(plans, ends, today)
-  const detail: PlanDetail | undefined = plan && details.get(plan.id)
-  if (!detail) return <p className="muted">Todavía no tienes ningún plan.</p>
+  if (!plan || !details.get(plan.id)) return <p className="muted">Todavía no tienes ningún plan.</p>
 
-  const days = allDays.filter((d) => detail.sessions.some((x) => x.id === d.session.id))
+  // Salen las sesiones de todos los planes (el del grupo y el propio, por ejemplo)
+  const days = allDays
+  const detailOf = (s: PlannedDay): PlanDetail => [...details.values()].find((d) => d.sessions.some((x) => x.id === s.session.id))!
   const on = (d: string) => days.filter((x) => x.date === d)
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(today), i))
   const week = days.find((d) => mondayOf(d.scheduledDate) === mondayOf(today))
   const todays = on(today)
   const next = days.filter((d) => d.date > today && !d.done).sort((a, b) => a.date.localeCompare(b.date))[0]
-  const exercisesOf = (s: PlannedDay) => detail.exercises.filter((e) => e.session_id === s.session.id)
+  const exercisesOf = (s: PlannedDay) => detailOf(s).exercises.filter((e) => e.session_id === s.session.id)
 
   return (
     <section className="today" aria-label="Hoy">
       {error && <p role="alert" className="error">{error}</p>}
       {list && todays.map((s) => (
-        <SessionPreview key={s.session.id} day={s} detail={detail} exercises={exercises} marks={marks} level={level}
+        <SessionPreview key={s.session.id} day={s} detail={detailOf(s)} exercises={exercises} marks={marks} level={level}
           go={s.done ? 'Repetir' : logOf(s)?.partial ? 'Continuar' : 'Empezar'} backText="Volver" onBack={() => setList(false)} onOpen={setOpen}
-          onStart={() => setRunning(s)} weekDays={weekDays} onMove={(to) => move(detail.plan.id, s, to)} />
+          onStart={() => setRunning(s)} weekDays={weekDays} onMove={(to) => move(detailOf(s).plan.id, s, to)} />
       ))}
       {!list && (
         <div className="week-card" data-fase={week && phaseOf(week.block.goal)}>
@@ -47,6 +52,16 @@ export function Today({ plans, clientId, today, level, onDay }: {
           <WeekRow label="Esta semana" days={weekDays} on={on} today={today} onDay={onDay} />
         </div>
       )}
+
+      {!list && [...details.values()].filter((d) => d.plan.owner_id === clientId).map((d) => {
+        const own = { detail: d, me: clientId, today, days: days.filter((x) => d.sessions.some((s) => s.id === x.session.id)), logs: logs.filter((l) => l.plan_id === d.plan.id) }
+        return (
+          <Fragment key={d.plan.id}>
+            <Review {...own} marks={marks} exercises={exercises} onChanged={onReplaced} />
+            <Weekend {...own} onChanged={() => { refresh(); void reload() }} />
+          </Fragment>
+        )
+      })}
 
       {todays.length === 0 && (
         <div className="today-card" data-fase={week && phaseOf(week.block.goal)}>
@@ -86,7 +101,7 @@ export function Today({ plans, clientId, today, level, onDay }: {
       )}
 
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
-      {running && <SessionRun day={running} detail={detail} exercises={exercises} marks={marks} log={logOf(running)} today={today}
+      {running && <SessionRun day={running} detail={detailOf(running)} exercises={exercises} marks={marks} log={logOf(running)} today={today}
         onClose={() => setRunning(null)} onSaved={() => { setRunning(null); reload() }} />}
     </section>
   )

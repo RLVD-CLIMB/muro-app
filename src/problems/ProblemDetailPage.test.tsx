@@ -14,6 +14,8 @@ const m = vi.hoisted(() => ({
   listPublishedWalls: vi.fn(async () => [{ id: 'v1', name: 'Noviembre', is_active: true }]),
   listAscents: vi.fn(),
   logAscent: vi.fn(),
+  deleteProblem: vi.fn(),
+  problemRepeats: vi.fn(),
   deleteAscent: vi.fn(),
   auth: { profile: null as null | { id: string; display_name: string; is_admin: boolean }, session: null as null | object, loading: false },
 }))
@@ -25,6 +27,7 @@ vi.mock('../data/folders.ts', async (original) => ({ ...(await original<object>(
 vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, listPublishedWalls: m.listPublishedWalls, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', () => ({
   loadProblem: m.loadProblem, listProblems: m.listProblems, myAscentIds: m.myAscentIds,
+  deleteProblem: m.deleteProblem, problemRepeats: m.problemRepeats,
 }))
 vi.mock('../data/ascents.ts', () => ({
   listAscents: m.listAscents, logAscent: m.logAscent, deleteAscent: m.deleteAscent,
@@ -99,6 +102,8 @@ beforeEach(() => {
   m.myAscentIds.mockResolvedValue(new Set())
   m.logAscent.mockResolvedValue(undefined)
   m.deleteAscent.mockResolvedValue(undefined)
+  m.deleteProblem.mockResolvedValue(undefined)
+  m.problemRepeats.mockResolvedValue(12)
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -429,4 +434,40 @@ test('enseña el rey del bloque entre quienes no se ocultan', async () => {
   m.listAscents.mockResolvedValue([a('1', 'a', 'Ana'), a('2', 'a', 'Ana'), a('3', 'b', 'Bea', true), a('4', 'b', 'Bea', true), a('5', 'b', 'Bea', true)])
   renderAt()
   expect(await screen.findByText('👑 Ana (2 veces en 90 días)')).toBeInTheDocument()
+})
+
+test('un miembro no ve Borrar bloque en el de otro', async () => {
+  signIn()
+  renderAt()
+  await ready()
+  expect(screen.queryByRole('button', { name: 'Borrar bloque' })).not.toBeInTheDocument()
+})
+
+test('el autor borra el suyo: avisa de las repeticiones, hay que confirmar y vuelve a la lista', async () => {
+  const user = userEvent.setup()
+  signIn({ id: 'u9' })
+  renderAt()
+  await ready()
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  const sheet = await screen.findByRole('dialog', { name: '¿Borrar «Travesía»?' })
+  expect(sheet).toHaveTextContent('Se perderán 12 repeticiones')
+  expect(m.deleteProblem).not.toHaveBeenCalled()
+  await user.click(within(sheet).getByRole('button', { name: 'Cancelar' }))
+  expect(m.deleteProblem).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  await user.click(await screen.findByRole('button', { name: 'Confirmar borrado' }))
+  expect(m.deleteProblem).toHaveBeenCalledWith('a')
+  await vi.waitFor(() => expect(screen.getByTestId('ruta').textContent).toMatch(/^\/\?/))
+})
+
+test('si el borrado falla, lo dice y se queda', async () => {
+  const user = userEvent.setup()
+  signIn({ is_admin: true })
+  m.deleteProblem.mockRejectedValueOnce(new Error('x'))
+  renderAt()
+  await ready()
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  await user.click(await screen.findByRole('button', { name: 'Confirmar borrado' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar el bloque')
+  expect(screen.getByTestId('ruta').textContent).toBe('/bloques/a')
 })

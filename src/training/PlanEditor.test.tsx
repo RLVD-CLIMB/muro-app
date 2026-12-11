@@ -79,7 +79,7 @@ test('añadir una sesión a un día de la semana tipo', async () => {
   await user.click(await screen.findByRole('button', { name: 'Añadir sesión el miércoles' }))
   const sheet = screen.getByRole('dialog', { name: 'Nueva sesión' })
   await user.type(within(sheet).getByLabelText('Título'), 'Pesas')
-  await user.click(within(sheet).getByRole('button', { name: 'Crear sesión' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Guardar sesión' }))
   expect(api.saveSession).toHaveBeenCalledWith({ title: 'Pesas', kind: 'dedos', weekday: 2, notes: '', block_id: 'b', week: null, position: 0 }, undefined)
 })
 
@@ -110,4 +110,22 @@ test('personalizar para alguien copia el plan y lo saca del grupo, para que no v
   await choose(user, 'Personalizar para', 'Clara')
   expect(api.copyPlan).toHaveBeenCalledWith('p', { client: 'c' })
   expect(api.removeFromGroup).toHaveBeenCalledWith('g', 'c')
+})
+
+test('una sesión nueva se crea con sus ejercicios en la misma pantalla, con Guardar al final', async () => {
+  const user = userEvent.setup()
+  api.listExercises.mockResolvedValue([{ id: 'x', owner_id: null, name: 'Suspensión', category: 'dedos', description: '', photo_path: null, video_url: null,
+    measure: 'segundos', is_test: false, evidence: '', min_level: null }])
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: 'Añadir sesión el miércoles' }))
+  const sheet = screen.getByRole('dialog', { name: 'Nueva sesión' })
+  await user.type(within(sheet).getByLabelText('Título'), 'Pesas')
+  await choose(user, 'Añadir ejercicio', 'Suspensión')
+  await user.click(within(screen.getByRole('dialog', { name: 'Suspensión' })).getByRole('button', { name: 'Guardar' }))
+  expect(api.saveSession).not.toHaveBeenCalled()
+  const save = within(screen.getByRole('dialog', { name: 'Nueva sesión' })).getByRole('button', { name: 'Guardar sesión' })
+  const list = screen.getByRole('list', { name: 'Ejercicios de la sesión' })
+  expect(list.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await user.click(save)
+  expect(api.saveSessionExercise).toHaveBeenCalledWith(expect.objectContaining({ session_id: 's9', exercise_id: 'x', position: 0 }))
 })

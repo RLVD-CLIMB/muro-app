@@ -1,11 +1,12 @@
 import { TabBar } from '../ui/TabBar.tsx'
+import { Sheet } from '../ui/Sheet.tsx'
 import { RuleIcons } from '../ui/RuleIcons.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteAscent, listAscents, type Ascent } from '../data/ascents.ts'
-import { loadProblem } from '../data/problems.ts'
+import { deleteProblem, loadProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
@@ -57,6 +58,7 @@ export function ProblemDetailPage() {
   const [version, setVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [confirming, setConfirming] = useState<number | null>(null) // repeticiones que se perderían, al pedir confirmación
   // «¡Hecho!» de la principal llega aquí con el formulario ya pedido: en el estado, o en
   // ?hecho=1 si antes ha habido que entrar o unirse
   const [logging, setLogging] = useState(
@@ -110,6 +112,7 @@ export function ProblemDetailPage() {
   const active = Boolean(wall?.version.is_active)
   const canLog = active && !problem.is_draft
   const canEdit = active && profile !== null && (problem.setter_id === profile.id || profile.is_admin)
+  const canDelete = profile !== null && (problem.setter_id === profile.id || profile.is_admin)
   const outdated = (problemResult && 'stale' in problemResult && problemResult.stale)
     || (ascentsResult && ('failed' in ascentsResult || ascentsResult.stale))
 
@@ -128,6 +131,32 @@ export function ProblemDetailPage() {
     setError(null)
     setSaved('apuntada')
     setVersion((v) => v + 1)
+  }
+
+  async function askDelete(problem: ProblemListItem) {
+    setDeleting(true)
+    setError(null)
+    try {
+      const repeats = await problemRepeats(problem.id)
+      if (mounted.current) setConfirming(repeats)
+    } catch {
+      setError('No se pudo borrar el bloque')
+    }
+    setDeleting(false)
+  }
+
+  async function removeProblem(problem: ProblemListItem) {
+    setDeleting(true)
+    setError(null)
+    try {
+      await deleteProblem(problem.id)
+      // Si ya se ha salido, navegar devolvería a esta pantalla
+      if (mounted.current) navigate(`/?${back}`)
+    } catch {
+      setError('No se pudo borrar el bloque')
+      setConfirming(null)
+    }
+    setDeleting(false)
   }
 
   async function remove(ascent: Ascent) {
@@ -209,6 +238,20 @@ export function ProblemDetailPage() {
         </section>
       )}
 
+      {/* Lo último de la pantalla, aparte de lo demás */}
+      {canDelete && (
+        <section className="danger-zone" aria-label="Borrar bloque">
+          <p className="muted">Se borra el bloque y todas sus ascensiones. No se puede deshacer.</p>
+          <button type="button" className="big-button danger-solid" disabled={deleting} onClick={() => askDelete(problem)}>Borrar bloque</button>
+        </section>
+      )}
+      {confirming !== null && (
+        <Sheet title={`¿Borrar «${problem.name}»?`} onClose={() => setConfirming(null)}>
+          <p>{confirming ? `Se perderán ${confirming === 1 ? '1 repetición' : `${confirming} repeticiones`} y no se puede deshacer.` : 'No se puede deshacer.'}</p>
+          <button type="button" className="big-button danger-solid" disabled={deleting} onClick={() => removeProblem(problem)}>Confirmar borrado</button>
+          <button type="button" className="link" onClick={() => setConfirming(null)}>Cancelar</button>
+        </Sheet>
+      )}
       {logging && canLog && profile && (
         <AscentSheet problemId={problem.id} grade={problemGrade(problem)} onClose={closeForm} onSaved={logged} />
       )}

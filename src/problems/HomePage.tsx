@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
-import { deleteProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
+import type { ProblemListItem } from '../data/problems.ts'
+import { EdgeSwipe } from './EdgeSwipe.tsx'
 import { wallBounds } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
@@ -45,7 +46,6 @@ export function HomePage() {
     return ver === 'lista' || ver === 'filtros' ? ver : null
   })
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
   const [zoomed, setZoomed] = useState(false)
   const [box, setBox] = useState({ w: 0, h: 0 })
   // El hueco del muro: cambia al girar el móvil o al aparecer las barras del navegador
@@ -108,7 +108,8 @@ export function HomePage() {
     const q = params.get('paredes')
     void navigate(`/bloques/${p.id}${q ? `?${new URLSearchParams({ paredes: q })}` : ''}`)
   }
-  const step = (d: 1 | -1) => { if (!busy) show(list[index + d]) }
+  // Al llegar al final se da la vuelta: del primero se pasa al último y al revés
+  const step = (d: 1 | -1) => show(list[index < 0 ? (d === 1 ? 0 : list.length - 1) : (index + d + list.length) % list.length])
   const change = (patch: Partial<ProblemFilter>) => setParams(withFilter(params, { ...filter, ...patch }), { replace: true })
 
   function setWalls(next: string[]) {
@@ -130,27 +131,6 @@ export function HomePage() {
     setPane(null)
   }
 
-  async function removeProblem(problem: ProblemListItem) {
-    // Mientras dura no se cambia de bloque: al terminar se salta al de al lado de este
-    setBusy(true)
-    setError(null)
-    try {
-      const repeats = await problemRepeats(problem.id)
-      // Si ya se ha salido de la pantalla, ni se pregunta
-      if (!mounted.current) return
-      const lost = repeats === 1 ? 'Se perderá 1 repetición' : `Se perderán ${repeats} repeticiones`
-      if (window.confirm(`¿Borrar «${problem.name}»? ${repeats ? `${lost}.` : 'No se puede deshacer.'}`)) {
-        await deleteProblem(problem.id)
-        // Navegar desde una pantalla ya cerrada devolvería a ella
-        if (mounted.current) show(list[index + 1] ?? list[index - 1])
-        remove(problem.id)
-      }
-    } catch {
-      setError('No se pudo borrar el bloque')
-    }
-    setBusy(false)
-  }
-
   const loading = !failed && (!walls || !problems || !filtered || waitingFolder)
   const emptyText = loading ? 'Cargando…'
     : inside && !shownProblems.length ? 'No hay bloques en esta carpeta'
@@ -160,7 +140,7 @@ export function HomePage() {
   const head = (
     <div className="card-row">
       <button type="button" className="secondary arrow" aria-label="Bloque anterior"
-        disabled={busy || !current || index === 0} onClick={() => step(-1)}>‹</button>
+        disabled={list.length < 2} onClick={() => step(-1)}>‹</button>
       <div className="problem-title" aria-live="polite">
         {current ? (
           <>
@@ -170,7 +150,7 @@ export function HomePage() {
         ) : <p className="muted">{emptyText}</p>}
       </div>
       <button type="button" className="secondary arrow" aria-label="Bloque siguiente"
-        disabled={busy || !current || index === list.length - 1} onClick={() => step(1)}>›</button>
+        disabled={list.length < 2} onClick={() => step(1)}>›</button>
     </div>
   )
   const actions = current && (
@@ -183,12 +163,6 @@ export function HomePage() {
       )}
       {/* La clave cierra la hoja si se cambia de bloque */}
       <SaveButton compact key={current.id} problem={current} folders={folders} returnPath={detailPath} />
-      {profile && (profile.is_admin || current.setter_id === profile.id) && (
-        <details className="more">
-          <summary aria-label="Más opciones">···</summary>
-          <button type="button" className="link danger" disabled={busy} onClick={() => removeProblem(current)}>Borrar bloque</button>
-        </details>
-      )}
     </div>
   )
 
@@ -215,6 +189,7 @@ export function HomePage() {
                   ) : <p className="muted" aria-busy="true">Cargando el muro…</p>}
               </div>
             )}
+          {wall && !zoomed && list.length > 1 && <EdgeSwipe onStep={step} />}
           {shown && !shown.is_active && (
             <button type="button" className={header ? 'wall-tag below' : 'wall-tag'} onClick={() => set((p) => p.delete('paredes'))}>{shown.name} ✕</button>
           )}

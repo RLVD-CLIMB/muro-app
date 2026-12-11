@@ -110,16 +110,6 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       </div>
       {tab === 'clasificacion' && (
         <>
-      <section aria-labelledby="retos-titulo">
-        <ChallengeSet challenges={challenges} mine={mine?.climbs ?? null} sets={mine?.sets ?? []} today={today}
-          onChange={(period, next) => {
-            const before = challenges
-            const after = { ...challenges, [period]: next }
-            if (!next) delete after[period]
-            setChallenges(after)
-            save({ challenges: after }, () => setChallenges(before))
-          }} />
-      </section>
       <section aria-labelledby="ranking-titulo">
         <h2 id="ranking-titulo">Ranking mensual</h2>
         <MonthPicker month={month} current={current} months={months} onChange={setMonth} />
@@ -150,6 +140,16 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
         </label>
       </section>
 
+      <section aria-labelledby="retos-titulo">
+        <ChallengeSet challenges={challenges} mine={mine?.climbs ?? null} sets={mine?.sets ?? []} today={today}
+          onChange={(period, next) => {
+            const before = challenges
+            const after = { ...challenges, [period]: next }
+            if (!next) delete after[period]
+            setChallenges(after)
+            save({ challenges: after }, () => setChallenges(before))
+          }} />
+      </section>
         </>
       )}
       {tab !== 'clasificacion' && (

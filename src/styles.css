@@ -1534,3 +1534,27 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .climb-items li > .muted { flex-basis: 100%; }
 .climb-items .pill { margin-left: auto; }
 .climb-items button { width: auto; margin-block: 0; }
+
+/* Flechas de bloque más grandes y alineadas arriba; el hueco de debajo separa las acciones para no pulsarlas sin querer */
+.pcard .card-row > .arrow { flex: 0 0 52px; width: 52px; min-height: 52px; height: 52px; font-size: 1.9rem; align-self: flex-start; margin-top: -2px; }
+.pcard .problem-actions { margin-top: 4px; }
+/* Tiras de arrastre en los bordes del muro: estrechas para no robar el movimiento del muro */
+.edge-swipe { position: absolute; top: 0; bottom: 0; width: 22px; z-index: 4; touch-action: none; }
+.edge-swipe.left { left: 0; }
+.edge-swipe.right { right: 0; }
+
+/* Borrar bloque: zona aparte al final de la ficha, de lado a lado */
+.danger-zone { display: grid; gap: 8px; margin: 24px 0 12px; padding-top: 12px; border-top: 0.5px solid var(--sep, rgba(255,255,255,0.15)); }
+.danger-zone p { margin: 0; }
+.big-button.danger-solid { background: var(--error); color: #fff; }
+
+/* Podio grande: el primero en el centro, más alto y con la corona */
+.podium { align-items: flex-end; gap: 14px; margin: 4px 0 14px; justify-content: center; }
+.podium > div { flex: 0 0 30%; background: none; padding: 0; gap: 3px; overflow: visible; }
+.podium .avatar { width: 52px; height: 52px; font-size: 1rem; background: var(--fill); color: var(--accent); }
+.podium .p0 { box-shadow: none; padding: 0; }
+.podium .p0 .avatar { width: 68px; height: 68px; font-size: 1.2rem; background: var(--accent); color: var(--on-accent); }
+.podium .p0::before { content: '♛'; color: var(--accent); line-height: 1; }
+.podium i { width: 100%; border-radius: 10px 10px 0 0; background: var(--fill); display: grid; place-items: center; height: 34px; margin-top: 4px; color: var(--text); }
+.podium .p0 i { height: 58px; background: var(--accent); color: var(--on-accent); }
+.podium .p2 i { height: 24px; }

@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import type { ProblemListItem } from '../data/problems.ts'
 import type { Panel, WallData } from '../data/walls.ts'
 
@@ -198,10 +198,13 @@ test('siguiente, anterior y deslizar recorren la lista, sin borradores', async (
   m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
   renderAt()
   await found(/Travesía/)
-  expect(button('Bloque anterior')).toBeDisabled()
+  // Al llegar al final se da la vuelta
+  await user.click(button('Bloque anterior'))
+  expect(title()).toHaveTextContent('Techo')
+  await user.click(button('Bloque siguiente'))
+  expect(title()).toHaveTextContent('Travesía')
   await user.click(button('Bloque siguiente'))
   expect(title()).toHaveTextContent('Techo')
-  expect(button('Bloque siguiente')).toBeDisabled()
   fireEvent.pointerDown(title(), { clientX: 100, clientY: 10 })
   fireEvent.pointerUp(title(), { clientX: 200, clientY: 10 })
   expect(title()).toHaveTextContent('Travesía')
@@ -275,7 +278,6 @@ test('Aleatorio baraja, cierra la tarjeta y al tocarlo otra vez vuelve al orden 
   await user.click(button('Aleatorio'))
   expect(ruta()).toBe('/?azar=500000')
   expect(screen.queryByRole('button', { name: 'Lista' })).not.toBeInTheDocument()
-  expect(button('Bloque anterior')).toBeDisabled()
   await openCard(user)
   expect(button('Aleatorio')).toHaveAttribute('aria-pressed', 'true')
   await user.click(button('Aleatorio'))
@@ -442,115 +444,4 @@ test('con cuenta sin unirse, ¡Hecho! lleva a unirse y vuelve al detalle', async
   await found(/Travesía/)
   expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', `/unirse?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
   m.unjoined = false
-})
-
-test('un miembro no ve Borrar bloque en el de otro', async () => {
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
-  renderAt()
-  await found(/Travesía/)
-  expect(screen.queryByRole('button', { name: 'Borrar bloque' })).not.toBeInTheDocument()
-})
-
-test('el autor borra el suyo; sin repeticiones el aviso no las cuenta', async () => {
-  const user = userEvent.setup()
-  m.profile = { id: 'u9', display_name: 'Yo', is_admin: false }
-  m.problemRepeats.mockResolvedValueOnce(0)
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-  renderAt()
-  await found(/Travesía/)
-  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  expect(confirm).toHaveBeenCalledWith('¿Borrar «Travesía»? No se puede deshacer.')
-  expect(m.deleteProblem).toHaveBeenCalledWith('a')
-})
-
-test('el admin borra tras confirmar, con aviso de las repeticiones que se pierden', async () => {
-  const user = userEvent.setup()
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
-  renderAt()
-  await found(/Travesía/)
-  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  expect(confirm).toHaveBeenCalledWith('¿Borrar «Travesía»? Se perderán 12 repeticiones.')
-  expect(m.deleteProblem).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  expect(m.deleteProblem).toHaveBeenCalledWith('a')
-  expect(await found(/Techo/)).toBeInTheDocument()
-})
-
-test('si el borrado falla, lo dice y el bloque sigue', async () => {
-  const user = userEvent.setup()
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  m.deleteProblem.mockRejectedValueOnce(new Error('No se pudo borrar el bloque'))
-  renderAt()
-  await found(/Travesía/)
-  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar el bloque')
-  expect(title()).toHaveTextContent('Travesía')
-})
-
-test('el aviso usa las repeticiones recién consultadas, no las de la carga', async () => {
-  const user = userEvent.setup()
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
-  m.problemRepeats.mockResolvedValue(15)
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-  renderAt()
-  await found(/Travesía/)
-  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  expect(m.problemRepeats).toHaveBeenCalledWith('a')
-  expect(confirm).toHaveBeenCalledWith('¿Borrar «Travesía»? Se perderán 15 repeticiones.')
-  expect(screen.getByRole('button', { name: 'Bloque siguiente' })).toBeEnabled()
-})
-
-test('si no se pueden consultar las repeticiones, no pide confirmar ni borra', async () => {
-  const user = userEvent.setup()
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
-  m.problemRepeats.mockRejectedValueOnce(new Error('x'))
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-  renderAt()
-  await found(/Travesía/)
-  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar el bloque')
-  expect(confirm).not.toHaveBeenCalled()
-  expect(m.deleteProblem).not.toHaveBeenCalled()
-})
-
-test('mientras se borra no se puede cambiar de bloque', async () => {
-  const user = userEvent.setup()
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  let finish!: () => void
-  m.deleteProblem.mockReturnValueOnce(new Promise<void>((r) => { finish = r }))
-  renderAt()
-  await found(/Travesía/)
-  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  expect(screen.getByRole('button', { name: 'Bloque siguiente' })).toBeDisabled()
-  fireEvent.pointerDown(title(), { clientX: 200, clientY: 10 })
-  fireEvent.pointerUp(title(), { clientX: 100, clientY: 10 })
-  expect(title()).toHaveTextContent('Travesía')
-  await act(async () => finish())
-  expect(title()).toHaveTextContent('Techo')
-})
-
-test('si se sale de la pantalla durante el borrado, al terminar no vuelve a ella', async () => {
-  const user = userEvent.setup()
-  m.profile = { id: 'u1', display_name: 'Yo', is_admin: true }
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  let finish!: () => void
-  m.deleteProblem.mockReturnValueOnce(new Promise<void>((r) => { finish = r }))
-  render(
-    <MemoryRouter>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/bloques/nuevo" element={<p>crear</p>} />
-      </Routes>
-      <Where />
-    </MemoryRouter>,
-  )
-  await found(/Travesía/)
-  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
-  await user.click(screen.getByRole('link', { name: 'Crear' }))
-  await act(async () => finish())
-  expect(ruta()).toBe('/bloques/nuevo')
-  expect(screen.getByText('crear')).toBeInTheDocument()
 })

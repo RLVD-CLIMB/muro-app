@@ -114,10 +114,10 @@ test('si no se puede guardar, vuelve atrás y lo dice', async () => {
   expect(screen.queryByRole('button', { name: /^Reto anual/ })).not.toBeInTheDocument()
 })
 
-test('las secciones van en este orden: retos y ranking', async () => {
+test('las secciones van en este orden: ranking y retos', async () => {
   renderPage()
   await screen.findByRole('list', { name: 'Más bloques' })
-  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Mis retos', 'Ranking mensual'])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Ranking mensual', 'Mis retos'])
 })
 
 test('las dos tablas llevan posición, nombre, bloques y grado, en ese orden', async () => {

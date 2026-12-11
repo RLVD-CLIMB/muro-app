@@ -20,7 +20,9 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
   const [editing, setEditing] = useState<SessionExercise | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const list = sortBySection(detail.exercises.filter((e) => e.session_id === sessionId))
+  // En una sesión nueva los ejercicios esperan aquí hasta guardar, para verlo todo en una pantalla
+  const [draft, setDraft] = useState<SessionExercise[]>([])
+  const list = session ? sortBySection(detail.exercises.filter((e) => e.session_id === sessionId)) : draft
   const byId = new Map(exercises.map((x) => [x.id, x]))
 
   async function run(action: () => Promise<unknown>) {
@@ -39,15 +41,19 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
     const title = v.title.trim() || kindLabel(v.kind)
     run(async () => {
       const saved = await saveSession({ ...v, title, ...(session ? {} : { block_id: blockId, week, position: 0 }) }, session?.id)
-      await onChanged(session ? undefined : saved.id)
-      if (session) onClose()
+      if (!session) {
+        for (const [position, { id: _, session_id: __, ...rest }] of draft.entries()) await saveSessionExercise({ ...rest, session_id: saved.id, position })
+      }
+      await onChanged()
+      onClose()
     })
   }
-  const swap = (a: SessionExercise, b: SessionExercise | undefined) => b && run(async () => {
+  const swap = (a: SessionExercise, b: SessionExercise | undefined) => b && (session ? run(async () => {
     await saveSessionExercise({ position: b.position }, a.id)
     await saveSessionExercise({ position: a.position }, b.id)
     await onChanged()
-  })
+  }) : setDraft(draft.map((e) => (e === a ? b : e === b ? a : e))))
+  const drop = (e: SessionExercise) => (session ? run(async () => { await deleteSessionExercise(e.id); await onChanged() }) : setDraft(draft.filter((x) => x !== e)))
 
   const hue = hueOf(v.kind)
   // Los objetivos propios que ya usa este plan se pueden volver a elegir
@@ -56,13 +62,15 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
     return (
       <PrescriptionForm value={editing} exercise={byId.get(editing.exercise_id)} tests={exercises.filter((x) => x.is_test)}
         onCancel={() => setEditing(null)}
-        onSave={(p) => run(async () => { await saveSessionExercise(p, editing.id); await onChanged(); setEditing(null) })} />
+        onSave={(p) => (session
+          ? run(async () => { await saveSessionExercise(p, editing.id); await onChanged(); setEditing(null) })
+          : (setDraft(draft.map((e) => (e.id === editing.id ? { ...e, ...p } : e))), setEditing(null)))} />
     )
   }
 
   return (
     <Sheet title={session ? session.title : 'Nueva sesión'} onClose={onClose}>
-      <form className="sheet-form" onSubmit={submit}>
+      <form id="session-form" className="sheet-form" onSubmit={submit}>
         <label>Tipo
           <MenuSelect label="Tipo" chosen={[hue == null ? v.kind : own.has(`${v.kind}|${v.title}`) ? `${v.kind}|${v.title}` : 'propio']}
             options={[...Object.entries(SESSION_KINDS).map(([value, label]) => ({ value, label })),
@@ -85,11 +93,9 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
             onChange={([d]) => setV({ ...v, weekday: Number(d) })} />
         </label>
         <label>Notas<textarea rows={2} maxLength={2000} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></label>
-        <button type="submit" disabled={busy}>{session ? 'Guardar sesión' : 'Crear sesión'}</button>
       </form>
 
-      {session && (
-        <>
+      <>
           <h3>Ejercicios</h3>
           {orderWarnings(list.flatMap((e) => byId.get(e.exercise_id) ?? [])).map((w) => <p key={w} className="warn">Consejo: {w}</p>)}
           <ol className="session-exercises" aria-label="Ejercicios de la sesión">
@@ -102,24 +108,35 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
                   <button type="button" className="link" disabled={busy || i === 0} aria-label="Subir" onClick={() => swap(e, list[i - 1])}>↑</button>
                   <button type="button" className="link" disabled={busy || i === list.length - 1} aria-label="Bajar" onClick={() => swap(e, list[i + 1])}>↓</button>
                   <button type="button" className="link" onClick={() => setEditing(e)}>Editar</button>
-                  <button type="button" className="link danger" disabled={busy}
-                    onClick={() => run(async () => { await deleteSessionExercise(e.id); await onChanged() })}>Quitar</button>
+                  <button type="button" className="link danger" disabled={busy} onClick={() => drop(e)}>Quitar</button>
                 </div>
               </li>
             ))}
           </ol>
           <MenuSelect label="Añadir ejercicio" text="Añadir ejercicio" chosen={[]}
             options={exercises.map((x) => ({ value: x.id, label: x.name }))}
-            onChange={([x]) => x && run(async () => {
-              const added = await saveSessionExercise({ session_id: session.id, position: (Math.max(-1, ...list.map((e) => e.position)) + 1), exercise_id: x, sets: 3,
-                section: byId.get(x)?.category === 'calentamiento' ? 'calentamiento' : 'principal' })
-              await onChanged()
-              setEditing(added)
-            })} />
-        </>
-      )}
+            onChange={([x]) => {
+              if (!x) return
+              const base = { position: Math.max(-1, ...list.map((e) => e.position)) + 1, exercise_id: x, sets: 3,
+                section: byId.get(x)?.category === 'calentamiento' ? 'calentamiento' : 'principal' }
+              if (!session) {
+                const added = { id: `nuevo-${draft.length}-${Date.now()}`, session_id: '', test_exercise_id: null, problem_ids: [], notes: '', reps: null, work_s: null, rest_s: null, set_rest_s: null,
+                  load_kg: null, load_pct: null, rpe_target: null, grade_min: null, grade_max: null, ...base }
+                setDraft([...draft, added])
+                setEditing(added)
+                return
+              }
+              run(async () => {
+                const added = await saveSessionExercise({ session_id: session.id, ...base })
+                await onChanged()
+                setEditing(added)
+              })
+            }} />
+      </>
       {error && <p role="alert" className="error">{error}</p>}
+      {/* Guardar va lo último de todo, debajo de los ejercicios */}
       <div className="sheet-actions">
+        <button type="submit" form="session-form" disabled={busy}>Guardar sesión</button>
         {session && (
           <button type="button" className="secondary danger" disabled={busy}
             onClick={() => window.confirm('¿Borrar esta sesión?') && run(async () => { await deleteSession(session.id); await onChanged(); onClose() })}>Borrar sesión</button>

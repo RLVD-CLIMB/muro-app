@@ -56,8 +56,10 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const coach = Boolean(profile!.is_coach)
   const planner = coach || Boolean(profile!.is_self_coached)
   const [data, setData] = useState<TrainingData>()
-  const [params] = useSearchParams()
-  const [tab, setTab] = useState(params.get('tab') ?? undefined)
+  // La pestaña va en la dirección: cada cambio es un paso del historial y «atrás» vuelve a la anterior
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') ?? undefined
+  const setTab = (t: string) => { if (t !== tab) setParams({ tab: t }) }
   const [error, setError] = useState<string | null>(null)
   const [consent, setConsent] = useState(false)
   const [planDay, setPlanDay] = useState<string>()

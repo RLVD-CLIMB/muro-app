@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { exercisePhotoUrl, type Exercise } from '../data/training.ts'
 import { CLIMB_LEVELS, EXERCISE_CATEGORIES, MEASURES, videoSource, videoThumb, type ClimbLevel, type ExerciseCategory, type Measure } from '../lib/training.ts'
 import { Sheet } from '../ui/Sheet.tsx'
+import { ExerciseAnim } from './anim/ExerciseAnim.tsx'
 
 /** Ficha de un ejercicio: foto, vídeo de demostración y explicación. */
 export function ExerciseSheet({ exercise: x, onClose, onEdit, children }: { exercise: Exercise; onClose: () => void; onEdit?: () => void; children?: ReactNode }) {
@@ -12,6 +13,7 @@ export function ExerciseSheet({ exercise: x, onClose, onEdit, children }: { exer
         {EXERCISE_CATEGORIES[x.category as ExerciseCategory] ?? x.category} · se mide en {MEASURES[x.measure as Measure] ?? x.measure}
         {x.is_test && <span className="badge">Test máximos</span>}
       </p>
+      <ExerciseAnim name={x.name} category={x.category} />
       {x.photo_path && <img className="exercise-photo" src={exercisePhotoUrl(x.photo_path)} alt={`Foto de ${x.name}`} />}
       {x.video_url && (
         <a className="exercise-video" href={x.video_url} target="_blank" rel="noopener noreferrer">

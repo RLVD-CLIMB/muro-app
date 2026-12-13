@@ -16,6 +16,8 @@ vi.mock('../data/problems.ts', async (orig) => ({
   saveProblem: m.saveProblem,
   loadProblem: m.loadProblem,
 }))
+const variants = vi.hoisted(() => ({ setProblemParent: vi.fn(async () => {}) }))
+vi.mock('../data/variants.ts', () => variants)
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: m.profile, session: {}, loading: false }) }))
 
 const { ProblemEditorPage } = await import('./ProblemEditorPage.tsx')
@@ -359,4 +361,18 @@ describe('salir con presas marcadas', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el bloque')
     expect(screen.queryByText('Pantalla principal')).not.toBeInTheDocument()
   })
+})
+
+test('crear una variante parte de las presas del bloque principal y la cuelga de él al guardar', async () => {
+  const user = userEvent.setup()
+  m.loadProblem.mockResolvedValue({ id: 'base', version_id: 'v1', parent_id: null, setter_grade: 7, no_sharing: false, roles: { h1: 'start', h4: 'top' } })
+  m.saveProblem.mockResolvedValue('nuevo')
+  renderAt('/bloques/nuevo?variante=base')
+  await wallSvg()
+  await vi.waitFor(() => expect(count('start')).toBe('1'))
+  expect(count('top')).toBe('1')
+  await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
+  await user.type(screen.getByLabelText(/Nombre/), 'Sin pie')
+  await user.click(screen.getByRole('button', { name: 'Publicar bloque' }))
+  await vi.waitFor(() => expect(variants.setProblemParent).toHaveBeenCalledWith('nuevo', 'base'))
 })

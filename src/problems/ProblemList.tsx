@@ -30,14 +30,14 @@ type Props = {
 type View = 'filas' | 'cartas'
 const VIEW_KEY = 'lista-vista'
 
-function Item({ p, wall, meta, cards, onPick, onLong }: {
-  p: ProblemListItem; wall: WallData | null; meta: string; cards: boolean
+function Item({ p, wall, meta, cards, variant, onPick, onLong }: {
+  p: ProblemListItem; wall: WallData | null; meta: string; cards: boolean; variant?: boolean
   onPick: () => void; onLong: (r: DOMRect) => void
 }) {
   const press = useLongPress((el) => onLong(el.getBoundingClientRect()))
   const own = wall?.version.id === p.version_id ? wall : null
   return (
-    <li>
+    <li className={variant ? 'variante' : undefined}>
       <button type="button" className="problem-item" onClick={onPick} {...press}>
         <span className="thumb-box">
           {own ? <ProblemThumb wall={own} roles={p.roles} since={p.created_at} /> : <span className="thumb" />}
@@ -50,6 +50,17 @@ function Item({ p, wall, meta, cards, onPick, onLong }: {
       </button>
     </li>
   )
+}
+
+/** Cada variante justo debajo de su bloque principal, si este también está en la lista; si no, va sola. */
+export function withVariantsUnder(list: readonly ProblemListItem[]) {
+  const ids = new Set(list.map((p) => p.id))
+  const kids = new Map<string, ProblemListItem[]>()
+  for (const p of list) if (p.parent_id && ids.has(p.parent_id)) kids.set(p.parent_id, [...(kids.get(p.parent_id) ?? []), p])
+  return list.filter((p) => !(p.parent_id && ids.has(p.parent_id))).flatMap((p) => [
+    { p, variant: false, count: kids.get(p.id)?.length ?? 0 },
+    ...(kids.get(p.id) ?? []).map((k) => ({ p: k, variant: true, count: 0 })),
+  ])
 }
 
 /** La lista de la tarjeta: tus carpetas y los bloques según los filtros. */
@@ -82,11 +93,11 @@ export function ProblemList({ problems, filtered, walls, folders, folder, onFold
           {filtered?.length === 0 && <p className="muted">{emptyText}</p>}
           {filtered && filtered.length > 0 && (
             <ul className={`problem-list vista-${view}`} aria-label="Bloques">
-              {filtered.map((p) => {
+              {withVariantsUnder(filtered).map(({ p, variant, count }) => {
                 const w = wallOf(p)
                 return (
-                  <Item key={p.id} p={p} wall={wallData.get(p.version_id) ?? null} cards={view === 'cartas'}
-                    meta={`${problemMeta(p)}${w && !w.is_active ? ` · ${w.name}` : ''}`}
+                  <Item key={p.id} p={p} variant={variant} wall={wallData.get(p.version_id) ?? null} cards={view === 'cartas'}
+                    meta={`${problemMeta(p)}${count ? ` · ${count === 1 ? '1 variante' : `${count} variantes`}` : ''}${w && !w.is_active ? ` · ${w.name}` : ''}`}
                     onPick={() => onPick(p)} onLong={(r) => setMenu({ p, r })} />
                 )
               })}

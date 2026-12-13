@@ -29,6 +29,8 @@ vi.mock('../data/problems.ts', () => ({
   loadProblem: m.loadProblem, listProblems: m.listProblems, myAscentIds: m.myAscentIds,
   deleteProblem: m.deleteProblem, problemRepeats: m.problemRepeats,
 }))
+const v = vi.hoisted(() => ({ listVariants: vi.fn(async () => [] as { id: string; name: string; setter_grade: number; setter_id: string }[]), problemName: vi.fn(async () => 'Padre') }))
+vi.mock('../data/variants.ts', () => v)
 vi.mock('../data/ascents.ts', () => ({
   listAscents: m.listAscents, logAscent: m.logAscent, deleteAscent: m.deleteAscent,
 }))
@@ -49,7 +51,7 @@ const wall: WallData = {
 const oldWall = { ...wall, version: { ...wall.version, is_active: false } }
 const problem: ProblemListItem = {
   id: 'a', name: 'Travesía', version_id: 'v1', setter_id: 'u9', setter_grade: 8, consensus_grade: 10,
-  avg_stars: 4.2, repeats: 12, description: 'Sin la arista', feet_rule: 'free', no_sharing: false, is_draft: false,
+  avg_stars: 4.2, repeats: 12, description: 'Sin la arista', feet_rule: 'free', no_sharing: false, parent_id: null, is_draft: false,
   created_at: '2026-03-01T00:00:00Z', updated_at: '2026-03-01T00:00:00Z', roles: { h1: 'start' }, setterName: 'Ana',
 }
 const ascents: Ascent[] = [
@@ -470,4 +472,19 @@ test('si el borrado falla, lo dice y se queda', async () => {
   await user.click(await screen.findByRole('button', { name: 'Confirmar borrado' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar el bloque')
   expect(screen.getByTestId('ruta').textContent).toBe('/bloques/a')
+})
+
+test('al borrar un bloque con variantes se elige: dejarlas sueltas o borrarlas también', async () => {
+  const user = userEvent.setup()
+  signIn({ id: 'u9' })
+  v.listVariants.mockResolvedValueOnce([{ id: 'v1', name: 'Sin pie', setter_grade: 5, setter_id: 'u9' }])
+  renderAt()
+  await ready()
+  await screen.findByRole('link', { name: 'Sin pie' })
+  await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
+  const sheet = await screen.findByRole('dialog', { name: '¿Borrar «Travesía»?' })
+  expect(sheet).toHaveTextContent('tiene 1 variante')
+  await user.click(within(sheet).getByRole('button', { name: 'Borrar también las variantes' }))
+  await vi.waitFor(() => expect(m.deleteProblem).toHaveBeenCalledWith('v1'))
+  expect(m.deleteProblem).toHaveBeenLastCalledWith('a')
 })

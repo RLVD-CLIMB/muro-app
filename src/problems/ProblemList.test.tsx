@@ -6,7 +6,7 @@ import type { Folders } from '../folders/useFolders.ts'
 
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'u1' }, session: {} }) }))
 vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: () => 'blob:x' }))
-const { ProblemList } = await import('./ProblemList.tsx')
+const { ProblemList, withVariantsUnder } = await import('./ProblemList.tsx')
 
 const p = { id: 'b1', name: 'Pan', version_id: 'v1', setter_grade: 4, consensus_grade: null, is_draft: false, roles: {}, setterName: 'Ana' } as unknown as ProblemListItem
 const folders = { folders: [], failed: false, toggle: vi.fn(), create: vi.fn() } as unknown as Folders
@@ -54,4 +54,10 @@ test('Carpeta abre la hoja de guardar en carpetas', () => {
   longPress()
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Acciones de Pan' })).getByRole('button', { name: 'Carpeta' }))
   expect(screen.getByRole('dialog', { name: 'Guardar «Pan»' })).toBeInTheDocument()
+})
+
+test('las variantes van justo debajo de su bloque principal; sin el principal en la lista, van solas', () => {
+  const mk = (id: string, parent_id: string | null) => ({ id, parent_id }) as unknown as ProblemListItem
+  const list = [mk('v1', 'a'), mk('b', null), mk('a', null), mk('v2', 'a'), mk('o', 'fuera')]
+  expect(withVariantsUnder(list).map((x) => `${x.p.id}${x.variant ? '*' : ''}${x.count || ''}`)).toEqual(['b', 'a2', 'v1*', 'v2*', 'o'])
 })

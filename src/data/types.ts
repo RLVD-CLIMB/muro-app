@@ -777,6 +777,7 @@ export type Database = {
           is_draft: boolean
           name: string
           no_sharing: boolean
+          parent_id: string | null
           repeats: number
           setter_grade: number
           setter_id: string
@@ -794,6 +795,7 @@ export type Database = {
           is_draft?: boolean
           name: string
           no_sharing?: boolean
+          parent_id?: string | null
           repeats?: number
           setter_grade: number
           setter_id?: string
@@ -810,6 +812,7 @@ export type Database = {
           is_draft?: boolean
           name?: string
           no_sharing?: boolean
+          parent_id?: string | null
           repeats?: number
           setter_grade?: number
           setter_id?: string
@@ -1206,6 +1209,7 @@ export type Database = {
         }
         Returns: string
       }
+      set_problem_parent: { Args: { new_parent: string; p: string }; Returns: undefined }
       set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
       set_training_roles: {
         Args: { coach: boolean; self_coached: boolean; u: string }

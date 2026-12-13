@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useHref, useNavigate, useParams } from 'react-router'
+import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { setProblemParent } from '../data/variants.ts'
 import { loadProblem, saveProblem, ProblemSaveError, type FeetRule } from '../data/problems.ts'
 import type { Hold, WallData } from '../data/walls.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
@@ -46,6 +47,8 @@ export function applyRole(roles: Readonly<Record<string, HoldRole>>, holdId: str
 /** Crear un bloque nuevo (/bloques/nuevo) o editar uno (/bloques/:id/editar). */
 export function ProblemEditorPage() {
   const { id } = useParams()
+  /** Bloque principal, si lo que se crea es una variante suya */
+  const variantOf = useSearchParams()[0].get('variante')
   const { profile } = useAuth()
   const navigate = useNavigate()
 
@@ -84,6 +87,17 @@ export function ProblemEditorPage() {
         if (!id) {
           const wall = await loadVersion()
           if (!alive) return
+          // Variante: parte de las presas, el grado y el aviso del bloque principal
+          if (variantOf) {
+            const base = await loadProblem(variantOf)
+            if (!alive) return
+            if (base && wall && base.version_id === wall.version.id && !base.parent_id) {
+              setRoles(base.roles)
+              setGrade(base.setter_grade)
+              setFeetRule(null)
+              setNoSharing(Boolean(base.no_sharing))
+            }
+          }
           if (!wall) setLoaded({ state: 'sin-pared' })
           else if (wall.holds.length === 0) setLoaded({ state: 'sin-presas' })
           else setLoaded({ state: 'listo', wall })
@@ -121,7 +135,7 @@ export function ProblemEditorPage() {
       }
     })()
     return () => { alive = false }
-  }, [id, profile])
+  }, [id, profile, variantOf])
 
   function onHoldTap(h: Hold) {
     setRoles((r) => applyRole(r, h.id, active))
@@ -139,7 +153,7 @@ export function ProblemEditorPage() {
     setBusy(true)
     setError(null)
     try {
-      await saveProblem({
+      const saved = await saveProblem({
         id,
         name,
         setterGrade: grade,
@@ -149,6 +163,9 @@ export function ProblemEditorPage() {
         draft,
         holds: Object.entries(roles).map(([holdId, role]) => ({ holdId, role })),
       })
+      if (variantOf && !id) {
+        try { await setProblemParent(saved, variantOf) } catch { /* queda como bloque suelto; se puede repetir desde el detalle */ }
+      }
       if (then === -1) navigate(-1)
       else navigate(then, { replace: true })
     } catch (err) {

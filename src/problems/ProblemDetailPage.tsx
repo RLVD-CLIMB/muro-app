@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteAscent, listAscents, type Ascent } from '../data/ascents.ts'
 import { deleteProblem, loadProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
+import { listVariants, problemName, type Variant } from '../data/variants.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
@@ -59,6 +60,8 @@ export function ProblemDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [confirming, setConfirming] = useState<number | null>(null) // repeticiones que se perderían, al pedir confirmación
+  const [variants, setVariants] = useState<Variant[]>([])
+  const [parent, setParent] = useState<{ id: string; name: string } | null>(null)
   // «¡Hecho!» de la principal llega aquí con el formulario ya pedido: en el estado, o en
   // ?hecho=1 si antes ha habido que entrar o unirse
   const [logging, setLogging] = useState(
@@ -75,6 +78,15 @@ export function ProblemDetailPage() {
   // userId en la clave: al entrar o salir cambian los borradores que se pueden ver
   const problemResult = useLoaded(loading ? null : `${id} ${userId}`, () => loadProblem(id), version)
   const problem = problemResult && 'value' in problemResult ? problemResult.value : null
+  const problemId = problem?.id, parentId = problem?.parent_id
+  useEffect(() => {
+    if (!problemId) return
+    let alive = true
+    Promise.resolve(listVariants(problemId)).then((v) => alive && setVariants(v)).catch(() => {})
+    if (parentId) Promise.resolve(problemName(parentId)).then((name) => alive && setParent(name ? { id: parentId, name } : null)).catch(() => {})
+    else setParent(null) // eslint-disable-line react-hooks/set-state-in-effect
+    return () => { alive = false }
+  }, [problemId, parentId])
   const wallResult = useLoaded(problem?.version_id ?? null, () => loadVersion(problem!.version_id))
   const wall = wallResult && 'value' in wallResult ? wallResult.value : null
   const withAscents = userId && problem && !problem.is_draft
@@ -145,10 +157,12 @@ export function ProblemDetailPage() {
     setDeleting(false)
   }
 
-  async function removeProblem(problem: ProblemListItem) {
+  async function removeProblem(problem: ProblemListItem, withVariants = false) {
     setDeleting(true)
     setError(null)
     try {
+      // Variantes: se borran las que se piden; las demás quedan como bloques sueltos (lo hace la base al borrar el padre)
+      if (withVariants) for (const v of variants) await deleteProblem(v.id).catch(() => {})
       await deleteProblem(problem.id)
       // Si ya se ha salido, navegar devolvería a esta pantalla
       if (mounted.current) navigate(`/?${back}`)
@@ -191,6 +205,18 @@ export function ProblemDetailPage() {
         <SaveButton problem={problem} folders={folders} returnPath={`${location.pathname}?${own}`} />
         {canEdit && <Link className="button secondary" to={`/bloques/${problem.id}/editar`}>Editar bloque</Link>}
       </div>
+
+      {parent && <p className="muted">Variante de <Link to={`/bloques/${parent.id}`}>{parent.name}</Link></p>}
+      {(variants.length > 0 || (profile && !problem.is_draft && !problem.parent_id && wall?.version.is_active)) && (
+        <section className="variants" aria-label="Variantes">
+          <h2>Variantes</h2>
+          <ul>
+            {variants.map((v) => <li key={v.id}><Link to={`/bloques/${v.id}`}>{v.name}</Link> <span className="muted">{gradeLabel(v.setter_grade)}</span></li>)}
+          </ul>
+          {profile && !problem.is_draft && !problem.parent_id && wall?.version.is_active
+            && <Link className="button secondary" to={`/bloques/nuevo?variante=${problem.id}`}>Crear variante</Link>}
+        </section>
+      )}
 
       <RuleIcons problem={problem} />
       <dl className="detail-data">
@@ -248,7 +274,15 @@ export function ProblemDetailPage() {
       {confirming !== null && (
         <Sheet title={`¿Borrar «${problem.name}»?`} onClose={() => setConfirming(null)}>
           <p>{confirming ? `Se perderán ${confirming === 1 ? '1 repetición' : `${confirming} repeticiones`} y no se puede deshacer.` : 'No se puede deshacer.'}</p>
-          <button type="button" className="big-button danger-solid" disabled={deleting} onClick={() => removeProblem(problem)}>Confirmar borrado</button>
+          {variants.length > 0 ? (
+            <>
+              <p>Este bloque tiene {variants.length === 1 ? '1 variante' : `${variants.length} variantes`}. ¿Qué hacemos con {variants.length === 1 ? 'ella' : 'ellas'}?</p>
+              <button type="button" className="big-button" disabled={deleting} onClick={() => removeProblem(problem, false)}>Borrar solo este y dejarlas como bloques separados</button>
+              <button type="button" className="big-button danger-solid" disabled={deleting} onClick={() => removeProblem(problem, true)}>Borrar también las variantes</button>
+            </>
+          ) : (
+            <button type="button" className="big-button danger-solid" disabled={deleting} onClick={() => removeProblem(problem)}>Confirmar borrado</button>
+          )}
           <button type="button" className="link" onClick={() => setConfirming(null)}>Cancelar</button>
         </Sheet>
       )}

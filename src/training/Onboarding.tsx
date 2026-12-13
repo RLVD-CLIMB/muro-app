@@ -19,10 +19,10 @@ const clearDraft = () => { try { localStorage.removeItem(DRAFT) } catch { /* nad
 const DAYNAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
 /** Primera vez de quien se entrena solo: unas preguntas y sale un plan que luego se puede cambiar. */
-export function Onboarding({ me, today, onDone }: { me: string; today: string; onDone: () => void }) {
+export function Onboarding({ me, today, onDone, onCancel }: { me: string; today: string; onDone: () => void; onCancel?: () => void }) {
   const navigate = useNavigate()
   const draft = loadDraft()
-  const [step, setStep] = useState<'start' | 'own' | 'coach' | number>(draft?.step ?? 'start')
+  const [step, setStep] = useState<'start' | 'own' | 'coach' | number>(draft?.step ?? (onCancel ? 0 : 'start'))
   const [answers, setAnswers] = useState<Partial<Answers>>(draft?.answers ?? { material: [], dias: [], roca: [], otro: [] })
   useEffect(() => { if (typeof step === 'number') saveDraft({ step: Math.min(step, GROUPS.length - 1), answers }) }, [step, answers])
   const [busy, setBusy] = useState(false)
@@ -59,7 +59,7 @@ export function Onboarding({ me, today, onDone }: { me: string; today: string; o
     const ready = todo.every((q) => answered(q, answers))
     return (
       <section className="onboarding" aria-label="Cuestionario">
-        {back(step === 0 ? 'start' : step - 1)}
+        {step === 0 && onCancel ? <button type="button" className="link plan-back" onClick={onCancel}>Cancelar</button> : back(step === 0 ? 'start' : step - 1)}
         <progress max={GROUPS.length} value={step + 1} aria-label="Pantalla" />
         <p className="muted">{`${step + 1} de ${GROUPS.length}`}</p>
         <h2>{GROUPS[step]}</h2>

@@ -63,6 +63,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const [error, setError] = useState<string | null>(null)
   const [consent, setConsent] = useState(false)
   const [planDay, setPlanDay] = useState<string>()
+  const [asking, setAsking] = useState(false)
   const [unread, setUnread] = useState<Message[]>([])
   const readUnread = useCallback(() => { listUnread().then(setUnread).catch(() => {}) }, [])
   useEffect(() => { readUnread() }, [readUnread, tab])
@@ -177,8 +178,10 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
         <Chat key={c} coachId={c} clientId={me} me={me} onRead={readUnread} heading={myCoaches.length > 1} title={`Chat con ${data.names.get(c) ?? 'tu entrenador'}`} />
       ))}
       {data && current === 'clientes' && <Clients data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />}
-      {data && current === 'planes' && (
+      {data && current === 'planes' && asking && <Onboarding me={me} today={today} onCancel={() => setAsking(false)} onDone={() => { setAsking(false); void load(); go('plan') }} />}
+      {data && current === 'planes' && !asking && (
         <>
+          {!coach && <button type="button" className="today-go" onClick={() => setAsking(true)}>Prepárame un plan con unas preguntas</button>}
           <Templates clientId={coach ? null : me} today={today} />
           <h3>Qué se puede mejorar</h3>
           <p className="goal-pills">

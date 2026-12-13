@@ -653,3 +653,25 @@ test('decir que un ejercicio molesta lo quita del plan y lo recuerda', async () 
   await vi.waitFor(() => expect(api.deleteSessionExercise).toHaveBeenCalledWith('e1'))
   expect(api.saveAthlete.mock.calls.at(-1)![0]).toMatchObject({ answers: { opinion: expect.anything() } })
 })
+
+test('quien ya tiene plan puede pedir otro hecho con las preguntas, y cancelar vuelve a sus planes', async () => {
+  const user = userEvent.setup()
+  training()
+  localStorage.clear()
+  auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: true }
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Plan' }))
+  await user.click(await screen.findByRole('button', { name: 'Editar mi plan' }))
+  await user.click(screen.getByRole('button', { name: 'Prepárame un plan con unas preguntas' }))
+  expect(await screen.findByRole('region', { name: 'Cuestionario' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(screen.getByRole('button', { name: 'Prepárame un plan con unas preguntas' })).toBeInTheDocument()
+})
+test('el entrenador no ve la opción de plan con preguntas en sus planes', async () => {
+  const user = userEvent.setup()
+  training()
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Planes' }))
+  expect(screen.queryByRole('button', { name: 'Prepárame un plan con unas preguntas' })).toBeNull()
+})

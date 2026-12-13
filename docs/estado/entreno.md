@@ -1,12 +1,17 @@
 # Carril: Entreno
 
-Rama `carril/entreno`, carpeta `../muro-entreno`. Actualizado: 2026-12-13. Antes se llamó `feat/entreno-a1`.
+Rama `carril/entreno`, carpeta `../muro-entreno`. Actualizado: 2026-12-13 (revisado al arrancar la sesión única del carril). Antes se llamó `feat/entreno-a1`.
 
 ## Qué es
 Entrenador y autoentrenados: planes → bloques → semana tipo (o semana retocada) → sesiones → ejercicios con prescripción. Calendario día/semana/mes, sesión con temporizador, marcas y tests máximos, cargas en % del último test, panel del entrenador con cumplimiento, comentarios y chat en vivo. Boulders del muro dentro de las sesiones.
 
 ## Estado
-Todo publicado en `main`; último commit de lógica `834c63c` (canto obligatorio en los tests de colgado, biblioteca sin 20 mm, subida de canto si no se aguantan 10 s). Migraciones hasta `20261226100000_canto_del_test.sql` (la columna ya existía en la base y se marcó como aplicada con `migration repair`).
+Todo publicado en `main`; último commit de lógica `834c63c` (canto obligatorio en los tests de colgado, biblioteca sin 20 mm, subida de canto si no se aguantan 10 s). Migraciones de Entreno hasta `20261226100000_canto_del_test.sql` (la columna ya existía en la base y se marcó como aplicada con `migration repair`). Comprobado el 2026-12-13 con `migration list --remote`: **todas** las migraciones locales, hasta `20261226130000` (las de otros carriles incluidas), están aplicadas en `muro-dev`. La rama `carril/entreno` coincide con `origin/main`, sin cambios sin commitear.
+
+## Estado de los planes
+- `2026-12-04-entrenamientos.md`: entregas 1–4 hechas y publicadas (roles, biblioteca, editor; sesión y temporizador; panel del entrenador y chat; enlace con el muro y consentimiento).
+- `2026-12-10-entreno-a1.md`: entregas 1–9 en código y con sus migraciones aplicadas (colores, Hoy, Plan, Entrenando, mensaje sin leer, resumen de cliente, cuestionario, objetivos propios, avisos). La 9 (avisos al móvil) falta **configurarla en el servidor** (`docs/notificaciones.md`). Sin probar en iPhone.
+- `2026-12-11-entreno-ia.md`: entregas 1–5 hechas; la 6 (chat con IA gratuita) y la 7 (aprendizaje anónimo entre usuarios) pendientes. Falta del cuestionario: máximos a vista/trabajados.
 
 ## Dónde está cada cosa
 - Lógica pura con tests: `src/lib/training.ts` (tipos, fases verde/morada/gris, `planDays`, secciones, niveles, `timerSteps`, `SetDone`), `src/lib/onboarding.ts` (cuestionario de 7 pantallas, `assess`, `SWAPS`, `goalCheck`, `fatigue`, `withFirstTest`, `startPlan`), `src/lib/replan.ts` (`cutMonday`, `splitBlocks`, `remapDays`), `src/lib/marks.ts`.

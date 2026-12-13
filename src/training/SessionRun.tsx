@@ -51,28 +51,44 @@ function WallProblems({ problems, sent, onSent }: { problems: WallProblem[]; sen
   )
 }
 
+/** Lo que se lleva hecho, guardado en el móvil por si se cierra la app a mitad: al volver se retoma donde se dejó. */
+type Draft = { at: number; i: number; entries: Record<string, Entry>; rpe: number | null; comment: string; finished: string[]; sent: string[] }
+const DRAFT_DAYS = 7
+const draftKey = (day: PlannedDay) => `spraywall-sesion:${day.session.id}:${day.planWeek}`
+function loadDraft(key: string): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(key) ?? 'null') as Draft | null
+    return d && Date.now() - d.at < DRAFT_DAYS * 86_400_000 ? d : null
+  } catch { return null }
+}
+const saveDraft = (key: string, d: Draft) => { try { localStorage.setItem(key, JSON.stringify(d)) } catch { /* sin almacenamiento, no hay borrador */ } }
+const clearDraft = (key: string) => { try { localStorage.removeItem(key) } catch { /* nada que borrar */ } }
+
 /** Hacer la sesión: ejercicio a ejercicio con su temporizador, y al final apuntar marcas, esfuerzo y comentario. */
 export function SessionRun({ day, detail, exercises, marks, log, today, onClose, onSaved }: {
   day: PlannedDay; detail: PlanDetail; exercises: Map<string, Exercise>; marks: ExerciseLog[]; log?: SessionLog; today: string
   onClose: () => void; onSaved: () => void
 }) {
   const list = sortBySection(detail.exercises.filter((e) => e.session_id === day.session.id))
-  const [i, setI] = useState(0)
-  // Si la sesión quedó a medias, se retoma con lo ya apuntado
-  const [entries, setEntries] = useState<Record<string, Entry>>(() => Object.fromEntries(
+  const key = draftKey(day)
+  const [draft] = useState(() => loadDraft(key))
+  const [i, setI] = useState(() => Math.min(draft?.i ?? 0, Math.max(0, list.length - 1)))
+  // Si la sesión quedó a medias, se retoma con lo ya apuntado (y el borrador, que es más reciente, manda)
+  const saved = () => Object.fromEntries(
     marks.filter((m) => log && m.session_log_id === log.id && m.session_exercise_id)
       .map((m) => [m.session_exercise_id!, { value: m.value == null ? '' : String(m.value), rpe: m.rpe, note: m.note,
-        sets: (m.sets_done ?? []).map((s) => ({ d: s.d == null ? '' : String(s.d), p: s.p == null ? '' : String(s.p), e: s.e })) }])))
-  const [initial] = useState(entries)
-  const [rpe, setRpe] = useState<number | null>(log?.rpe ?? null)
-  const [comment, setComment] = useState(log?.comment ?? '')
+        sets: (m.sets_done ?? []).map((s) => ({ d: s.d == null ? '' : String(s.d), p: s.p == null ? '' : String(s.p), e: s.e })) }]))
+  const [initial] = useState<Record<string, Entry>>(saved)
+  const [entries, setEntries] = useState<Record<string, Entry>>(draft?.entries ?? initial)
+  const [rpe, setRpe] = useState<number | null>(draft ? draft.rpe : log?.rpe ?? null)
+  const [comment, setComment] = useState(draft ? draft.comment : log?.comment ?? '')
   const [info, setInfo] = useState<Exercise | null>(null)
-  const [finished, setFinished] = useState<string[]>([]) // ejercicios acabados: solo entonces se pregunta el esfuerzo
+  const [finished, setFinished] = useState<string[]>(draft?.finished ?? []) // ejercicios acabados: solo entonces se pregunta el esfuerzo
   const [busy, setBusy] = useState(false)
   const [more, setMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [wall, setWall] = useState<WallProblem[]>()
-  const [sent, setSent] = useState<string[]>([]) // encadenados en esta sesión, para no apuntarlos dos veces
+  const [sent, setSent] = useState<string[]>(draft?.sent ?? []) // encadenados en esta sesión, para no apuntarlos dos veces
   const [savedId, setSavedId] = useState(log?.id) // si falla a medias, el reintento actualiza la misma sesión
   const needsWall = list.some((e) => e.problem_ids.length > 0 || e.grade_min != null || e.grade_max != null)
   useEffect(() => {
@@ -121,6 +137,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       // Al final, para no quitar un ejercicio que aún se está apuntando
       const opinions = list.flatMap((e) => (said[e.id] ? [{ exerciseId: e.exercise_id, name: exercises.get(e.exercise_id)!.name, opinion: said[e.id]! }] : []))
       if (athlete && opinions.length) await applyOpinions(detail, athlete, opinions)
+      if (done) clearDraft(key)
       onSaved()
     } catch {
       setError('No se pudo guardar la sesión')
@@ -181,9 +198,10 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   const over = Boolean(se && finished.includes(se.id))
   const bySet = effortText(entry.sets.map((s) => ({ p: null, e: s?.e })))
   const touched = entries !== initial || finished.length > 0 || i > 0
+  useEffect(() => { if (touched) saveDraft(key, { at: Date.now(), i, entries, rpe, comment, finished, sent }) }, [touched, key, i, entries, rpe, comment, finished, sent])
   // Salir de una repetición no desmarca la sesión que ya estaba hecha, ni le cambia el día
   const exit = () => (!touched ? onClose() : log?.done ? save(true, log.date) : save(false))
-  const timed = se ? timerSteps(se) : []
+  const timed = se ? timerSteps(se, !x?.is_test) : []
 
   return (
     <div className="session-run" role="dialog" aria-modal="true" aria-label={day.session.title}>
@@ -195,6 +213,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           {list.map((e, k) => <i key={e.id}><b style={{ width: `${(k < i ? 1 : k === i ? (finished.includes(e.id) ? 1 : progress[e.id] ?? 0) : 0) * 100}%` }} /></i>)}
         </div>
       </header>
+      {draft && i === draft.i && entries === draft.entries && <p className="muted">Retomas la sesión donde la dejaste.</p>}
       {error && (
         <p role="alert" className="error">{error} <button type="button" className="link" onClick={onClose}>Salir sin guardar</button></p>
       )}

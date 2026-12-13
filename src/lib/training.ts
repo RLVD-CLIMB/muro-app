@@ -207,7 +207,8 @@ export type TimerStep = { kind: 'work' | 'rest' | 'setRest' | 'manual'; seconds:
  * Pasos del temporizador según la prescripción. Con tiempo de trabajo, cada repetición es trabajo
  * y descanso (7″/3″); sin él, cada serie se marca a mano. Entre series, el descanso de series.
  */
-export function timerSteps(p: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 'work_s' | 'rest_s' | 'set_rest_s'>): TimerStep[] {
+/** `endRest`: un descanso también tras la última serie, antes de pasar al siguiente ejercicio (no en los tests). */
+export function timerSteps(p: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 'work_s' | 'rest_s' | 'set_rest_s'>, endRest = false): TimerStep[] {
   if (!p.sets && !p.work_s) return []
   const min = p.sets ?? 1
   const sets = p.sets_max ?? min // con rango, el temporizador solo pasa del mínimo si la última repetición costó poco
@@ -220,6 +221,9 @@ export function timerSteps(p: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 
     }
     if (set < sets && p.set_rest_s) steps.push({ kind: 'setRest', seconds: p.set_rest_s, set, rep: reps })
   }
+  // Con rango de series no se sabe cuál es la última hasta contestar el esfuerzo, así que ahí no se añade
+  const last = p.set_rest_s ?? p.rest_s
+  if (endRest && !p.sets_max && last) steps.push({ kind: 'rest', seconds: last, set: sets, rep: reps })
   return steps
 }
 

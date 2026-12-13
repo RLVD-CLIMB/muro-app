@@ -14,6 +14,8 @@ export function Efforts({ value, onPick, label }: { value?: number | null; onPic
     </div>
   )
 }
+/** Segundos para ponerse en posición antes de cada ejercicio. */
+export const PREP_S = 5
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 let audio: AudioContext | null = null
@@ -58,7 +60,10 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
   const [running, setRunning] = useState(false)
   const [answered, setAnswered] = useState<number[]>([]) // series cuya pregunta de esfuerzo ya se contestó o se saltó
   const [started, setStarted] = useState(false)
+  /** Segundos que quedan de la cuenta atrás antes de empezar el ejercicio; null si no se está preparando. */
+  const [prep, setPrep] = useState<number | null>(null)
   const endAt = useRef(0)
+  const prepEnd = useRef(0)
   const step = steps[i]
   // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de paso
   useEffect(() => { onProgress?.(Math.min(1, i / steps.length)) }, [i])
@@ -72,6 +77,15 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
     const timed = Boolean(steps[next]?.seconds) && !extra(next)
     setRunning(run && timed)
     if (run && timed) endAt.current = Date.now() + steps[next]!.seconds! * 1000
+  }
+
+  /** Arranca el ejercicio de verdad (tras la cuenta atrás) o reanuda tras una pausa. */
+  const begin = () => {
+    setStarted(true)
+    if (step?.seconds) {
+      endAt.current = Date.now() + left * 1000
+      setRunning(true)
+    }
   }
 
   // Cuenta contra el reloj, no por ticks: así no se retrasa si el móvil va lento
@@ -92,6 +106,24 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
     return () => clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `go` depende de `i`, que ya está
   }, [running, i])
+
+  // Cuenta atrás de preparación: se empieza al terminar, no al tocar
+  useEffect(() => {
+    if (prep === null) return
+    const id = setInterval(() => {
+      const s = Math.max(0, Math.ceil((prepEnd.current - Date.now()) / 1000))
+      if (s > 0) {
+        setPrep((old) => { if (old !== s && s <= 3) beep(false); return s })
+        return
+      }
+      beep(true)
+      navigator.vibrate?.(300)
+      setPrep(null)
+      begin()
+    }, 200)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `begin` solo usa el paso actual, que no cambia durante la cuenta
+  }, [prep === null])
 
   // Pantalla encendida mientras corre (Safari 16.4+, Chrome)
   useEffect(() => {
@@ -120,23 +152,25 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
   const ask = onSetEffort && started && step.kind === 'setRest' && !answered.includes(step.set)
   const start = () => {
     unlock()
-    setStarted(true)
-    if (step.seconds) {
-      endAt.current = Date.now() + left * 1000
-      setRunning(true)
-    }
+    if (started) return begin()
+    prepEnd.current = Date.now() + PREP_S * 1000
+    setPrep(PREP_S)
   }
   return (
     <div className={`pl ${phase}`}>
       <p className="shout">{word}</p>
       <div className="mid">
-        {step.seconds && step.kind !== 'manual'
+        {prep !== null
+          ? <p role="timer" aria-label="Empieza en" className="digits">{prep}</p>
+          : step.seconds && step.kind !== 'manual'
           ? <p role="timer" aria-live="off" className="digits">{clock(left)}</p>
           : <p className="digits text">{`Serie ${step.set}`}</p>}
       </div>
       <div className="facts">{all.map(([v, l]) => <div key={l}><b>{v}</b><small>{l}</small></div>)}</div>
       <div className="after"><b>{then}</b>{after}</div>
-      {!started ? (
+      {prep !== null ? (
+        <div className="ctrl"><button type="button" className="go alt" onClick={() => { prepEnd.current = 0 }}>Empezar ya</button></div>
+      ) : !started ? (
         <div className="ctrl">
           {howto && <p className="howto">{howto}</p>}
           <button type="button" className="go" onClick={start}>▷ Empezar</button>

@@ -25,6 +25,7 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
   const draft = loadDraft()
   const [step, setStep] = useState<'start' | 'own' | 'coach' | number>(draft?.step ?? (onCancel ? 0 : 'start'))
   const [answers, setAnswers] = useState<Partial<Answers>>(draft?.answers ?? { material: [], dias: [], roca: [], otro: [] })
+  const [marks, setMarks] = useState<TestMark[] | null>(null)
   const onResult = step === GROUPS.length
   // Los tests que ya tiene hechos se usan como indicativo y no se repiten
   useEffect(() => {
@@ -36,7 +37,6 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
   }, [onResult, me])
   useEffect(() => { if (typeof step === 'number') saveDraft({ step: Math.min(step, GROUPS.length - 1), answers }) }, [step, answers])
   const [busy, setBusy] = useState(false)
-  const [marks, setMarks] = useState<TestMark[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const back = (to: 'start' | number) => <button type="button" className="link plan-back" onClick={() => setStep(to)}>Atrás</button>
 

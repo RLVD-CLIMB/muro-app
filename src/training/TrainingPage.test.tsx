@@ -65,6 +65,7 @@ const detail = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: false }
 })
 
@@ -674,4 +675,25 @@ test('el entrenador no ve la opción de plan con preguntas en sus planes', async
   renderPage()
   await user.click(await screen.findByRole('tab', { name: 'Planes' }))
   expect(screen.queryByRole('button', { name: 'Prepárame un plan con unas preguntas' })).toBeNull()
+})
+
+test('si se cierra la app a mitad de la sesión, al volver se retoma lo apuntado', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([press])
+  const first = renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await endExercise(user, run)
+  await user.type(within(run).getByLabelText('Tu marca (kg)'), '20')
+  first.unmount() // la app se cierra sin pulsar «Guardar y salir»
+  expect(api.saveSessionLog).not.toHaveBeenCalled()
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  const again = screen.getByRole('dialog', { name: 'Gimnasio' })
+  expect(within(again).getByText('Retomas la sesión donde la dejaste.')).toBeInTheDocument()
+  await endExercise(user, again)
+  expect(within(again).getByLabelText('Tu marca (kg)')).toHaveValue(20)
 })

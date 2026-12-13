@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { getAthlete, saveAthlete, setClimbLevel } from '../data/training.ts'
-import { answered, assess, GROUPS, visible, withDerived, type Answers } from '../lib/onboarding.ts'
-import { CLIMB_LEVELS, phaseOf } from '../lib/training.ts'
+import { getAthlete, listExerciseLogs, listExercises, saveAthlete, setClimbLevel } from '../data/training.ts'
+import { recentTests, withMarks, type TestMark } from '../lib/marks.ts'
+import { answered, assess, GROUPS, startPlan, visible, withDerived, type Answers } from '../lib/onboarding.ts'
+import { CLIMB_LEVELS, markText, phaseOf, shortDate } from '../lib/training.ts'
 import { createFromSpec } from './createPlan.ts'
 import { QuestionField } from './QuestionField.tsx'
 import { KindIcon } from './kinds.tsx'
@@ -24,8 +25,18 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
   const draft = loadDraft()
   const [step, setStep] = useState<'start' | 'own' | 'coach' | number>(draft?.step ?? (onCancel ? 0 : 'start'))
   const [answers, setAnswers] = useState<Partial<Answers>>(draft?.answers ?? { material: [], dias: [], roca: [], otro: [] })
+  const onResult = step === GROUPS.length
+  // Los tests que ya tiene hechos se usan como indicativo y no se repiten
+  useEffect(() => {
+    if (!onResult) return
+    Promise.all([listExerciseLogs(me), listExercises()]).then(([logs, library]) => {
+      const tests = new Map(library.filter((x) => x.is_test).map((x) => [x.id, x.name]))
+      setMarks(logs.flatMap((l) => (l.value != null && tests.has(l.exercise_id) ? [{ name: tests.get(l.exercise_id)!, value: l.value, date: l.date }] : [])))
+    }).catch(() => setMarks([]))
+  }, [onResult, me])
   useEffect(() => { if (typeof step === 'number') saveDraft({ step: Math.min(step, GROUPS.length - 1), answers }) }, [step, answers])
   const [busy, setBusy] = useState(false)
+  const [marks, setMarks] = useState<TestMark[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const back = (to: 'start' | number) => <button type="button" className="link plan-back" onClick={() => setStep(to)}>Atrás</button>
 
@@ -70,13 +81,18 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
     )
   }
 
+  const start = answers.empieza === 1 && answers.inicio ? answers.inicio : today
   const filled = withDerived(answers as Answers, today)
-  const result = assess(filled, today)
+  const recent = recentTests(marks ?? [], start)
+  const adapted = withMarks(filled, recent)
+  const result = assess(adapted, start)
   const first = result.plan.blocks[0]!.sessions
+  const planned = startPlan(result.plan, adapted, start, recent.keys())
+  const test = planned.blocks[0]!.custom?.flatMap((c) => c.sessions).find((x) => x.kind === 'test')
   const create = (adjust: boolean) => {
     setBusy(true)
     setError(null)
-    createFromSpec(result.plan, me, today)
+    createFromSpec(planned, me, start)
       .then(async (id) => {
         await setClimbLevel(me, result.level).catch(() => {}) // el plan ya está; el nivel se puede poner en Perfil
         // Rehacer el cuestionario no borra lo aprendido: opiniones e historial siguen
@@ -99,6 +115,8 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
         <strong>Lo que he tenido en cuenta</strong>
         <ul>{result.notes.map((n) => <li key={n}>{n}</li>)}</ul>
       </div>
+      {test && <div className="card"><strong>{`Tu primer día${start === today ? ', hoy' : `: ${shortDate(start, true)}`}, test de partida`}</strong><p className="muted">Mide tus máximos, adaptados a ti, para ajustar las cargas del plan.</p></div>}
+      {recent.size > 0 && <div className="card"><strong>Ya tienes medido</strong><ul>{[...recent.values()].map((m) => <li key={m.name}>{`${m.name}: ${markText(m.name.includes('bloque') ? 'grado' : m.name.includes('dedos') || m.name.includes('máximo de dominada') ? 'kg' : m.name.includes('suspensión') ? 'segundos' : 'reps', m.value)} (${shortDate(m.date)})`}</li>)}</ul><p className="muted">Lo uso para ajustar el plan; el test solo repite lo que falta.</p></div>}
       <h3>Tu semana</h3>
       <ul className="agenda" aria-label="Tu semana">
         {first.map((s) => (

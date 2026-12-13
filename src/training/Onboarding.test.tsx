@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   setClimbLevel: vi.fn(async (..._a: unknown[]) => {}),
   saveAthlete: vi.fn(async (..._a: unknown[]) => {}),
   getAthlete: vi.fn(async () => null),
+  listExerciseLogs: vi.fn(async () => []),
 }))
 vi.mock('../data/training.ts', () => api)
 const { Onboarding } = await import('./Onboarding.tsx')
@@ -43,7 +44,7 @@ async function answerAll(user: U) {
   await pick(user, 'anos', 'Menos de 1 año'); await pick(user, 'disciplina', 'Bloque'); await pick(user, 'roca', 'Sábado')
   await pick(user, 'freno', 'No lo sé'); await pick(user, 'grado', 'Hasta 5+'); await pick(user, 'via', 'No hago cuerda')
   await next(user)
-  await pick(user, 'objetivo', 'Un poco de todo'); await pick(user, 'metaTipo', 'Mejorar en general'); await pick(user, 'importancia', 'Me importa')
+  await pick(user, 'objetivo', 'Un poco de todo'); await pick(user, 'metaTipo', 'Mejorar en general'); await pick(user, 'importancia', 'Me importa'); await pick(user, 'empieza', 'Hoy')
   await next(user, 'Ver mi plan')
 }
 

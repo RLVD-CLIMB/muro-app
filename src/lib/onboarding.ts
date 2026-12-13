@@ -48,6 +48,8 @@ export const QUESTIONS: Question[] = [
   { group: 6, key: 'metaGrado', text: '¿A qué nivel quieres llegar?', why: 'Lo comparo con tu nivel de hoy para decirte si es realista.', options: ['Hasta 5+', '6A–6B+ (6a–6b+ en vía)', '6C–7A (6c–7a en vía)', '7A+ o más (7a+ en vía)'], skip: (a) => a.metaTipo === undefined || a.metaTipo === 3 },
   { group: 6, key: 'fechaMeta', text: '¿Para qué fecha?', why: 'Con fecha, el plan reparte las fases hacia ella y baja la carga justo antes. Puedes dejarla en blanco.', options: [], date: true, optional: true },
   { group: 6, key: 'importancia', text: '¿Qué importancia tiene para ti?', why: 'Decide cuánto compromiso se te pide.', options: ['Es para pasarlo bien', 'Me importa', 'Es lo más importante este año'] },
+  { group: 6, key: 'empieza', text: '¿Cuándo quieres empezar el plan?', why: 'Si empiezas hoy, el test de partida es hoy mismo.', options: ['Hoy', 'Otro día'] },
+  { group: 6, key: 'inicio', text: '¿Qué día empiezas?', why: 'Ese día harás el test de partida.', options: [], date: true, skip: (a) => a.empieza !== 1 },
 ]
 
 /** Preguntas que se hacen a esta persona (las que no aplican se saltan). */
@@ -79,6 +81,8 @@ export type Answers = {
   peso?: number; altura?: number; medico?: number; trabajo?: number; estres?: number; otro?: number[]; sesiones?: number
   parado?: number; pesas?: number; colgado?: number; lastre?: number; freno?: number
   metaTipo?: number; metaGrado?: number; fechaMeta?: string; importancia?: number
+  /** 0 = hoy, 1 = otro día (`inicio`). */
+  empieza?: number; inicio?: string
   /** Series de más o de menos que han ido dejando las revisiones mensuales. */
   carga?: number
   /** Lo que ha dicho de cada ejercicio, por su nombre: si molesta se quita; si no gusta se cambia. */
@@ -93,7 +97,28 @@ export type Level = 'principiante' | 'intermedio' | 'avanzado'
 /** `name` es el nombre del ejercicio en la biblioteca base. */
 export type SpecExercise = { name: string; section?: 'calentamiento' | 'compensatorio'; sets?: number; reps?: number; work_s?: number; rest_s?: number; set_rest_s?: number; notes?: string }
 export type SpecSession = { weekday: number; kind: SessionKind; title: string; exercises: SpecExercise[] }
-export type PlanSpec = { name: string; blocks: { name: string; goal: BlockGoal; weeks: number; sessions: SpecSession[] }[] }
+/** `custom`: la semana n del bloque se hace con estas sesiones en lugar de la semana tipo. */
+export type PlanSpec = { name: string; blocks: { name: string; goal: BlockGoal; weeks: number; sessions: SpecSession[]; custom?: { week: number; sessions: SpecSession[] }[] }[] }
+
+/**
+ * Cómo empieza un plan nuevo: desde el día elegido (los días anteriores de esa semana no cuentan) y, ese primer día,
+ * un test de partida adaptado a la persona. `have` son los tests que ya tiene medidos hace poco: esos no se repiten,
+ * y si no falta ninguno no hay test. Solo para un plan nuevo: rehacerlo cada mes no vuelve a empezar midiendo.
+ * shortcut: si el día de inicio no es uno de sus días de entreno, el test se añade ese día de todas formas.
+ */
+export function startPlan(spec: PlanSpec, a: Answers, start: string, have: Iterable<string> = []): PlanSpec {
+  const first = spec.blocks[0]
+  if (!first) return spec
+  const skip = new Set(have)
+  let list = exercises('test', a, assess(a, start).level).filter((e) => !skip.has(e.name))
+  if (!list.some((e) => /^Test (máximo de dedos|de suspensión)/.test(e.name))) list = list.filter((e) => e.name !== 'Calentamiento de dedos')
+  const measure = hasTests(list)
+  const wd = (Date.parse(start) / 86_400_000 + 3) % 7 | 0 // lunes = 0
+  if (wd === 0 && !measure) return spec
+  const sorted = [...first.sessions].sort((x, y) => x.weekday - y.weekday)
+  const day: SpecSession[] = measure ? [{ weekday: wd, kind: 'test', title: 'Test de partida', exercises: list }] : sorted.filter((x) => x.weekday === wd)
+  return { ...spec, blocks: [{ ...first, custom: [{ week: 1, sessions: [...day, ...sorted.filter((x) => x.weekday > wd)] }] }, ...spec.blocks.slice(1)] }
+}
 
 /** Por qué se puede cambiar un ejercicio que no gusta: hace lo mismo y no es más arriesgado. */
 export const SWAPS: Record<string, SpecExercise & { needs?: number }> = {
@@ -117,6 +142,9 @@ export function swapFor(name: string, a: Pick<Answers, 'material' | 'opinion'>):
 export const fatigue = (a: Pick<Answers, 'sueno' | 'estres' | 'trabajo' | 'parado'>) =>
   ([a.sueno === 0, a.estres === 2, a.trabajo === 2].filter(Boolean).length >= 2 ? 1 : 0) + (a.parado === 2 ? 1 : 0)
 
+/** ¿Hay algo que medir? Calentar y estirar solos no son un test. */
+const hasTests = (list: SpecExercise[]) => list.some((e) => e.name.startsWith('Test'))
+
 type Kind = 'dedos' | 'gimnasio' | 'resistencia' | 'movilidad' | 'test'
 const TITLES: Record<Kind, string> = { dedos: 'Dedos', gimnasio: 'Gimnasio', resistencia: 'Resistencia en bloques', movilidad: 'Movilidad', test: 'Test de máximos' }
 
@@ -127,6 +155,7 @@ function exercises(kind: Kind, a: Answers, level: Level): SpecExercise[] {
   const shoulder = a.dolor === 2
   const pull = a.dolor === 0 && (has(1) || has(2))
   const weighted = fingers && a.lesion !== 1 && a.edad > 0 && a.constante === 3 && a.regleta >= 3 && a.parado !== 2 && (a.colgado ?? 1) > 0
+  const timedHang = !weighted && fingers && has(0) && a.edad > 0 && a.lesion !== 1 && a.parado !== 2 && (a.regleta ?? 0) >= 2
   const kg = (f: number) => Math.round((a.peso ?? 0) * f)
   const stretch = (name: string): SpecExercise => ({ name, sets: 2, work_s: 60, set_rest_s: 30 })
   const care: SpecExercise[] = shoulder ? [] : [{ name: 'Rotación externa con goma', section: 'compensatorio', sets: 2, reps: 12 }]
@@ -155,11 +184,16 @@ function exercises(kind: Kind, a: Answers, level: Level): SpecExercise[] {
         : [{ name: '4×4 en bloques', sets: 4, reps: 4, set_rest_s: 240 }]),
       { name: 'Estiramiento de antebrazos', section: 'compensatorio', sets: 2, work_s: 60, set_rest_s: 30 },
     ],
+    // Cada uno mide lo que puede medir sin riesgo: con lastre quien ya lo aguanta, sin lastre quien cuelga 10 s o más, y nada de dedos para el resto
     test: [
       { name: 'Calentamiento general', section: 'calentamiento' },
-      ...(weighted ? [{ name: 'Test máximo de dedos 20 mm', sets: 3, work_s: 10, set_rest_s: 180 }] : []),
-      ...(pull && a.domi > 0 ? [{ name: 'Test de dominadas seguidas', sets: 1 }] : []),
-      ...(fingers && has(3) ? [{ name: 'Test de bloque máximo', sets: 1 }] : []),
+      ...(weighted || timedHang ? [{ name: 'Calentamiento de dedos', section: 'calentamiento' as const }] : []),
+      ...(weighted ? [{ name: 'Test máximo de dedos 20 mm', sets: 3, work_s: 10, set_rest_s: 180, notes: `Regleta de 20 mm, 10 s limpios. Empieza sin peso extra y sube 2,5 kg por intento, con 3 min de descanso. Apunta el mayor lastre.${a.peso ? ` Para ti, subidas de ${Math.max(1, Math.round(a.peso * 0.03))} kg también valen.` : ''}` }]
+        : timedHang ? [{ name: 'Test de suspensión en regleta de 14 mm', sets: 2, work_s: 20, set_rest_s: 180, notes: 'Cuelga sin peso extra hasta que se te abra la mano, 20 s como máximo. No fuerces.' }] : []),
+      ...(pull && a.domi > 0 ? [{ name: 'Test de dominadas seguidas', sets: 1, notes: 'Máximo de dominadas completas sin lastre. Descansa 5 min antes.' }] : []),
+      ...(pull && a.domi >= 2 && a.edad === 2 && a.pesas !== 0 && level !== 'principiante' ? [{ name: 'Test máximo de dominada', sets: 1, notes: 'Aproxima con +10 % y +20 % de tu peso hasta una dominada completa muy difícil. Apunta el lastre.' }] : []),
+      ...(fingers && has(3) ? [{ name: 'Test de bloque máximo', sets: 1, notes: 'El grado más alto que encadenes hoy, calentando antes.' }] : []),
+      { name: 'Estiramiento de antebrazos', section: 'compensatorio', sets: 2, work_s: 60, set_rest_s: 30 },
     ],
     movilidad: [stretch('Estiramiento de cadera (rana)'), stretch('Estiramiento de antebrazos'), ...(shoulder ? [] : [stretch('Movilidad de hombros')])],
   }
@@ -203,7 +237,7 @@ function build(name: string, phases: Phase[], week: [number, Kind][], a: Answers
     if (last?.name === phase) { last.weeks++; continue }
     let days = phase === 'Descarga' ? week.slice(0, 2) : week
     // La semana de descarga empieza midiendo: es cuando se llega fresco
-    if (phase === 'Descarga' && days[0] && exercises('test', a, level).length > 1) days = [[days[0][0], 'test'], ...days.slice(1)]
+    if (phase === 'Descarga' && days[0] && hasTests(exercises('test', a, level))) days = [[days[0][0], 'test'], ...days.slice(1)]
     blocks.push({ name: phase, goal: GOALS[phase], weeks: 1, sessions: days.map(([weekday, kind]) => ({ weekday, kind, title: TITLES[kind], exercises: exercises(kind, a, level) })) })
   }
   return { name, blocks }

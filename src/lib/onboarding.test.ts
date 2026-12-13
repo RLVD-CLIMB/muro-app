@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { answered, assess, fatigue, fechaFrom, goalCheck, QUESTIONS, TEMPLATES, templatePlan, type Answers, sessionFor, visible, weekendChanges } from './onboarding.ts'
+import { answered, assess, fatigue, fechaFrom, goalCheck, QUESTIONS, TEMPLATES, templatePlan, type Answers, sessionFor, visible, weekendChanges, startPlan } from './onboarding.ts'
 
 const strong: Answers = { edad: 2, anos: 3, constante: 3, grado: 3, dolor: 0, domi: 3, regleta: 4, objetivo: 0, dias: [0, 2, 4], tiempo: 1, material: [0, 1, 3], fecha: 0, via: 3, disciplina: 0, lesion: 0, roca: [], sueno: 2 }
 const names = (a: Answers) => assess(a).plan.blocks.flatMap((b) => b.sessions).flatMap((s) => s.exercises.map((e) => e.name))
@@ -135,4 +135,50 @@ test('la técnica y la cabeza no se entrenan con fuerza: se avisa', () => {
   expect(assess(extra({ freno: 2 })).notes.join(' ')).toContain('técnica')
   expect(assess(extra({ freno: 3 })).notes.join(' ')).toContain('cabeza')
   expect(assess(extra({ medico: 1 })).notes.join(' ')).toContain('médico')
+})
+
+const testNames = (a: Answers) => sessionFor('test', a, 0).exercises.map((e) => e.name)
+
+test('el test de partida se adapta: con lastre, sin lastre o sin dedos, según lo que cada uno aguanta', () => {
+  expect(testNames(strong)).toContain('Test máximo de dedos 20 mm')
+  expect(testNames(strong)).toContain('Test máximo de dominada')
+  const medio = extra({ constante: 1, regleta: 2, domi: 1 })
+  expect(testNames(medio)).toContain('Test de suspensión en regleta de 14 mm')
+  expect(testNames(medio)).not.toContain('Test máximo de dedos 20 mm')
+  expect(testNames(medio)).not.toContain('Test máximo de dominada')
+  const novel = extra({ anos: 0, regleta: 1, domi: 0, material: [1] })
+  expect(testNames(novel).filter((n) => n.startsWith('Test'))).toEqual([])
+  expect(testNames(extra({ dolor: 1 })).filter((n) => /dedos|dominada|bloque/i.test(n))).toEqual([])
+  expect(testNames(extra({ edad: 0 }))).not.toContain('Test máximo de dedos 20 mm')
+})
+
+const sessions = (a: Answers, start: string, have: string[] = []) => startPlan(assess(a, start).plan, a, start, have).blocks[0]!.custom?.[0]?.sessions
+
+test('el plan nuevo empieza el día elegido con el test de partida, y no cuentan los días anteriores de esa semana', () => {
+  const week1 = sessions(strong, '2027-01-06')! // miércoles
+  expect(week1[0]).toMatchObject({ weekday: 2, kind: 'test', title: 'Test de partida' })
+  expect(week1.every((x) => x.weekday >= 2)).toBe(true)
+  expect(week1.slice(1).map((x) => x.weekday)).toEqual([4]) // días [0,2,4]: el del miércoles lo ocupa el test
+  // la semana tipo no cambia: de la segunda semana en adelante se entrena lo normal
+  expect(assess(strong, '2027-01-06').plan.blocks[0]!.sessions.map((x) => x.kind)).not.toContain('test')
+})
+test('si empieza un día que no entrena, el test se hace ese día igualmente', () => {
+  const week1 = sessions(strong, '2027-01-07')! // jueves; entrena lunes, miércoles y viernes
+  expect(week1.map((x) => [x.weekday, x.kind])).toEqual([[3, 'test'], [4, expect.any(String)]])
+})
+test('los tests ya hechos no se repiten, y si no falta ninguno no hay test', () => {
+  const mine = ['Test máximo de dedos 20 mm', 'Test de dominadas seguidas', 'Test máximo de dominada', 'Test de bloque máximo']
+  const some = sessions(strong, '2027-01-06', ['Test máximo de dedos 20 mm', 'Test de dominadas seguidas'])!
+  expect(some[0]!.exercises.map((e) => e.name)).toEqual(expect.arrayContaining(['Test máximo de dominada', 'Test de bloque máximo']))
+  expect(some[0]!.exercises.map((e) => e.name)).not.toContain('Test máximo de dedos 20 mm')
+  expect(some[0]!.exercises.map((e) => e.name)).not.toContain('Calentamiento de dedos')
+  // todos hechos, y empezando un miércoles: sin test, pero también sin los días anteriores
+  expect(sessions(strong, '2027-01-06', mine)!.map((x) => x.kind)).not.toContain('test')
+  // todos hechos y empezando un lunes: el plan queda tal cual
+  expect(sessions(strong, '2027-01-04', mine)).toBeUndefined()
+})
+test('si no hay nada que medir, el plan queda como estaba', () => {
+  const a = extra({ anos: 0, regleta: 1, domi: 0, material: [1] })
+  const spec = assess(a, '2027-01-04').plan // lunes
+  expect(startPlan(spec, a, '2027-01-04')).toBe(spec)
 })

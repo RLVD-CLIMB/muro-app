@@ -19,8 +19,9 @@ export async function createFromSpec(spec: PlanSpec, clientId: string | null, to
   const plan = await savePlan({ name: spec.name, start_date: mondayOf(today), client_id: clientId, group_id: null })
   try {
     for (const [position, b] of spec.blocks.entries()) {
-      const block = await saveBlock({ plan_id: plan.id, position, name: b.name, goal: b.goal, weeks: b.weeks })
+      const block = await saveBlock({ plan_id: plan.id, position, name: b.name, goal: b.goal, weeks: b.weeks, custom_weeks: (b.custom ?? []).map((c) => c.week) })
       for (const s of b.sessions) await addSession(s, block.id, null, library)
+      for (const c of b.custom ?? []) for (const s of c.sessions) await addSession(s, block.id, c.week, library)
     }
   } catch (e) {
     await deletePlan(plan.id).catch(() => {}) // a medias no sirve

@@ -292,7 +292,11 @@ export function VersionsPage() {
                   <strong>{v.name}</strong> {v.is_active && <span className="badge">Actual</span>}
                   <div className="muted">Publicada el {formatDate(v.published_at)} · {count(v.panels.length, 'panel', 'paneles')}</div>
                   <WallActions name={v.name} disabled={busy} deleteLabel={`Borrar el muro ${v.name}`} onDelete={() => askDeleteWall(v)}
-                    actions={v.is_active && !busy ? [{ key: 'presas', label: 'Corregir presas', run: () => openHoldEditor(v.id) }] : []} />
+                    actions={v.is_active && !busy ? [
+                      { key: 'caras', label: 'Añadir caras', run: () => setAddingTo(v) },
+                      { key: 'presas', label: 'Corregir presas', run: () => openHoldEditor(v.id) },
+                      v.panels.length > 1 && { key: 'colocar', label: 'Colocar paneles', run: () => openLayout(v) },
+                    ].filter((x): x is DraftAction => x !== false) : []} />
                 </div>
                 <button type="button" role="switch" className="switch" aria-checked={v.is_active} aria-label={`Activa: ${v.name}`}
                   disabled={busy} onClick={() => toggleActive(v)} />

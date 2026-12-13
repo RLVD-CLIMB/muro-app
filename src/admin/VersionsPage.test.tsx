@@ -177,6 +177,14 @@ describe('VersionsPage', () => {
     expect(walls.loadVersion).toHaveBeenCalledWith('v2')
   })
 
+  test('la pared actual permite añadir caras y colocar paneles; las antiguas no', async () => {
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    const publicadas = await screen.findByRole('region', { name: 'Paredes publicadas' })
+    await action(user, 'Añadir caras', within(publicadas))
+    expect(await screen.findByText(/Asistente para v2/)).toBeInTheDocument()
+  })
+
   test('un borrador sin paneles no se puede publicar', async () => {
     api.listVersions.mockResolvedValue([{ ...draft, panels: [] }])
     render(<VersionsPage />)

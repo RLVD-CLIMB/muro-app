@@ -1,0 +1,33 @@
+# Aprendizajes de todo el proyecto (resumen, 2026-12-13)
+
+Lo que costó descubrir y no debe repetirse. Cada línea es un hecho comprobado, no una opinión.
+
+## Método de trabajo
+- **Antes de código:** investigar, proponer decisiones en tabla, bocetos y, si hay dudas de estilo, prototipos navegables para elegir. Plan escrito en `docs/superpowers/plans/` y aprobado por el usuario antes de programar. Premisa del usuario: «si es complicado, no lo quiero».
+- **Entregas pequeñas** con tests primero (Vitest para lógica pura en `src/lib/*`; pgTAP contando solo filas del fixture), verificadas en el navegador y en la copia local.
+- **Publicar solo con el OK del usuario.** Repo público: sin nombres, emails ni direcciones de red.
+- **Ahorro de tokens:** trabajar en línea; subagentes solo si compensan. Sonnet por defecto, Haiku para lo mecánico, Opus solo para decisiones difíciles tras haber probado Sonnet.
+
+## Pruebas
+- La copia local (`muro-copia`, puerto 5190) es el sitio para probar flujos que escriben. `npm run dev` (5173) usa la base real: el 2026-12-02 se publicó una pared de examen desde ahí y la web real cambió de pared activa.
+- El navegador integrado no reproduce los fallos de Safari ni de Android. Para imagen, canvas, modelos o rendimiento, pide prueba en el móvil. En Android la app va mucho más lenta que en iPhone; está sin medir (ver `app.md`).
+- Módulos que mockean `../data/problems.ts` rompen si importas funciones nuevas de ahí: ponlas en un archivo propio (por eso existe `src/data/variants.ts`) y mockéalo en el test.
+- `file://` no ejecuta scripts en el navegador integrado: sirve con `python3 -m http.server`.
+- En macOS, `sed -i ''`. `tsc` estricto pide `!` al indexar arrays.
+
+## Base de datos
+- Los triggers `guard_*` se ejecutan para varias tablas: un `old.columna` que solo existe en una tabla da error en las demás aunque vaya en un `and` con `tg_table_name`. Anida los `if` (error real del 2026-12-13 con `parent_id`, detectado por `test:db` ya aplicado).
+- Los permisos de columnas de `problems` son estrictos (`grant update (…)`): una columna nueva que el cliente deba cambiar necesita una RPC `security definer` (ejemplo: `set_problem_parent`).
+- `delete_problem` salta el guard con `muro.admin_delete`; los cambios que no son borrado (por ejemplo, un `on delete set null` que actualiza a otra fila) pasan por el guard y fallan en paredes archivadas si no se prevén.
+- Una versión publicada y activa admite insertar paneles y presas; solo las archivadas son de solo lectura.
+- `supabase db query` contra la base real pide `--read-only` o `--yes`; `migration repair` también pide `--yes`. En modo agente hay que pedir permiso al usuario para cada uno.
+
+## Detección en iPhone
+- Contornos con MobileSAM: el codificador en WebGPU cuelga iOS (pantalla en blanco). Se libera el detector antes y los contornos van por wasm en iOS. La detección con la entrada fija de 2560 px es la que más memoria consume.
+- Safari: un panel más estrecho que el recorte del modelo falló solo allí; comprobar siempre en Safari lo que toque imagen.
+
+## Gestos
+- Un arrastre desde el borde de la pantalla choca con el gesto de volver atrás del sistema (iPhone: borde izquierdo; Android: derecho). `overscroll-behavior-x: none` evita el de Chrome, pero el del sistema operativo no se puede bloquear desde una web. Por eso el cambio de bloque se hace arrastrando en la tarjeta de abajo y con las flechas.
+
+## Miniaturas
+- Cada miniatura de bloque solo dibuja los paneles que existían cuando se creó (columna `panels.created_at`). Así ampliar una pared no cambia las miniaturas viejas.

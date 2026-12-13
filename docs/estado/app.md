@@ -1,0 +1,30 @@
+# Carril: App general (bloques, muro, administración, comunidad)
+
+Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-13.
+
+## Estado
+Todo lo hecho está en `main` y desplegado (workflow de GitHub Pages del 2026-12-13). Migraciones aplicadas en `muro-dev` hasta `20261226130000_variantes_guarda.sql`.
+
+## Hecho en la última tanda (2026-12-13)
+- **Descripción del bloque:** la caja del editor pasa de 2 a 6 filas.
+- **Gestos:** se quitaron las tiras de borde. Se cambia de bloque arrastrando en la tarjeta de abajo (ya existía) o con las flechas. `overscroll-behavior-x: none` en `html` y `body`.
+- **Ampliar pared:** en Admin → Paredes, la pared actual publicada tiene «Añadir caras» y «Colocar paneles». La base ya permitía insertar paneles en una versión activa.
+- **Miniaturas:** `panels.created_at` (migración `20261226110000`); `ProblemThumb` recibe `since` y solo dibuja paneles anteriores a la creación del bloque. Los paneles actuales cuentan como originales.
+- **Variantes (opción B):** `problems.parent_id`, RPC `set_problem_parent` (autor o admin; misma pared; una variante no tiene variantes). «Crear variante» en el detalle (`/bloques/nuevo?variante=ID` parte de las presas y el grado del padre). La lista agrupa las variantes bajo su padre (`withVariantsUnder`). Cada variante puntúa aparte. Al borrar un bloque con variantes se elige: dejarlas como bloques separados (lo que hace la base) o borrarlas también. Datos en `src/data/variants.ts`. Test de base `supabase/tests/230-variantes.test.sql`.
+
+## Pendiente
+1. **Rendimiento en Android (sin medir):** muy lento en Android y fluido en iPhone, sobre todo al crear un bloque. Medido en escritorio: el JavaScript tarda 1–2 ms por toque, el coste está en el repintado (474 presas, 1.561 nodos SVG, fotos de 1762×3993). Sospechosos, por orden: máscaras SVG de las presas marcadas (`HoldShapeView` crea una `mask` con un rectángulo de 2e6 por presa; probar un `clipPath` con `evenodd`), 489 trazos `non-scaling-stroke`, y las fotos grandes sin versión reducida. **Hace falta medir en un móvil real** (el navegador integrado no sirve; su temporización salió cuantizada). Los tests de `HoldShape` buscan `[mask]`: cambiarlos si se cambia la técnica.
+2. **Probar «Añadir caras» con una pared real** en la copia local: añadir un panel, colocarlo y comprobar que los bloques y miniaturas viejos no cambian. Si al colocar se mueve un panel antiguo, sus miniaturas se desplazan (aviso al usuario).
+3. **Probar en móvil real:** gestos de la tarjeta, descripción grande, variantes de punta a punta con cuentas reales.
+4. **Insignias** «25 bloques» y «5 en un día» solo existen en la copia 5190; en la base real están las 4 de siempre.
+5. **Cloudflare Pages:** preparado (`deploy-cloudflare.yml`, `dist/_headers`, `docs/despliegue.md` §6) pero sin montar; faltan cuenta, proyecto y secrets del usuario.
+6. Para probar en la copia local desde esta carpeta hace falta `dev-demo/` (vive en `../muro-app`, ignorada por git). Falta decidir cómo compartirla (copia o enlace); aún no se hizo.
+
+## Cómo arrancar y probar
+`export PATH="$HOME/.local/node/bin:$PATH"`. `npm test`, `npx tsc -b`, `npm run lint`, `npm run build`. Base: `npm run test:db`. La carpeta está enlazada a `muro-dev` (`supabase link`).
+
+## Decisiones del usuario que no se revierten
+- Texto en español. Repo público sin datos personales.
+- Variantes como bloques hijos (opción B), cada una puntúa aparte.
+- Miniaturas conservan la pared de cuando se hizo el bloque.
+- Gestos de borde fuera; solo tarjeta y flechas.

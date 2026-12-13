@@ -1,0 +1,30 @@
+# Carril: Detector de presas (reentrenamiento)
+
+Rama `carril/detector`, carpeta `../muro-detector`. Actualizado: 2026-12-13. **Carril en reposo:** el siguiente paso espera una decisión del usuario.
+
+## Qué es
+La app detecta presas con YOLOv8n «freeclimbs» (modelo del autor, AGPL) en ONNX, y contornos con MobileSAM. Este carril intenta mejorar el modelo con paredes propias corregidas a mano. Detalle completo y tablas de medida: `docs/deteccion-presas.md` (sección «Reentrenar» y siguientes).
+
+## Estado y conclusiones
+- **La app sigue con el modelo del autor** (`MODEL_URL` en `src/lib/detect/config.ts`).
+- Se entrenó en Colab (T4) con el cuaderno `entrenamiento/entrenar*.ipynb`, desde los pesos del autor. Candidato del 2026-12-10 (`modelos/2026-12-10/candidato-sgd-media-mix50.pt` en Drive): enseña a ignorar fichas numeradas y mezcla pesos con el autor (`mezclar_pesos.py`).
+- **Medida a foto entera** (`medir_foto_entera.py`, 2560 px, umbral 0,25, IoU 0,5), la misma que hace el navegador. La medida por teselas de Colab **no es la de la app**: no usarla para decidir.
+- 4 paredes nunca vistas, F1 medio: autor 0,925; candidato 0,940; mezcla 50 % 0,943; mezcla 75 % 0,944. Mejora real de 1,5–2 puntos, sobre todo por menos presas no halladas y menos falsas alarmas.
+- **El ruido entre entrenamientos es de 2–4 puntos** (3 semillas): las diferencias menores de ~0,04 no se pueden atribuir a nada.
+- Techo: más paredes, teselas de 1024 o más épocas no mueven la medida. Un `yolov8s` desde COCO no es concluyente y no cabe a 2560 en iPhone.
+- **Criterio de etiquetado único:** un volumen es presa; las colchonetas del autoasegurador no; las fichas numeradas («TOP», «START») y las pinturas no se marcan.
+- La corrección de imagen (`correccion.py`: balance de blancos + CLAHE) no ayudó en ninguna variante.
+- Colab es ~13× más rápido que un Mac Intel i9 y da los mismos resultados dentro del ruido. El gasto de unidades de Colab es casi todo la máquina encendida sin hacer nada: desconectar al acabar.
+
+## Pendiente
+1. **Decisión del usuario:** ¿compensa cambiar el modelo por una mejora de 1,5–2 puntos de F1?
+2. Si sí: exportar el candidato (o la mezcla elegida) a ONNX **a 2560 y fp16/fp32**, probarlo en el navegador (copia 5270) **y en iPhone** (memoria de WebGPU: ver `aprendizajes.md`), y recién entonces cambiar la URL del modelo y su commit fijado en `config.ts`. Pesos y código de Ultralytics son AGPL: el modelo nuevo también.
+3. Caso abierto: una presa crema de `panel1` sale en dos cajas aceptadas anidadas y cuenta como dos. Hay un test marcado `test.fails` en `postprocess.test.ts`; cuando se arregle, ese test pasará a fallar y avisa de quitar el `.fails`.
+4. «Fase 0» del aprendizaje continuo: el asistente guarda la detección cruda de cada panel en `panel_detections` (migración `20261216100000`, aplicada). Sirve de base para negativos duros. Solo recoge paredes dadas de alta desde entonces.
+5. Pendiente de siempre: fichas de travesía tomadas por presas.
+
+## Cómo arrancar
+- Datos: la copia de entrenamiento sin conexión (vista previa `muro-entreno`, puerto 5270; empieza vacía, como admin). **Apagar «Mejorar luz y color»** al subir fotos: el detector se entrena con la foto sin retocar. Las HEIC se pasan a JPEG (`sips -s format jpeg`).
+- Exportar: pestaña morada → «Exportar para entrenar» → `dev-demo/entreno/<pared>/` → `python3 entrenamiento/preparar.py NOMBRE --datos dev-demo/entreno/<pared> [--examen]`.
+- Colab lee de Drive `Claude/Spraywall` (zips, `correccion.py`, cuaderno). Pide permiso de Drive en cada máquina nueva: lo da el usuario. Paredes de examen: madera y pinturas se reservan, **no entrenar con ellas**.
+- Fotos, zips y pesos nunca se suben a git (`entrenamiento/salida/` y `referencias/` están ignorados; los datos viven en la carpeta `../muro-app`).

@@ -20,3 +20,10 @@ test('arrastrar desde un borde hacia dentro cambia de bloque; un toque o hacia f
   drag(right!, 300, 400)
   expect(onStep).not.toHaveBeenCalled()
 })
+
+test('touchstart en el borde se cancela para que no dispare el gesto de volver atrás', () => {
+  const { container } = render(<EdgeSwipe onStep={vi.fn()} />)
+  const ev = new Event('touchstart', { bubbles: true, cancelable: true })
+  container.querySelector('.edge-swipe')!.dispatchEvent(ev)
+  expect(ev.defaultPrevented).toBe(true)
+})

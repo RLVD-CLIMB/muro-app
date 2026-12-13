@@ -285,7 +285,7 @@ export function ProblemEditorPage() {
             </fieldset>
             <label>
               Descripción (opcional)
-              <textarea maxLength={500} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <textarea maxLength={500} rows={6} value={description} onChange={(e) => setDescription(e.target.value)} />
             </label>
           </div>
           {error && <p role="alert" className="error">{error}</p>}

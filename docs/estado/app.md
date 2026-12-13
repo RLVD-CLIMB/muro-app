@@ -25,7 +25,7 @@ Todo lo hecho está en `main` y desplegado (workflow de GitHub Pages del 2026-12
 2. `reset_password` solo para el principal: **resuelto** (`20261218110000`).
 3. Mala conexión y «Unirse»: **resuelto** (`AuthProvider` conserva el perfil y marca `profileFailed`).
 4. Miniaturas pesadas: **resuelto** (`thumbImage.ts`, copia de 1024 px). Falta medir en Android (punto 1).
-- Por confirmar: que `20261226110000_paneles_fecha.sql` está aplicada en `muro-dev` (esta ficha dice que sí; otra sesión dice que no). Comprobar con `supabase migration list` con OK del usuario.
+- `20261226110000_paneles_fecha.sql` **aplicada** en `muro-dev` (comprobado con `migration list --remote`, 2026-12-13: local y remoto coinciden hasta `20261226130000`).
 
 ## Cómo arrancar y probar
 `export PATH="$HOME/.local/node/bin:$PATH"`. `npm test`, `npx tsc -b`, `npm run lint`, `npm run build`. Base: `npm run test:db`. La carpeta está enlazada a `muro-dev` (`supabase link`).

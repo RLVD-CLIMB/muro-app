@@ -697,3 +697,18 @@ test('si se cierra la app a mitad de la sesión, al volver se retoma lo apuntado
   await endExercise(user, again)
   expect(within(again).getByLabelText('Tu marca (kg)')).toHaveValue(20)
 })
+
+test('el test de dedos pide el canto y lo guarda con la marca', async () => {
+  const user = userEvent.setup()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([{ ...press, name: 'Test máximo de dedos 20 mm', is_test: true }])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await endExercise(user, run)
+  await user.selectOptions(within(run).getByLabelText('Canto (mm)'), '35')
+  await user.type(within(run).getByLabelText('Tu marca (kg)'), '12')
+  await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
+  expect(api.saveExerciseLog).toHaveBeenLastCalledWith(expect.objectContaining({ value: 12, edge_mm: 35 }))
+})

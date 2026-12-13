@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deleteSessionMarks, getAthlete, listWallProblems, saveExerciseLog, saveSessionLog, type Athlete, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { swapFor, type Opinion } from '../lib/onboarding.ts'
+import { EDGES, swapFor, type Opinion } from '../lib/onboarding.ts'
 import { suggestLoad } from '../lib/progression.ts'
 import { latestMark, loadFromTest, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, sortBySection, effortText, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { AscentSheet } from '../problems/AscentSheet.tsx'
@@ -11,7 +11,7 @@ import { MarkInput } from './MarkInput.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Efforts, Timer } from './Timer.tsx'
 
-type Entry = { value: string; rpe: number | null; note: string; sets: { d: string; p: string; e?: number }[] }
+type Entry = { value: string; edge?: string; rpe: number | null; note: string; sets: { d: string; p: string; e?: number }[] }
 const EMPTY: Entry = { value: '', rpe: null, note: '', sets: [] }
 const NO_SET: Entry['sets'][number] = { d: '', p: '' }
 
@@ -76,7 +76,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   // Si la sesión quedó a medias, se retoma con lo ya apuntado (y el borrador, que es más reciente, manda)
   const saved = () => Object.fromEntries(
     marks.filter((m) => log && m.session_log_id === log.id && m.session_exercise_id)
-      .map((m) => [m.session_exercise_id!, { value: m.value == null ? '' : String(m.value), rpe: m.rpe, note: m.note,
+      .map((m) => [m.session_exercise_id!, { value: m.value == null ? '' : String(m.value), edge: m.edge_mm == null ? undefined : String(m.edge_mm), rpe: m.rpe, note: m.note,
         sets: (m.sets_done ?? []).map((s) => ({ d: s.d == null ? '' : String(s.d), p: s.p == null ? '' : String(s.p), e: s.e })) }]))
   const [initial] = useState<Record<string, Entry>>(saved)
   const [entries, setEntries] = useState<Record<string, Entry>>(draft?.entries ?? initial)
@@ -117,6 +117,8 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     return { ...old, [id]: { ...e, value: e.value !== '' && Number(e.value) >= grade ? e.value : String(grade) } }
   })
 
+  const hang = (e: { exercise_id: string }) => { const ex = exercises.get(e.exercise_id); return Boolean(ex?.is_test && /dedos|suspensión/i.test(ex.name)) }
+
   async function save(done: boolean, date = today) {
     setBusy(true)
     setError(null)
@@ -132,7 +134,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
         const sets = v?.sets.filter((s) => s?.d || s?.e).map((s) => ({ ...(s.d ? { d: Number(s.d) } : {}), p: s.p ? Number(s.p) : null, ...(s.e ? { e: s.e } : {}) })) ?? []
         if (!v || (v.value === '' && v.rpe == null && !v.note.trim() && sets.length === 0)) continue
         await saveExerciseLog({ session_log_id: saved.id, session_exercise_id: e.id, exercise_id: e.exercise_id, date,
-          value: v.value === '' ? null : Number(v.value), rpe: v.rpe, note: v.note.trim(), sets_done: sets })
+          value: v.value === '' ? null : Number(v.value), ...(hang(e) && (v.edge ?? lastEdge(e)) ? { edge_mm: Number(v.edge ?? lastEdge(e)) } : {}), rpe: v.rpe, note: v.note.trim(), sets_done: sets })
       }
       // Al final, para no quitar un ejercicio que aún se está apuntando
       const opinions = list.flatMap((e) => (said[e.id] ? [{ exerciseId: e.exercise_id, name: exercises.get(e.exercise_id)!.name, opinion: said[e.id]! }] : []))
@@ -174,12 +176,22 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   const tip = own && se && x && !x.is_test && se.load_pct == null && (!se.section || se.section === 'principal')
     ? suggestLoad(marks.filter((m) => !log || m.session_log_id !== log.id), x, Boolean(se.work_s)) : null
   if (tip?.kg != null) kilos = `${tip.kg} kg`
+  // El canto en que se cuelga el test: por defecto el de la última vez
+  const lastEdge = (e: { exercise_id: string }) => marks.filter((m) => m.exercise_id === e.exercise_id && m.edge_mm != null).sort((p, q) => q.date.localeCompare(p.date))[0]?.edge_mm?.toString()
+  const edgeField = se && x && hang(se) && (
+    <label>Canto (mm)
+      <select aria-label="Canto (mm)" value={entry.edge ?? lastEdge(se) ?? '20'} onChange={(e) => set({ edge: e.target.value })}>
+        {EDGES.map((m) => <option key={m} value={m}>{m} mm</option>)}
+      </select>
+    </label>
+  )
   const markField = x && x.measure !== 'libre' && (
     <label>Tu marca{MEASURE_UNIT[x.measure] ? ` (${MEASURE_UNIT[x.measure]})` : ''}
       <MarkInput label={MEASURE_UNIT[x.measure] ? `Tu marca (${MEASURE_UNIT[x.measure]})` : 'Tu marca'} measure={x.measure} value={entry.value} onChange={(v) => set({ value: v })} />
     </label>
   )
   const nextExercise = list[i + 1]
+
   const nextName = nextExercise && exercises.get(nextExercise.exercise_id)?.name
   const facts: [string, string][] = se ? [
     ...(kilos ? [[kilos, 'peso'] as [string, string]] : []),
@@ -243,7 +255,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
               <p className="muted">¿Qué tal ha ido?</p>
               <Efforts label="Qué tal ha ido el ejercicio" value={entry.rpe} onPick={(n) => set({ rpe: n })} />
               {/* El peso va a la vista: es lo que enseña a la app cuánto ponerte la próxima vez */}
-              {x.measure === 'kg' && <div className="sheet-form">{markField}</div>}
+              {x.measure === 'kg' && <div className="sheet-form">{edgeField}{markField}</div>}
               <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Ocultar detalles' : 'Apuntar más detalles'}</button>
               {more && (
                 <div className="sheet-form">
@@ -264,7 +276,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
                       ))}
                     </fieldset>
                   )}
-                  {x.measure !== 'kg' && markField}
+                  {x.measure !== 'kg' && <>{edgeField}{markField}</>}
                   <label>Nota<input maxLength={500} value={entry.note} onChange={(e) => set({ note: e.target.value })} /></label>
                 </div>
               )}

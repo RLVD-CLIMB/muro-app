@@ -32,7 +32,7 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
     if (!onResult) return
     Promise.all([listExerciseLogs(me), listExercises()]).then(([logs, library]) => {
       const tests = new Map(library.filter((x) => x.is_test).map((x) => [x.id, x.name]))
-      setMarks(logs.flatMap((l) => (l.value != null && tests.has(l.exercise_id) ? [{ name: tests.get(l.exercise_id)!, value: l.value, date: l.date }] : [])))
+      setMarks(logs.flatMap((l) => (l.value != null && tests.has(l.exercise_id) ? [{ name: tests.get(l.exercise_id)!, value: l.value, date: l.date, edge_mm: l.edge_mm }] : [])))
     }).catch(() => setMarks([]))
   }, [onResult, me])
   useEffect(() => { if (typeof step === 'number') saveDraft({ step: Math.min(step, GROUPS.length - 1), answers }) }, [step, answers])

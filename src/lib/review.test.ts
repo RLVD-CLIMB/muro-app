@@ -50,3 +50,12 @@ test('el repaso mensual avisa del cansancio y de un objetivo que ya no cuadra', 
   expect(goal).toContain('objetivo intermedio')
   expect(review({ ...a, grado: 1, metaTipo: 0, metaGrado: 1 }, month, [], '2027-01-06').changes.join(' ')).not.toContain('objetivo intermedio')
 })
+
+test('con un cuarto de tu peso de lastre se baja un canto con menos peso; sin peso suficiente se queda', () => {
+  const b = { ...a, peso: 70, canto: 1, regleta: 4 }
+  const r = review(b, { ...month, hangKg: 18 })
+  expect(r.answers).toMatchObject({ canto: 2, regleta: 3 })
+  expect(r.changes.join(' ')).toContain('bajamos al de 30 mm')
+  expect(review(b, { ...month, hangKg: 10 }).answers.canto).toBe(1)
+  expect(review({ ...b, canto: 5 }, { ...month, hangKg: 30 }).answers.canto).toBe(5) // 15 mm es el último
+})

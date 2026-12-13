@@ -22,3 +22,8 @@ test('sin lastre en dedos se mide el colgado de 14 mm', () => {
   const recent = recentTests([mark('Test de suspensión en regleta de 14 mm', 12, '2026-12-10')], '2026-12-13')
   expect(withMarks(a, recent).regleta).toBe(3)
 })
+test('el canto del test de dedos se recoge; las marcas sin canto cuentan como 20 mm', () => {
+  const at = (edge: number | null) => withMarks(a, recentTests([{ ...mark('Test máximo de dedos 20 mm', 5, '2026-12-10'), edge_mm: edge }], '2026-12-13'))
+  expect(at(35).canto).toBe(1)
+  expect(at(null).canto).toBe(4)
+})

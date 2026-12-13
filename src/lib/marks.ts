@@ -1,9 +1,9 @@
-import type { Answers } from './onboarding.ts'
+import { EDGES, type Answers } from './onboarding.ts'
 import { gradeBand } from './review.ts'
 import { addDays } from './training.ts'
 
 /** Un test máximo ya hecho: con su nombre en la biblioteca. */
-export type TestMark = { name: string; value: number; date: string }
+export type TestMark = { name: string; value: number; date: string; edge_mm?: number | null }
 
 /** Cuántos días vale un test hecho como indicativo; pasado ese tiempo se vuelve a medir. */
 export const TEST_VALID_DAYS = 90
@@ -27,7 +27,11 @@ export function withMarks(a: Answers, recent: Map<string, TestMark>): Answers {
   if (reps != null) out.domi = reps > 12 ? 3 : reps > 5 ? 2 : reps > 0 ? 1 : 0
   const kg = v('Test máximo de dedos 20 mm')
   const hang = v('Test de suspensión en regleta de 14 mm')
-  if (kg != null) out.regleta = kg > 0 ? 4 : 2
+  if (kg != null) {
+    out.regleta = kg > 0 ? 4 : 2
+    const at = EDGES.indexOf(recent.get('Test máximo de dedos 20 mm')?.edge_mm ?? 20)
+    if (at >= 0) out.canto = at
+  }
   else if (hang != null) out.regleta = hang >= 10 ? 3 : hang >= 5 ? 2 : 1
   const pull = v('Test máximo de dominada')
   if (pull != null) out.lastre = pull <= 0 ? 1 : pull <= 10 ? 2 : pull <= 25 ? 3 : 4

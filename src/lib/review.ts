@@ -1,4 +1,4 @@
-import { fatigue, goalCheck, QUESTIONS, type Answers, type Weak } from './onboarding.ts'
+import { EDGES, fatigue, goalCheck, QUESTIONS, type Answers, type Weak } from './onboarding.ts'
 import { todayLocal } from './training.ts'
 
 /** Lo que se ha hecho en las últimas cuatro semanas. */
@@ -8,6 +8,8 @@ export type Month = {
   improved?: boolean | null
   /** Lo más duro encadenado en cuerda, y las dominadas del último test. */
   sport?: number | null; pullups?: number | null
+  /** El lastre del último test de dedos (kg), para decidir si ya toca bajar de canto. */
+  hangKg?: number | null
 }
 /** Cómo se entrenó un mes y si sirvió: es la memoria de la app. */
 export type Past = { dias: number[]; carga: number; improved: boolean | null; top: number | null }
@@ -66,6 +68,12 @@ export function review(a: Answers, m: Month, past: Past[] = [], today = todayLoc
   if (a.dolor === 0 && Object.values(a.opinion ?? {}).includes('molesta')) {
     answers.opinion = Object.fromEntries(Object.entries(a.opinion!).filter(([, said]) => said !== 'molesta'))
     changes.push('Ya no te molesta nada: vuelven los ejercicios que habíamos quitado.')
+  }
+  // shortcut: con un cuarto de tu peso de lastre se baja un canto y se vuelve a empezar con menos peso; afinar con datos reales.
+  if (m.hangKg != null && a.peso && m.hangKg >= a.peso * 0.25 && (a.canto ?? 4) < EDGES.length - 1 && a.dolor === 0 && a.lesion !== 1) {
+    answers.canto = (a.canto ?? 4) + 1
+    answers.regleta = 3
+    changes.push(`Ya cuelgas ${m.hangKg} kg de más en el canto de ${EDGES[a.canto ?? 4]} mm: bajamos al de ${EDGES[answers.canto]} mm con menos peso y volvemos a subir.`)
   }
   if (m.pullups != null) answers.domi = m.pullups > 12 ? 3 : m.pullups > 5 ? 2 : m.pullups > 0 ? 1 : 0
   answers.flojo = weakest(answers, m)

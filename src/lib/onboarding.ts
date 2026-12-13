@@ -14,6 +14,10 @@ export type Question = {
 
 const noTabla = (a: Partial<Answers>) => !a.material?.includes(0)
 
+/** Los cantos (mm) de la tabla, de más grande a más pequeño. `canto` guarda la posición; sin respuesta (planes antiguos) es 20 mm. */
+export const EDGES = [40, 35, 30, 25, 20, 15]
+export const edgeOf = (a: Partial<Answers>) => EDGES[a.canto ?? 4] ?? 20
+
 /** El cuestionario de quien se entrena solo, de lo menos específico de la escalada a lo más. Las respuestas se guardan (solo las ve su dueño) para poder rehacer el plan. */
 export const QUESTIONS: Question[] = [
   { group: 0, key: 'edad', text: '¿Qué edad tienes?', why: 'Antes de los 16 no se cargan los dedos con peso.', options: ['Menos de 16', '16 o 17', '18 o más'] },
@@ -36,7 +40,8 @@ export const QUESTIONS: Question[] = [
   { group: 3, key: 'colgado', text: '¿Has entrenado colgado de los dedos?', why: 'Si nunca lo has hecho, se empieza sin peso extra.', options: ['Nunca', 'Alguna vez', 'De forma regular'], skip: noTabla },
   { group: 4, key: 'domi', text: '¿Cuántas dominadas seguidas haces?', why: 'Marca cómo entrenar la tracción.', options: ['Ninguna todavía', 'De 1 a 5', 'De 6 a 12', 'Más de 12'] },
   { group: 4, key: 'lastre', text: '¿Qué peso extra aguantas en 5 dominadas?', why: 'Es tu fuerza máxima de tirón.', options: ['No lo sé', 'Ninguno, solo mi peso', 'Hasta 10 kg', 'De 10 a 25 kg', 'Más de 25 kg'], skip: (a) => !a.material?.includes(1) && !a.material?.includes(2) },
-  { group: 4, key: 'regleta', text: '¿Cuánto aguantas colgado en una regleta de 20 mm?', why: 'Es la medida de partida de los dedos.', options: ['No lo sé', 'Menos de 10 segundos', 'De 10 a 20', 'De 20 a 40', 'Más de 40'], skip: noTabla },
+  { group: 4, key: 'canto', text: '¿En qué canto cuelgas ahora de los dedos?', why: 'Se empieza donde aguantas 10 segundos limpios; después se baja de canto poco a poco.', options: EDGES.map((e) => `${e} mm`), skip: noTabla },
+  { group: 4, key: 'regleta', text: '¿Cuánto aguantas colgado en ese canto, sin peso extra?', why: 'Es la medida de partida de los dedos.', options: ['No lo sé', 'Menos de 10 segundos', 'De 10 a 20', 'De 20 a 40', 'Más de 40'], skip: noTabla },
   { group: 5, key: 'anos', text: '¿Cuánto llevas escalando?', why: 'Los dedos tardan años en adaptarse.', options: ['Menos de 1 año', '1 o 2 años', 'De 2 a 5 años', 'Más de 5 años'] },
   { group: 5, key: 'disciplina', text: '¿Qué es lo que más escalas?', why: 'El plan se inclina hacia eso.', options: ['Bloque', 'Deportiva', 'Vías largas', 'De todo'] },
   { group: 5, key: 'roca', text: '¿Cuándo sueles salir a escalar a roca?', why: 'Para no cargarte justo antes. Puedes dejarlo en blanco.', options: ['Sábado', 'Domingo', 'Algún día entre semana', 'Casi nunca'], multi: true },
@@ -79,7 +84,7 @@ export type Answers = {
   via: number; disciplina: number; lesion: number; roca: number[]; sueno: number
   /** Añadidas después: sin ellas (cuestionarios antiguos) el plan se calcula como antes. */
   peso?: number; altura?: number; medico?: number; trabajo?: number; estres?: number; otro?: number[]; sesiones?: number
-  parado?: number; pesas?: number; colgado?: number; lastre?: number; freno?: number
+  canto?: number; parado?: number; pesas?: number; colgado?: number; lastre?: number; freno?: number
   metaTipo?: number; metaGrado?: number; fechaMeta?: string; importancia?: number
   /** 0 = hoy, 1 = otro día (`inicio`). */
   empieza?: number; inicio?: string
@@ -163,7 +168,7 @@ function exercises(kind: Kind, a: Answers, level: Level): SpecExercise[] {
     dedos: [
       { name: 'Calentamiento de dedos', section: 'calentamiento' },
       ...(fingers && has(0) ? [weighted
-        ? { name: 'Suspensión máxima 10"', sets: 3, work_s: 10, set_rest_s: 180, ...(a.peso ? { notes: `Carga de partida orientativa: ${kg(0.05)}–${kg(0.1)} kg extra (5–10 % de tu peso). El test de máximos la ajusta.` } : {}) }
+        ? { name: 'Suspensión máxima 10"', sets: 3, work_s: 10, set_rest_s: 180, ...(a.peso ? { notes: `Canto de ${edgeOf(a)} mm. Carga de partida orientativa: ${kg(0.05)}–${kg(0.1)} kg extra (5–10 % de tu peso). El test de máximos la ajusta.` } : {}) }
         : { name: 'Suspensión en barra o canto grande (iniciación)', sets: 3, work_s: 10, set_rest_s: 120, notes: 'Sin peso extra y en canto grande.' }] : []),
       ...(weighted && level === 'avanzado' && a.domi === 3 && a.edad === 2 && a.dolor === 0 && has(3) ? [{ name: 'Campus board', sets: 4, reps: 6, set_rest_s: 180 }] : []),
       ...care,
@@ -188,7 +193,7 @@ function exercises(kind: Kind, a: Answers, level: Level): SpecExercise[] {
     test: [
       { name: 'Calentamiento general', section: 'calentamiento' },
       ...(weighted || timedHang ? [{ name: 'Calentamiento de dedos', section: 'calentamiento' as const }] : []),
-      ...(weighted ? [{ name: 'Test máximo de dedos 20 mm', sets: 3, work_s: 10, set_rest_s: 180, notes: `Regleta de 20 mm, 10 s limpios. Empieza sin peso extra y sube 2,5 kg por intento, con 3 min de descanso. Apunta el mayor lastre.${a.peso ? ` Para ti, subidas de ${Math.max(1, Math.round(a.peso * 0.03))} kg también valen.` : ''}` }]
+      ...(weighted ? [{ name: 'Test máximo de dedos 20 mm', sets: 3, work_s: 10, set_rest_s: 180, notes: `Canto de ${edgeOf(a)} mm, 10 s limpios. Empieza sin peso extra y sube 2,5 kg por intento, con 3 min de descanso. Apunta el mayor lastre.${a.peso ? ` Para ti, subidas de ${Math.max(1, Math.round(a.peso * 0.03))} kg también valen.` : ''}` }]
         : timedHang ? [{ name: 'Test de suspensión en regleta de 14 mm', sets: 2, work_s: 20, set_rest_s: 180, notes: 'Cuelga sin peso extra hasta que se te abra la mano, 20 s como máximo. No fuerces.' }] : []),
       ...(pull && a.domi > 0 ? [{ name: 'Test de dominadas seguidas', sets: 1, notes: 'Máximo de dominadas completas sin lastre. Descansa 5 min antes.' }] : []),
       ...(pull && a.domi >= 2 && a.edad === 2 && a.pesas !== 0 && level !== 'principiante' ? [{ name: 'Test máximo de dominada', sets: 1, notes: 'Aproxima con +10 % y +20 % de tu peso hasta una dominada completa muy difícil. Apunta el lastre.' }] : []),

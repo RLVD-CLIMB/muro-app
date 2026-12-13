@@ -184,6 +184,8 @@ export type SessionLog = SessionLogRef & {
 export type ExerciseLog = {
   id: string; client_id: string; session_log_id: string | null; session_exercise_id: string | null; exercise_id: string
   date: string; value: number | null; rpe: number | null; note: string
+  /** Canto (mm) de una marca de colgado; null = 20 mm */
+  edge_mm?: number | null
   /** Carácter de esfuerzo apuntado serie a serie */
   sets_done?: SetDone[]
 }

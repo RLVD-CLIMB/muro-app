@@ -182,3 +182,9 @@ test('si no hay nada que medir, el plan queda como estaba', () => {
   const spec = assess(a, '2027-01-04').plan // lunes
   expect(startPlan(spec, a, '2027-01-04')).toBe(spec)
 })
+
+test('la nota del test de dedos dice el canto elegido', () => {
+  const a = extra({ canto: 1, regleta: 4, constante: 3, material: [0, 1], peso: 70 })
+  const day = sessions(a, '2027-01-06')!.find((x) => x.kind === 'test')!
+  expect(day.exercises.find((e) => e.name === 'Test máximo de dedos 20 mm')?.notes).toContain('Canto de 35 mm')
+})

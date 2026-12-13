@@ -42,3 +42,11 @@ test('detecta el punto débil', () => {
 test('cuando ya no molesta nada, vuelve lo que se quitó', () => {
   expect(review({ ...a, opinion: { 'Flexiones': 'molesta', 'Plancha': 'gusta' } }, month).answers.opinion).toEqual({ 'Plancha': 'gusta' })
 })
+
+test('el repaso mensual avisa del cansancio y de un objetivo que ya no cuadra', () => {
+  const tired = review({ ...a, sueno: 0, estres: 2 }, month).changes.join(' ')
+  expect(tired).toContain('una serie menos')
+  const goal = review({ ...a, grado: 1, metaTipo: 0, metaGrado: 3, fechaMeta: '2027-02-01' }, month, [], '2027-01-06').changes.join(' ')
+  expect(goal).toContain('objetivo intermedio')
+  expect(review({ ...a, grado: 1, metaTipo: 0, metaGrado: 1 }, month, [], '2027-01-06').changes.join(' ')).not.toContain('objetivo intermedio')
+})

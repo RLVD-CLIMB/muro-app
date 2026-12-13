@@ -1,4 +1,5 @@
-import { QUESTIONS, type Answers, type Weak } from './onboarding.ts'
+import { fatigue, goalCheck, QUESTIONS, type Answers, type Weak } from './onboarding.ts'
+import { todayLocal } from './training.ts'
 
 /** Lo que se ha hecho en las últimas cuatro semanas. */
 export type Month = {
@@ -36,7 +37,7 @@ export const gradeBand = (g: number) => (g < 4 ? 0 : g < 8 ? 1 : g < 11 ? 2 : 3)
  * La revisión mensual, con reglas fijas: devuelve las respuestas ajustadas para las siguientes
  * cuatro semanas y, en palabras, qué cambia y por qué. `a` trae ya la molestia de este mes.
  */
-export function review(a: Answers, m: Month, past: Past[] = []): { answers: Answers; changes: string[] } {
+export function review(a: Answers, m: Month, past: Past[] = [], today = todayLocal()): { answers: Answers; changes: string[] } {
   const answers = { ...a }
   const changes: string[] = []
   const share = m.due ? m.done / m.due : 0
@@ -71,6 +72,9 @@ export function review(a: Answers, m: Month, past: Past[] = []): { answers: Answ
   if (answers.flojo) changes.push(`${WEAK[answers.flojo]}: este mes le damos una serie más.`)
   if (a.dolor === 1) changes.push('Con molestias en los dedos, este mes sin suspensiones ni dominadas.')
   else if (a.dolor > 1) changes.push('Con esa molestia, este mes sin dominadas.')
+  if (fatigue(answers) > 0) changes.push('Vas cansado o con mucha carga fuera del entreno: una serie menos en cada ejercicio, con la molestia que digas.')
+  const aim = goalCheck(answers, today)
+  if (aim?.adjust) changes.push(aim.note)
   if (changes.length === 0) changes.push('Vas bien: mismo nivel de carga otras cuatro semanas.')
   return { answers, changes }
 }

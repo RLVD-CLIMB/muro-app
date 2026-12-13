@@ -1,31 +1,84 @@
-import { WEEKDAYS, type BlockGoal, type SessionKind } from './training.ts'
+import { shortDate, todayLocal, WEEKDAYS, type BlockGoal, type SessionKind } from './training.ts'
 
-/** El cuestionario de quien se entrena solo. Las respuestas se guardan (solo las ve su dueño) para poder rehacer el plan. */
-export const QUESTIONS: { key: keyof Answers; text: string; why: string; options: string[]; multi?: boolean; required?: boolean }[] = [
-  { key: 'edad', text: '¿Qué edad tienes?', why: 'Antes de los 16 no se cargan los dedos con peso.', options: ['Menos de 16', '16 o 17', '18 o más'] },
-  { key: 'anos', text: '¿Cuánto llevas escalando?', why: 'Los dedos tardan años en adaptarse.', options: ['Menos de 1 año', '1 o 2 años', 'De 2 a 5 años', 'Más de 5 años'] },
-  { key: 'constante', text: '¿Cuánto llevas entrenando 2 o 3 días por semana sin parar?', why: 'Decide si ya puedes usar cargas altas.', options: ['No entreno así', 'Menos de año y medio', 'Entre año y medio y 2', 'Más de 2 años'] },
-  { key: 'grado', text: '¿Qué bloques te salen casi siempre?', why: 'Para elegir la dificultad en la pared.', options: ['Hasta 5+', 'De 6A a 6B+', 'De 6C a 7A', '7A+ o más'] },
-  { key: 'via', text: '¿Y en cuerda, qué vías te salen casi siempre?', why: 'Para saber de qué partes en deportiva.', options: ['No hago cuerda', 'Hasta 5+', 'De 6a a 6b+', 'De 6c a 7a', '7a+ o más'] },
-  { key: 'disciplina', text: '¿Qué es lo que más escalas?', why: 'El plan se inclina hacia eso.', options: ['Bloque', 'Deportiva', 'Vías largas', 'De todo'] },
-  { key: 'dolor', text: '¿Te molesta algo ahora mismo?', why: 'No vamos a cargar una zona que duele.', options: ['Nada', 'Los dedos', 'El hombro', 'El codo'] },
-  { key: 'lesion', text: '¿Has tenido alguna lesión este año?', why: 'Para ir con cuidado en esa zona.', options: ['Ninguna', 'Dedos o muñeca', 'Codo', 'Hombro'] },
-  { key: 'domi', text: '¿Cuántas dominadas seguidas haces?', why: 'Marca cómo entrenar la tracción.', options: ['Ninguna todavía', 'De 1 a 5', 'De 6 a 12', 'Más de 12'] },
-  { key: 'regleta', text: '¿Cuánto aguantas colgado en una regleta de 20 mm?', why: 'Es la medida de partida de los dedos.', options: ['No lo sé', 'Menos de 10 segundos', 'De 10 a 20', 'De 20 a 40', 'Más de 40'] },
-  { key: 'objetivo', text: '¿Qué quieres mejorar?', why: 'Es lo que más peso tendrá en tu semana.', options: ['Fuerza de dedos', 'Tirar más fuerte', 'Aguantar más', 'Un poco de todo'] },
-  { key: 'dias', text: '¿Qué días puedes entrenar?', why: 'Marca los que de verdad vas a cumplir.', options: [...WEEKDAYS], multi: true, required: true },
-  { key: 'roca', text: '¿Cuándo sueles salir a escalar a roca?', why: 'Para no cargarte justo antes.', options: ['Sábado', 'Domingo', 'Algún día entre semana', 'Casi nunca'], multi: true },
-  { key: 'tiempo', text: '¿Cuánto rato tienes cada día?', why: 'Ajusta cuántos ejercicios entran.', options: ['Media hora', 'Una hora', 'Hora y media'] },
-  { key: 'sueno', text: '¿Cuánto duermes normalmente?', why: 'Durmiendo poco se recupera peor.', options: ['Menos de 6 horas', '6 o 7 horas', '8 horas o más'] },
-  { key: 'material', text: '¿Qué tienes para entrenar?', why: 'Puedes marcar varias cosas.', options: ['Tabla de dedos', 'Barra de dominadas', 'Gimnasio', 'Muro de bloque'], multi: true },
-  { key: 'fecha', text: '¿Te preparas para algo con fecha?', why: 'Un viaje o un proyecto: se baja la carga justo antes.', options: ['No, solo mejorar', 'Sí, en 1 a 3 meses', 'Sí, en 3 a 6 meses'] },
+export const GROUPS = ['Tu cuerpo', 'Tu día a día', 'Tu tiempo y material', 'Tu historial', 'Tus marcas', 'Tu escalada', 'Tu objetivo'] as const
+export const GRADE_BANDS = ['Hasta 5+', 'De 6A a 6B+', 'De 6C a 7A', '7A+ o más']
+export const META_TYPES = ['Encadenar un bloque', 'Encadenar una vía', 'Una prueba o competición', 'Mejorar en general']
+
+export type Question = {
+  key: keyof Answers; group: number; text: string; why: string; options: string[]; multi?: boolean; required?: boolean
+  /** Respuesta numérica o de fecha en lugar de opciones. */
+  num?: { min: number; max: number; unit: string }; date?: boolean; optional?: boolean
+  /** Si devuelve true la pregunta no se hace (no aplica a esta persona). */
+  skip?: (a: Partial<Answers>) => boolean
+}
+
+const noTabla = (a: Partial<Answers>) => !a.material?.includes(0)
+
+/** El cuestionario de quien se entrena solo, de lo menos específico de la escalada a lo más. Las respuestas se guardan (solo las ve su dueño) para poder rehacer el plan. */
+export const QUESTIONS: Question[] = [
+  { group: 0, key: 'edad', text: '¿Qué edad tienes?', why: 'Antes de los 16 no se cargan los dedos con peso.', options: ['Menos de 16', '16 o 17', '18 o más'] },
+  { group: 0, key: 'peso', text: '¿Cuánto pesas?', why: 'Tu fuerza se mide en relación a tu peso, y las cargas se dan a partir de él.', options: [], num: { min: 30, max: 200, unit: 'kg' } },
+  { group: 0, key: 'altura', text: '¿Cuánto mides?', why: 'Tu complexión y tu alcance cuentan para el plan.', options: [], num: { min: 120, max: 230, unit: 'cm' } },
+  { group: 0, key: 'dolor', text: '¿Te molesta algo ahora mismo?', why: 'No vamos a cargar una zona que duele.', options: ['Nada', 'Los dedos', 'El hombro', 'El codo'] },
+  { group: 0, key: 'lesion', text: '¿Has tenido alguna lesión en los últimos años?', why: 'Una lesión de hace tiempo aún pide ir con cuidado en esa zona.', options: ['Ninguna', 'Dedos o muñeca', 'Codo', 'Hombro'] },
+  { group: 0, key: 'medico', text: '¿Te ha dicho un médico que evites algo?', why: 'Hay límites que ningún test detecta.', options: ['No', 'Sí, algo que evitar'] },
+  { group: 1, key: 'sueno', text: '¿Cuánto duermes normalmente?', why: 'Durmiendo poco se recupera peor.', options: ['Menos de 6 horas', '6 o 7 horas', '8 horas o más'] },
+  { group: 1, key: 'trabajo', text: '¿Cómo es tu trabajo o tu día?', why: 'Si pasas el día de pie o cargando, llegas con menos fuerzas al entrenamiento.', options: ['Sentado casi todo el día', 'De pie o en movimiento', 'Físico, con esfuerzo'] },
+  { group: 1, key: 'estres', text: '¿Cuánto estrés tienes ahora?', why: 'El estrés también se recupera, y cuenta como carga.', options: ['Poco', 'Normal', 'Mucho'] },
+  { group: 1, key: 'otro', text: '¿Haces otro deporte?', why: 'Se suma a la carga de la semana. Puedes marcar varios o ninguno.', options: ['Correr', 'Bici', 'Gimnasio o pesas', 'Otro deporte'], multi: true },
+  { group: 2, key: 'dias', text: '¿Qué días puedes entrenar?', why: 'Marca los que de verdad vas a cumplir.', options: [...WEEKDAYS], multi: true, required: true },
+  { group: 2, key: 'tiempo', text: '¿Cuánto rato tienes cada día?', why: 'Ajusta cuántos ejercicios entran.', options: ['Media hora', 'Una hora', 'Hora y media'] },
+  { group: 2, key: 'material', text: '¿Qué tienes para entrenar?', why: 'Puedes marcar varias cosas.', options: ['Tabla de dedos', 'Barra de dominadas', 'Gimnasio', 'Muro de bloque'], multi: true },
+  { group: 2, key: 'sesiones', text: '¿Cuántas veces a la semana escalas ya?', why: 'Para no sumar carga encima de lo que ya haces.', options: ['Ninguna', '1 o 2', '3 o 4', '5 o más'] },
+  { group: 3, key: 'constante', text: '¿Cuánto llevas entrenando 2 o 3 días por semana sin parar?', why: 'Decide si ya puedes usar cargas altas.', options: ['No entreno así', 'Menos de año y medio', 'Entre año y medio y 2', 'Más de 2 años'] },
+  { group: 3, key: 'parado', text: '¿Has parado de entrenar hace poco?', why: 'Si vuelves de una pausa, se empieza con menos.', options: ['No', 'Paré menos de 1 mes', 'Paré de 1 a 3 meses'] },
+  { group: 3, key: 'pesas', text: '¿Cómo vas con las pesas?', why: 'Decide qué ejercicios de gimnasio entran.', options: ['Nada', 'Algo, con máquinas', 'Peso libre y con técnica'] },
+  { group: 3, key: 'colgado', text: '¿Has entrenado colgado de los dedos?', why: 'Si nunca lo has hecho, se empieza sin peso extra.', options: ['Nunca', 'Alguna vez', 'De forma regular'], skip: noTabla },
+  { group: 4, key: 'domi', text: '¿Cuántas dominadas seguidas haces?', why: 'Marca cómo entrenar la tracción.', options: ['Ninguna todavía', 'De 1 a 5', 'De 6 a 12', 'Más de 12'] },
+  { group: 4, key: 'lastre', text: '¿Qué peso extra aguantas en 5 dominadas?', why: 'Es tu fuerza máxima de tirón.', options: ['No lo sé', 'Ninguno, solo mi peso', 'Hasta 10 kg', 'De 10 a 25 kg', 'Más de 25 kg'], skip: (a) => !a.material?.includes(1) && !a.material?.includes(2) },
+  { group: 4, key: 'regleta', text: '¿Cuánto aguantas colgado en una regleta de 20 mm?', why: 'Es la medida de partida de los dedos.', options: ['No lo sé', 'Menos de 10 segundos', 'De 10 a 20', 'De 20 a 40', 'Más de 40'], skip: noTabla },
+  { group: 5, key: 'anos', text: '¿Cuánto llevas escalando?', why: 'Los dedos tardan años en adaptarse.', options: ['Menos de 1 año', '1 o 2 años', 'De 2 a 5 años', 'Más de 5 años'] },
+  { group: 5, key: 'disciplina', text: '¿Qué es lo que más escalas?', why: 'El plan se inclina hacia eso.', options: ['Bloque', 'Deportiva', 'Vías largas', 'De todo'] },
+  { group: 5, key: 'roca', text: '¿Cuándo sueles salir a escalar a roca?', why: 'Para no cargarte justo antes. Puedes dejarlo en blanco.', options: ['Sábado', 'Domingo', 'Algún día entre semana', 'Casi nunca'], multi: true },
+  { group: 5, key: 'freno', text: '¿Qué crees que te frena más?', why: 'La técnica y la cabeza no se entrenan con un plan de fuerza: te lo diré si es tu caso.', options: ['La fuerza', 'La resistencia', 'La técnica', 'La cabeza (miedo o nervios)', 'No lo sé'] },
+  { group: 5, key: 'grado', text: '¿Qué bloques te salen casi siempre?', why: 'Para elegir la dificultad en la pared.', options: GRADE_BANDS },
+  { group: 5, key: 'via', text: '¿Y en cuerda, qué vías te salen casi siempre?', why: 'Para saber de qué partes en deportiva.', options: ['No hago cuerda', 'Hasta 5+', 'De 6a a 6b+', 'De 6c a 7a', '7a+ o más'] },
+  { group: 6, key: 'objetivo', text: '¿Qué quieres mejorar?', why: 'Es lo que más peso tendrá en tu semana.', options: ['Fuerza de dedos', 'Tirar más fuerte', 'Aguantar más', 'Un poco de todo'] },
+  { group: 6, key: 'metaTipo', text: '¿Cuál es tu objetivo?', why: 'Un objetivo concreto es el que permite medir si avanzas.', options: META_TYPES },
+  { group: 6, key: 'metaGrado', text: '¿A qué nivel quieres llegar?', why: 'Lo comparo con tu nivel de hoy para decirte si es realista.', options: ['Hasta 5+', '6A–6B+ (6a–6b+ en vía)', '6C–7A (6c–7a en vía)', '7A+ o más (7a+ en vía)'], skip: (a) => a.metaTipo === undefined || a.metaTipo === 3 },
+  { group: 6, key: 'fechaMeta', text: '¿Para qué fecha?', why: 'Con fecha, el plan reparte las fases hacia ella y baja la carga justo antes. Puedes dejarla en blanco.', options: [], date: true, optional: true },
+  { group: 6, key: 'importancia', text: '¿Qué importancia tiene para ti?', why: 'Decide cuánto compromiso se te pide.', options: ['Es para pasarlo bien', 'Me importa', 'Es lo más importante este año'] },
 ]
+
+/** Preguntas que se hacen a esta persona (las que no aplican se saltan). */
+export const visible = (a: Partial<Answers>) => QUESTIONS.filter((q) => !q.skip?.(a))
+
+/** ¿Está contestada? Las opcionales y las de varias opciones sin «required» valen en blanco. */
+export function answered(q: Question, a: Partial<Answers>): boolean {
+  if (q.optional) return true
+  const v = a[q.key]
+  if (q.multi) return !q.required || (Array.isArray(v) && v.length > 0)
+  return q.num ? typeof v === 'number' && v >= q.num.min && v <= q.num.max : v !== undefined
+}
+
+/** Cuántos meses de margen hay hasta la fecha, para el plan (0 = sin fecha, 1 = hasta 3 meses, 2 = más). */
+export function fechaFrom(fechaMeta: string | undefined, today: string): number {
+  if (!fechaMeta) return 0
+  const weeks = (Date.parse(fechaMeta) - Date.parse(today)) / 604_800_000
+  return weeks <= 0 ? 0 : weeks <= 13 ? 1 : 2
+}
+/** Las respuestas con lo que se deduce de la fecha. */
+export const withDerived = (a: Answers, today: string): Answers => ({ ...a, fecha: a.fechaMeta ? fechaFrom(a.fechaMeta, today) : a.fecha })
 
 /** Cada respuesta es la posición de la opción elegida; `material` admite varias. */
 export type Answers = {
   edad: number; anos: number; constante: number; grado: number; dolor: number; domi: number; regleta: number
   objetivo: number; dias: number[]; tiempo: number; material: number[]; fecha: number
   via: number; disciplina: number; lesion: number; roca: number[]; sueno: number
+  /** Añadidas después: sin ellas (cuestionarios antiguos) el plan se calcula como antes. */
+  peso?: number; altura?: number; medico?: number; trabajo?: number; estres?: number; otro?: number[]; sesiones?: number
+  parado?: number; pesas?: number; colgado?: number; lastre?: number; freno?: number
+  metaTipo?: number; metaGrado?: number; fechaMeta?: string; importancia?: number
   /** Series de más o de menos que han ido dejando las revisiones mensuales. */
   carga?: number
   /** Lo que ha dicho de cada ejercicio, por su nombre: si molesta se quita; si no gusta se cambia. */
@@ -59,6 +112,11 @@ export function swapFor(name: string, a: Pick<Answers, 'material' | 'opinion'>):
   return spec
 }
 
+/** Series de menos por cansancio: duerme poco y va con estrés o con trabajo físico, o vuelve de una pausa larga. */
+// shortcut: dos señales de cansancio (o una pausa de más de un mes) bajan una serie; afinar con datos de varios meses.
+export const fatigue = (a: Pick<Answers, 'sueno' | 'estres' | 'trabajo' | 'parado'>) =>
+  ([a.sueno === 0, a.estres === 2, a.trabajo === 2].filter(Boolean).length >= 2 ? 1 : 0) + (a.parado === 2 ? 1 : 0)
+
 type Kind = 'dedos' | 'gimnasio' | 'resistencia' | 'movilidad' | 'test'
 const TITLES: Record<Kind, string> = { dedos: 'Dedos', gimnasio: 'Gimnasio', resistencia: 'Resistencia en bloques', movilidad: 'Movilidad', test: 'Test de máximos' }
 
@@ -68,14 +126,15 @@ function exercises(kind: Kind, a: Answers, level: Level): SpecExercise[] {
   const fingers = a.dolor !== 1
   const shoulder = a.dolor === 2
   const pull = a.dolor === 0 && (has(1) || has(2))
-  const weighted = fingers && a.lesion !== 1 && a.edad > 0 && a.constante === 3 && a.regleta >= 3
+  const weighted = fingers && a.lesion !== 1 && a.edad > 0 && a.constante === 3 && a.regleta >= 3 && a.parado !== 2 && (a.colgado ?? 1) > 0
+  const kg = (f: number) => Math.round((a.peso ?? 0) * f)
   const stretch = (name: string): SpecExercise => ({ name, sets: 2, work_s: 60, set_rest_s: 30 })
   const care: SpecExercise[] = shoulder ? [] : [{ name: 'Rotación externa con goma', section: 'compensatorio', sets: 2, reps: 12 }]
   const list: Record<Kind, SpecExercise[]> = {
     dedos: [
       { name: 'Calentamiento de dedos', section: 'calentamiento' },
       ...(fingers && has(0) ? [weighted
-        ? { name: 'Suspensión máxima 10"', sets: 3, work_s: 10, set_rest_s: 180 }
+        ? { name: 'Suspensión máxima 10"', sets: 3, work_s: 10, set_rest_s: 180, ...(a.peso ? { notes: `Carga de partida orientativa: ${kg(0.05)}–${kg(0.1)} kg extra (5–10 % de tu peso). El test de máximos la ajusta.` } : {}) }
         : { name: 'Suspensión en barra o canto grande (iniciación)', sets: 3, work_s: 10, set_rest_s: 120, notes: 'Sin peso extra y en canto grande.' }] : []),
       ...(weighted && level === 'avanzado' && a.domi === 3 && a.edad === 2 && a.dolor === 0 && has(3) ? [{ name: 'Campus board', sets: 4, reps: 6, set_rest_s: 180 }] : []),
       ...care,
@@ -84,7 +143,7 @@ function exercises(kind: Kind, a: Answers, level: Level): SpecExercise[] {
       { name: 'Calentamiento general', section: 'calentamiento' },
       ...(pull ? [a.domi === 0
         ? { name: 'Dominadas excéntricas', sets: 3, reps: 3, set_rest_s: 120, notes: 'Sube de un salto y baja en 5 segundos.' }
-        : { name: 'Dominadas con lastre', sets: 4, reps: level === 'principiante' ? 3 : 5, set_rest_s: 150, notes: level === 'principiante' ? 'Sin peso extra.' : '' }] : []),
+        : { name: 'Dominadas con lastre', sets: 4, reps: level === 'principiante' ? 3 : 5, set_rest_s: 150, notes: level === 'principiante' || a.pesas === 0 || a.lastre === 1 ? 'Sin peso extra.' : '' }] : []),
       ...(shoulder ? [] : [{ name: 'Flexiones', sets: 3, reps: 10, set_rest_s: 90 }]),
       { name: 'Plancha', sets: 3, work_s: 45, set_rest_s: 60 },
       ...care,
@@ -111,9 +170,10 @@ function exercises(kind: Kind, a: Answers, level: Level): SpecExercise[] {
     return other ? [other] : said === 'gusta' ? [e] : []
   })
   // La serie de más va solo al primer ejercicio de la sesión que trabaja lo flojo, y nunca con dolor
-  const weak = a.dolor === 0 && a.flojo && { dedos: 'dedos', tiron: 'gimnasio', resistencia: 'resistencia' }[a.flojo] === kind
+  const flojo = a.flojo ?? (a.freno === 1 ? 'resistencia' : undefined)
+  const weak = a.dolor === 0 && flojo && { dedos: 'dedos', tiron: 'gimnasio', resistencia: 'resistencia' }[flojo] === kind
     ? liked.find((e) => e.sets && !e.section) : undefined
-  const all = liked.map((e) => (e.sets && !e.section && kind !== 'test' ? { ...e, sets: Math.max(1, e.sets + (a.carga ?? 0) + (e === weak ? 1 : 0)) } : e))
+  const all = liked.map((e) => (e.sets && !e.section && kind !== 'test' ? { ...e, sets: Math.max(1, e.sets + (a.carga ?? 0) - fatigue(a) + (e === weak ? 1 : 0)) } : e))
   return a.tiempo === 0 && kind !== 'test' && all.length > 3 ? [...all.slice(0, 2), all.at(-1)!] : all
 }
 
@@ -149,7 +209,22 @@ function build(name: string, phases: Phase[], week: [number, Kind][], a: Answers
   return { name, blocks }
 }
 
-export function assess(a: Answers): { level: Level; notes: string[]; plan: PlanSpec } {
+/**
+ * ¿Es realista el objetivo? Compara el tramo de grado que quiere con el que saca hoy y el tiempo que hay.
+ * shortcut: un escalón del cuestionario ≈ 3 meses de trabajo; afinar con lo que vayan logrando.
+ */
+export function goalCheck(a: Answers, today: string): { note: string; adjust: boolean } | null {
+  if (a.metaTipo === undefined || a.metaTipo === 3 || a.metaGrado === undefined) return null
+  const now = a.metaTipo === 1 ? Math.max(0, a.via - 1) : a.grado
+  const gap = a.metaGrado - now
+  const weeks = a.fechaMeta ? Math.round((Date.parse(a.fechaMeta) - Date.parse(today)) / 604_800_000) : null
+  const goal = `${META_TYPES[a.metaTipo]!.toLowerCase()} de nivel ${GRADE_BANDS[a.metaGrado]}${a.fechaMeta ? ` para el ${shortDate(a.fechaMeta, true)}` : ''}`
+  if (gap <= 0) return { note: `Tu objetivo, ${goal}, está dentro de tu nivel de hoy: se trata de consolidarlo y llegar con fuerzas.`, adjust: false }
+  if (gap === 1 && (weeks === null || weeks >= 12)) return { note: `Tu objetivo, ${goal}, es exigente pero razonable${weeks === null ? '' : ` en ${weeks} semanas`}.`, adjust: false }
+  return { note: `Tu objetivo, ${goal}, ${gap === 1 ? `llega muy justo${weeks === null ? '' : ` con ${weeks} semanas`}` : 'sube más de un escalón'}: te propongo un objetivo intermedio y ver cómo avanzas el primer mes.`, adjust: true }
+}
+
+export function assess(a: Answers, today = todayLocal()): { level: Level; notes: string[]; plan: PlanSpec } {
   const level: Level = a.anos === 0 || a.constante === 0 || a.edad === 0 ? 'principiante' : a.constante === 3 && a.anos >= 2 && Math.max(a.grado, a.via - 1) >= 2 ? 'avanzado' : 'intermedio'
   const phases: Phase[] = level === 'intermedio' ? ['Fuerza', 'Fuerza', 'Base', 'Descarga']
     : level === 'avanzado' && a.fecha === 1 ? ['Fuerza', 'Fuerza', 'Fuerza', 'Descarga'] : ['Base', 'Base', 'Fuerza', 'Descarga']
@@ -157,9 +232,19 @@ export function assess(a: Answers): { level: Level; notes: string[]; plan: PlanS
     ['resistencia', 'gimnasio', 'resistencia', 'movilidad'], ['dedos', 'gimnasio', 'resistencia', 'movilidad']]
   // Quien hace sobre todo cuerda y quiere de todo, trabaja más la resistencia
   const goal = a.objetivo === 3 && (a.disciplina === 1 || a.disciplina === 2) ? 2 : a.objetivo
-  const kinds = wanted[goal]!.map((k): Kind => (k !== 'dedos' ? k : a.dolor === 1 ? 'movilidad' : level === 'principiante' ? 'resistencia' : 'dedos'))
+  // Quien ya escala 3 veces o más por semana ya hace resistencia: no se le suma, salvo que sea lo que quiere mejorar
+  const climbsMuch = (a.sesiones ?? 0) >= 2 && a.objetivo !== 2
+  const kinds = wanted[goal]!.map((k): Kind => (k === 'resistencia' && climbsMuch ? 'movilidad' : k !== 'dedos' ? k : a.dolor === 1 ? 'movilidad' : level === 'principiante' ? 'resistencia' : 'dedos'))
   const days = a.dias.length ? [...a.dias].sort((x, y) => x - y) : [0, 3]
+  const aim = goalCheck(a, today)
   const notes = [
+    ...(aim ? [aim.note] : []),
+    ...(a.freno !== undefined && a.freno >= 2 && a.freno <= 3 ? [`Dices que te frena ${a.freno === 2 ? 'la técnica' : 'la cabeza'}: un plan de fuerza no lo entrena. Dedica una sesión de escalada a eso (proyectos, pies, caídas).`] : []),
+    ...(a.medico ? ['Te han dicho que evites algo: enséñale este plan a tu médico o fisio antes de empezar.'] : []),
+    ...(a.parado === 2 ? ['Vuelves de una pausa: una serie menos y sin peso extra hasta que te sientas bien.'] : []),
+    ...(fatigue(a) > (a.parado === 2 ? 1 : 0) ? ['Duermes poco y vas con estrés o trabajo físico: una serie menos en cada ejercicio.'] : []),
+    ...(a.otro?.some((i) => i < 2) ? ['Haces otro deporte: no pongas una sesión dura el día después de uno exigente.'] : []),
+    ...((a.sesiones ?? 1) === 0 ? ['No escalas ahora mismo: sal al menos un día por semana, el plan es un complemento.'] : climbsMuch ? ['Ya escalas bastante: cambio la resistencia por movilidad para no sobrecargar.'] : []),
     ...(a.dolor === 1 ? ['Te molestan los dedos: fuera las suspensiones y las dominadas. Si sigue, ve a un fisio.'] : []),
     ...(a.dolor >= 2 ? ['Sin dominadas mientras te moleste. Consúltalo con un fisio.'] : []),
     ...(a.dolor !== 1 && (a.edad === 0 || a.constante < 3 || a.regleta < 3) ? ['Suspensiones sin peso extra y en canto grande, de momento.'] : []),
@@ -169,6 +254,7 @@ export function assess(a: Answers): { level: Level; notes: string[]; plan: PlanS
     ...(weekend(a) ? ['Vas a roca el fin de semana: lo duro va a principios de semana.'] : []),
     ...(a.fecha ? ['La última semana baja la carga para que llegues con fuerzas.'] : []),
     'La cuarta semana es de descarga: ahí es cuando se mejora.',
+    'Cada mes repasamos tu peso, sueño, molestias y escalada, y rehacemos las 4 semanas siguientes.',
   ]
   return { level, notes, plan: build('Mi plan', phases, schedule(days, days.map((_, i) => kinds[i % kinds.length]!), a), a, level) }
 }

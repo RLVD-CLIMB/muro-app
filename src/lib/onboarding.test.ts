@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { assess, TEMPLATES, templatePlan, type Answers, sessionFor, weekendChanges } from './onboarding.ts'
+import { answered, assess, fatigue, fechaFrom, goalCheck, QUESTIONS, TEMPLATES, templatePlan, type Answers, sessionFor, visible, weekendChanges } from './onboarding.ts'
 
 const strong: Answers = { edad: 2, anos: 3, constante: 3, grado: 3, dolor: 0, domi: 3, regleta: 4, objetivo: 0, dias: [0, 2, 4], tiempo: 1, material: [0, 1, 3], fecha: 0, via: 3, disciplina: 0, lesion: 0, roca: [], sueno: 2 }
 const names = (a: Answers) => assess(a).plan.blocks.flatMap((b) => b.sessions).flatMap((s) => s.exercises.map((e) => e.name))
@@ -68,4 +68,71 @@ test('lo que molesta se quita y lo que no gusta se cambia por otra cosa', () => 
   expect(names).not.toContain('Flexiones')
   expect(names).not.toContain('Plancha')
   expect(names).toContain('Hollow body')
+})
+
+const extra = (more: Partial<Answers>): Answers => ({ ...strong, ...more })
+
+test('las preguntas van de lo general a lo específico y las que no aplican se saltan', () => {
+  const keys = QUESTIONS.map((q) => q.key)
+  expect(keys.slice(0, 3)).toEqual(['edad', 'peso', 'altura'])
+  expect(keys.indexOf('grado')).toBeGreaterThan(keys.indexOf('regleta'))
+  expect(keys.indexOf('via')).toBeGreaterThan(keys.indexOf('freno'))
+  expect(visible({ material: [3] }).map((q) => q.key)).not.toContain('regleta')
+  expect(visible({ material: [0] }).map((q) => q.key)).toContain('regleta')
+  expect(visible({ material: [3] }).map((q) => q.key)).not.toContain('lastre')
+  expect(visible({ metaTipo: 3 }).map((q) => q.key)).not.toContain('metaGrado')
+})
+test('el peso y la altura piden un número razonable; la fecha es opcional', () => {
+  const peso = QUESTIONS.find((q) => q.key === 'peso')!
+  expect(answered(peso, {})).toBe(false)
+  expect(answered(peso, { peso: 5 })).toBe(false)
+  expect(answered(peso, { peso: 70 })).toBe(true)
+  expect(answered(QUESTIONS.find((q) => q.key === 'fechaMeta')!, {})).toBe(true)
+})
+test('los cuestionarios antiguos, sin las preguntas nuevas, siguen dando plan', () => {
+  expect(() => assess(strong)).not.toThrow()
+  expect(names(strong)).toContain('Suspensión máxima 10"')
+})
+test('con el peso, la suspensión con lastre trae una carga de partida orientativa', () => {
+  const s = assess(extra({ peso: 70 })).plan.blocks[0]!.sessions.flatMap((x) => x.exercises).find((e) => e.name === 'Suspensión máxima 10"')
+  expect(s?.notes).toContain('4–7 kg')
+})
+test('quien nunca ha colgado o vuelve de una pausa larga no empieza con lastre', () => {
+  expect(names(extra({ colgado: 0 }))).not.toContain('Suspensión máxima 10"')
+  expect(names(extra({ parado: 2 }))).not.toContain('Suspensión máxima 10"')
+})
+test('dormir poco con estrés baja una serie, y una pausa larga otra más', () => {
+  const calm = extra({ sueno: 2, estres: 1, trabajo: 0, parado: 0 })
+  const sets = (a: Answers) => assess(a).plan.blocks[0]!.sessions.flatMap((x) => x.exercises).find((e) => e.name === 'Plancha')!.sets!
+  expect(fatigue(calm)).toBe(0)
+  expect(sets(extra({ sueno: 0, estres: 2 }))).toBe(sets(calm) - 1)
+  expect(sets(extra({ sueno: 0, estres: 2, parado: 2 }))).toBe(sets(calm) - 2)
+  expect(fatigue(extra({ sueno: 0, estres: 1, trabajo: 0 }))).toBe(0)
+})
+test('quien ya escala mucho cambia resistencia por movilidad, salvo que quiera aguantar más', () => {
+  const kinds = (a: Answers) => assess(a).plan.blocks[0]!.sessions.map((s) => s.kind)
+  const base = extra({ objetivo: 3, dias: [0, 1, 2, 3] })
+  expect(kinds({ ...base, sesiones: 0 })).toContain('resistencia')
+  expect(kinds({ ...base, sesiones: 2 })).not.toContain('resistencia')
+  expect(kinds({ ...base, sesiones: 2, objetivo: 2 })).toContain('resistencia')
+})
+test('la fecha del objetivo se convierte en la distancia que usa el plan', () => {
+  expect(fechaFrom(undefined, '2027-01-06')).toBe(0)
+  expect(fechaFrom('2027-02-06', '2027-01-06')).toBe(1)
+  expect(fechaFrom('2027-09-06', '2027-01-06')).toBe(2)
+  expect(fechaFrom('2026-12-01', '2027-01-06')).toBe(0)
+})
+test('el objetivo se compara con el nivel de hoy y el tiempo que hay', () => {
+  const now = extra({ grado: 1, metaTipo: 0 })
+  expect(goalCheck(extra({ metaTipo: 3 }), '2027-01-06')).toBeNull()
+  expect(goalCheck({ ...now, metaGrado: 1 }, '2027-01-06')).toMatchObject({ adjust: false })
+  expect(goalCheck({ ...now, metaGrado: 2, fechaMeta: '2027-06-06' }, '2027-01-06')).toMatchObject({ adjust: false })
+  expect(goalCheck({ ...now, metaGrado: 2, fechaMeta: '2027-02-06' }, '2027-01-06')).toMatchObject({ adjust: true })
+  expect(goalCheck({ ...now, metaGrado: 3 }, '2027-01-06')).toMatchObject({ adjust: true })
+  expect(assess({ ...now, metaGrado: 3 }, '2027-01-06').notes[0]).toContain('objetivo intermedio')
+})
+test('la técnica y la cabeza no se entrenan con fuerza: se avisa', () => {
+  expect(assess(extra({ freno: 2 })).notes.join(' ')).toContain('técnica')
+  expect(assess(extra({ freno: 3 })).notes.join(' ')).toContain('cabeza')
+  expect(assess(extra({ medico: 1 })).notes.join(' ')).toContain('médico')
 })

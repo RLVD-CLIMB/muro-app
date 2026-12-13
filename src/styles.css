@@ -1565,3 +1565,10 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 
 /* Flechas de bloque: chevron centrado y más arriba en la tarjeta */
 .pcard .card-row > .arrow { display: grid; place-items: center; margin-top: -10px; }
+
+/* Cuestionario de Entreno: cada pregunta con aire, y los números con su unidad al lado */
+.question { margin: 0 0 20px; }
+.question h3 { margin: 0 0 4px; }
+.num-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.num-field input { width: 7rem; }
+.num-field small { flex-basis: 100%; }

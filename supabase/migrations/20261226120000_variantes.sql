@@ -22,9 +22,10 @@ begin
   end if;
 
   -- Desligar una variante (al borrar su bloque padre) no toca nada más: vale aunque la pared sea antigua
-  if tg_op = 'UPDATE' and tg_table_name = 'problems' and old.parent_id is not null and new.parent_id is null
-     and to_jsonb(new) - 'parent_id' = to_jsonb(old) - 'parent_id' then
-    return new;
+  if tg_op = 'UPDATE' and tg_table_name = 'problems' then
+    if old.parent_id is not null and new.parent_id is null and to_jsonb(new) - 'parent_id' = to_jsonb(old) - 'parent_id' then
+      return new;
+    end if;
   end if;
 
   if tg_op = 'DELETE' and coalesce(current_setting('muro.admin_delete', true), '') = 'on' then

@@ -82,7 +82,7 @@ export function ProblemActions({ problem, wall, folders, anchor, onClose, onSimi
       {note && <p className="pa-note" role="status">{note}</p>}
       <div className="pa-ghost" style={{ left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height }}>
         <div className="pa-card">
-          {own ? <ProblemThumb wall={own} roles={problem.roles} /> : <span className="thumb" />}
+          {own ? <ProblemThumb wall={own} roles={problem.roles} since={problem.created_at} /> : <span className="thumb" />}
           <b className="g">{gradeLabel(problemGrade(problem))}</b>
           <strong>{problem.name}</strong>
         </div>

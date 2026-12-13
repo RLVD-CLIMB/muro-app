@@ -40,7 +40,7 @@ function Item({ p, wall, meta, cards, onPick, onLong }: {
     <li>
       <button type="button" className="problem-item" onClick={onPick} {...press}>
         <span className="thumb-box">
-          {own ? <ProblemThumb wall={own} roles={p.roles} /> : <span className="thumb" />}
+          {own ? <ProblemThumb wall={own} roles={p.roles} since={p.created_at} /> : <span className="thumb" />}
           <b className="g">{gradeLabel(problemGrade(p))}</b>
         </span>
         <span className="info">

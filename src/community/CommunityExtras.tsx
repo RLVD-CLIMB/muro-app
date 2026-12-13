@@ -63,7 +63,7 @@ export function Activity({ climbs }: { climbs: GroupClimb[] }) {
           <li key={`${c.userId}-${c.problemId}-${i}`}>
             <Link to={`/bloques/${c.problemId}`}>
               <span className="thumb-box">
-                {p && wall ? <ProblemThumb wall={wall} roles={p.roles} /> : <span className="thumb" />}
+                {p && wall ? <ProblemThumb wall={wall} roles={p.roles} since={p.created_at} /> : <span className="thumb" />}
                 <b className="g">{gradeLabel(c.grade)}</b>
               </span>
               <span className="info">

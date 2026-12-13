@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { HoldRole } from '../lib/roles.ts'
 import { placementsById, wallBounds, type WallData } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
@@ -14,7 +14,9 @@ const corners = (s: HoldShape) => s.type === 'ellipse'
   : s.points
 
 /** El muro en pequeño, recortado a las presas del bloque (con un margen) y en modo foco. */
-export function ProblemThumb({ wall, roles }: { wall: WallData; roles: Readonly<Record<string, HoldRole>> }) {
+export function ProblemThumb({ wall: full, roles, since }: { wall: WallData; roles: Readonly<Record<string, HoldRole>>; since?: string }) {
+  // Solo los paneles que ya estaban cuando se hizo el bloque: ampliar la pared no cambia las miniaturas viejas
+  const wall = useMemo(() => since ? { ...full, panels: full.panels.filter((p) => !p.created_at || p.created_at <= since) } : full, [full, since])
   // Ids únicos por miniatura: en la lista hay muchas en la misma página
   const uid = useId().replace(/[^\w-]/g, '')
   /** Copia pequeña de cada foto; null = no se pudo, se usa la grande con filtro; sin clave = aún no está */

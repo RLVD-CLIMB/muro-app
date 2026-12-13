@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import type { ProblemListItem } from '../data/problems.ts'
-import { EdgeSwipe } from './EdgeSwipe.tsx'
 import { wallBounds } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
@@ -189,7 +188,6 @@ export function HomePage() {
                   ) : <p className="muted" aria-busy="true">Cargando el muro…</p>}
               </div>
             )}
-          {wall && !zoomed && list.length > 1 && <EdgeSwipe onStep={step} />}
           {shown && !shown.is_active && (
             <button type="button" className={header ? 'wall-tag below' : 'wall-tag'} onClick={() => set((p) => p.delete('paredes'))}>{shown.name} ✕</button>
           )}

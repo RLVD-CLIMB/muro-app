@@ -21,7 +21,6 @@
 
 * { box-sizing: border-box; }
 html, body { overscroll-behavior-x: none; } /* sin el deslizar-para-volver de Chrome */
-.edge-swipes { display: contents; }
 
 body {
   margin: 0;
@@ -1545,9 +1544,6 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .pcard .card-row > .arrow { flex: 0 0 52px; width: 52px; min-height: 52px; height: 52px; font-size: 1.9rem; align-self: flex-start; margin-top: -2px; }
 .pcard .problem-actions { margin-top: 4px; }
 /* Tiras de arrastre en los bordes del muro: estrechas para no robar el movimiento del muro */
-.edge-swipe { position: absolute; top: 0; bottom: 0; width: 36px; z-index: 4; touch-action: none; }
-.edge-swipe.left { left: 0; }
-.edge-swipe.right { right: 0; }
 
 /* Borrar bloque: zona aparte al final de la ficha, de lado a lado */
 .danger-zone { display: grid; gap: 8px; margin: 24px 0 12px; padding-top: 12px; border-top: 0.5px solid var(--sep, rgba(255,255,255,0.15)); }

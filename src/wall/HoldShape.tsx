@@ -26,8 +26,22 @@ export function ShapeGeometry({ shape, ...rest }: { shape: HoldShape } & React.S
   return <polygon points={shape.points.map((p) => `${p.x},${p.y}`).join(' ')} {...(rest as React.SVGProps<SVGPolygonElement>)} />
 }
 
+/** Trazado SVG de una presa (para juntar muchas en un solo `<path>`) */
+export function shapePath(shape: HoldShape): string {
+  if (shape.type === 'polygon') return 'M' + shape.points.map((p) => `${p.x} ${p.y}`).join('L') + 'Z'
+  const t = (shape.rot * Math.PI) / 180
+  const dx = shape.rx * Math.cos(t), dy = shape.rx * Math.sin(t)
+  const a = `${shape.rx} ${shape.ry} ${shape.rot}`
+  return `M${shape.cx - dx} ${shape.cy - dy}A${a} 1 0 ${shape.cx + dx} ${shape.cy + dy}A${a} 1 0 ${shape.cx - dx} ${shape.cy - dy}Z`
+}
+
 /** Contorno de una presa con el color de su rol (el pie, además, discontinuo). */
 /** Trazo fino por fuera de la presa: se dibuja doble y una máscara oculta la mitad que cae encima, para no tapar presas pequeñas. */
+/** Contorno neutro de varias presas sin marcar en UN solo trazo: 474 elementos SVG sueltos hacían lento el zoom en móviles modestos. */
+export function NeutralHolds({ shapes }: { shapes: readonly HoldShape[] }) {
+  return <path data-neutral d={shapes.map(shapePath).join('')} fill="none" stroke={NEUTRAL} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+}
+
 const OUTER = 1.5
 const HALO = 1
 

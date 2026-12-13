@@ -56,9 +56,17 @@ describe('WallViewer', () => {
     expect(container.querySelector('image[data-layer="color"]')).toBeNull()
   })
 
-  test('en modo edición se ven todas las presas', () => {
+  test('en modo edición se ven todas las presas: las sin marcar, en un solo trazo', () => {
     const { container } = render(<WallViewer data={data} roles={{}} showAllHolds imageUrl={imageUrl} />)
-    expect(container.querySelectorAll('[data-hold]')).toHaveLength(3)
+    const neutral = [...container.querySelectorAll('path[data-neutral]')] // uno por panel: p1 tiene 2 presas y p2, 1
+    expect(neutral.map((n) => n.getAttribute('d')!.match(/M/g)!.length)).toEqual([2, 1])
+    expect(container.querySelectorAll('[data-hold]')).toHaveLength(0)
+  })
+
+  test('una presa marcada sale del trazo común y se dibuja aparte', () => {
+    const { container } = render(<WallViewer data={data} roles={{ h1: 'hand' }} showAllHolds imageUrl={imageUrl} />)
+    expect(container.querySelector('path[data-neutral]')!.getAttribute('d')!.match(/M/g)).toHaveLength(1) // en p1 solo queda h2
+    expect(container.querySelectorAll('[data-hold]')).toHaveLength(1)
   })
 
   test('tocar sobre una presa la selecciona; tocar lejos, no', () => {

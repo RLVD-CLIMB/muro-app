@@ -6,7 +6,7 @@ import { panelPlacement, placementsById, wallBounds, type Hold, type Panel, type
 import type { Point } from '../lib/geometry/homography.ts'
 import { nearestHold } from '../lib/geometry/wall.ts'
 import type { HoldRole } from '../lib/roles.ts'
-import { HoldShapeView, ShapeGeometry } from './HoldShape.tsx'
+import { HoldShapeView, NeutralHolds, ShapeGeometry } from './HoldShape.tsx'
 import { Loupe } from './Loupe.tsx'
 import { clientToWall, pxPerUnit } from './viewport.ts'
 
@@ -225,7 +225,9 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
               const placement = panelPlacement(p)
               const inPanel = data.holds.filter((h) => h.panelId === p.id)
               const marked = inPanel.filter((h) => roles[h.id])
-              const visible = showAllHolds ? inPanel : marked
+              // En edición las presas sin nada especial van juntas en un solo trazo; el resto, una a una
+              const special = (h: Hold) => roles[h.id] || ghostIds?.has(h.id) || thinIds?.has(h.id) || drag?.holdId === h.id
+              const visible = showAllHolds ? inPanel.filter(special) : marked
               return (
                 <g key={p.id} data-panel={p.id} transform={placementTransform(placement)}>
                   <PanelPhoto panel={p} id={`muro-${p.id}`}>
@@ -236,6 +238,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
                         clipPath={`url(#presas-${p.id})`} />
                     )}
                   </PanelPhoto>
+                  {showAllHolds && <NeutralHolds shapes={inPanel.filter((h) => !special(h)).map((h) => h.shape)} />}
                   {visible.map((h) => (
                     <HoldItem key={h.id} h={h} role={roles[h.id] ?? null} ghost={ghostIds?.has(h.id)} thin={thinIds?.has(h.id)}
                       badge={(10 * unitsPerPx) / placement.scale || undefined} drag={drag?.holdId === h.id ? drag : undefined} onStartDrag={startDrag} />

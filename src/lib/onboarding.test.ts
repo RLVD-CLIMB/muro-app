@@ -44,7 +44,7 @@ test('con roca el fin de semana lo duro va primero y el viernes solo movilidad',
 test('la semana de descarga empieza con un test de máximos', () => {
   const last = assess(strong).plan.blocks.at(-1)!
   expect(last.sessions[0]!.kind).toBe('test')
-  expect(last.sessions[0]!.exercises.map((e) => e.name)).toContain('Test máximo de dedos 20 mm')
+  expect(last.sessions[0]!.exercises.map((e) => e.name)).toContain('Test máximo de dedos')
 })
 test('el finde cambia solo los días de antes; sin roca, ofrece el sábado', () => {
   expect(weekendChanges('sabado')).toEqual([[3, 'movilidad'], [4, null]])
@@ -140,16 +140,16 @@ test('la técnica y la cabeza no se entrenan con fuerza: se avisa', () => {
 const testNames = (a: Answers) => sessionFor('test', a, 0).exercises.map((e) => e.name)
 
 test('el test de partida se adapta: con lastre, sin lastre o sin dedos, según lo que cada uno aguanta', () => {
-  expect(testNames(strong)).toContain('Test máximo de dedos 20 mm')
+  expect(testNames(strong)).toContain('Test máximo de dedos')
   expect(testNames(strong)).toContain('Test máximo de dominada')
   const medio = extra({ constante: 1, regleta: 2, domi: 1 })
   expect(testNames(medio)).toContain('Test de suspensión en regleta de 14 mm')
-  expect(testNames(medio)).not.toContain('Test máximo de dedos 20 mm')
+  expect(testNames(medio)).not.toContain('Test máximo de dedos')
   expect(testNames(medio)).not.toContain('Test máximo de dominada')
   const novel = extra({ anos: 0, regleta: 1, domi: 0, material: [1] })
   expect(testNames(novel).filter((n) => n.startsWith('Test'))).toEqual([])
   expect(testNames(extra({ dolor: 1 })).filter((n) => /dedos|dominada|bloque/i.test(n))).toEqual([])
-  expect(testNames(extra({ edad: 0 }))).not.toContain('Test máximo de dedos 20 mm')
+  expect(testNames(extra({ edad: 0 }))).not.toContain('Test máximo de dedos')
 })
 
 const sessions = (a: Answers, start: string, have: string[] = []) => startPlan(assess(a, start).plan, a, start, have).blocks[0]!.custom?.[0]?.sessions
@@ -167,10 +167,10 @@ test('si empieza un día que no entrena, el test se hace ese día igualmente', (
   expect(week1.map((x) => [x.weekday, x.kind])).toEqual([[3, 'test'], [4, expect.any(String)]])
 })
 test('los tests ya hechos no se repiten, y si no falta ninguno no hay test', () => {
-  const mine = ['Test máximo de dedos 20 mm', 'Test de dominadas seguidas', 'Test máximo de dominada', 'Test de bloque máximo']
-  const some = sessions(strong, '2027-01-06', ['Test máximo de dedos 20 mm', 'Test de dominadas seguidas'])!
+  const mine = ['Test máximo de dedos', 'Test de dominadas seguidas', 'Test máximo de dominada', 'Test de bloque máximo']
+  const some = sessions(strong, '2027-01-06', ['Test máximo de dedos', 'Test de dominadas seguidas'])!
   expect(some[0]!.exercises.map((e) => e.name)).toEqual(expect.arrayContaining(['Test máximo de dominada', 'Test de bloque máximo']))
-  expect(some[0]!.exercises.map((e) => e.name)).not.toContain('Test máximo de dedos 20 mm')
+  expect(some[0]!.exercises.map((e) => e.name)).not.toContain('Test máximo de dedos')
   expect(some[0]!.exercises.map((e) => e.name)).not.toContain('Calentamiento de dedos')
   // todos hechos, y empezando un miércoles: sin test, pero también sin los días anteriores
   expect(sessions(strong, '2027-01-06', mine)!.map((x) => x.kind)).not.toContain('test')
@@ -186,5 +186,5 @@ test('si no hay nada que medir, el plan queda como estaba', () => {
 test('la nota del test de dedos dice el canto elegido', () => {
   const a = extra({ canto: 1, regleta: 4, constante: 3, material: [0, 1], peso: 70 })
   const day = sessions(a, '2027-01-06')!.find((x) => x.kind === 'test')!
-  expect(day.exercises.find((e) => e.name === 'Test máximo de dedos 20 mm')?.notes).toContain('Canto de 35 mm')
+  expect(day.exercises.find((e) => e.name === 'Test máximo de dedos')?.notes).toContain('Canto de 35 mm')
 })

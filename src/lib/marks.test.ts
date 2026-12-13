@@ -12,7 +12,7 @@ test('vale el último test de cada tipo de los últimos 90 días; los más viejo
 })
 test('lo medido corrige lo que la persona cree que hace', () => {
   const recent = recentTests([
-    mark('Test de dominadas seguidas', 9, '2026-12-10'), mark('Test máximo de dedos 20 mm', 12.5, '2026-12-10'),
+    mark('Test de dominadas seguidas', 9, '2026-12-10'), mark('Test máximo de dedos', 12.5, '2026-12-10'),
     mark('Test máximo de dominada', 20, '2026-12-10'), mark('Test de bloque máximo', 9, '2026-12-10'),
   ], '2026-12-13')
   expect(withMarks(a, recent)).toMatchObject({ domi: 2, regleta: 4, lastre: 3, grado: 2 })
@@ -23,7 +23,10 @@ test('sin lastre en dedos se mide el colgado de 14 mm', () => {
   expect(withMarks(a, recent).regleta).toBe(3)
 })
 test('el canto del test de dedos se recoge; las marcas sin canto cuentan como 20 mm', () => {
-  const at = (edge: number | null) => withMarks(a, recentTests([{ ...mark('Test máximo de dedos 20 mm', 5, '2026-12-10'), edge_mm: edge }], '2026-12-13'))
+  const at = (edge: number | null) => withMarks(a, recentTests([{ ...mark('Test máximo de dedos', 5, '2026-12-10'), edge_mm: edge }], '2026-12-13'))
   expect(at(35).canto).toBe(1)
   expect(at(null).canto).toBe(4)
+})
+test('un test de dedos con ayuda (negativo) cuenta como no aguantar 10 s', () => {
+  expect(withMarks(a, recentTests([mark('Test máximo de dedos', -5, '2026-12-10')], '2026-12-13')).regleta).toBe(1)
 })

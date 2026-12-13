@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { deleteSessionMarks, getAthlete, listWallProblems, saveExerciseLog, saveSessionLog, type Athlete, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { EDGES, swapFor, type Opinion } from '../lib/onboarding.ts'
+import { swapFor, type Opinion } from '../lib/onboarding.ts'
 import { suggestLoad } from '../lib/progression.ts'
 import { latestMark, loadFromTest, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, sortBySection, effortText, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { AscentSheet } from '../problems/AscentSheet.tsx'
 import { applyOpinions } from './applyOpinions.ts'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { MarkInput } from './MarkInput.tsx'
+import { EdgeSelect } from './EdgeSelect.tsx'
+import { isHang } from '../lib/marks.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Efforts, Timer } from './Timer.tsx'
 
@@ -117,9 +119,11 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     return { ...old, [id]: { ...e, value: e.value !== '' && Number(e.value) >= grade ? e.value : String(grade) } }
   })
 
-  const hang = (e: { exercise_id: string }) => { const ex = exercises.get(e.exercise_id); return Boolean(ex?.is_test && /dedos|suspensión/i.test(ex.name)) }
+  const hang = (e: { exercise_id: string }) => isHang(exercises.get(e.exercise_id))
 
   async function save(done: boolean, date = today) {
+    const noEdge = list.find((e) => hang(e) && entries[e.id]?.value && !(entries[e.id]!.edge ?? lastEdge(e)))
+    if (noEdge) { setError(`Elige el canto en «${exercises.get(noEdge.exercise_id)!.name}»`); return }
     setBusy(true)
     setError(null)
     try {
@@ -179,11 +183,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   // El canto en que se cuelga el test: por defecto el de la última vez
   const lastEdge = (e: { exercise_id: string }) => marks.filter((m) => m.exercise_id === e.exercise_id && m.edge_mm != null).sort((p, q) => q.date.localeCompare(p.date))[0]?.edge_mm?.toString()
   const edgeField = se && x && hang(se) && (
-    <label>Canto (mm)
-      <select aria-label="Canto (mm)" value={entry.edge ?? lastEdge(se) ?? '20'} onChange={(e) => set({ edge: e.target.value })}>
-        {EDGES.map((m) => <option key={m} value={m}>{m} mm</option>)}
-      </select>
-    </label>
+    <EdgeSelect value={entry.edge ?? lastEdge(se) ?? ''} onChange={(v) => set({ edge: v })} />
   )
   const markField = x && x.measure !== 'libre' && (
     <label>Tu marca{MEASURE_UNIT[x.measure] ? ` (${MEASURE_UNIT[x.measure]})` : ''}

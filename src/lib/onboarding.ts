@@ -193,7 +193,7 @@ function exercises(kind: Kind, a: Answers, level: Level): SpecExercise[] {
     test: [
       { name: 'Calentamiento general', section: 'calentamiento' },
       ...(weighted || timedHang ? [{ name: 'Calentamiento de dedos', section: 'calentamiento' as const }] : []),
-      ...(weighted ? [{ name: 'Test máximo de dedos 20 mm', sets: 3, work_s: 10, set_rest_s: 180, notes: `Canto de ${edgeOf(a)} mm, 10 s limpios. Empieza sin peso extra y sube 2,5 kg por intento, con 3 min de descanso. Apunta el mayor lastre.${a.peso ? ` Para ti, subidas de ${Math.max(1, Math.round(a.peso * 0.03))} kg también valen.` : ''}` }]
+      ...(weighted ? [{ name: 'Test máximo de dedos', sets: 3, work_s: 10, set_rest_s: 180, notes: `Canto de ${edgeOf(a)} mm, 10 s limpios. Empieza sin peso extra y sube 2,5 kg por intento, con 3 min de descanso. Apunta el mayor lastre.${a.peso ? ` Para ti, subidas de ${Math.max(1, Math.round(a.peso * 0.03))} kg también valen.` : ''}` }]
         : timedHang ? [{ name: 'Test de suspensión en regleta de 14 mm', sets: 2, work_s: 20, set_rest_s: 180, notes: 'Cuelga sin peso extra hasta que se te abra la mano, 20 s como máximo. No fuerces.' }] : []),
       ...(pull && a.domi > 0 ? [{ name: 'Test de dominadas seguidas', sets: 1, notes: 'Máximo de dominadas completas sin lastre. Descansa 5 min antes.' }] : []),
       ...(pull && a.domi >= 2 && a.edad === 2 && a.pesas !== 0 && level !== 'principiante' ? [{ name: 'Test máximo de dominada', sets: 1, notes: 'Aproxima con +10 % y +20 % de tu peso hasta una dominada completa muy difícil. Apunta el lastre.' }] : []),

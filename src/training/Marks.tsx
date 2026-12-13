@@ -4,6 +4,8 @@ import { markText, progressSeries, shortDate } from '../lib/training.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { MarkInput } from './MarkInput.tsx'
+import { EdgeSelect } from './EdgeSelect.tsx'
+import { isHang } from '../lib/marks.ts'
 
 
 const W = 300
@@ -42,13 +44,15 @@ export function MarkChart({ exercise, series }: { exercise: Exercise; series: { 
 /** Apuntar una marca suelta, p. ej. un test máximo que no estaba en ninguna sesión. */
 function AddMark({ exercise, today, onSaved }: { exercise: Exercise; today: string; onSaved: () => void }) {
   const [value, setValue] = useState('')
+  const [edge, setEdge] = useState('')
+  const hang = isHang(exercise)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function save() {
     setBusy(true)
     setError(null)
     try {
-      await saveExerciseLog({ session_log_id: null, session_exercise_id: null, exercise_id: exercise.id, date: today, value: Number(value), rpe: null, note: '' })
+      await saveExerciseLog({ session_log_id: null, session_exercise_id: null, exercise_id: exercise.id, date: today, value: Number(value), rpe: null, note: '', ...(hang ? { edge_mm: Number(edge) } : {}) })
       setValue('')
       onSaved()
     } catch {
@@ -58,8 +62,9 @@ function AddMark({ exercise, today, onSaved }: { exercise: Exercise; today: stri
   }
   return (
     <div className="row-buttons add-mark">
+      {hang && <EdgeSelect value={edge} onChange={setEdge} />}
       <MarkInput label="Marca de hoy" measure={exercise.measure} value={value} onChange={setValue} />
-      <button type="button" disabled={busy || value === ''} onClick={save}>Apuntar marca</button>
+      <button type="button" disabled={busy || value === '' || (hang && edge === '')} onClick={save}>Apuntar marca</button>
       {error && <p role="alert" className="error">{error}</p>}
     </div>
   )

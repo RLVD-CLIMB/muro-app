@@ -75,6 +75,12 @@ export function review(a: Answers, m: Month, past: Past[] = [], today = todayLoc
     answers.regleta = 3
     changes.push(`Ya cuelgas ${m.hangKg} kg de más en el canto de ${EDGES[a.canto ?? 4]} mm: bajamos al de ${EDGES[answers.canto]} mm con menos peso y volvemos a subir.`)
   }
+  // La vara de medir: si no aguantas 10 s limpios en ese canto, se sube de canto hasta que los aguantes
+  if (a.regleta === 1 && (a.canto ?? 4) > 0 && a.dolor === 0 && a.lesion !== 1 && answers.canto === a.canto) {
+    answers.canto = (a.canto ?? 4) - 1
+    answers.regleta = 2
+    changes.push(`No aguantas 10 s en el canto de ${EDGES[a.canto ?? 4]} mm: subimos al de ${EDGES[answers.canto]} mm hasta que los aguantes.`)
+  }
   if (m.pullups != null) answers.domi = m.pullups > 12 ? 3 : m.pullups > 5 ? 2 : m.pullups > 0 ? 1 : 0
   answers.flojo = weakest(answers, m)
   if (answers.flojo) changes.push(`${WEAK[answers.flojo]}: este mes le damos una serie más.`)

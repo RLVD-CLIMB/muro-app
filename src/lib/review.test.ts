@@ -59,3 +59,10 @@ test('con un cuarto de tu peso de lastre se baja un canto con menos peso; sin pe
   expect(review(b, { ...month, hangKg: 10 }).answers.canto).toBe(1)
   expect(review({ ...b, canto: 5 }, { ...month, hangKg: 30 }).answers.canto).toBe(5) // 15 mm es el último
 })
+
+test('si no aguantas 10 s en el canto, se sube de canto; en el más grande ya no hay más', () => {
+  const r = review({ ...a, regleta: 1, canto: 4 }, month)
+  expect(r.answers).toMatchObject({ canto: 3, regleta: 2 })
+  expect(r.changes.join(' ')).toContain('subimos al de 25 mm')
+  expect(review({ ...a, regleta: 1, canto: 0 }, month).answers.canto).toBe(0)
+})

@@ -5,6 +5,9 @@ import { addDays } from './training.ts'
 /** Un test máximo ya hecho: con su nombre en la biblioteca. */
 export type TestMark = { name: string; value: number; date: string; edge_mm?: number | null }
 
+/** Un test de colgado de dedos: su marca va siempre con el canto. */
+export const isHang = (x?: { is_test: boolean; name: string }) => Boolean(x?.is_test && /dedos|suspensión/i.test(x.name))
+
 /** Cuántos días vale un test hecho como indicativo; pasado ese tiempo se vuelve a medir. */
 export const TEST_VALID_DAYS = 90
 
@@ -25,11 +28,11 @@ export function withMarks(a: Answers, recent: Map<string, TestMark>): Answers {
   const v = (name: string) => recent.get(name)?.value
   const reps = v('Test de dominadas seguidas')
   if (reps != null) out.domi = reps > 12 ? 3 : reps > 5 ? 2 : reps > 0 ? 1 : 0
-  const kg = v('Test máximo de dedos 20 mm')
+  const kg = v('Test máximo de dedos')
   const hang = v('Test de suspensión en regleta de 14 mm')
   if (kg != null) {
-    out.regleta = kg > 0 ? 4 : 2
-    const at = EDGES.indexOf(recent.get('Test máximo de dedos 20 mm')?.edge_mm ?? 20)
+    out.regleta = kg > 0 ? 4 : kg < 0 ? 1 : 2 // con ayuda (negativo) no aguantó 10 s limpios
+    const at = EDGES.indexOf(recent.get('Test máximo de dedos')?.edge_mm ?? 20)
     if (at >= 0) out.canto = at
   }
   else if (hang != null) out.regleta = hang >= 10 ? 3 : hang >= 5 ? 2 : 1

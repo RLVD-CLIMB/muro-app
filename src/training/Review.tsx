@@ -63,7 +63,7 @@ export function Review({ detail, days, logs, marks, exercises, me, today, onChan
   ]
   const improved = compared.length ? compared.some(Boolean) : null
   const pullups = measured.find(({ x }) => x.name === 'Test de dominadas seguidas')?.last.value
-  const hangKg = measured.find(({ x }) => x.name === 'Test máximo de dedos 20 mm')?.last.value
+  const hangKg = measured.find(({ x }) => x.name === 'Test máximo de dedos')?.last.value
   const result = climbed && pain !== undefined
     ? review(merged, { ...done, topGrade: climbed.top, sport: climbed.sport, pullups, hangKg, improved }, athlete.history, today)
     : null

@@ -20,6 +20,13 @@ Todo lo hecho está en `main` y desplegado (workflow de GitHub Pages del 2026-12
 5. **Cloudflare Pages:** preparado (`deploy-cloudflare.yml`, `dist/_headers`, `docs/despliegue.md` §6) pero sin montar; faltan cuenta, proyecto y secrets del usuario.
 6. Para probar en la copia local desde esta carpeta hace falta `dev-demo/` (vive en `../muro-app`, ignorada por git). Falta decidir cómo compartirla (copia o enlace); aún no se hizo.
 
+## Auditoría del 2026-12-04: hallazgos medios (revisado 2026-12-13)
+1. Límite global de códigos falsos: **parcial**. `20261218100000` sube el tope a 100/hora y añade límite por persona, pero el global sigue bloqueando las altas de todos si se agota. Decisión pendiente del usuario.
+2. `reset_password` solo para el principal: **resuelto** (`20261218110000`).
+3. Mala conexión y «Unirse»: **resuelto** (`AuthProvider` conserva el perfil y marca `profileFailed`).
+4. Miniaturas pesadas: **resuelto** (`thumbImage.ts`, copia de 1024 px). Falta medir en Android (punto 1).
+- Por confirmar: que `20261226110000_paneles_fecha.sql` está aplicada en `muro-dev` (esta ficha dice que sí; otra sesión dice que no). Comprobar con `supabase migration list` con OK del usuario.
+
 ## Cómo arrancar y probar
 `export PATH="$HOME/.local/node/bin:$PATH"`. `npm test`, `npx tsc -b`, `npm run lint`, `npm run build`. Base: `npm run test:db`. La carpeta está enlazada a `muro-dev` (`supabase link`).
 

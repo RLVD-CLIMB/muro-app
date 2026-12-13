@@ -89,6 +89,13 @@ describe('splitCandidates', () => {
   const box = (cx: number, cy: number, w: number, h: number, score: number): Box => ({ cx, cy, w, h, score })
   const split = (boxes: Box[]) => splitCandidates(boxes, 0.25, 0.1, 140)
 
+  // Pendiente del detector: hoy da 2 cajas aceptadas. test.fails pasa mientras siga fallando y avisa cuando se arregle
+  test.fails('una presa crema de panel1 (2026-12-03) sale en dos cajas aceptadas anidadas: cuenta como una', () => {
+    // Coordenadas reales de dev-demo/copia/panel1.jpg: la misma presa, una caja dentro de la otra, ambas ≥ 0,25
+    const { accepted } = split([box(1364, 1805, 112, 87, 0.75), box(1379, 1847, 84, 73, 0.76)])
+    expect(accepted).toHaveLength(1)
+  })
+
   test('las seguras pasan tal cual y las dudosas grandes son candidatas', () => {
     const sure = box(50, 50, 40, 40, 0.9)
     const big = box(500, 500, 300, 570, 0.17)

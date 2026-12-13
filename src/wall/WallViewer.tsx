@@ -1,5 +1,5 @@
 import { placementTransform } from '../lib/geometry/wall.ts'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from 'react-zoom-pan-pinch'
 import { PanelPhoto } from './PanelPhoto.tsx'
 import { panelPlacement, placementsById, wallBounds, type Hold, type Panel, type WallData } from '../data/walls.ts'
@@ -66,6 +66,32 @@ export function zoomOptions(selectingHolds: boolean) {
   }
 }
 
+type DragProp = NonNullable<Props['drag']>
+
+/** Una presa del muro. memo: al marcar una solo se rehace esa, no las ~470 (en móviles lentos se notaba). */
+const HoldItem = memo(function HoldItem({ h, role, ghost, thin, badge, drag, onStartDrag }: {
+  h: Hold; role: HoldRole | null; ghost?: boolean; thin?: boolean; badge?: number; drag?: DragProp; onStartDrag: (e: React.PointerEvent) => void
+}) {
+  return (
+    <g data-hold={h.id}>
+      <HoldShapeView shape={h.shape} role={role} ghost={ghost} thin={thin} badge={badge} />
+      {drag && drag.points && h.shape.type === 'polygon' && h.shape.points.map((q, i) => (
+        // Línea de largo cero con trazo que no escala: un punto del mismo tamaño en pantalla con cualquier zoom
+        <g key={i} className="hold-drag" data-point={i} onPointerDown={(e) => { drag.points!.onPick(i); onStartDrag(e) }}>
+          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke="transparent" strokeWidth={28} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="all" />
+          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke="#000" strokeWidth={12} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke={drag.points!.selected === i ? 'var(--accent)' : '#fff'} strokeWidth={9} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </g>
+      ))}
+      {drag && !drag.points && (
+        // Zona de agarre invisible, algo más ancha que la presa para el dedo
+        <ShapeGeometry shape={h.shape} className="hold-drag" data-drag fill="transparent" stroke="transparent"
+          strokeWidth={28} vectorEffect="non-scaling-stroke" pointerEvents="all" onPointerDown={onStartDrag} />
+      )}
+    </g>
+  )
+})
+
 export function WallViewer({ data, roles, focus = false, showAllHolds = false, ghostIds, thinIds, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange, alignBottom, recenter }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const zoom = useRef<ReactZoomPanPinchRef>(null)
@@ -114,11 +140,12 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
     press.current = p
   }
 
-  function startDrag(e: React.PointerEvent) {
+  // Estable (solo usa refs) para que HoldItem no se rehaga en cada render
+  const startDrag = useCallback((e: React.PointerEvent) => {
     e.stopPropagation()
     svgRef.current!.setPointerCapture?.(e.pointerId)
     dragging.current = { x: e.clientX, y: e.clientY, moved: false }
-  }
+  }, [])
 
   function endDrag() {
     if (dragging.current?.moved) drag?.onDragEnd()
@@ -210,22 +237,8 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
                     )}
                   </PanelPhoto>
                   {visible.map((h) => (
-                    <g key={h.id} data-hold={h.id}>
-                      <HoldShapeView shape={h.shape} role={roles[h.id] ?? null} ghost={ghostIds?.has(h.id)} thin={thinIds?.has(h.id)} badge={(10 * unitsPerPx) / placement.scale || undefined} />
-                      {drag?.holdId === h.id && drag.points && h.shape.type === 'polygon' && h.shape.points.map((q, i) => (
-                        // Línea de largo cero con trazo que no escala: un punto del mismo tamaño en pantalla con cualquier zoom
-                        <g key={i} className="hold-drag" data-point={i} onPointerDown={(e) => { drag.points!.onPick(i); startDrag(e) }}>
-                          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke="transparent" strokeWidth={28} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="all" />
-                          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke="#000" strokeWidth={12} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                          <line x1={q.x} y1={q.y} x2={q.x} y2={q.y} stroke={drag.points!.selected === i ? 'var(--accent)' : '#fff'} strokeWidth={9} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                        </g>
-                      ))}
-                      {drag?.holdId === h.id && !drag.points && (
-                        // Zona de agarre invisible, algo más ancha que la presa para el dedo
-                        <ShapeGeometry shape={h.shape} className="hold-drag" data-drag fill="transparent" stroke="transparent"
-                          strokeWidth={28} vectorEffect="non-scaling-stroke" pointerEvents="all" onPointerDown={startDrag} />
-                      )}
-                    </g>
+                    <HoldItem key={h.id} h={h} role={roles[h.id] ?? null} ghost={ghostIds?.has(h.id)} thin={thinIds?.has(h.id)}
+                      badge={(10 * unitsPerPx) / placement.scale || undefined} drag={drag?.holdId === h.id ? drag : undefined} onStartDrag={startDrag} />
                   ))}
                 </g>
               )

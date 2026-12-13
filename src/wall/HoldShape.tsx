@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { memo, useId } from 'react'
 import type { HoldShape } from '../lib/geometry/shapes.ts'
 import { ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
 
@@ -34,7 +34,8 @@ const HALO = 1
 /** Sugerencia de presa por confirmar: trazo cian punteado, distinto de cualquier rol */
 const GHOST = '#22d3ee'
 
-export function HoldShapeView({ shape, role, badge, ghost, thin }: { shape: HoldShape; role: HoldRole | null; badge?: number; ghost?: boolean; thin?: boolean }) {
+// memo: al marcar una presa solo se vuelve a dibujar esa; sin él se rehacían las ~470 del muro en cada toque
+export const HoldShapeView = memo(function HoldShapeView({ shape, role, badge, ghost, thin }: { shape: HoldShape; role: HoldRole | null; badge?: number; ghost?: boolean; thin?: boolean }) {
   const maskId = useId()
   const outer = thin ? OUTER / 2 : OUTER
   const halo = thin ? HALO / 2 : HALO
@@ -79,4 +80,4 @@ export function HoldShapeView({ shape, role, badge, ghost, thin }: { shape: Hold
       <ShapeGeometry shape={shape} fill="none" stroke={NEUTRAL} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
     </g>
   )
-}
+})

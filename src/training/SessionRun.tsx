@@ -11,7 +11,7 @@ import { MarkInput } from './MarkInput.tsx'
 import { EdgeSelect } from './EdgeSelect.tsx'
 import { isHang } from '../lib/marks.ts'
 import { Sheet } from '../ui/Sheet.tsx'
-import { Efforts, Timer } from './Timer.tsx'
+import { Efforts, ExerciseCard, Timer } from './Timer.tsx'
 
 type Entry = { value: string; edge?: string; rpe: number | null; note: string; sets: { d: string; p: string; e?: number }[] }
 const EMPTY: Entry = { value: '', rpe: null, note: '', sets: [] }
@@ -209,7 +209,6 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       {se.ce_max && <span className="load">CE: haces lo indicado con margen hasta {se.ce_max}. Solemos quedarnos cortos al estimar cuánto podemos hacer: ajusta con prudencia.</span>}
     </>
   )
-  const after = nextExercise && <small>{`Luego: ${nextName ?? 'Ejercicio'} · ${prescriptionText(nextExercise)}`}</small>
   const over = Boolean(se && finished.includes(se.id))
   const bySet = effortText(entry.sets.map((s) => ({ p: null, e: s?.e })))
   const touched = entries !== initial || finished.length > 0 || i > 0
@@ -229,8 +228,8 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     <div className="session-run" role="dialog" aria-modal="true" aria-label={day.session.title}>
       <header>
         <button type="button" className="round" aria-label="Guardar y salir" disabled={busy} onClick={exit}>✕</button>
-        <span><strong>{x?.name ?? day.session.title}</strong><small>{se ? `Ejercicio ${i + 1} de ${list.length}${kilos ? ` · ${kilos}` : ''}` : day.session.title}</small></span>
-        {x ? <button type="button" className="round" aria-label="Cómo se hace" onClick={() => setInfo(x)}>i</button> : <span />}
+        <span><small>{se ? `Ejercicio ${i + 1} de ${list.length} · ${nextName ? `Luego: ${nextName}` : 'Es lo último'}` : day.session.title}</small></span>
+        <span />
         <div className="run-bar" aria-hidden="true">
           {list.map((e, k) => <i key={e.id}><b style={{ width: `${(k < i ? 1 : k === i ? (finished.includes(e.id) ? 1 : progress[e.id] ?? 0) : 0) * 100}%` }} /></i>)}
         </div>
@@ -243,13 +242,13 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
         <section key={se.id} aria-label={x.name}>
           {timed.length > 0 ? (
             <Timer steps={timed} sets={se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} verb={x.category === 'dedos' ? 'Cuelga' : 'Trabaja'}
-              facts={facts} after={after} howto={howto} onDone={() => finish(se.id)}
+              name={x.name} onInfo={() => setInfo(x)} facts={facts} howto={howto} onDone={() => finish(se.id)}
               onSetEffort={(n, e) => setEffort(se.id, n, e)} onProgress={(f) => setProgress((old) => ({ ...old, [se.id]: f }))} />
           ) : (
             <div className="pl ready">
               <p className="shout">Tu turno</p>
+              <ExerciseCard name={x.name} onInfo={() => setInfo(x)} />
               <div className="mid"><p className="digits text">{prescriptionText(se) || 'A tu ritmo'}</p></div>
-              <div className="after"><b>{nextName ? `Después: ${nextName}` : 'Es lo último'}</b></div>
               <div className="ctrl">
                 <p className="howto">{howto}</p>
                 <button type="button" className="go" onClick={() => finish(se.id)}>✓ Hecho</button>

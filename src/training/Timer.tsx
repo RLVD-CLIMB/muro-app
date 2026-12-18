@@ -41,10 +41,12 @@ function beep(high: boolean) {
 }
 
 /** Temporizador de un ejercicio: trabajo, descansos y series, con sonido, vibración y la pantalla encendida. */
-export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, howto, onDone, onSetEffort, onProgress }: {
+export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts = [], after, howto, onDone, onSetEffort, onProgress }: {
   steps: TimerStep[]; sets: number; reps: number; onDone?: () => void
   /** La orden en grande mientras trabaja («Cuelga»), los datos fijos, lo que viene luego y cómo se hace. */
   verb?: string; facts?: [string, string][]; after?: ReactNode; howto?: ReactNode
+  /** Con nombre, se dibuja la tarjeta del ejercicio (con sus datos fijos y el botón de cómo se hace) y esos datos no se repiten debajo. */
+  name?: string; onInfo?: () => void
   onSetEffort?: (set: number, effort: number) => void; onProgress?: (fraction: number) => void
 }) {
   // Se empieza con el mínimo de series (`sets`); los pasos llegan hasta el máximo del rango
@@ -146,7 +148,10 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
   const resting = step.kind === 'rest' || step.kind === 'setRest'
   const phase = !started ? 'ready' : resting ? 'rest' : 'work'
   const word = !started ? 'Prepárate' : resting ? 'Descansa' : step.kind === 'manual' ? 'Tu turno' : verb
-  const all: [string, string][] = [[`${step.set}/${allowed}`, 'serie'], ...(reps > 1 ? [[`${step.rep}/${reps}`, 'repetición'] as [string, string]] : []), ...facts]
+  const all: [string, string][] = [[`${step.set}/${allowed}`, 'serie'], ...(reps > 1 ? [[`${step.rep}/${reps}`, 'repetición'] as [string, string]] : []), ...(name ? [] : facts)]
+  // El tiempo de trabajo ya sale en grande debajo de la tarjeta: no se repite en ella
+  const cardFacts = facts.filter(([, l]) => l !== 'trabajo').map(([v, l]) => `${v} ${l}`).join(' · ')
+  const hot = prep !== null && prep <= 3 // últimos segundos: la pantalla parpadea en blanco
   const next = steps[i + 1]
   const then = !next || next.set > allowed ? 'Es lo último del ejercicio' : next.seconds && next.kind !== 'work' ? `Después: descanso ${clock(next.seconds)}` : `Después: serie ${next.set}`
   const ask = onSetEffort && started && step.kind === 'setRest' && !answered.includes(step.set)
@@ -157,8 +162,9 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
     setPrep(PREP_S)
   }
   return (
-    <div className={`pl ${phase}`}>
+    <div className={`pl ${phase}${hot ? ' hot' : ''}`}>
       <p className="shout">{word}</p>
+      {name && <ExerciseCard name={name} facts={cardFacts} onInfo={onInfo} />}
       <div className="mid">
         {prep !== null
           ? <p role="timer" aria-label="Empieza en" className="digits">{prep}</p>
@@ -167,7 +173,7 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
           : <p className="digits text">{`Serie ${step.set}`}</p>}
       </div>
       <div className="facts">{all.map(([v, l]) => <div key={l}><b>{v}</b><small>{l}</small></div>)}</div>
-      <div className="after"><b>{then}</b>{after}</div>
+      <div className="after"><b>{then}</b>{!name && after}</div>
       {prep !== null ? (
         <div className="ctrl"><button type="button" className="go alt" onClick={() => { prepEnd.current = 0 }}>Empezar ya</button></div>
       ) : !started ? (
@@ -209,6 +215,17 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', facts = [], after, 
           <button type="button" className="sheet-skip" aria-label="Saltar la pregunta" onClick={() => setAnswered([...answered, step.set])}>Saltar</button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Tarjeta del ejercicio que toca: su nombre, sus datos fijos y el botón de cómo se hace. */
+export function ExerciseCard({ name, facts, onInfo }: { name: string; facts?: string; onInfo?: () => void }) {
+  return (
+    <div className="ex-card">
+      {onInfo && <button type="button" className="round" aria-label="Cómo se hace" onClick={onInfo}>i</button>}
+      <h2>{name}</h2>
+      {facts && <small>{facts}</small>}
     </div>
   )
 }

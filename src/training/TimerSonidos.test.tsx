@@ -24,7 +24,7 @@ const pass = async (ms: number) => { for (let t = 0; t < ms; t += 200) await act
 
 const steps = [{ kind: 'work', seconds: 5, set: 1, rep: 1 }, { kind: 'rest', seconds: 5, set: 1, rep: 1 }, { kind: 'work', seconds: 5, set: 2, rep: 1 }] as never
 
-test('hacia el trabajo acaba en una nota aguda; hacia el descanso, en una grave', async () => {
+test('hacia el trabajo acaba en una nota aguda; hacia el descanso, en dos que bajan', async () => {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   render(<Timer steps={steps} sets={2} reps={1} name="Colgado" />)
   await user.click(screen.getByRole('button', { name: /Empezar/ }))
@@ -33,9 +33,9 @@ test('hacia el trabajo acaba en una nota aguda; hacia el descanso, en una grave'
   expect(heard).toContain(520)
   expect(heard.at(-1)).toBe(990)
   heard.length = 0
-  // el trabajo acaba en descanso: pitidos graves y una sola nota grave (330)
+  // el trabajo acaba en descanso: pitidos graves y dos notas que bajan (784, 523)
   await pass(5400)
-  expect(heard).toContain(300)
-  expect(heard.at(-1)).toBe(330)
+  expect(heard).toContain(520)
+  expect(heard.slice(-2)).toEqual([784, 523])
   expect(document.querySelector('.phase-ring')).toBeNull() // en el descanso aún no hay borde: faltan más de 3 s
 })

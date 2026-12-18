@@ -1579,3 +1579,6 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 /* Aviso de mudanza (solo en la dirección antigua) */
 .mudanza { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; padding: max(10px, env(safe-area-inset-top)) 14px 10px; background: var(--accent); color: var(--on-accent); font-size: 0.875rem; line-height: 1.35; text-align: center; text-decoration: none; }
 .mudanza strong { text-decoration: underline; }
+
+/* «Entrar» en la cabecera del muro: botón naranja, como el círculo del perfil */
+.wall-header a.enter-btn { background: #ff7a3d; color: #1a0800; font-weight: 700; font-size: 1rem; min-height: 40px; padding: 0 18px; border-radius: 999px; }

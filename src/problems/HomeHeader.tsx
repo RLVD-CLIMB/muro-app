@@ -11,7 +11,7 @@ export function HomeHeader() {
         <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="30" height="30" />
         <span>Spray<i>wall</i></span>
       </h1>
-      {profile ? <ProfileButton /> : <Link to={session ? '/unirse' : '/login'}>Entrar</Link>}
+      {profile ? <ProfileButton /> : <Link className="enter-btn" to={session ? '/unirse' : '/login'}>Entrar</Link>}
     </header>
   )
 }

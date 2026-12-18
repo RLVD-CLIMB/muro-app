@@ -16,6 +16,8 @@ export function Efforts({ value, onPick, label }: { value?: number | null; onPic
 }
 /** Segundos para ponerse en posición antes de cada ejercicio. */
 export const PREP_S = 5
+/** El paso siguiente es un descanso: se avisa distinto que cuando se va a trabajar. */
+const goesToRest = (next?: TimerStep) => next?.kind === 'rest' || next?.kind === 'setRest'
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 let audio: AudioContext | null = null
@@ -26,19 +28,32 @@ function unlock() {
     if (audio.state === 'suspended') audio.resume().catch(() => {})
   } catch { /* sin audio */ }
 }
-/** Pitido corto; agudo al cambiar de paso. Sin sonido si el navegador no deja. */
-function beep(high: boolean) {
+/**
+ * Los avisos suenan distinto según a qué fase se va, para saberlo sin mirar la pantalla:
+ * hacia el trabajo, pitidos medios y un «ta-DÁ» que sube; hacia el descanso, pitidos graves y largos y un «DÁ-ta» que baja.
+ */
+type Cue = 'tickWork' | 'work' | 'tickRest' | 'rest'
+function tone(freq: number, at: number, length: number, type: OscillatorType) {
+  const o = audio!.createOscillator()
+  const g = audio!.createGain()
+  o.type = type
+  o.frequency.value = freq
+  g.gain.value = 0.2
+  o.connect(g).connect(audio!.destination)
+  o.start(at)
+  o.stop(at + length)
+}
+function beep(cue: Cue) {
   try {
     if (!audio) return
-    const o = audio.createOscillator()
-    const g = audio.createGain()
-    o.frequency.value = high ? 880 : 440
-    g.gain.value = 0.2
-    o.connect(g).connect(audio.destination)
-    o.start()
-    o.stop(audio.currentTime + (high ? 0.3 : 0.12))
+    const t = audio.currentTime
+    if (cue === 'tickWork') tone(520, t, 0.12, 'sine')
+    else if (cue === 'work') { tone(660, t, 0.14, 'sine'); tone(990, t + 0.16, 0.3, 'sine') }
+    else if (cue === 'tickRest') tone(300, t, 0.22, 'triangle')
+    else { tone(880, t, 0.14, 'triangle'); tone(520, t + 0.16, 0.36, 'triangle') }
   } catch { /* sin audio */ }
 }
+const buzz = (toRest: boolean) => navigator.vibrate?.(toRest ? [120, 80, 120] : 300)
 
 /** Temporizador de un ejercicio: trabajo, descansos y series, con sonido, vibración y la pantalla encendida. */
 export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts = [], after, howto, onDone, onSetEffort, onProgress }: {
@@ -93,15 +108,16 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
   // Cuenta contra el reloj, no por ticks: así no se retrasa si el móvil va lento
   useEffect(() => {
     if (!running) return
+    const toRest = goesToRest(steps[i + 1])
     const id = setInterval(() => {
       const s = Math.max(0, Math.ceil((endAt.current - Date.now()) / 1000))
       setLeft((old) => {
-        if (s !== old && s > 0 && s <= 3) beep(false)
+        if (s !== old && s > 0 && s <= 3) beep(toRest ? 'tickRest' : 'tickWork')
         return s
       })
       if (s === 0) {
-        beep(true)
-        navigator.vibrate?.(300)
+        beep(toRest ? 'rest' : 'work')
+        buzz(toRest)
         go(i + 1, true)
       }
     }, 200)
@@ -115,11 +131,11 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
     const id = setInterval(() => {
       const s = Math.max(0, Math.ceil((prepEnd.current - Date.now()) / 1000))
       if (s > 0) {
-        setPrep((old) => { if (old !== s && s <= 3) beep(false); return s })
+        setPrep((old) => { if (old !== s && s <= 3) beep('tickWork'); return s })
         return
       }
-      beep(true)
-      navigator.vibrate?.(300)
+      beep('work')
+      buzz(false)
       setPrep(null)
       begin()
     }, 200)
@@ -150,8 +166,12 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
   const word = !started ? 'Prepárate' : resting ? 'Descansa' : step.kind === 'manual' ? 'Tu turno' : verb
   const all: [string, string][] = [[`${step.set}/${allowed}`, 'serie'], ...(reps > 1 ? [[`${step.rep}/${reps}`, 'repetición'] as [string, string]] : []), ...(name ? [] : facts)]
   const cardFacts = facts.map(([v, l]) => `${v} ${l}`).join(' · ')
-  // Cuenta atrás de preparación: pantalla blanca desde que se pulsa Empezar, y parpadeando los últimos 3 s
-  const countdown = prep === null ? '' : prep <= 3 ? ' hot' : ' prep'
+  // Pantalla blanca durante «Prepárate»; en los últimos 3 s de cada cuenta atrás, borde de color y número que late:
+  // naranja si lo siguiente es trabajar, azul si es descansar
+  const shown = prep ?? left
+  const soon = (prep !== null || (running && step.seconds && step.kind !== 'manual')) && shown > 0 && shown <= 3
+  const toRestNext = prep === null && goesToRest(steps[i + 1])
+  const countdown = `${prep !== null ? ' prep' : ''}${soon ? (toRestNext ? ' soon-rest' : ' soon-work') : ''}`
   const next = steps[i + 1]
   const then = !next || next.set > allowed ? 'Es lo último del ejercicio' : next.seconds && next.kind !== 'work' ? `Después: descanso ${clock(next.seconds)}` : `Después: serie ${next.set}`
   const ask = onSetEffort && started && step.kind === 'setRest' && !answered.includes(step.set)
@@ -164,13 +184,14 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
   return (
     <div className={`pl ${phase}${countdown}`}>
       <p className="shout">{word}</p>
+      {soon && <span key={shown} className="phase-ring" aria-hidden="true" />}
       <div className="mid">
         {name && <ExerciseCard name={name} facts={cardFacts} onInfo={onInfo} />}
         {prep !== null
-          ? <p role="timer" aria-label="Empieza en" className="digits">{prep}</p>
+          ? <p key={prep} role="timer" aria-label="Empieza en" className={`digits${soon ? ' beat' : ''}`}>{prep}</p>
           : name && !started ? null // sin empezar, la tarjeta sola en el centro: sus datos ya están en ella
           : step.seconds && step.kind !== 'manual'
-          ? <p role="timer" aria-live="off" className="digits">{clock(left)}</p>
+          ? <p key={soon ? left : 'run'} role="timer" aria-live="off" className={`digits${soon ? ' beat' : ''}`}>{clock(left)}</p>
           : <p className="digits text">{`Serie ${step.set}`}</p>}
       </div>
       <div className="facts">{all.map(([v, l]) => <div key={l}><b>{v}</b><small>{l}</small></div>)}</div>
@@ -183,7 +204,7 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
           <button type="button" className="go" onClick={start}>▷ Empezar</button>
         </div>
       ) : step.kind === 'manual' ? (
-        <div className="ctrl"><button type="button" className="go" onClick={() => { unlock(); beep(true); go(i + 1, true) }}>✓ Serie hecha</button></div>
+        <div className="ctrl"><button type="button" className="go" onClick={() => { unlock(); beep(goesToRest(next) ? 'rest' : 'work'); go(i + 1, true) }}>✓ Serie hecha</button></div>
       ) : (
         <div className="ctrl two">
           {running

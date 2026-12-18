@@ -53,3 +53,14 @@ test('silenciado no suena; el sonido del entreno es independiente del de la app'
   await pass(5400)
   expect(heard).toEqual([])
 })
+
+test('la vibración se puede apagar desde el perfil', async () => {
+  const { setVibration, vibrate } = await import('../lib/sound.ts')
+  const buzz = vi.fn()
+  Object.defineProperty(navigator, 'vibrate', { value: buzz, configurable: true })
+  vibrate(10)
+  expect(buzz).toHaveBeenCalledTimes(1)
+  setVibration(false)
+  vibrate(10)
+  expect(buzz).toHaveBeenCalledTimes(1)
+})

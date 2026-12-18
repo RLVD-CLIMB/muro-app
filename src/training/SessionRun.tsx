@@ -68,6 +68,16 @@ const saveDraft = (key: string, d: Draft) => { try { localStorage.setItem(key, J
 const clearDraft = (key: string) => { try { localStorage.removeItem(key) } catch { /* nada que borrar */ } }
 
 /** Hacer la sesión: ejercicio a ejercicio con su temporizador, y al final apuntar marcas, esfuerzo y comentario. */
+/** Altavoz de trazo redondeado, como la ✕ que tiene al lado. */
+function SpeakerIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      {on ? <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+    </svg>
+  )
+}
+
 export function SessionRun({ day, detail, exercises, marks, log, today, onClose, onSaved }: {
   day: PlannedDay; detail: PlanDetail; exercises: Map<string, Exercise>; marks: ExerciseLog[]; log?: SessionLog; today: string
   onClose: () => void; onSaved: () => void
@@ -231,7 +241,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       <header>
         <button type="button" className="round" aria-label="Guardar y salir" disabled={busy} onClick={exit}>✕</button>
         <span><small>{se ? `Ejercicio ${i + 1} de ${list.length} · ${nextName ? `Luego: ${nextName}` : 'Es lo último'}` : day.session.title}</small></span>
-        <button type="button" className="round" aria-pressed={sound} aria-label={sound ? 'Silenciar el sonido del entreno' : 'Activar el sonido del entreno'} onClick={() => setTrainingSound(!sound)}>{sound ? '🔊' : '🔇'}</button>
+        <button type="button" className="round" aria-pressed={sound} aria-label={sound ? 'Silenciar el sonido del entreno' : 'Activar el sonido del entreno'} onClick={() => setTrainingSound(!sound)}><SpeakerIcon on={sound} /></button>
         <div className="run-bar" aria-hidden="true">
           {list.map((e, k) => <i key={e.id}><b style={{ width: `${(k < i ? 1 : k === i ? (finished.includes(e.id) ? 1 : progress[e.id] ?? 0) : 0) * 100}%` }} /></i>)}
         </div>

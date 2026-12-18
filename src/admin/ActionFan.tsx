@@ -1,3 +1,4 @@
+import { vibrate } from '../lib/sound.ts'
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 /** `label` es el nombre accesible; `short`, el texto que se ve bajo el círculo */
@@ -56,7 +57,7 @@ export function ActionFan({ items, label }: { items: FanItem[]; label: string })
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture?.(e.pointerId)
-          press.current = { long: false, timer: window.setTimeout(() => { press.current!.long = true; navigator.vibrate?.(10); setOpen(true) }, LONG_MS) }
+          press.current = { long: false, timer: window.setTimeout(() => { press.current!.long = true; vibrate(10); setOpen(true) }, LONG_MS) }
         }}
         onPointerMove={(e) => { if (press.current?.long) setHover(itemAt(e.clientX, e.clientY)) }}
         onPointerUp={(e) => {

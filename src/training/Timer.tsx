@@ -1,4 +1,4 @@
-import { trainingSoundOn } from '../lib/sound.ts'
+import { trainingSoundOn, vibrate } from '../lib/sound.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SET_EFFORTS, type TimerStep } from '../lib/training.ts'
 
@@ -57,7 +57,7 @@ function beep(cue: Cue) {
     else { tone(784, t, 0.2, 'sine'); tone(523, t + 0.2, 0.5, 'sine') }
   } catch { /* sin audio */ }
 }
-const buzz = (toRest: boolean) => navigator.vibrate?.(toRest ? [120, 80, 120] : 300)
+const buzz = (toRest: boolean) => vibrate(toRest ? [120, 80, 120] : 300)
 
 /** Temporizador de un ejercicio: trabajo, descansos y series, con sonido, vibración y la pantalla encendida. */
 export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts = [], after, howto, onDone, onSetEffort, onProgress }: {
@@ -116,7 +116,7 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
     const id = setInterval(() => {
       const s = Math.max(0, Math.ceil((endAt.current - Date.now()) / 1000))
       setLeft((old) => {
-        if (s !== old && s > 0 && s <= 3) beep(toRest ? 'tickRest' : 'tickWork')
+        if (s !== old && s > 0 && s <= 3) { beep(toRest ? 'tickRest' : 'tickWork'); vibrate(15) }
         return s
       })
       if (s === 0) {
@@ -135,7 +135,7 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
     const id = setInterval(() => {
       const s = Math.max(0, Math.ceil((prepEnd.current - Date.now()) / 1000))
       if (s > 0) {
-        setPrep((old) => { if (old !== s && s <= 3) beep('tickWork'); return s })
+        setPrep((old) => { if (old !== s && s <= 3) { beep('tickWork'); vibrate(15) } return s })
         return
       }
       beep('work')

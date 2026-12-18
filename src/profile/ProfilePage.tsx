@@ -16,7 +16,7 @@ import { AscentTable } from './AscentTable.tsx'
 import { Progress } from './Progress.tsx'
 import { TrainingConsent } from '../training/Consent.tsx'
 import { LevelPicker } from '../training/Level.tsx'
-import { setAppMuted, useAppMuted } from '../lib/sound.ts'
+import { setAppMuted, setVibration, useAppMuted, useVibration } from '../lib/sound.ts'
 import { PushToggle } from './PushToggle.tsx'
 import { SizeSlider } from './SizeSlider.tsx'
 
@@ -297,6 +297,7 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const mine = useMyAscents(profile?.id)
   const muted = useAppMuted()
+  const vibration = useVibration()
 
   if (!profile) return null
 
@@ -329,10 +330,14 @@ export function ProfilePage() {
         <Group title="Tamaño de la app">
           <SizeSlider />
         </Group>
-        <Group title="Sonido">
+        <Group title="Vibración y sonido">
           <div className="hide-row">
-            <span>Silenciar la app. El entreno se puede activar aparte, con el botón de la sesión.</span>
-            <button type="button" role="switch" className="switch" aria-checked={muted} aria-label="Silenciar la app" onClick={() => setAppMuted(!muted)} />
+            <span>Sonido. El del entreno se puede cambiar aparte, con el botón de la sesión.</span>
+            <button type="button" role="switch" className="switch" aria-checked={!muted} aria-label="Sonido" onClick={() => setAppMuted(!muted)} />
+          </div>
+          <div className="hide-row">
+            <span>Vibración</span>
+            <button type="button" role="switch" className="switch" aria-checked={vibration} aria-label="Vibración" onClick={() => setVibration(!vibration)} />
           </div>
         </Group>
         <PushToggle />

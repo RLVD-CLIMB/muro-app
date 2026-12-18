@@ -6,6 +6,7 @@ import type { ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
 import { SaveSheet } from '../folders/SaveButton.tsx'
 import type { Folders } from '../folders/useFolders.ts'
+import { vibrate } from '../lib/sound.ts'
 import { gradeLabel } from '../lib/grades.ts'
 import { DoneIcon, InfoIcon } from '../ui/CardIcons.tsx'
 import { problemGrade } from './filters.ts'
@@ -23,7 +24,7 @@ export function useLongPress(onLong: (el: HTMLElement) => void) {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       fired.current = false
       const el = e.currentTarget
-      t.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => { fired.current = true; navigator.vibrate?.(10); onLong(el) }, LONG_MS) }
+      t.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => { fired.current = true; vibrate(10); onLong(el) }, LONG_MS) }
     },
     onPointerMove: (e: React.PointerEvent) => {
       if (t.current && Math.hypot(e.clientX - t.current.x, e.clientY - t.current.y) > SLOP) stop()

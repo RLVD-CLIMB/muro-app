@@ -30,7 +30,7 @@ function unlock() {
 }
 /**
  * Los avisos suenan distinto según a qué fase se va, para saberlo sin mirar la pantalla:
- * hacia el trabajo, pitidos medios y un «ta-DÁ» que sube; hacia el descanso, pitidos graves y largos y un «DÁ-ta» que baja.
+ * hacia el trabajo, pitidos medios y al final una nota aguda; hacia el descanso, pitidos graves y largos y al final una nota grave.
  */
 type Cue = 'tickWork' | 'work' | 'tickRest' | 'rest'
 function tone(freq: number, at: number, length: number, type: OscillatorType) {
@@ -48,9 +48,9 @@ function beep(cue: Cue) {
     if (!audio) return
     const t = audio.currentTime
     if (cue === 'tickWork') tone(520, t, 0.12, 'sine')
-    else if (cue === 'work') { tone(660, t, 0.14, 'sine'); tone(990, t + 0.16, 0.3, 'sine') }
+    else if (cue === 'work') tone(990, t, 0.4, 'sine')
     else if (cue === 'tickRest') tone(300, t, 0.22, 'triangle')
-    else { tone(880, t, 0.14, 'triangle'); tone(520, t + 0.16, 0.36, 'triangle') }
+    else tone(330, t, 0.5, 'triangle')
   } catch { /* sin audio */ }
 }
 const buzz = (toRest: boolean) => navigator.vibrate?.(toRest ? [120, 80, 120] : 300)

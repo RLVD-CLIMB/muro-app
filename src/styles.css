@@ -1582,3 +1582,6 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 
 /* «Entrar» en la cabecera del muro: botón naranja, como el círculo del perfil */
 .wall-header a.enter-btn { background: #ff7a3d; color: #1a0800; font-weight: 700; font-size: 1rem; min-height: 40px; padding: 0 18px; border-radius: 999px; }
+
+/* Aviso de falta de conexión: franja fina arriba, sin tapar la ficha del bloque */
+.offline-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 999; padding: calc(env(safe-area-inset-top) + 2px) 8px 3px; background: var(--fill); color: var(--muted); font-size: 0.6875rem; text-align: center; pointer-events: none; }

@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { clearOfflineCache, setCacheOwner } from '../data/offlineCache.ts'
 import { getProfile } from '../data/profiles.ts'
 import { supabase, type Profile } from '../data/supabase.ts'
 
@@ -27,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = useCallback(async (s: Session | null) => {
     const id = ++lastRequest.current
+    setCacheOwner(s?.user.id)
     try {
       const p = s ? await getProfile(s.user.id) : null
       if (id === lastRequest.current) { setProfile(p); setProfileFailed(false) }
@@ -75,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Este móvil deja de recibir los avisos de la cuenta que sale
       await import('../data/push.ts').then((m) => m.disablePush()).catch(() => {})
       await supabase.auth.signOut()
+      clearOfflineCache()
     },
   }), [session, profile, loading, profileFailed, refreshProfile])
 

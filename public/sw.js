@@ -1,4 +1,75 @@
-// Solo para las notificaciones: no guarda nada ni intercepta peticiones.
+// Avisos (push) y copia para usar la app sin conexión: el código, las fotos del muro y la portada.
+// Los datos (bloques, muro) los guarda la propia app (src/data/offlineCache.ts); aquí no se toca ninguna API.
+const CODE = 'codigo-v1'
+const PHOTOS = 'fotos-v1'
+const KEEP = [CODE, PHOTOS]
+const SCOPE = new URL(self.registration.scope)
+const INDEX = SCOPE.href
+
+self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((names) => Promise.all(names.filter((n) => !KEEP.includes(n)).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()),
+  )
+})
+
+// Una respuesta vacía (un fallo de la red de entrega) no se guarda: se quedaría rota para siempre
+const usable = (res) => res.ok && res.headers.get('content-length') !== '0'
+
+async function trim(name, max) {
+  const cache = await caches.open(name)
+  const keys = await cache.keys()
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map((k) => cache.delete(k)))
+}
+
+// La portada se pide siempre a la red (para ver las versiones nuevas) y, sin red, sale la última guardada
+async function page(request) {
+  const cache = await caches.open(CODE)
+  try {
+    const res = await fetch(request)
+    if (usable(res)) await cache.put(INDEX, res.clone())
+    return res
+  } catch (e) {
+    return (await cache.match(INDEX)) || Response.error()
+  }
+}
+
+// Los ficheros con hash en el nombre no cambian nunca: primero la copia
+async function fromCache(request, name, max) {
+  const cache = await caches.open(name)
+  const hit = await cache.match(request)
+  if (hit) return hit
+  const res = await fetch(request)
+  if (usable(res)) { await cache.put(request, res.clone()); trim(name, max) }
+  return res
+}
+
+// Fotos del muro (públicas, en Supabase). Siempre con CORS, para que sirvan a <img> y a <canvas>
+async function photo(request) {
+  const cache = await caches.open(PHOTOS)
+  const hit = await cache.match(request.url)
+  if (hit) return hit
+  const res = await fetch(request.url, { mode: 'cors' })
+  if (usable(res)) { await cache.put(request.url, res.clone()); trim(PHOTOS, 60) }
+  return res
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  if (url.origin === SCOPE.origin) {
+    if (request.mode === 'navigate') event.respondWith(page(request))
+    else if (url.pathname.startsWith(`${SCOPE.pathname}assets/`) || /\.(png|ico|woff2?|webmanifest)$/.test(url.pathname)) {
+      event.respondWith(fromCache(request, CODE, 150))
+    }
+  } else if (url.pathname.includes('/storage/v1/object/public/')) {
+    event.respondWith(photo(request))
+  }
+})
+
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data?.json() ?? {} } catch { /* aviso sin datos */ }

@@ -1,5 +1,6 @@
 import type { HoldRole } from '../lib/roles.ts'
 import { allRows } from './allRows.ts'
+import { cached, copies } from './offlineCache.ts'
 import { supabase } from './supabase.ts'
 import type { Database } from './types.ts'
 
@@ -89,14 +90,18 @@ function toItem({ problem_holds: holds, profiles, ...row }: ListRow): ProblemLis
   }
 }
 
-export async function loadProblem(id: string): Promise<ProblemListItem | null> {
+export const loadProblem = (id: string): Promise<ProblemListItem | null> => cached(`bloque:${id}`, () => fetchProblem(id), () => copies<ProblemListItem[]>('bloques:').flat().find((p) => p.id === id))
+
+async function fetchProblem(id: string): Promise<ProblemListItem | null> {
   const { data, error } = await supabase.from('problems').select(WITH_HOLDS_AND_SETTER).eq('id', id).maybeSingle()
   if (error) throw error
   return data ? toItem(data as unknown as ListRow) : null
 }
 
 /** Bloques de una versión. La base solo deja ver los borradores a su autor. */
-export async function listProblems(versionId: string): Promise<ProblemListItem[]> {
+export const listProblems = (versionId: string): Promise<ProblemListItem[]> => cached(`bloques:${versionId}`, () => fetchProblems(versionId))
+
+async function fetchProblems(versionId: string): Promise<ProblemListItem[]> {
   const data = await allRows((from, to) => supabase.from('problems').select(WITH_HOLDS_AND_SETTER)
     .eq('version_id', versionId).order('id').range(from, to))
   return (data as unknown as ListRow[]).map(toItem)

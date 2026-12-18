@@ -8,3 +8,6 @@ if (!('ResizeObserver' in globalThis)) {
     disconnect() {}
   } as unknown as typeof ResizeObserver
 }
+
+// La copia para usar sin conexión (src/data/offlineCache.ts) no debe pasar de un test a otro
+afterEach(() => localStorage.clear())

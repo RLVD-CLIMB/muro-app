@@ -1,4 +1,5 @@
 import { allRows } from './allRows.ts'
+import { cached } from './offlineCache.ts'
 import { supabase } from './supabase.ts'
 import { toHold, visibleHolds, type Panel, type WallData } from './walls.ts'
 
@@ -9,7 +10,10 @@ export function panelImageUrl(p: Panel): string {
 }
 
 /** Carga una versión del muro con sus paneles y presas (la activa si no se indica). */
-export async function loadVersion(versionId?: string): Promise<WallData | null> {
+export const loadVersion = (versionId?: string): Promise<WallData | null> =>
+  cached(`version:${versionId ?? 'activa'}`, () => fetchVersion(versionId))
+
+async function fetchVersion(versionId?: string): Promise<WallData | null> {
   const versionQuery = supabase.from('wall_versions').select('*')
   const { data: version, error } = await (versionId
     ? versionQuery.eq('id', versionId)
@@ -35,7 +39,9 @@ export async function loadVersion(versionId?: string): Promise<WallData | null> 
 export type PublishedWall = { id: string; name: string; is_active: boolean }
 
 /** Las paredes publicadas: la activa primero y luego de la más nueva a la más antigua. */
-export async function listPublishedWalls(): Promise<PublishedWall[]> {
+export const listPublishedWalls = (): Promise<PublishedWall[]> => cached('paredes', fetchPublishedWalls)
+
+async function fetchPublishedWalls(): Promise<PublishedWall[]> {
   const { data, error } = await supabase
     .from('wall_versions')
     .select('id, name, is_active')

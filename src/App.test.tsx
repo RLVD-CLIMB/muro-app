@@ -28,3 +28,12 @@ test('el aviso de mudanza solo sale en GitHub Pages y lleva a la dirección nuev
   expect(screen.getByRole('link', { name: /se ha mudado/ })).toHaveAttribute('href', NUEVA_DIRECCION)
   vi.unstubAllGlobals()
 })
+
+test('sin conexión sale el aviso de solo lectura', async () => {
+  fake.current = createFakeSupabase()
+  const { OfflineBanner } = await import('./ui/OfflineBanner.tsx')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  render(<OfflineBanner />)
+  expect(screen.getByRole('status')).toHaveTextContent('Sin conexión')
+  vi.restoreAllMocks()
+})

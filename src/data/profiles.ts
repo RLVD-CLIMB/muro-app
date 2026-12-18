@@ -1,3 +1,4 @@
+import { cached } from './offlineCache.ts'
 import { supabase, type Profile } from './supabase.ts'
 
 export class JoinError extends Error {
@@ -15,7 +16,9 @@ function toJoinError(message: string): JoinError {
   return new JoinError(message.includes('Demasiados intentos') ? TOO_MANY_ATTEMPTS_MESSAGE : 'No se pudo comprobar el código')
 }
 
-export async function getProfile(userId: string): Promise<Profile | null> {
+export const getProfile = (userId: string): Promise<Profile | null> => cached(`perfil:${userId}`, () => fetchProfile(userId))
+
+async function fetchProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
   if (error) throw error
   return data

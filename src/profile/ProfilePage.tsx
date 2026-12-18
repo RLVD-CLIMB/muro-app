@@ -16,6 +16,7 @@ import { AscentTable } from './AscentTable.tsx'
 import { Progress } from './Progress.tsx'
 import { TrainingConsent } from '../training/Consent.tsx'
 import { LevelPicker } from '../training/Level.tsx'
+import { setAppMuted, useAppMuted } from '../lib/sound.ts'
 import { PushToggle } from './PushToggle.tsx'
 import { SizeSlider } from './SizeSlider.tsx'
 
@@ -295,6 +296,7 @@ export function ProfilePage() {
   const { profile, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
   const mine = useMyAscents(profile?.id)
+  const muted = useAppMuted()
 
   if (!profile) return null
 
@@ -326,6 +328,12 @@ export function ProfilePage() {
         </Group>
         <Group title="Tamaño de la app">
           <SizeSlider />
+        </Group>
+        <Group title="Sonido">
+          <div className="hide-row">
+            <span>Silenciar la app. El entreno se puede activar aparte, con el botón de la sesión.</span>
+            <button type="button" role="switch" className="switch" aria-checked={muted} aria-label="Silenciar la app" onClick={() => setAppMuted(!muted)} />
+          </div>
         </Group>
         <PushToggle />
         {profile.is_admin && <Link className="menu-link" to="/admin">Administración<span aria-hidden="true">›</span></Link>}

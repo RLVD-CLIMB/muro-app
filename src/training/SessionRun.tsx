@@ -11,6 +11,7 @@ import { MarkInput } from './MarkInput.tsx'
 import { EdgeSelect } from './EdgeSelect.tsx'
 import { isHang } from '../lib/marks.ts'
 import { Sheet } from '../ui/Sheet.tsx'
+import { setTrainingSound, useTrainingSound } from '../lib/sound.ts'
 import { Efforts, ExerciseCard, Timer } from './Timer.tsx'
 
 type Entry = { value: string; edge?: string; rpe: number | null; note: string; sets: { d: string; p: string; e?: number }[] }
@@ -71,6 +72,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   day: PlannedDay; detail: PlanDetail; exercises: Map<string, Exercise>; marks: ExerciseLog[]; log?: SessionLog; today: string
   onClose: () => void; onSaved: () => void
 }) {
+  const sound = useTrainingSound()
   const list = sortBySection(detail.exercises.filter((e) => e.session_id === day.session.id))
   const key = draftKey(day)
   const [draft] = useState(() => loadDraft(key))
@@ -229,7 +231,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       <header>
         <button type="button" className="round" aria-label="Guardar y salir" disabled={busy} onClick={exit}>✕</button>
         <span><small>{se ? `Ejercicio ${i + 1} de ${list.length} · ${nextName ? `Luego: ${nextName}` : 'Es lo último'}` : day.session.title}</small></span>
-        <span />
+        <button type="button" className="round" aria-pressed={sound} aria-label={sound ? 'Silenciar el sonido del entreno' : 'Activar el sonido del entreno'} onClick={() => setTrainingSound(!sound)}>{sound ? '🔊' : '🔇'}</button>
         <div className="run-bar" aria-hidden="true">
           {list.map((e, k) => <i key={e.id}><b style={{ width: `${(k < i ? 1 : k === i ? (finished.includes(e.id) ? 1 : progress[e.id] ?? 0) : 0) * 100}%` }} /></i>)}
         </div>

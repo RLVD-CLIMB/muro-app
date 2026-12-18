@@ -1,3 +1,4 @@
+import { trainingSoundOn } from '../lib/sound.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SET_EFFORTS, type TimerStep } from '../lib/training.ts'
 
@@ -24,6 +25,9 @@ let audio: AudioContext | null = null
 /** iOS solo deja sonar el audio que se crea o se reanuda al tocar: se llama desde los botones. */
 function unlock() {
   try {
+    // «ambient»: suena junto a la música de otras apps (Spotify) sin cortarla ni bajarla
+    const session = (navigator as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'ambient'
     audio ??= new AudioContext()
     if (audio.state === 'suspended') audio.resume().catch(() => {})
   } catch { /* sin audio */ }
@@ -45,7 +49,7 @@ function tone(freq: number, at: number, length: number, type: OscillatorType) {
 }
 function beep(cue: Cue) {
   try {
-    if (!audio) return
+    if (!audio || !trainingSoundOn()) return
     const t = audio.currentTime
     if (cue === 'tickWork') tone(520, t, 0.12, 'sine')
     else if (cue === 'work') tone(990, t, 0.4, 'sine')

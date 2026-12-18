@@ -39,3 +39,17 @@ test('hacia el trabajo acaba en una nota aguda; hacia el descanso, en dos que ba
   expect(heard.slice(-2)).toEqual([784, 523])
   expect(document.querySelector('.phase-ring')).toBeNull() // en el descanso aún no hay borde: faltan más de 3 s
 })
+
+test('silenciado no suena; el sonido del entreno es independiente del de la app', async () => {
+  const { setAppMuted, setTrainingSound, trainingSoundOn } = await import('../lib/sound.ts')
+  setAppMuted(true)
+  expect(trainingSoundOn()).toBe(false) // sigue a la app hasta que se toca el botón
+  setTrainingSound(true)
+  expect(trainingSoundOn()).toBe(true) // app silenciada, entreno activado
+  setTrainingSound(false)
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(<Timer steps={steps} sets={2} reps={1} name="Colgado" />)
+  await user.click(screen.getByRole('button', { name: /Empezar/ }))
+  await pass(5400)
+  expect(heard).toEqual([])
+})

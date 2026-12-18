@@ -517,17 +517,17 @@ test('salir a medias de una repetición no desmarca la sesión hecha ni le cambi
   expect(api.saveSessionLog).toHaveBeenLastCalledWith(expect.objectContaining({ done: true, partial: false, date: '2027-01-05' }), 'L1')
 })
 
-test('si no se puede guardar al salir, se puede salir sin guardar', async () => {
+test('al salir se cierra al momento, aunque el guardado tarde o falle', async () => {
   const user = userEvent.setup()
   training()
   renderPage()
   await user.click(await screen.findByRole('button', { name: 'Empezar' }))
   const run = screen.getByRole('dialog', { name: 'Gimnasio' })
   await endExercise(user, run)
-  api.saveSessionLog.mockRejectedValueOnce(new Error('red'))
+  api.saveSessionLog.mockReturnValueOnce(new Promise(() => {})) // nunca responde
   await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
-  await user.click(await within(run).findByRole('button', { name: 'Salir sin guardar' }))
   expect(screen.queryByRole('dialog', { name: 'Gimnasio' })).not.toBeInTheDocument()
+  expect(api.saveSessionLog).toHaveBeenCalled()
 })
 
 test('Hoy enseña lo que toca de todos los planes en marcha', async () => {

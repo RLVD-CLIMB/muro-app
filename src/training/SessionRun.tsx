@@ -121,8 +121,10 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
 
   const hang = (e: { exercise_id: string }) => isHang(exercises.get(e.exercise_id))
 
+  const missingEdge = () => list.find((e) => hang(e) && entries[e.id]?.value && !(entries[e.id]!.edge ?? lastEdge(e)))
+
   async function save(done: boolean, date = today) {
-    const noEdge = list.find((e) => hang(e) && entries[e.id]?.value && !(entries[e.id]!.edge ?? lastEdge(e)))
+    const noEdge = missingEdge()
     if (noEdge) { setError(`Elige el canto en «${exercises.get(noEdge.exercise_id)!.name}»`); return }
     setBusy(true)
     setError(null)
@@ -133,13 +135,14 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       }, savedId)
       setSavedId(saved.id)
       await deleteSessionMarks(saved.id)
-      for (const e of list) {
+      // Las marcas no dependen unas de otras: se mandan a la vez, no una tras otra
+      await Promise.all(list.map(async (e) => {
         const v = entries[e.id]
         const sets = v?.sets.filter((s) => s?.d || s?.e).map((s) => ({ ...(s.d ? { d: Number(s.d) } : {}), p: s.p ? Number(s.p) : null, ...(s.e ? { e: s.e } : {}) })) ?? []
-        if (!v || (v.value === '' && v.rpe == null && !v.note.trim() && sets.length === 0)) continue
+        if (!v || (v.value === '' && v.rpe == null && !v.note.trim() && sets.length === 0)) return
         await saveExerciseLog({ session_log_id: saved.id, session_exercise_id: e.id, exercise_id: e.exercise_id, date,
           value: v.value === '' ? null : Number(v.value), ...(hang(e) && (v.edge ?? lastEdge(e)) ? { edge_mm: Number(v.edge ?? lastEdge(e)) } : {}), rpe: v.rpe, note: v.note.trim(), sets_done: sets })
-      }
+      }))
       // Al final, para no quitar un ejercicio que aún se está apuntando
       const opinions = list.flatMap((e) => (said[e.id] ? [{ exerciseId: e.exercise_id, name: exercises.get(e.exercise_id)!.name, opinion: said[e.id]! }] : []))
       if (athlete && opinions.length) await applyOpinions(detail, athlete, opinions)
@@ -212,7 +215,14 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   const touched = entries !== initial || finished.length > 0 || i > 0
   useEffect(() => { if (touched) saveDraft(key, { at: Date.now(), i, entries, rpe, comment, finished, sent }) }, [touched, key, i, entries, rpe, comment, finished, sent])
   // Salir de una repetición no desmarca la sesión que ya estaba hecha, ni le cambia el día
-  const exit = () => (!touched ? onClose() : log?.done ? save(true, log.date) : save(false))
+  // Se cierra al momento: el borrador ya está en el móvil y el guardado sigue por detrás (si falla, se retoma desde el borrador)
+  const exit = () => {
+    if (!touched) return onClose()
+    const noEdge = missingEdge()
+    if (noEdge) return setError(`Elige el canto en «${exercises.get(noEdge.exercise_id)!.name}»`)
+    void (log?.done ? save(true, log.date) : save(false))
+    onClose()
+  }
   const timed = se ? timerSteps(se, !x?.is_test) : []
 
   return (

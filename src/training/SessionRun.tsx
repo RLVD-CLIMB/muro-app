@@ -247,8 +247,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           ) : (
             <div className="pl ready">
               <p className="shout">Tu turno</p>
-              <ExerciseCard name={x.name} onInfo={() => setInfo(x)} />
-              <div className="mid"><p className="digits text">{prescriptionText(se) || 'A tu ritmo'}</p></div>
+              <div className="mid"><ExerciseCard name={x.name} facts={prescriptionText(se) || 'A tu ritmo'} onInfo={() => setInfo(x)} /></div>
               <div className="ctrl">
                 <p className="howto">{howto}</p>
                 <button type="button" className="go" onClick={() => finish(se.id)}>✓ Hecho</button>

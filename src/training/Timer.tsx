@@ -149,9 +149,9 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
   const phase = !started ? 'ready' : resting ? 'rest' : 'work'
   const word = !started ? 'Prepárate' : resting ? 'Descansa' : step.kind === 'manual' ? 'Tu turno' : verb
   const all: [string, string][] = [[`${step.set}/${allowed}`, 'serie'], ...(reps > 1 ? [[`${step.rep}/${reps}`, 'repetición'] as [string, string]] : []), ...(name ? [] : facts)]
-  // El tiempo de trabajo ya sale en grande debajo de la tarjeta: no se repite en ella
-  const cardFacts = facts.filter(([, l]) => l !== 'trabajo').map(([v, l]) => `${v} ${l}`).join(' · ')
-  const hot = prep !== null && prep <= 3 // últimos segundos: la pantalla parpadea en blanco
+  const cardFacts = facts.map(([v, l]) => `${v} ${l}`).join(' · ')
+  // Cuenta atrás de preparación: pantalla blanca desde que se pulsa Empezar, y parpadeando los últimos 3 s
+  const countdown = prep === null ? '' : prep <= 3 ? ' hot' : ' prep'
   const next = steps[i + 1]
   const then = !next || next.set > allowed ? 'Es lo último del ejercicio' : next.seconds && next.kind !== 'work' ? `Después: descanso ${clock(next.seconds)}` : `Después: serie ${next.set}`
   const ask = onSetEffort && started && step.kind === 'setRest' && !answered.includes(step.set)
@@ -162,12 +162,13 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
     setPrep(PREP_S)
   }
   return (
-    <div className={`pl ${phase}${hot ? ' hot' : ''}`}>
+    <div className={`pl ${phase}${countdown}`}>
       <p className="shout">{word}</p>
-      {name && <ExerciseCard name={name} facts={cardFacts} onInfo={onInfo} />}
       <div className="mid">
+        {name && <ExerciseCard name={name} facts={cardFacts} onInfo={onInfo} />}
         {prep !== null
           ? <p role="timer" aria-label="Empieza en" className="digits">{prep}</p>
+          : name && !started ? null // sin empezar, la tarjeta sola en el centro: sus datos ya están en ella
           : step.seconds && step.kind !== 'manual'
           ? <p role="timer" aria-live="off" className="digits">{clock(left)}</p>
           : <p className="digits text">{`Serie ${step.set}`}</p>}

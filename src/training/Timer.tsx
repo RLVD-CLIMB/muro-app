@@ -25,9 +25,10 @@ let audio: AudioContext | null = null
 /** iOS solo deja sonar el audio que se crea o se reanuda al tocar: se llama desde los botones. */
 function unlock() {
   try {
-    // «ambient»: suena junto a la música de otras apps (Spotify) sin cortarla ni bajarla
+    // «playback»: suena aunque el iPhone esté en silencio (el modo «ambient» obedece al interruptor lateral);
+    // a cambio, iOS puede pausar la música de otras apps mientras suena
     const session = (navigator as { audioSession?: { type: string } }).audioSession
-    if (session) session.type = 'ambient'
+    if (session) session.type = 'playback'
     audio ??= new AudioContext()
     if (audio.state === 'suspended') audio.resume().catch(() => {})
   } catch { /* sin audio */ }

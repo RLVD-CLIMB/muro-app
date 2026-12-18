@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/react'
 import { createFakeSupabase } from './test/fakeSupabase.ts'
 
@@ -17,15 +18,18 @@ test('sin sesión, la app arranca en el muro público con las pestañas', async 
   expect(screen.getByRole('link', { name: 'Comunidad' })).toBeInTheDocument()
 })
 
-test('el aviso de mudanza solo sale en GitHub Pages y lleva a la dirección nueva', async () => {
+test('el aviso de mudanza solo sale en GitHub Pages, da la fecha, lleva a la dirección nueva y hay que aceptarlo', async () => {
   fake.current = createFakeSupabase()
-  const { MudanzaAviso, NUEVA_DIRECCION } = await import('./ui/MudanzaAviso.tsx')
+  const { MudanzaAviso, NUEVA_DIRECCION, FIN_GITHUB_PAGES } = await import('./ui/MudanzaAviso.tsx')
   const { unmount } = render(<MudanzaAviso />)
-  expect(screen.queryByRole('link', { name: /se ha mudado/ })).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
   unmount()
   vi.stubGlobal('location', { hostname: 'rlvd-climb.github.io' })
   render(<MudanzaAviso />)
-  expect(screen.getByRole('link', { name: /se ha mudado/ })).toHaveAttribute('href', NUEVA_DIRECCION)
+  expect(screen.getByRole('dialog')).toHaveTextContent(FIN_GITHUB_PAGES)
+  expect(screen.getByRole('link', { name: /spraywall-3sg/ })).toHaveAttribute('href', NUEVA_DIRECCION)
+  await userEvent.click(screen.getByRole('button', { name: 'Aceptar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
   vi.unstubAllGlobals()
 })
 

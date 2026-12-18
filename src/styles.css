@@ -1577,9 +1577,13 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .problem-list li.variante .thumb-box { transform: scale(0.85); transform-origin: left center; }
 .variants ul { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
 
-/* Aviso de mudanza (solo en la dirección antigua) */
-.mudanza { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; padding: max(10px, env(safe-area-inset-top)) 14px 10px; background: var(--accent); color: var(--on-accent); font-size: 0.875rem; line-height: 1.35; text-align: center; text-decoration: none; }
-.mudanza strong { text-decoration: underline; }
+/* Aviso de mudanza (solo en la dirección antigua): hoja que hay que aceptar */
+.mudanza-backdrop { z-index: 1000; align-items: center; }
+.mudanza.sheet { border-radius: 20px; width: calc(100% - 32px); display: grid; gap: 12px; padding: 22px 20px 20px; animation: none; }
+.mudanza h2 { margin: 0; font-size: 1.25rem; }
+.mudanza p { margin: 0; line-height: 1.4; }
+.mudanza a { color: var(--accent); }
+.mudanza .go { min-height: 52px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-size: 1.0625rem; font-weight: 600; }
 
 /* «Entrar» en la cabecera del muro: botón naranja, como el círculo del perfil */
 .wall-header a.enter-btn { background: #ff7a3d; color: #1a0800; font-weight: 700; font-size: 1rem; min-height: 40px; padding: 0 18px; border-radius: 999px; }

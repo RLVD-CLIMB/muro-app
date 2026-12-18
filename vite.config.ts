@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -37,13 +37,29 @@ function spaFallbackFor404(base: string): Plugin {
   }
 }
 
+/**
+ * Lista de ficheros que el service worker guarda al instalarse, para que todas las pantallas abran sin conexión
+ * (los trozos de código de cada ruta solo se piden al entrar en ella). Quedan fuera los pesados que solo usa el admin:
+ * conversión de fotos HEIC y los workers de detección.
+ */
+function precacheList(): Plugin {
+  return {
+    name: 'muro-precache-list',
+    apply: 'build',
+    writeBundle(options, bundle) {
+      const files = Object.keys(bundle).filter((f) => /^assets\/.*\.(js|css|woff2)$/.test(f) && !/heic-to|\.worker-/.test(f))
+      writeFileSync(join(options.dir ?? 'dist', 'precache.json'), JSON.stringify(files))
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   // En GitHub Pages el sitio vive en /<repo>/; en Cloudflare Pages y en local, en la raíz.
   const base = env.VITE_BASE || '/'
   return {
     base,
-    plugins: [react(), omitOnnxWasm(), spaFallbackFor404(base), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '')],
+    plugins: [react(), omitOnnxWasm(), spaFallbackFor404(base), precacheList(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '')],
     test: {
       environment: 'jsdom',
       globals: true,

@@ -5,6 +5,7 @@ import type { Answers } from '../lib/onboarding.ts'
 import { unreadMessages, type Read } from '../lib/training.ts'
 import type { PlanBlock, PlanSession, Prescription, SessionLogRef, SetDone, WallProblem } from '../lib/training.ts'
 import { allRows } from './allRows.ts'
+import { cached } from './offlineCache.ts'
 import { supabase } from './supabase.ts'
 
 // shortcut: tablas de entrenamiento sin tipos generados hasta aplicar la migración; tras `npm run db:types`, usar `supabase` tipado
@@ -23,7 +24,9 @@ function check(error: { message: string; code?: string } | null, otherwise = 'No
 }
 /** Todas las filas visibles de la tabla, con un filtro opcional: igual a un valor o dentro de una lista.
  * `order` es la clave única de la tabla (las tandas la necesitan): `id`, o la compuesta si no tiene. */
-async function rows<T>(table: string, cols = '*', where?: { col: string; is?: unknown; in?: unknown[] }, order = ['id']): Promise<T[]> {
+const rows = <T>(table: string, cols = '*', where?: { col: string; is?: unknown; in?: unknown[] }, order = ['id']): Promise<T[]> =>
+  cached(`entreno:${table}:${cols}:${JSON.stringify(where)}:${order}`, () => fetchRows<T>(table, cols, where, order))
+async function fetchRows<T>(table: string, cols: string, where: { col: string; is?: unknown; in?: unknown[] } | undefined, order: string[]): Promise<T[]> {
   return (await allRows((from, to) => {
     let q = db().from(table).select(cols)
     if (where?.in) q = q.in(where.col, where.in)
@@ -237,7 +240,9 @@ export type Message = {
 }
 const MESSAGE_COLS = 'id,coach_id,client_id,sender_id,session_log_id,body,created_at'
 
-export async function listMessages(coach: string, client: string): Promise<Message[]> {
+export const listMessages = (coach: string, client: string): Promise<Message[]> =>
+  cached(`mensajes:${coach}:${client}`, () => fetchMessages(coach, client))
+async function fetchMessages(coach: string, client: string): Promise<Message[]> {
   const list = await allRows((from, to) => db().from('messages').select(MESSAGE_COLS)
     .eq('coach_id', coach).eq('client_id', client).order('created_at').order('id').range(from, to))
   return list as Message[]
@@ -276,7 +281,8 @@ export function watchMessages(coach: string, client: string, onNew: (m: Message)
 // ───────── Enlace con el muro y permiso de datos
 
 /** Bloques publicados de la pared activa, con su grado (el de consenso si lo hay). */
-export async function listWallProblems(): Promise<WallProblem[]> {
+export const listWallProblems = (): Promise<WallProblem[]> => cached('entreno:bloques', fetchWallProblems)
+async function fetchWallProblems(): Promise<WallProblem[]> {
   const { data: version, error } = await supabase.from('wall_versions').select('id').eq('is_active', true).maybeSingle()
   if (error) throw error
   if (!version) return []

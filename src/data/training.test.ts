@@ -42,3 +42,12 @@ test('las lecturas de entreno solo ordenan por columnas que existen', async () =
     for (const col of r.order) expect(columns(r.table), `${r.table}.${col}`).toContain(col)
   }
 })
+
+test('sin conexión, las lecturas de entreno devuelven lo último guardado', async () => {
+  await api.listLinks()
+  reads.length = 0
+  const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  expect(await api.listLinks()).toEqual([])
+  expect(reads).toHaveLength(0)
+  onLine.mockRestore()
+})

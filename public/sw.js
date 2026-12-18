@@ -6,7 +6,20 @@ const KEEP = [CODE, PHOTOS]
 const SCOPE = new URL(self.registration.scope)
 const INDEX = SCOPE.href
 
-self.addEventListener('install', () => self.skipWaiting())
+// Al instalarse guarda todo el código de la app (lista que genera el build), no solo lo que se haya visitado.
+// Si falla (sin red), no pasa nada: se irá guardando al usar la app.
+async function precache() {
+  const cache = await caches.open(CODE)
+  const files = await (await fetch(`${INDEX}precache.json`, { cache: 'no-store' })).json()
+  await Promise.all(files.map(async (f) => {
+    const res = await fetch(`${INDEX}${f}`)
+    if (usable(res)) await cache.put(`${INDEX}${f}`, res)
+  }).map((p) => p.catch(() => {})))
+}
+self.addEventListener('install', (event) => {
+  self.skipWaiting()
+  event.waitUntil(precache().catch(() => {}))
+})
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -52,7 +65,7 @@ async function photo(request) {
   const hit = await cache.match(request.url)
   if (hit) return hit
   const res = await fetch(request.url, { mode: 'cors' })
-  if (usable(res)) { await cache.put(request.url, res.clone()); trim(PHOTOS, 60) }
+  if (usable(res)) { await cache.put(request.url, res.clone()); trim(PHOTOS, 150) }
   return res
 }
 

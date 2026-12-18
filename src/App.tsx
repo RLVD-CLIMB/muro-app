@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, useLocation } from 'react-router'
 import { AuthProvider, useAuth } from './auth/AuthProvider.tsx'
 import { AppRoutes } from './routes.tsx'
+import { MudanzaAviso } from './ui/MudanzaAviso.tsx'
 import { useSwipeBack } from './ui/useSwipeBack.ts'
 import './styles.css'
 
@@ -12,7 +13,12 @@ function Screens() {
   if (profile?.must_change_password && pathname !== '/perfil' && pathname !== '/restablecer') {
     return <Navigate to="/perfil" replace />
   }
-  return <AppRoutes />
+  return (
+    <>
+      <MudanzaAviso />
+      <AppRoutes />
+    </>
+  )
 }
 
 export default function App() {

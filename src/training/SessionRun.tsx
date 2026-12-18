@@ -241,7 +241,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
       <header>
         <button type="button" className="round" aria-label="Guardar y salir" disabled={busy} onClick={exit}>✕</button>
         <span><small>{se ? `Ejercicio ${i + 1} de ${list.length} · ${nextName ? `Luego: ${nextName}` : 'Es lo último'}` : day.session.title}</small></span>
-        <button type="button" className="round" aria-pressed={sound} aria-label={sound ? 'Silenciar el sonido del entreno' : 'Activar el sonido del entreno'} onClick={() => setTrainingSound(!sound)}><SpeakerIcon on={sound} /></button>
+        <button type="button" className="round sound-btn" aria-pressed={sound} aria-label={sound ? 'Silenciar el sonido del entreno' : 'Activar el sonido del entreno'} onClick={() => setTrainingSound(!sound)}><SpeakerIcon on={sound} /></button>
         <div className="run-bar" aria-hidden="true">
           {list.map((e, k) => <i key={e.id}><b style={{ width: `${(k < i ? 1 : k === i ? (finished.includes(e.id) ? 1 : progress[e.id] ?? 0) : 0) * 100}%` }} /></i>)}
         </div>

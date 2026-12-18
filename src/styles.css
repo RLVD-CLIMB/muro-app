@@ -1429,6 +1429,7 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .session-run > header { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 12px 8px; }
 .session-run > header > span { display: grid; text-align: center; min-width: 0; }
 .session-run > header small { font-size: 0.8125rem; opacity: 0.85; }
+.session-run .round.sound-btn { display: grid; place-items: center; }
 .session-run .round { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; background: rgba(255,255,255,0.16); color: #fff; font-weight: 700; }
 .run-bar { grid-column: 1 / -1; display: flex; gap: 4px; }
 .run-bar i { flex: 1; height: 9px; border-radius: 5px; background: rgba(255,255,255,0.25); overflow: hidden; }

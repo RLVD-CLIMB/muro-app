@@ -332,7 +332,7 @@ export function ProfilePage() {
         </Group>
         <Group title="Vibración y sonido">
           <div className="hide-row">
-            <span>Sonido. El del entreno se puede cambiar aparte, con el botón de la sesión.</span>
+            <span>Sonido</span>
             <button type="button" role="switch" className="switch" aria-checked={!muted} aria-label="Sonido" onClick={() => setAppMuted(!muted)} />
           </div>
           <div className="hide-row">

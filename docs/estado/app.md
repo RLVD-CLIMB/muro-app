@@ -59,3 +59,8 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - **Ojo al pasar a `muro-dev`:** van juntas con su código (la app publicada de hoy deja de enseñar bloques a visitantes). Cada pared nueva de un sitio privado pide su código también a quien ya estaba.
 - Sin hacer: cartel con QR, leer el QR con la cámara, «Sitio actual» sincronizado entre dispositivos. Las fotos del Storage siguen accesibles a quien tenga su dirección.
 
+
+## Bloque «comunidad, perfil y detalle» (2026-12-19, rama `rediseno`, en la vista previa)
+- Comunidad en una pantalla, filtrada por el sitio actual; una sola fórmula de puntos (ranking, retos, insignias). Sin migraciones.
+- Perfil nuevo («Salir en el ranking» vive aquí); detalle del bloque con menú «⋯», rey explicado y reglas como pastillas; `ui/BackLink`; borrar una ascensión se puede deshacer durante 6 s.
+- Sin hacer de las fases 6–7: hojas que nacen de su botón, aviso «a un 5 del podio», recuento de votos del grado. Sin probar en iPhone.

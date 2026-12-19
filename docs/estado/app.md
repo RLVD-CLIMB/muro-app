@@ -9,7 +9,7 @@ Todo lo hecho está en `main` y desplegado (workflow de GitHub Pages del 2026-12
 - Contraseña provisional del admin: sale `/restablecer` (dos campos) y al guardar se va al muro.
 - Permiso de datos del entreno: banner la primera vez en Entreno; el interruptor sigue en Perfil. Migración `20261227100000` (`training_consent_asked_at`) **ya aplicada** en `muro-dev`.
 - El entrenador también ve el banner; la política de privacidad explica el entreno (falta revisión legal).
-- Audio del entreno en modo `playback`: suena con el iPhone en silencio; puede pausar Spotify (sin verificar en iPhone).
+- Audio del entreno en modo `ambient`: se mezcla con Spotify; con el iPhone en silencio no suena (decisión del usuario tras probar `playback`, que cortaba la música).
 - Site URL de Supabase cambiada a la dirección de Cloudflare.
 
 ## Hecho en la última tanda (2026-12-13)

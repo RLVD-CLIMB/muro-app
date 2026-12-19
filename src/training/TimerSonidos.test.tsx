@@ -27,7 +27,11 @@ const steps = [{ kind: 'work', seconds: 5, set: 1, rep: 1 }, { kind: 'rest', sec
 test('hacia el trabajo acaba en una nota aguda; hacia el descanso, en dos que bajan', async () => {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   render(<Timer steps={steps} sets={2} reps={1} name="Colgado" />)
+  const session = { type: 'auto' }
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { audioSession: session }))
   await user.click(screen.getByRole('button', { name: /Empezar/ }))
+  // Se mezcla con la música de otras apps (Spotify) en vez de cortarla
+  expect(session.type).toBe('ambient')
   // «Prepárate» (5 s) acaba en trabajo: pitidos medios y una sola nota aguda (990)
   await pass(5400)
   expect(heard).toContain(520)

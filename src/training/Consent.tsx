@@ -33,7 +33,7 @@ export function TrainingConsent() {
   )
 }
 
-/** La primera vez que se entra en Entreno: aceptar o cerrar con la X. Cualquiera de las dos queda guardada. */
+/** La primera vez que alguien con entreno (invitado o con plan propio) entra: aceptar o cerrar con la X. Cualquiera de las dos queda guardada. */
 export function ConsentBanner() {
   const { profile, refreshProfile } = useAuth()
   const [closed, setClosed] = useState(false)

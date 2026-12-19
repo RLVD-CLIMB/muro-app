@@ -234,12 +234,28 @@ const sinRespuesta = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_co
 
 test.each([['Aceptar', true], ['Rechazar', false]])('la primera vez en Entreno se pide el permiso de datos: %s', async (button, on) => {
   const user = userEvent.setup()
-  auth.profile = { ...sinRespuesta }
+  auth.profile = { ...sinRespuesta, is_self_coached: true }
   renderPage()
-  const banner = screen.getByRole('dialog', { name: 'Tus datos de entreno' })
+  const banner = await screen.findByRole('dialog', { name: 'Tus datos de entreno' })
   expect(banner).toHaveTextContent('Acepto que Spraywall use mis entrenamientos de forma anónima')
   await user.click(within(banner).getByRole('button', { name: button }))
   expect(api.setTrainingConsent).toHaveBeenCalledWith('u1', on)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('el permiso se pide al recibir la invitación de un entrenador', async () => {
+  auth.profile = { ...sinRespuesta }
+  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'invitado', created_at: '' }])
+  renderPage()
+  expect(await screen.findByRole('dialog', { name: 'Tus datos de entreno' })).toBeInTheDocument()
+})
+
+test('sin acceso al entreno no se pide el permiso', async () => {
+  auth.profile = { ...sinRespuesta }
+  api.listLinks.mockResolvedValue([])
+  api.listPlans.mockResolvedValue([])
+  renderPage()
+  await screen.findByRole('heading', { name: 'Entrena con un plan' })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 

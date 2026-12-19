@@ -118,7 +118,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
 
   return (
     <main className="narrow training">
-      <ConsentBanner />
+      {data && (trains || invites.length > 0) && <ConsentBanner />}
       {data && coach && trains && (
         <div className="seg mode" role="group" aria-label="Mi entreno o mis clientes">
           <button type="button" aria-pressed={!inClients} onClick={() => go('hoy')}>Mi entreno</button>

@@ -31,3 +31,19 @@ Lo que costó descubrir y no debe repetirse. Cada línea es un hecho comprobado,
 
 ## Miniaturas
 - Cada miniatura de bloque solo dibuja los paneles que existían cuando se creó (columna `panels.created_at`). Así ampliar una pared no cambia las miniaturas viejas.
+
+## Audio en iPhone (2026-12-19)
+- Una web no puede mezclar con la música de otra app y a la vez sonar con el interruptor de silencio puesto. `navigator.audioSession.type`: `ambient` (y `transient`) mezclan y obedecen al silencio; `playback` ignora el silencio pero corta Spotify. Decidido: `ambient`. No reabrirlo salvo que se haga app nativa. `navigator.vibrate` no existe en iOS.
+
+## Acceso y correos (Supabase)
+- La plantilla de recuperar contraseña compone el enlace con la **Site URL**: tiene que ir **sin barra final**. Con barra salía `//restablecer` y la app abría el muro.
+- `/recover` responde 200 aunque el email no exista: para saber si se envió, mirar `auth.users.recovery_sent_at`.
+- La Site URL vigente se lee sin entrar al panel: `GET /auth/v1/verify?token=invalid&type=recovery` redirige a ella (tarda unos segundos tras guardar).
+
+## Publicar
+- Dos workflows manuales desde `main` (`deploy-cloudflare.yml`, `deploy.yml`); GitHub Pages rechaza otras ramas. Cloudflare redirige `*.html` a la ruta sin extensión: comprobar con `curl -L`.
+- `supabase db push` necesita `--remote` (sin él intenta una base local) y conviene antes `--dry-run` para ver que solo sube lo tuyo.
+
+## Privacidad
+- El permiso de uso anónimo se guarda con dos fechas (`training_consent_at`, `training_consent_asked_at`); cualquier análisis futuro debe filtrar por la primera y excluir dolores, lesiones, peso, altura, edad, comentarios y mensajes (es lo que promete `public/privacidad.html`). Los planes de un entrenador sin permiso quedan fuera.
+- Un archivo de pruebas existente no se sobrescribe: mirar si existe antes de crear `X.test.tsx` (pasó con `Timer.test.tsx`; se vio porque bajó el recuento).

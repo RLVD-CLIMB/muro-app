@@ -52,7 +52,7 @@ Cloudflare deja poner cabeceras: el build genera `dist/_headers` con la CSP, `fr
 3. El *Account ID* sale en la barra lateral de **Workers & Pages**.
 4. En GitHub, añade los secretos `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
 5. Actions → **Desplegar en Cloudflare Pages** → Run workflow, rama `main`.
-6. En Supabase (Authentication → URL Configuration) cambia **Site URL** a `https://spraywall.pages.dev` y añade a **Redirect URLs** `https://spraywall.pages.dev/restablecer`.
+6. En Supabase (Authentication → URL Configuration) cambia **Site URL** a la dirección del proyecto (hoy `https://spraywall-3sg.pages.dev`, **sin barra final**: con ella el enlace de recuperar contraseña se rompe) y añade a **Redirect URLs** esa dirección con `/**`.
 7. Comprueba que funciona y, después, en GitHub **Settings → Pages**, desactiva Pages. La app instalada en los móviles hay que volver a instalarla desde la dirección nueva.
 
 ## Notas

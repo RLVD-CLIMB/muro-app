@@ -1,9 +1,9 @@
 # Carril: App general (bloques, muro, administración, comunidad)
 
-Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-13.
+Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-19.
 
 ## Estado
-Todo lo hecho está en `main` y desplegado (workflow de GitHub Pages del 2026-12-13). Migraciones aplicadas en `muro-dev` hasta `20261226130000_variantes_guarda.sql`.
+Todo el código está en `main` y desplegado en Cloudflare (dirección principal) y GitHub Pages (2026-12-19). Migraciones aplicadas en `muro-dev` hasta `20261227100000_permiso_preguntado.sql`.
 
 ## Publicado (2026-12-19)
 - Contraseña provisional del admin: sale `/restablecer` (dos campos) y al guardar se va al muro.
@@ -24,6 +24,8 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 **Zoom y arrastre en el creador** (lo que vio el usuario): Chromium de escritorio no reproduce la lentitud (60 fps en todo), pero apagando piezas una a una, solo los 474 contornos grises de las presas sin marcar cambiaban el trabajo de capas y rasterizado (×4). El creador es la única pantalla que los dibuja todos (`showAllHolds`). Ahora van juntos en un `<path>` por panel (`NeutralHolds` en `HoldShape.tsx`): 1.561 → 21 nodos SVG, capas ~90 → ~19 ms, rasterizado ~16 → ~4 ms durante el gesto. Las presas marcadas, sugeridas, finas o arrastradas siguen siendo elementos propios.
 
 ## Pendiente
+- **26-12:** apagar GitHub Pages (Settings → Pages) y quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`); la Site URL ya está cambiada.
+- La política de privacidad (apartado Entreno) no la ha revisado nadie con conocimientos legales y no menciona los avisos al móvil; la app no comprueba la edad.
 1. **Rendimiento en Android (sin medir en móvil real; ver arriba lo ya medido):** muy lento en Android y fluido en iPhone, sobre todo al crear un bloque. Medido en escritorio: el JavaScript tarda 1–2 ms por toque, el coste está en el repintado (474 presas, 1.561 nodos SVG, fotos de 1762×3993). Sospechosos, por orden: máscaras SVG de las presas marcadas (`HoldShapeView` crea una `mask` con un rectángulo de 2e6 por presa; probar un `clipPath` con `evenodd`), 489 trazos `non-scaling-stroke`, y las fotos grandes sin versión reducida. **Hace falta medir en un móvil real** (el navegador integrado no sirve; su temporización salió cuantizada). Los tests de `HoldShape` buscan `[mask]`: cambiarlos si se cambia la técnica.
 2. **Probar «Añadir caras» con una pared real** en la copia local: añadir un panel, colocarlo y comprobar que los bloques y miniaturas viejos no cambian. Si al colocar se mueve un panel antiguo, sus miniaturas se desplazan (aviso al usuario).
 3. **Probar en móvil real:** gestos de la tarjeta, descripción grande, variantes de punta a punta con cuentas reales.

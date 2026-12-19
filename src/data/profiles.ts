@@ -38,6 +38,17 @@ export async function joinGroup(code: string, name: string, extra?: { last_name:
   return profile
 }
 
+/** Cuenta Gratis, sin código del grupo */
+export async function openAccount(name: string, extra?: { last_name: string; nickname: string }): Promise<Profile> {
+  const { data, error } = await supabase.rpc('open_account', { name })
+  if (error || !data) throw toJoinError(error?.message ?? '')
+  const profile = data as Profile
+  if (extra && (extra.last_name || extra.nickname)) {
+    await updateNames(profile.id, { first_name: name, ...extra }).catch(() => undefined)
+  }
+  return profile
+}
+
 export type Names = { first_name: string; last_name: string; nickname: string }
 
 /** Cambia nombre, apellido y apodo (lo que se enseña lo decide la base: el apodo o, si no hay, el nombre). Lanza si no se guarda. */

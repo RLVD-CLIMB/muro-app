@@ -53,3 +53,9 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Variantes como bloques hijos (opción B), cada una puntúa aparte.
 - Miniaturas conservan la pared de cuando se hizo el bloque.
 - Gestos de borde fuera; solo tarjeta y flechas.
+
+### Bloque «sitios, códigos y acceso» (2026-12-19, solo en la base de pruebas)
+- Migraciones `20261229`–`20261231`: grupos y alta de sitios con revisión, varias paredes activas, código por pared privada (`redeem_wall_code`), cuentas Gratis (`open_account`) y visitantes que solo usan `guest_sample`.
+- **Ojo al pasar a `muro-dev`:** van juntas con su código (la app publicada de hoy deja de enseñar bloques a visitantes). Cada pared nueva de un sitio privado pide su código también a quien ya estaba.
+- Sin hacer: cartel con QR, leer el QR con la cámara, «Sitio actual» sincronizado entre dispositivos. Las fotos del Storage siguen accesibles a quien tenga su dirección.
+

@@ -149,7 +149,7 @@ begin
   perform tests.as_user('O');
   return next is((select count(*)::int from public.profiles), 0, 'quien tiene cuenta pero no se ha unido no lee perfiles');
   perform tests.as_anon();
-  return next is((select count(*)::int from public.profiles where id = tests.uid('B')), 1, 'un visitante sí ve a quien ha publicado (solo id y nombre)');
+  return next is((select count(*)::int from public.profiles where id = tests.uid('B')), 0, 'un visitante no lee perfiles');
   return next throws_ok($q$ select first_name from public.profiles $q$, '42501', null, 'pero no su nombre ni apellido');
   perform tests.as_user('C');
   return next is((select count(*)::int from public.profiles where id = tests.uid('B')), 1, 'un miembro ve a los demás');

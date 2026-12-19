@@ -6,19 +6,20 @@
 create function tests.test_20_visitante_ve_lo_publicado() returns setof text language plpgsql as $$
 begin
   perform tests.as_anon();
-  return next is((select count(*)::int from public.problems where id = tests.id('PR1')), 1, 've los bloques');
+  -- Los bloques solo los ve por guest_sample (270-cuentas-abiertas)
+  return next is((select count(*)::int from public.problems where id = tests.id('PR1')), 0, 'no lee bloques de la tabla');
   return next is((select count(*)::int from public.wall_versions where id in (tests.id('V1'), tests.id('V2'))), 1, 've solo la versión publicada');
   return next is((select count(*)::int from public.panels where id in (tests.id('P1'), tests.id('P2'))), 1, 'no ve paneles de borradores');
   return next is((select count(*)::int from public.holds where id in (tests.id('H1'), tests.id('H2'), tests.id('H3'))), 2, 'no ve presas de borradores');
-  return next is((select count(*)::int from public.problem_holds where problem_id = tests.id('PR1')), 2, 've las presas de cada bloque');
+  return next is((select count(*)::int from public.problem_holds where problem_id = tests.id('PR1')), 0, 'ni sus presas');
 end $$;
 
 create function tests.test_21_visitante_ve_el_autor() returns setof text language plpgsql as $$
 begin
   perform tests.as_anon();
-  return next is((select display_name from public.profiles where id = tests.uid('B')), 'Bea',
-    've el nombre de quien creó el bloque');
-  return next is((select count(*)::int from public.profiles where id in (tests.uid('A'), tests.uid('B'), tests.uid('C'))), 1, 'no ve a quien no ha creado bloques');
+  return next is((select display_name from public.profiles where id = tests.uid('B')), null,
+    'no ve perfiles: el autor se lo da guest_sample');
+  return next is((select count(*)::int from public.profiles where id in (tests.uid('A'), tests.uid('B'), tests.uid('C'))), 0, 'ninguno');
   return next throws_ok($q$ select is_admin from public.profiles $q$, '42501', null,
     'no ve quién es admin');
 end $$;
@@ -30,8 +31,10 @@ begin
   perform tests.as_anon();
   return next throws_ok($q$ select count(*) from public.ascents $q$, '42501', null,
     'no puede leer las ascensiones');
+  perform tests.as_owner();
   return next is((select repeats from public.problems where id = tests.id('PR1')), 1,
-    'pero sí ve el número de repeticiones');
+    'el bloque lleva la cuenta');
+  perform tests.as_anon();
   return next throws_ok($q$ select count(*) from public.group_settings $q$, '42501', null,
     'ni el código de invitación');
 end $$;
@@ -67,14 +70,14 @@ begin
     (tests.id('PR1'), tests.uid('B'), 3, 10),
     (tests.id('PR1'), tests.uid('C'), 4, 12),
     (tests.id('PR1'), tests.uid('A'), 5, 11);
-  perform tests.as_anon();
+  perform tests.as_owner();
   return next is((select repeats from public.problems where id = tests.id('PR1')), 3, 'repeticiones');
   return next is((select avg_stars from public.problems where id = tests.id('PR1')), 4.00::numeric, 'estrellas');
   return next is((select consensus_grade from public.problems where id = tests.id('PR1')), 11::smallint, 'grado');
 
   perform tests.as_user('C');
   delete from public.ascents where user_id = auth.uid();
-  perform tests.as_anon();
+  perform tests.as_owner();
   return next is((select repeats from public.problems where id = tests.id('PR1')), 2, 'al borrar baja');
   return next is((select avg_stars from public.problems where id = tests.id('PR1')), 4.00::numeric,
     'la media se recalcula');

@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
+import { useAuth } from './auth/AuthProvider.tsx'
+import { GuestHome } from './problems/GuestHome.tsx'
 import { Loading, RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
 import { CommunityPage } from './community/CommunityPage.tsx'
@@ -16,6 +18,13 @@ import { TrainingPage } from './training/TrainingPage.tsx'
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })))
 const SitePickerPage = page(() => import('./sites/SitePickerPage.tsx'), 'SitePickerPage')
+/** Sin sesión, el inicio es la muestra del muro cercano */
+function Home() {
+  const { session, loading } = useAuth()
+  if (loading) return <Loading />
+  return session ? <HomePage /> : <GuestHome />
+}
+
 const AdminPage = page(() => import('./admin/AdminPage.tsx'), 'AdminPage')
 const SitesPage = page(() => import('./admin/SitesPage.tsx'), 'SitesPage')
 const SiteNewPage = page(() => import('./admin/SiteNewPage.tsx'), 'SiteNewPage')
@@ -43,7 +52,7 @@ export function AppRoutes() {
   return (
     <Routes>
       {/* Públicas */}
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<Home />} />
       <Route path="/bloques" element={<Old ver="lista" />} />
       <Route path="/bloques/:id" element={<ProblemDetailPage />} />
       <Route path="/paredes" element={<Old ver="filtros" />} />

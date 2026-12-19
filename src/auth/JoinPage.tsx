@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useState, type FormEvent } from 'react'
-import { joinGroup, JoinError } from '../data/profiles.ts'
+import { joinGroup, openAccount, JoinError } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
 
 function googleName(session: Session | null): string {
@@ -25,10 +25,12 @@ export function JoinPage() {
     setBusy(true)
     setError(null)
     try {
-      await joinGroup(code.trim(), name.trim(), { last_name: lastName.trim(), nickname: nickname.trim() })
+      const extra = { last_name: lastName.trim(), nickname: nickname.trim() }
+      if (code.trim()) await joinGroup(code.trim(), name.trim(), extra)
+      else await openAccount(name.trim(), extra)
       await refreshProfile() // al tener perfil, las rutas llevan a la principal
     } catch (err) {
-      setError(err instanceof JoinError ? err.message : 'No se pudo unir al grupo')
+      setError(err instanceof JoinError ? err.message : 'No se pudo completar el alta')
       setBusy(false)
     }
   }
@@ -39,7 +41,7 @@ export function JoinPage() {
       <form onSubmit={submit}>
         <label>
           Código de invitación
-          <input inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} required value={code}
+          <input inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="Si te han dado uno" value={code}
             onChange={(e) => setCode(e.target.value)} />
         </label>
         <label>
@@ -54,9 +56,9 @@ export function JoinPage() {
           Nombre de usuario
           <input autoComplete="nickname" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} />
         </label>
-        <button type="submit" disabled={busy}>Unirme</button>
+        <button type="submit" disabled={busy}>{code.trim() ? 'Unirme' : 'Entrar sin código'}</button>
       </form>
-      <p className="muted">Ya tienes cuenta, pero falta unirte al grupo. Pide un código (6 cifras) a quien administra el muro.</p>
+      <p className="muted">Ya tienes cuenta. Con el código del grupo (6 cifras) entras en sus paredes; sin él, la cuenta es gratuita: muros públicos.</p>
       {error && <p role="alert" className="error">{error}</p>}
       <button type="button" className="link" onClick={signOut}>Usar otro email</button>
       <TabBar />

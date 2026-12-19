@@ -1255,6 +1255,12 @@ export type Database = {
       }
       redeem_wall_code: { Args: { code: string }; Returns: Json }
       rotate_wall_code: { Args: { v: string }; Returns: string }
+      guest_sample: { Args: { lat: number; lng: number }; Returns: Json }
+      open_account: {
+        Args: { name: string }
+        Returns: { id: string }
+        SetofOptions: { from: '*'; to: 'profiles'; isOneToOne: true; isSetofReturn: false }
+      }
       publish_version: { Args: { keep?: boolean; v: string }; Returns: undefined }
       reset_password: {
         Args: { new_password: string; u: string }

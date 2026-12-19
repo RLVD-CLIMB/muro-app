@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/react'
-import { createFakeSupabase } from './test/fakeSupabase.ts'
+import { createFakeSupabase, fakeProfile, fakeSession } from './test/fakeSupabase.ts'
 
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSupabase> | null }))
 vi.mock('./data/supabase.ts', () => ({
@@ -40,4 +40,26 @@ test('sin conexión sale el aviso de solo lectura', async () => {
   render(<OfflineBanner />)
   expect(screen.getByRole('status')).toHaveTextContent('Sin conexión')
   vi.restoreAllMocks()
+})
+
+test('con contraseña provisional sale la pantalla de contraseña nueva y al guardarla se va al muro', async () => {
+  const user = userEvent.setup()
+  const f = (fake.current = createFakeSupabase())
+  f.state.session = fakeSession()
+  f.state.profile = fakeProfile({ must_change_password: true })
+  f.client.auth.updateUser.mockImplementation(async () => {
+    f.state.profile = fakeProfile({ must_change_password: false })
+    return { data: {}, error: null }
+  })
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Contraseña nueva' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Contraseña actual')).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Comunidad' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  await user.type(screen.getByLabelText('Contraseña nueva'), 'Abcdef1!')
+  await user.type(screen.getByLabelText('Repite la contraseña'), 'Abcdef1!')
+  await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+  expect(f.client.auth.updateUser).toHaveBeenCalledWith({ password: 'Abcdef1!' })
+  expect(await screen.findByRole('heading', { name: 'Spraywall' })).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/')
 })

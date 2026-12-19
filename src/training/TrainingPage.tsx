@@ -3,14 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
-import { listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, setTrainingConsent, type Group, type Link, type Message, type Plan } from '../data/training.ts'
+import { listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, type Group, type Link, type Message, type Plan } from '../data/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { longDate } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
 import { Clients } from './Clients.tsx'
 import { ClimbList } from './Climbs.tsx'
-import { CONSENT_TEXT } from './Consent.tsx'
+import { ConsentBanner } from './Consent.tsx'
 import { Library } from './Library.tsx'
 import { MyMarks } from './Marks.tsx'
 import { MyPlan } from './MyPlan.tsx'
@@ -61,7 +61,6 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const tab = params.get('tab') ?? undefined
   const setTab = (t: string) => { if (t !== tab) setParams({ tab: t }) }
   const [error, setError] = useState<string | null>(null)
-  const [consent, setConsent] = useState(false)
   const [planDay, setPlanDay] = useState<string>()
   const [asking, setAsking] = useState(false)
   const [unread, setUnread] = useState<Message[]>([])
@@ -110,7 +109,6 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   async function answer(coachId: string, accept: boolean) {
     setError(null)
     try {
-      if (accept && consent && !profile!.training_consent_at) { await setTrainingConsent(me, true); await refreshProfile() }
       await respondInvite(coachId, accept)
       await load()
     } catch {
@@ -120,6 +118,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
 
   return (
     <main className="narrow training">
+      <ConsentBanner />
       {data && coach && trains && (
         <div className="seg mode" role="group" aria-label="Mi entreno o mis clientes">
           <button type="button" aria-pressed={!inClients} onClick={() => go('hoy')}>Mi entreno</button>
@@ -142,12 +141,6 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
               </div>
             </div>
           ))}
-          {!profile!.training_consent_at && (
-            <label className="consent-check">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>{CONSENT_TEXT} <span className="muted">Opcional; se puede quitar en Perfil.</span></span>
-            </label>
-          )}
         </section>
       )}
       {data && !current && <Intro />}

@@ -1,13 +1,15 @@
 import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { supabase } from '../data/supabase.ts'
+import { useAuth } from './AuthProvider.tsx'
 import { MIN_PASSWORD } from './LoginPage.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from './password.ts'
 
 /**
  * Página del enlace de "¿Olvidaste tu contraseña?". Usa token_hash, así funciona
  * aunque el enlace se abra en un navegador distinto al de la app.
+ * Sin token_hash sirve además para cambiar la contraseña provisional que pone el admin.
  */
 export function ResetPasswordPage() {
   const [params] = useSearchParams()
@@ -19,6 +21,12 @@ export function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null)
   // El enlace solo vale una vez: no repetir la verificación (React la lanzaría dos veces en desarrollo)
   const verified = useRef(false)
+  const { profile, loading, refreshProfile, signOut } = useAuth()
+  const navigate = useNavigate()
+  // Se recuerda: al guardar, el perfil deja de pedir el cambio antes de que salgamos de la pantalla
+  const [forced, setForced] = useState(false)
+  if (!forced && !tokenHash && profile?.must_change_password) setForced(true)
+  const view = forced && state !== 'hecho' ? 'listo' : !tokenHash && loading ? 'verificando' : state
 
   useEffect(() => {
     if (verified.current) return
@@ -43,22 +51,31 @@ export function ResetPasswordPage() {
     }
     setBusy(true)
     const { error } = await supabase.auth.updateUser({ password })
-    setBusy(false)
-    if (error) setError(weakPasswordMessage(error) ?? 'No se pudo guardar la contraseña. Prueba con otra o pide un enlace nuevo.')
-    else setState('hecho')
+    if (error) {
+      setBusy(false)
+      setError(weakPasswordMessage(error) ?? (forced
+        ? 'No se pudo guardar. Usa una distinta de la provisional; si sigue fallando, cierra sesión y vuelve a entrar.'
+        : 'No se pudo guardar la contraseña. Prueba con otra o pide un enlace nuevo.'))
+    } else if (forced) {
+      await refreshProfile()
+      navigate('/', { replace: true })
+    } else {
+      setBusy(false)
+      setState('hecho')
+    }
   }
 
   return (
     <main className="narrow">
       <h1>Contraseña nueva</h1>
-      {state === 'verificando' && <p className="muted" aria-busy="true">Comprobando el enlace…</p>}
-      {state === 'invalido' && (
+      {view === 'verificando' && <p className="muted" aria-busy="true">Comprobando el enlace…</p>}
+      {view === 'invalido' && (
         <>
           <p role="alert" className="error">El enlace no es válido o ha caducado. Pide otro desde "¿Olvidaste tu contraseña?".</p>
           <Link to="/login">Ir a entrar</Link>
         </>
       )}
-      {state === 'listo' && (
+      {view === 'listo' && (
         <form onSubmit={save}>
           <label>
             Contraseña nueva
@@ -74,14 +91,16 @@ export function ResetPasswordPage() {
           {error && <p role="alert" className="error">{error}</p>}
         </form>
       )}
-      {state === 'hecho' && (
+      {view === 'hecho' && (
         <>
           <p>Contraseña cambiada</p>
           <p className="muted">Ya puedes entrar con ella, también desde la app instalada en el móvil.</p>
           <Link to="/">Ir al muro</Link>
         </>
       )}
-      <TabBar />
+      {forced
+        ? <button type="button" className="link" onClick={() => { void signOut().then(() => navigate('/', { replace: true })) }}>Cerrar sesión</button>
+        : <TabBar />}
     </main>
   )
 }

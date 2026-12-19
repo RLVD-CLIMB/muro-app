@@ -5,6 +5,11 @@ Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-13.
 ## Estado
 Todo lo hecho está en `main` y desplegado (workflow de GitHub Pages del 2026-12-13). Migraciones aplicadas en `muro-dev` hasta `20261226130000_variantes_guarda.sql`.
 
+## Sin publicar (2026-12-19)
+- Contraseña provisional del admin: sale `/restablecer` (dos campos) y al guardar se va al muro.
+- Permiso de datos del entreno: banner la primera vez en Entreno; el interruptor sigue en Perfil. Migración `20261227100000` (`training_consent_asked_at`) **ya aplicada** en `muro-dev`.
+- Audio del entreno en modo `playback` (`5f35f38`): pendiente de decidir.
+
 ## Hecho en la última tanda (2026-12-13)
 - **Descripción del bloque:** la caja del editor pasa de 2 a 6 filas.
 - **Gestos:** se quitaron las tiras de borde. Se cambia de bloque arrastrando en la tarjeta de abajo (ya existía) o con las flechas. `overscroll-behavior-x: none` en `html` y `body`.

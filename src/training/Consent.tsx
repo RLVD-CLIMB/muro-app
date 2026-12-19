@@ -32,3 +32,27 @@ export function TrainingConsent() {
     </section>
   )
 }
+
+/** La primera vez que se entra en Entreno: aceptar o cerrar con la X. Cualquiera de las dos queda guardada. */
+export function ConsentBanner() {
+  const { profile, refreshProfile } = useAuth()
+  const [closed, setClosed] = useState(false)
+  // Solo con null expreso: un perfil guardado sin conexión de antes de la columna no pregunta
+  if (closed || profile!.training_consent_at || profile!.training_consent_asked_at !== null) return null
+  function answer(on: boolean) {
+    setClosed(true)
+    // Si no se puede guardar, volverá a preguntar la próxima vez
+    setTrainingConsent(profile!.id, on).then(refreshProfile).catch(() => {})
+  }
+  return (
+    <div className="sheet-backdrop mudanza-backdrop">
+      <div className="sheet mudanza" role="dialog" aria-modal="true" aria-labelledby="permiso-titulo">
+        <button type="button" className="round close" aria-label="Rechazar" onClick={() => answer(false)}>✕</button>
+        <h2 id="permiso-titulo">Tus datos de entreno</h2>
+        <p>{CONSENT_TEXT}</p>
+        <p className="muted">Es opcional y puedes cambiarlo cuando quieras en tu perfil.</p>
+        <button type="button" className="go" onClick={() => answer(true)}>Aceptar</button>
+      </div>
+    </div>
+  )
+}

@@ -853,6 +853,7 @@ export type Database = {
           must_change_password: boolean
           nickname: string | null
           climb_level: string | null
+          training_consent_asked_at: string | null
           training_consent_at: string | null
         }
         ComputedFields: never
@@ -872,6 +873,7 @@ export type Database = {
           must_change_password?: boolean
           nickname?: string | null
           climb_level?: string | null
+          training_consent_asked_at?: string | null
           training_consent_at?: string | null
         }
         Update: {
@@ -890,6 +892,7 @@ export type Database = {
           must_change_password?: boolean
           nickname?: string | null
           climb_level?: string | null
+          training_consent_asked_at?: string | null
           training_consent_at?: string | null
         }
         Relationships: []

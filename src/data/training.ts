@@ -294,7 +294,7 @@ async function fetchWallProblems(): Promise<WallProblem[]> {
 
 /** Permiso para usar sus entrenamientos de forma anónima: se da o se quita en cualquier momento. */
 export async function setTrainingConsent(userId: string, on: boolean) {
-  const { error } = await supabase.from('profiles').update({ training_consent_at: on ? new Date().toISOString() : null }).eq('id', userId)
+  const { error } = await supabase.from('profiles').update({ training_consent_at: on ? new Date().toISOString() : null, training_consent_asked_at: new Date().toISOString() }).eq('id', userId)
   check(error, 'No se pudo guardar el permiso')
 }
 

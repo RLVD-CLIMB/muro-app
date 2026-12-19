@@ -11,8 +11,8 @@ function Screens() {
   const { profile } = useAuth()
   const { pathname } = useLocation()
   // Con una contraseña provisional no se hace nada más hasta cambiarla
-  if (profile?.must_change_password && pathname !== '/perfil' && pathname !== '/restablecer') {
-    return <Navigate to="/perfil" replace />
+  if (profile?.must_change_password && pathname !== '/restablecer') {
+    return <Navigate to="/restablecer" replace />
   }
   return (
     <>

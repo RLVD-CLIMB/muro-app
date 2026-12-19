@@ -23,6 +23,8 @@ begin
   perform tests.as_user('C');
   return next lives_ok($q$ update public.profiles set training_consent_at = now() where id = tests.uid('C') $q$,
     'cada uno marca su permiso de datos');
+  return next lives_ok($q$ update public.profiles set training_consent_asked_at = now() where id = tests.uid('C') $q$,
+    'y que ya se le preguntó');
 end $$;
 
 create function tests.test_200_clientes() returns setof text language plpgsql as $$

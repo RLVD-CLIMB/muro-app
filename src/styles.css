@@ -1581,6 +1581,8 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .mudanza-backdrop { z-index: 1000; align-items: center; }
 .mudanza.sheet { border-radius: 20px; width: calc(100% - 32px); display: grid; gap: 12px; padding: 22px 20px 20px; animation: none; }
 .mudanza h2 { margin: 0; font-size: 1.25rem; }
+.mudanza .close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; background: var(--fill); color: var(--text); }
+.mudanza .close ~ h2 { padding-right: 44px; }
 .mudanza p { margin: 0; line-height: 1.4; }
 .mudanza a { color: var(--accent); }
 .mudanza .go { min-height: 52px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-size: 1.0625rem; font-weight: 600; }

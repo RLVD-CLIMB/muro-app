@@ -135,7 +135,7 @@ function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
     setPassword('')
     setRepeat('')
     setNotice('Contraseña cambiada')
-    // Quita la obligación de cambiarla, si la había
+    // El perfil se relee por si el cambio quitó algo pendiente
     await onChanged()
   }
 
@@ -170,9 +170,9 @@ function AccessInfo() {
 }
 
 /** Un apartado plegado del perfil, para que no esté todo a la vista. */
-function Group({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="group" open={open}>
+    <details className="group">
       <summary>{title}</summary>
       {children}
     </details>
@@ -312,15 +312,10 @@ export function ProfilePage() {
         <h1>{profile.display_name}</h1>
       </div>
       <ProfileButton open />
-      {profile.must_change_password && (
-        <p role="alert" className="error">
-          Estás usando una contraseña provisional. Cámbiala para seguir usando la app.
-        </p>
-      )}
       {mine.top}
       <div className="menu">
         {mine.rows}
-        <Group title="Información del perfil" open={profile.must_change_password}>
+        <Group title="Información del perfil">
           <AccessInfo />
           <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
           <PasswordForm onChanged={refreshProfile} />

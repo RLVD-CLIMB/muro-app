@@ -230,26 +230,26 @@ test('el entrenador ve la actividad de sus clientes', async () => {
   expect(within(feed).getByRole('link', { name: 'Yo' })).toHaveAttribute('href', '/entreno/clientes/u1')
 })
 
-test('al aceptar la invitación puede dar el permiso de datos, que va sin marcar', async () => {
+const sinRespuesta = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: false, training_consent_at: null, training_consent_asked_at: null }
+
+test.each([['Aceptar', true], ['Rechazar', false]])('la primera vez en Entreno se pide el permiso de datos: %s', async (button, on) => {
   const user = userEvent.setup()
-  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'invitado', created_at: '' }])
+  auth.profile = { ...sinRespuesta }
   renderPage()
-  const invite = await screen.findByRole('region', { name: 'Invitaciones' })
-  const box = within(invite).getByRole('checkbox', { name: /Acepto que Spraywall use mis entrenamientos de forma anónima/ })
-  expect(box).not.toBeChecked()
-  await user.click(box)
-  await user.click(within(invite).getByRole('button', { name: 'Aceptar' }))
-  expect(api.setTrainingConsent).toHaveBeenCalledWith('u1', true)
-  expect(api.respondInvite).toHaveBeenCalledWith('k', true)
+  const banner = screen.getByRole('dialog', { name: 'Tus datos de entreno' })
+  expect(banner).toHaveTextContent('Acepto que Spraywall use mis entrenamientos de forma anónima')
+  await user.click(within(banner).getByRole('button', { name: button }))
+  expect(api.setTrainingConsent).toHaveBeenCalledWith('u1', on)
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('sin marcar la casilla no se da el permiso', async () => {
-  const user = userEvent.setup()
+test('quien ya contestó no vuelve a ver el permiso, ni al recibir una invitación', async () => {
+  auth.profile = { ...sinRespuesta, training_consent_asked_at: '2027-01-01T00:00:00Z' }
   api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'invitado', created_at: '' }])
   renderPage()
-  await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
-  expect(api.respondInvite).toHaveBeenCalledWith('k', true)
-  expect(api.setTrainingConsent).not.toHaveBeenCalled()
+  await screen.findByRole('region', { name: 'Invitaciones' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('checkbox')).toBeNull()
 })
 
 test('en una sesión de escalada, encadenar un bloque del muro lo apunta como ascensión y sube la marca', async () => {

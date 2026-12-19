@@ -118,16 +118,17 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
 
   return (
     <main className="narrow training">
-      {data && (coach || trains || invites.length > 0) && <ConsentBanner />}
+      <h1>{data ? title : 'Entreno'}</h1>
+      {data && subtitle && <p className="muted page-sub">{subtitle}</p>}
+      {/* Como en la maqueta: a la altura del título. En «Plan» ese hueco es del lápiz y en el chat, de la persona */}
+      {current !== 'plan' && current !== 'entrenador' && !editing && <ProfileButton />}
       {data && coach && trains && (
         <div className="seg mode" role="group" aria-label="Mi entreno o mis clientes">
           <button type="button" aria-pressed={!inClients} onClick={() => go('hoy')}>Mi entreno</button>
           <button type="button" aria-pressed={inClients} onClick={() => go('clientes')}>Mis clientes</button>
         </div>
       )}
-      <h1>{data ? title : 'Entreno'}</h1>
-      {data && subtitle && <p className="muted page-sub">{subtitle}</p>}
-      {(current === 'hoy' || !current) && <ProfileButton />}
+      {data && (coach || trains || invites.length > 0) && <ConsentBanner />}
       {error && <p role="alert" className="error">{error}</p>}
       {!data && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {invites.length > 0 && (

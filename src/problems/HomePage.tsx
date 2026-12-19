@@ -1,3 +1,4 @@
+import type { GuestSample } from '../data/guest.ts'
 import { listSites } from '../data/sites.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -28,11 +29,11 @@ type Pane = null | 'menu' | 'filtros' | 'lista'
 
 const NONE: ProblemListItem[] = []
 
-/** La principal: el muro con un bloque pintado, y la tarjeta para elegirlo. Pública. */
-export function HomePage() {
+/** La principal: el muro con un bloque pintado, y la tarjeta para elegirlo. `guest` es lo que se ve sin cuenta. */
+export function HomePage({ guest }: { guest?: GuestSample }) {
   const { session, profile } = useAuth()
   const [params, setParams] = useSearchParams()
-  const { walls, selected, problems, failed, remove } = useBrowse(params.get('paredes'))
+  const { walls, selected, problems, failed, remove } = useBrowse(params.get('paredes'), guest)
   const folders = useFolders()
   const basic = useBasic()
   // `?carpeta=`: la principal y la lista recorren solo lo de esa carpeta
@@ -74,7 +75,8 @@ export function HomePage() {
 
   const wallId = current?.version_id ?? selected[0]?.id
   // Con la lista abierta, también los muros de las paredes marcadas, para las miniaturas
-  const { walls: wallData, failed: wallsFailed } = useWallsData([...(wallId ? [wallId] : []), ...(pane === 'lista' ? selected.map((w) => w.id) : [])])
+  const { walls: loadedWalls, failed: wallsFailed } = useWallsData(guest ? [] : [...(wallId ? [wallId] : []), ...(pane === 'lista' ? selected.map((w) => w.id) : [])])
+  const wallData = guest ? new Map([[guest.wall.version.id, guest.wall]]) : loadedWalls
   const wall = (wallId && wallData.get(wallId)) || null
   const wallFailed = wallId !== undefined && wallsFailed.has(wallId)
   const shown = walls?.find((w) => w.id === wallId)
@@ -159,7 +161,7 @@ export function HomePage() {
   const actions = current && (
     <div className="problem-actions">
       <RuleIcons problem={current} />
-      <Link to={detailPath} aria-label="Información" title="Información"><InfoIcon /></Link>
+      <Link to={guest ? withReturn('/login', detailPath) : detailPath} aria-label="Información" title="Información"><InfoIcon /></Link>
       {/* Solo en la pared activa; en las demás todo es consulta */}
       {shown?.is_active && (
         <Link to={donePath} className="done" state={profile ? { hecho: true } : undefined} aria-label="¡Hecho!" title="¡Hecho!"><DoneIcon /><span>¡Hecho!</span></Link>

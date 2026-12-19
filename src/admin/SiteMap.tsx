@@ -9,7 +9,7 @@ export type Marker = Point & { label: string; onTap?: () => void }
 const SPAIN: L.LatLngTuple = [40.2, -3.7]
 
 /** Marcador dibujado con CSS: los iconos por defecto de Leaflet no sobreviven al empaquetado */
-const icon = () => L.divIcon({ className: 'map-pin', iconSize: [26, 26], iconAnchor: [13, 26] })
+const icon = () => L.divIcon({ className: 'map-pin', iconSize: [26, 26], iconAnchor: [13, 13] })
 
 /** Mapa de OpenStreetMap: enseña marcadores o, con `onPick`, deja colocar uno (tocando o arrastrando) */
 export default function SiteMap({ markers = [], picked, onPick }: { markers?: Marker[]; picked?: Point | null; onPick?: (p: Point) => void }) {

@@ -70,3 +70,4 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Sin sitio elegido, un sitio privado va antes que uno público (`siteWalls`).
 - La ubicación de un sitio se guarda desde Administración → Paredes.
 - Datos inventados en pruebas: `python3 dev-demo/sembrar_pruebas.py` genera el SQL (repetible; comprueba que la carpeta esté enlazada a `spraywall-pruebas`).
+- 2026-12-20: sin cuenta, `/` es la misma pantalla de bloque (`HomePage guest`), con su ficha; `guest_wall` devuelve el bloque entero (`20270101110000`, solo en pruebas). Se ha quitado la geolocalización (botones y permiso): los sitios se eligen de la lista o el mapa; las coordenadas solo se ponen al crear el sitio.

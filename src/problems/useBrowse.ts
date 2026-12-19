@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { siteWalls } from '../data/currentSite.ts'
 import { listProblems, type ProblemListItem } from '../data/problems.ts'
+import type { GuestSample } from '../data/guest.ts'
 import type { WallData } from '../data/walls.ts'
 import { listPublishedWalls, loadVersion, type PublishedWall } from '../data/wallsApi.ts'
 
@@ -16,7 +17,8 @@ export type Browse = {
   remove: (id: string) => void
 }
 
-export function useBrowse(wanted: string | null): Browse {
+/** Con `guest` (sin cuenta) no se pide nada: se recorre la muestra que ya ha llegado */
+export function useBrowse(wanted: string | null, guest?: GuestSample): Browse {
   const { profile } = useAuth()
   const userId = profile?.id
   const [walls, setWalls] = useState<PublishedWall[] | null>(null)
@@ -24,12 +26,13 @@ export function useBrowse(wanted: string | null): Browse {
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
+    if (guest) return
     let alive = true
     listPublishedWalls()
       .then((w) => { if (alive) setWalls(siteWalls(w)) })
       .catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
-  }, [userId])
+  }, [userId, guest])
 
   const asked = new Set(wanted?.split(',') ?? [])
   const marked = walls?.filter((w) => asked.has(w.id)) ?? []
@@ -38,7 +41,7 @@ export function useBrowse(wanted: string | null): Browse {
   const key = `${userId} ${selected.map((w) => w.id).join(',')}`
 
   useEffect(() => {
-    if (!walls) return
+    if (!walls || guest) return
     let alive = true
     Promise.all(selected.map((w) => listProblems(w.id)))
       .then((lists) => { if (alive) setLoaded({ key, problems: lists.flat() }) })
@@ -52,6 +55,11 @@ export function useBrowse(wanted: string | null): Browse {
     setLoaded((l) => l && { ...l, problems: l.problems.filter((p) => p.id !== id) })
   }, [])
 
+  if (guest) {
+    const { id, name, site_id } = guest.wall.version
+    const only = [{ id, name, site_id, is_active: true }]
+    return { walls: only, selected: only, problems: guest.problems, failed: false, remove }
+  }
   return { walls, selected, problems: loaded?.key === key ? loaded.problems : null, failed, remove }
 }
 

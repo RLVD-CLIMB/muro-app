@@ -5,7 +5,6 @@ import {
   createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive,
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
-import { locate } from '../lib/location.ts'
 import { listSites, listWallCodes, renameWall, rotateWallCode, updateSite, type Site } from '../data/sites.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { NameSheet } from './NameSheet.tsx'
@@ -235,7 +234,6 @@ export function VersionsPage() {
       <div className="title-row">
         <h1>{site?.name ?? 'Paredes'}</h1>
         {site && <button type="button" className="link" onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => updateSite(site.id, { name }) })}>Renombrar</button>}
-        {site && <button type="button" className="link" disabled={busy} onClick={() => run(async () => updateSite(site.id, await locate()))}>📍 {site.lat === null ? 'Guardar aquí su ubicación' : 'Cambiar su ubicación a donde estoy'}</button>}
       </div>
       {site && (
         <>

@@ -56,16 +56,3 @@ test('sin Básica no se puede meter un código', async () => {
   expect(screen.queryByLabelText('Código de la pared')).not.toBeInTheDocument()
   expect(screen.getByText(/hace falta la Básica/)).toBeInTheDocument()
 })
-
-test('con la ubicación, los sitios salen del más cercano al más lejano', async () => {
-  const user = userEvent.setup()
-  Object.defineProperty(navigator, 'geolocation', {
-    configurable: true,
-    value: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 43, longitude: -3 } }) },
-  })
-  open()
-  await user.click(await screen.findByRole('button', { name: '📍 Usar mi ubicación' }))
-  const rows = screen.getAllByRole('button', { name: /rocódromo|grupo/i }).filter((b) => b.className === 'site-row')
-  expect(rows[0]).toHaveTextContent('Otro rocódromo')
-  expect(rows[0]).toHaveTextContent('a 111 m')
-})

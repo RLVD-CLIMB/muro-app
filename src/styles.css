@@ -1635,7 +1635,7 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .button-link { display: block; text-align: center; text-decoration: none; }
 /* isolation: los controles de Leaflet no pasan por encima de las hojas ni de la barra */
 .map { height: 320px; border-radius: 16px; overflow: hidden; isolation: isolate; }
-.map-pin { border-radius: 50% 50% 50% 0; background: #f0824f; border: 2px solid #fff; transform: rotate(-45deg); }
+.map-pin { border-radius: 50%; background: #f0824f; border: 3px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
 .sitios input[type='search'] { width: 100%; }
 .site-line { font-size: 0.85rem; min-height: 32px; display: inline-flex; align-items: center; gap: 4px; }
 .wall-code { letter-spacing: 0.15em; }
@@ -1648,11 +1648,6 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .guest > * + * { margin-top: 12px; }
 .guest h1 i { font-style: normal; color: #ff7a3d; }
 .guest button, .guest .button-link { width: 100%; }
-.guest-card { padding: 12px 16px calc(var(--tabbar, 76px) + env(safe-area-inset-bottom)); }
-.guest-problem { display: flex; align-items: center; gap: 12px; }
-.guest-problem p { flex: 1; min-width: 0; text-align: center; margin: 0; }
-.guest-problem span { display: block; }
-.guest-problem button { width: 48px; min-height: 48px; }
 /* Comunidad en una pantalla */
 .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .month-nav button { width: 44px; min-height: 44px; }

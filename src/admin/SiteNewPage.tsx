@@ -31,16 +31,6 @@ export function SiteNewPage() {
     setPrivate(next === 'rocodromo')
   }
 
-  function locate() {
-    setError(null)
-    if (!navigator.geolocation) return setError('Este dispositivo no da la ubicación')
-    navigator.geolocation.getCurrentPosition(
-      (p) => setPlace({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => setError('No se pudo leer la ubicación: revisa el permiso o marca el punto en el mapa'),
-      { enableHighAccuracy: true, timeout: 15_000 },
-    )
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim() || busy) return
@@ -74,11 +64,10 @@ export function SiteNewPage() {
           <button type="button" aria-pressed={isPrivate} onClick={() => setPrivate(true)}>🔒 Privado</button>
         </div>
         <p className="muted">{isPrivate ? 'Privado: hará falta el código de cada pared.' : 'Público: cualquiera lo ve sin código.'}</p>
-        <p>Ubicación <span className="muted">(toca el mapa o usa tu posición)</span></p>
+        <p>Ubicación <span className="muted">(toca el mapa)</span></p>
         <Suspense fallback={<p className="muted" aria-busy="true">Cargando el mapa…</p>}>
           <SiteMap picked={place} onPick={setPlace} />
         </Suspense>
-        <button type="button" className="secondary" onClick={locate}>Usar mi ubicación actual</button>
         {!owner && <p className="muted">Quien administra Spraywall lo revisa antes de publicarlo.</p>}
         {error && <p role="alert" className="error">{error}</p>}
         <button type="submit" disabled={busy}>{owner ? 'Crear sitio' : 'Enviar a revisión'}</button>

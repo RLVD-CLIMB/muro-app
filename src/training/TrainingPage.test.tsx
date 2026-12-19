@@ -250,6 +250,15 @@ test('el permiso se pide al recibir la invitación de un entrenador', async () =
   expect(await screen.findByRole('dialog', { name: 'Tus datos de entreno' })).toBeInTheDocument()
 })
 
+test('al entrenador se le pide permiso también para los planes que prepara', async () => {
+  auth.profile = { ...sinRespuesta, is_coach: true }
+  api.listLinks.mockResolvedValue([])
+  api.listPlans.mockResolvedValue([])
+  renderPage()
+  const banner = await screen.findByRole('dialog', { name: 'Tus datos de entreno' })
+  expect(banner).toHaveTextContent('los planes y ejercicios que preparo')
+})
+
 test('sin acceso al entreno no se pide el permiso', async () => {
   auth.profile = { ...sinRespuesta }
   api.listLinks.mockResolvedValue([])

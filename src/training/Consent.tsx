@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { setTrainingConsent } from '../data/training.ts'
 
-export const CONSENT_TEXT = 'Acepto que Spraywall use mis entrenamientos de forma anónima para mejorar el diseño y el uso de la app y sus planes de entrenamiento.'
+const CONSENT_TEXT = 'Acepto que Spraywall use mis entrenamientos de forma anónima para mejorar el diseño y el uso de la app y sus planes de entrenamiento.'
+const COACH_CONSENT_TEXT = 'Acepto que Spraywall use los planes y ejercicios que preparo y mis entrenamientos de forma anónima para mejorar el diseño y el uso de la app y sus planes de entrenamiento.'
+const consentText = (coach?: boolean | null) => (coach ? COACH_CONSENT_TEXT : CONSENT_TEXT)
 
 /** Permiso de datos del entreno en Perfil: se da y se quita cuando se quiera. */
 export function TrainingConsent() {
@@ -24,7 +26,7 @@ export function TrainingConsent() {
   return (
     <section aria-label="Datos del entreno" className="consent">
       <div className="hide-row">
-        <span>{CONSENT_TEXT}</span>
+        <span>{consentText(profile!.is_coach)}</span>
         <button type="button" role="switch" className="switch" aria-checked={on} aria-label="Usar mis entrenamientos de forma anónima"
           disabled={busy} onClick={toggle} />
       </div>
@@ -33,7 +35,7 @@ export function TrainingConsent() {
   )
 }
 
-/** La primera vez que alguien con entreno (invitado o con plan propio) entra: aceptar o cerrar con la X. Cualquiera de las dos queda guardada. */
+/** La primera vez que alguien con entreno (invitado, con plan propio o entrenador) entra: aceptar o cerrar con la X. Cualquiera de las dos queda guardada. */
 export function ConsentBanner() {
   const { profile, refreshProfile } = useAuth()
   const [closed, setClosed] = useState(false)
@@ -49,7 +51,7 @@ export function ConsentBanner() {
       <div className="sheet mudanza" role="dialog" aria-modal="true" aria-labelledby="permiso-titulo">
         <button type="button" className="round close" aria-label="Rechazar" onClick={() => answer(false)}>✕</button>
         <h2 id="permiso-titulo">Tus datos de entreno</h2>
-        <p>{CONSENT_TEXT}</p>
+        <p>{consentText(profile!.is_coach)}</p>
         <p className="muted">Es opcional y puedes cambiarlo cuando quieras en tu perfil.</p>
         <button type="button" className="go" onClick={() => answer(true)}>Aceptar</button>
       </div>

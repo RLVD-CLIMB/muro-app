@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import type { Ascent } from '../data/ascents.ts'
@@ -91,6 +91,7 @@ const ready = () => screen.findByRole('img', { name: 'Muro Noviembre' })
 const stat = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling
 const done = () => screen.queryByRole('button', { name: '¡Hecho!' })
 const edit = () => screen.queryByRole('link', { name: 'Editar bloque' })
+const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Más opciones del bloque' }))
 
 beforeEach(() => {
   f.listFolders.mockResolvedValue([])
@@ -109,17 +110,15 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-test('muestra los datos y las estadísticas de las columnas del bloque, con el muro marcado', async () => {
+test('muestra grado, nombre, estrellas, reglas y datos, con el muro marcado', async () => {
   const { container } = renderAt()
   await ready()
   expect(stat('Autor')).toHaveTextContent('Ana')
   expect(stat('Grado del autor')).toHaveTextContent('6C')
-  expect(stat('Grado de consenso')).toHaveTextContent('7A')
-  expect(stat('Estrellas')).toHaveTextContent('★4.2')
-  expect(stat('Repeticiones')).toHaveTextContent('12')
-  expect(stat('Pies')).toHaveTextContent('Pies libres')
+  expect(stat('Grado de la gente')).toHaveTextContent('7A')
+  expect(screen.getByText(/★ 4\.2 · 12 repeticiones/)).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'Reglas' })).toHaveTextContent('Pies libres')
   expect(screen.getByText('Sin la arista')).toBeInTheDocument()
-  expect(await screen.findByRole('img', { name: 'Muro Noviembre' })).toBeInTheDocument()
   expect(container.querySelector('image[data-layer="color"]')).toBeInTheDocument()
   expect(m.loadProblem).toHaveBeenCalledWith('a')
   expect(m.loadVersion).toHaveBeenCalledWith('v1')
@@ -129,9 +128,9 @@ test('sin valoraciones ni consenso lo dice con un guion', async () => {
   m.loadProblem.mockResolvedValue({ ...problem, consensus_grade: null, avg_stars: null, repeats: 0, feet_rule: 'marked' })
   renderAt()
   await ready()
-  expect(stat('Grado de consenso')).toHaveTextContent('–')
-  expect(stat('Estrellas')).toHaveTextContent('★–')
-  expect(stat('Pies')).toHaveTextContent('Solo pies marcados')
+  expect(stat('Grado de la gente')).toHaveTextContent('–')
+  expect(screen.getByText(/★ – · 0 repeticiones/)).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'Reglas' })).toHaveTextContent('Solo pies marcados')
 })
 
 test('un visitante no ve quién lo ha hecho; ¡Hecho! le lleva a entrar y volver', async () => {
@@ -180,7 +179,7 @@ test('¡Hecho!: el grado empieza en el consenso; 4 estrellas y 7A llegan a logAs
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   expect(m.logAscent).toHaveBeenCalledWith({ problemId: 'a', stars: 4, grade: 10, attempts: 1 })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(await screen.findByText('13', { selector: 'dd' })).toBeInTheDocument()
+  expect(await screen.findByText(/13 repeticiones/)).toBeInTheDocument()
   expect(m.listAscents).toHaveBeenCalledTimes(2)
 })
 
@@ -241,29 +240,40 @@ test('al llegar desde ¡Hecho! de la principal, el formulario ya está abierto y
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
-test('borrar mi ascensión pide confirmación y refresca', async () => {
+test('borrar mi ascensión la quita y deja deshacer', async () => {
   const user = userEvent.setup()
   signIn()
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
   renderAt()
   await user.click(await screen.findByRole('button', { name: 'Borrar' }))
-  expect(confirm).toHaveBeenCalledWith('¿Borrar tu ascensión del 30/11/2026? No se puede deshacer.')
+  expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+  expect(screen.getByRole('button', { name: 'Borrar' })).toBeInTheDocument()
   expect(m.deleteAscent).not.toHaveBeenCalled()
+})
+
+test('pasado el plazo se borra y se refresca', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  signIn()
+  renderAt()
+  await user.click(await screen.findByRole('button', { name: 'Borrar' }))
   m.listAscents.mockResolvedValue([ascents[1]])
-  await user.click(screen.getByRole('button', { name: 'Borrar' }))
+  await act(async () => { await vi.advanceTimersByTimeAsync(6100) })
   expect(m.deleteAscent).toHaveBeenCalledWith('x1')
-  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument())
-  expect(m.loadProblem).toHaveBeenCalledTimes(2)
+  await vi.waitFor(() => expect(m.loadProblem).toHaveBeenCalledTimes(2))
+  vi.useRealTimers()
 })
 
 test('si el borrado de la ascensión falla, lo dice', async () => {
-  const user = userEvent.setup()
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   signIn()
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   m.deleteAscent.mockRejectedValue(new Error('No se pudo borrar la ascensión'))
   renderAt()
   await user.click(await screen.findByRole('button', { name: 'Borrar' }))
+  await act(async () => { await vi.advanceTimersByTimeAsync(6100) })
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar la ascensión')
+  vi.useRealTimers()
 })
 
 test('en una pared apagada o archivada no hay ¡Hecho!, ni Borrar, ni Editar', async () => {
@@ -288,6 +298,7 @@ test.each([
   signIn(over)
   renderAt()
   await screen.findByRole('img', { name: 'Muro Noviembre' })
+  openMenu()
   if (shown) expect(edit()).toHaveAttribute('href', '/bloques/a/editar')
   else expect(edit()).not.toBeInTheDocument()
 })
@@ -299,7 +310,8 @@ test('un borrador se marca como tal y no admite ascensiones', async () => {
   await screen.findByRole('img', { name: 'Muro Noviembre' })
   expect(screen.getByText('Borrador')).toBeInTheDocument()
   expect(done()).not.toBeInTheDocument()
-  expect(screen.queryByText('Quién lo ha hecho')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Quién lo ha hecho/)).not.toBeInTheDocument()
+  openMenu()
   expect(edit()).toBeInTheDocument()
 })
 
@@ -406,15 +418,17 @@ test.each([
 })
 
 test('si tras borrar no se puede recargar, la página sigue y dice que se borró', async () => {
-  const user = userEvent.setup()
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   signIn()
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   renderAt()
   const borrar = await screen.findByRole('button', { name: 'Borrar' })
   m.loadProblem.mockRejectedValue(new Error('x'))
   await user.click(borrar)
+  await act(async () => { await vi.advanceTimersByTimeAsync(6100) })
   expect(await screen.findByText(/Ascensión borrada, pero no se ha podido actualizar/)).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Travesía' })).toBeInTheDocument()
+  vi.useRealTimers()
 })
 
 test('al volver de entrar con ?hecho=1 el formulario está abierto; al cerrarlo se limpia la ruta', async () => {
@@ -435,13 +449,16 @@ test('enseña el rey del bloque entre quienes no se ocultan', async () => {
     ({ id, userId, name, hidden, createdAt: id, climbedOn: today, stars: 3, grade: 10 })
   m.listAscents.mockResolvedValue([a('1', 'a', 'Ana'), a('2', 'a', 'Ana'), a('3', 'b', 'Bea', true), a('4', 'b', 'Bea', true), a('5', 'b', 'Bea', true)])
   renderAt()
-  expect(await screen.findByText('👑 Ana (2 veces en 90 días)')).toBeInTheDocument()
+  const crown = await screen.findByRole('button', { name: 'Rey del bloque: Ana. Qué significa' })
+  await userEvent.click(crown)
+  expect(screen.getByText(/repetido en los últimos 90 días \(2\)/)).toBeInTheDocument()
 })
 
 test('un miembro no ve Borrar bloque en el de otro', async () => {
   signIn()
   renderAt()
   await ready()
+  openMenu()
   expect(screen.queryByRole('button', { name: 'Borrar bloque' })).not.toBeInTheDocument()
 })
 
@@ -450,12 +467,14 @@ test('el autor borra el suyo: avisa de las repeticiones, hay que confirmar y vue
   signIn({ id: 'u9' })
   renderAt()
   await ready()
+  openMenu()
   await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
   const sheet = await screen.findByRole('dialog', { name: '¿Borrar «Travesía»?' })
   expect(sheet).toHaveTextContent('Se perderán 12 repeticiones')
   expect(m.deleteProblem).not.toHaveBeenCalled()
   await user.click(within(sheet).getByRole('button', { name: 'Cancelar' }))
   expect(m.deleteProblem).not.toHaveBeenCalled()
+  openMenu()
   await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
   await user.click(await screen.findByRole('button', { name: 'Confirmar borrado' }))
   expect(m.deleteProblem).toHaveBeenCalledWith('a')
@@ -468,6 +487,7 @@ test('si el borrado falla, lo dice y se queda', async () => {
   m.deleteProblem.mockRejectedValueOnce(new Error('x'))
   renderAt()
   await ready()
+  openMenu()
   await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
   await user.click(await screen.findByRole('button', { name: 'Confirmar borrado' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar el bloque')
@@ -481,6 +501,7 @@ test('al borrar un bloque con variantes se elige: dejarlas sueltas o borrarlas t
   renderAt()
   await ready()
   await screen.findByRole('link', { name: 'Sin pie' })
+  openMenu()
   await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
   const sheet = await screen.findByRole('dialog', { name: '¿Borrar «Travesía»?' })
   expect(sheet).toHaveTextContent('tiene 1 variante')

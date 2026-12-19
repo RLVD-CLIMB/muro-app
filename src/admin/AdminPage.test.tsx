@@ -30,7 +30,7 @@ beforeEach(() => {
 describe('AdminPage', () => {
   test('vuelve al perfil, no al muro', () => {
     page()
-    expect(screen.getByRole('link', { name: '← Volver al perfil' })).toHaveAttribute('href', '/perfil')
+    expect(screen.getByRole('link', { name: 'Volver al perfil' })).toHaveAttribute('href', '/perfil')
     expect(screen.queryByText(/Volver al muro/)).not.toBeInTheDocument()
   })
 

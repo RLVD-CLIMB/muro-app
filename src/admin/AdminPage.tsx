@@ -1,3 +1,4 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { listVersions, wallDeletionSummary } from '../data/adminApi.ts'
@@ -69,7 +70,7 @@ export function AdminPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/perfil">← Volver al perfil</Link></p>
+      <BackLink to="/perfil" label="Perfil" name="Volver al perfil" />
       <h1>Administración</h1>
 
       <section className={`card admin-status${s.wall?.images.length ? ' has-thumb' : ''}`} aria-labelledby="actual-titulo">

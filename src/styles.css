@@ -1696,3 +1696,20 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .ranking-row { margin: 0; min-height: 56px; border-top: 0.5px solid var(--sep); }
 .ranking-row > span { display: grid; }
 .empty { text-align: center; background: var(--surface); border-radius: var(--radius); padding: 24px 16px; }
+/* Detalle del bloque */
+.nav-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.icon-btn { width: 44px; min-height: 44px; padding: 0; font-size: 1.4rem; background: var(--surface); color: var(--text); }
+.detail-title { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
+.detail-title > div { min-width: 0; }
+.detail-title .grade { font-size: 1.6rem; color: var(--accent); }
+.detail-title h1 { margin: 0; overflow-wrap: anywhere; }
+.detail-title p { margin: 0; }
+button.link.rey { min-height: 44px; margin: -12px 0; }
+.globo { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 10px; }
+.detail .row .main { flex: 1; text-align: center; }
+.pills { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
+.pills li { background: var(--fill); border-radius: 999px; padding: 6px 14px; font-size: 0.875rem; font-weight: 600; }
+.undo { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--fill); border-radius: var(--radius); padding: 4px 16px; }
+.back-nav:active, .menu-link:active { opacity: 0.6; }
+.profile .me-head { display: block; }
+.mi-roco strong { color: var(--text); }

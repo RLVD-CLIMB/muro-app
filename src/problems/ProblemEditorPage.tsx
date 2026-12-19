@@ -1,3 +1,4 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useState } from 'react'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -207,7 +208,7 @@ export function ProblemEditorPage() {
       <main className="narrow">
         <h1>Crear está en pausa</h1>
         <p>Tu cuenta está en solo lectura. Tus bloques y tus marcas siguen guardados.</p>
-        <Link to="/">Volver al muro</Link>
+        <BackLink to="/" label="Muro" name="Volver al muro" />
         <TabBar />
       </main>
     )
@@ -226,7 +227,7 @@ export function ProblemEditorPage() {
           </>
         )}
         {loaded.state === 'no-editable' && <p>{loaded.message}</p>}
-        <Link to="/">Volver al muro</Link>
+        <BackLink to="/" label="Muro" name="Volver al muro" />
         <TabBar />
       </main>
     )

@@ -1,6 +1,6 @@
 import { TabBar } from '../ui/TabBar.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { RuleIcons } from '../ui/RuleIcons.tsx'
+import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -20,6 +20,9 @@ import { AscentSheet } from './AscentSheet.tsx'
 import { attemptsLabel } from '../lib/attempts.ts'
 
 /** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
+/** Segundos para arrepentirse antes de que se borre de verdad */
+const UNDO_MS = 6000
+
 const shortDate = (iso: string) => iso.split('-').reverse().join('/')
 
 /** `stale`: se ve el último valor bueno porque la recarga falló */
@@ -59,6 +62,12 @@ export function ProblemDetailPage() {
   const [version, setVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [crown, setCrown] = useState(false)
+  const [copied, setCopied] = useState(false)
+  // Ascensión quitada de la vista y aún sin borrar: se puede deshacer
+  const [undo, setUndo] = useState<string | null>(null)
+  const pending = useRef<{ id: string; timer: number } | null>(null)
   const [confirming, setConfirming] = useState<number | null>(null) // repeticiones que se perderían, al pedir confirmación
   const [variants, setVariants] = useState<Variant[]>([])
   const [parent, setParent] = useState<{ id: string; name: string } | null>(null)
@@ -72,8 +81,15 @@ export function ProblemDetailPage() {
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
-    return () => { mounted.current = false }
+    return () => {
+      mounted.current = false
+      // Al salir, lo que estaba por borrarse se borra
+      const due = pending.current
+      pending.current = null
+      if (due) { clearTimeout(due.timer); deleteAscent(due.id).catch(() => {}) }
+    }
   }, [])
+
 
   // userId en la clave: al entrar o salir cambian los borradores que se pueden ver
   const problemResult = useLoaded(loading ? null : `${id} ${userId}`, () => loadProblem(id), version)
@@ -99,7 +115,7 @@ export function ProblemDetailPage() {
   if (!problem) {
     return (
       <main className="narrow">
-        <p><Link to="/">Volver al muro</Link></p>
+        <BackLink to="/" label="Muro" name="Volver al muro" />
         {!problemResult ? <p className="muted" aria-busy="true">Cargando…</p>
           : 'failed' in problemResult ? <p role="alert" className="error">No se pudo cargar el bloque</p>
           : <p>Este bloque no existe</p>}
@@ -173,24 +189,65 @@ export function ProblemDetailPage() {
     setDeleting(false)
   }
 
-  async function remove(ascent: Ascent) {
-    if (!window.confirm(`¿Borrar tu ascensión del ${shortDate(ascent.climbedOn)}? No se puede deshacer.`)) return
-    setDeleting(true)
-    setError(null)
+  async function commit() {
+    const due = pending.current
+    if (!due) return
+    pending.current = null
+    clearTimeout(due.timer)
     try {
-      await deleteAscent(ascent.id)
+      await deleteAscent(due.id)
+      if (!mounted.current) return
       setSaved('borrada')
       setVersion((v) => v + 1)
     } catch {
-      setError('No se pudo borrar la ascensión')
+      if (mounted.current) setError('No se pudo borrar la ascensión')
     }
-    setDeleting(false)
+    if (mounted.current) setUndo((u) => (u === due.id ? null : u))
   }
 
+  function remove(ascent: Ascent) {
+    void commit() // la anterior ya no se puede deshacer
+    setError(null)
+    setUndo(ascent.id)
+    pending.current = { id: ascent.id, timer: window.setTimeout(() => void commit(), UNDO_MS) }
+  }
+
+  function keep() {
+    if (pending.current) clearTimeout(pending.current.timer)
+    pending.current = null
+    setUndo(null)
+  }
+
+  async function share(problem: ProblemListItem) {
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}bloques/${problem.id}`
+    try {
+      if (navigator.share) await navigator.share({ title: problem.name, url })
+      else { await navigator.clipboard.writeText(url); setCopied(true) }
+      setMenu(false)
+    } catch { /* cancelado */ }
+  }
+
+  const who = ascentsResult && 'value' in ascentsResult ? ascentsResult.value.filter((a) => a.id !== undo) : []
+
   return (
-    <main className="narrow">
-      <p><Link to={`/?${back}`}>{inactive ? 'Volver a la lista' : 'Volver al muro'}</Link></p>
-      <h1>{problem.name}{problem.is_draft && <> <span className="badge">Borrador</span></>}</h1>
+    <main className="narrow detail">
+      <div className="nav-top">
+        <BackLink to={`/?${back}`} label={inactive ? 'Lista' : 'Muro'} name={inactive ? 'Volver a la lista' : 'Volver al muro'} />
+        <button type="button" className="icon-btn" aria-label="Más opciones del bloque" onClick={() => setMenu(true)}>⋯</button>
+      </div>
+      <div className="detail-title">
+        <b className="grade">{gradeLabel(problemGrade(problem))}</b>
+        <div>
+          <h1>{problem.name}{problem.is_draft && <> <span className="badge">Borrador</span></>}</h1>
+          <p className="muted">
+            ★ {problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1)} · {problem.repeats} {problem.repeats === 1 ? 'repetición' : 'repeticiones'}
+            {ruler && <> · <button type="button" className="link rey" aria-expanded={crown} aria-label={`Rey del bloque: ${ruler.name}. Qué significa`} onClick={() => setCrown(!crown)}>👑 {ruler.name}</button></>}
+          </p>
+        </div>
+      </div>
+      {ruler && crown && (
+        <p className="globo" role="status"><strong>👑 Rey del bloque: {ruler.name}</strong><br />Es quien más veces lo ha repetido en los últimos 90 días ({ruler.times}). Lo ve todo el mundo; repítelo más y la corona pasa a ti.</p>
+      )}
 
       <div className="detail-wall">
         {wall ? <WallViewer data={wall} roles={problem.roles} focus imageUrl={panelImageUrl} />
@@ -200,34 +257,19 @@ export function ProblemDetailPage() {
 
       <div className="row">
         {canLog && (profile
-          ? <button type="button" onClick={() => setLogging(true)}>¡Hecho!</button>
-          : <Link className="button" to={withReturn(session ? '/unirse' : '/login', returnPath)}>¡Hecho!</Link>)}
+          ? <button type="button" className="main" onClick={() => setLogging(true)}>¡Hecho!</button>
+          : <Link className="button main" to={withReturn(session ? '/unirse' : '/login', returnPath)}>¡Hecho!</Link>)}
         <SaveButton problem={problem} folders={folders} returnPath={`${location.pathname}?${own}`} />
-        {canEdit && <Link className="button secondary" to={`/bloques/${problem.id}/editar`}>Editar bloque</Link>}
       </div>
 
-      {parent && <p className="muted">Variante de <Link to={`/bloques/${parent.id}`}>{parent.name}</Link></p>}
-      {(variants.length > 0 || (profile && !problem.is_draft && !problem.parent_id && wall?.version.is_active)) && (
-        <section className="variants" aria-label="Variantes">
-          <h2>Variantes</h2>
-          <ul>
-            {variants.map((v) => <li key={v.id}><Link to={`/bloques/${v.id}`}>{v.name}</Link> <span className="muted">{gradeLabel(v.setter_grade)}</span></li>)}
-          </ul>
-          {profile && !problem.is_draft && !problem.parent_id && wall?.version.is_active
-            && <Link className="button secondary" to={`/bloques/nuevo?variante=${problem.id}`}>Crear variante</Link>}
-        </section>
-      )}
-
-      <RuleIcons problem={problem} />
+      <ul className="pills" aria-label="Reglas">
+        <li>{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</li>
+        <li>{problem.no_sharing ? 'Prohibido compartir' : 'Se puede compartir'}</li>
+      </ul>
       <dl className="detail-data">
         {problem.setterName && <><dt>Autor</dt><dd>{problem.setterName}</dd></>}
         <dt>Grado del autor</dt><dd>{gradeLabel(problem.setter_grade)}</dd>
-        <dt>Grado de consenso</dt><dd>{problem.consensus_grade === null ? '–' : gradeLabel(problem.consensus_grade)}</dd>
-        <dt>Estrellas</dt><dd>★{problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1)}</dd>
-        <dt>Repeticiones</dt><dd>{problem.repeats}</dd>
-        {ruler && <><dt>Rey del bloque</dt><dd>👑 {ruler.name} ({ruler.times} {ruler.times === 1 ? 'vez' : 'veces'} en 90 días)</dd></>}
-        <dt>Pies</dt><dd>{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</dd>
-        <dt>Manos</dt><dd>{problem.no_sharing ? 'Prohibido compartir' : 'Se puede compartir'}</dd>
+        <dt>Grado de la gente</dt><dd>{problem.consensus_grade === null ? '–' : gradeLabel(problem.consensus_grade)}</dd>
       </dl>
       {problem.description && <p className="detail-description">{problem.description}</p>}
 
@@ -236,15 +278,18 @@ export function ProblemDetailPage() {
         <p role="status">Ascensión {saved}, pero no se ha podido actualizar la página. Recárgala para ver los datos.</p>
       )}
 
+      {undo && (
+        <p className="undo" role="status">Ascensión borrada <button type="button" className="link" onClick={keep}>Deshacer</button></p>
+      )}
       {withAscents && (
         <section>
-          <h2 id="quien">Quién lo ha hecho</h2>
+          <h2 id="quien">Quién lo ha hecho{who.length > 0 && ` (${who.length})`}</h2>
           {!ascentsResult ? <p className="muted" aria-busy="true">Cargando…</p>
             : 'failed' in ascentsResult ? <p role="alert" className="error">No se pudo cargar quién lo ha hecho</p>
-            : ascentsResult.value.length === 0 ? <p className="muted">Todavía nadie</p>
+            : who.length === 0 ? <p className="muted">Todavía nadie</p>
             : (
-              <ul className="problem-list" aria-labelledby="quien">
-                {ascentsResult.value.map((a) => (
+              <ul className="problem-list" aria-label="Quién lo ha hecho">
+                {who.map((a) => (
                   <li key={a.id}>
                     <div className="problem-item">
                       <strong>{a.name}</strong>
@@ -255,7 +300,7 @@ export function ProblemDetailPage() {
                     </div>
                     {/* La base no deja tocar ascensiones de una pared apagada */}
                     {active && a.userId === userId && (
-                      <button type="button" className="link danger" disabled={deleting} onClick={() => remove(a)}>Borrar</button>
+                      <button type="button" className="link danger" onClick={() => remove(a)}>Borrar</button>
                     )}
                   </li>
                 ))}
@@ -264,12 +309,25 @@ export function ProblemDetailPage() {
         </section>
       )}
 
-      {/* Lo último de la pantalla, aparte de lo demás */}
-      {canDelete && (
-        <section className="danger-zone" aria-label="Borrar bloque">
-          <p className="muted">Se borra el bloque y todas sus ascensiones. No se puede deshacer.</p>
-          <button type="button" className="big-button danger-solid" disabled={deleting} onClick={() => askDelete(problem)}>Borrar bloque</button>
+      {parent && <p className="muted">Variante de <Link to={`/bloques/${parent.id}`}>{parent.name}</Link></p>}
+      {(variants.length > 0 || (profile && !problem.is_draft && !problem.parent_id && active)) && (
+        <section className="variants" aria-label="Variantes">
+          <h2>Variantes ({variants.length})</h2>
+          <ul>
+            {variants.map((v) => <li key={v.id}><Link to={`/bloques/${v.id}`}>{v.name}</Link> <span className="muted">{gradeLabel(v.setter_grade)}</span></li>)}
+          </ul>
+          {profile && !problem.is_draft && !problem.parent_id && active
+            && <Link className="button secondary" to={`/bloques/nuevo?variante=${problem.id}`}>Crear variante</Link>}
         </section>
+      )}
+
+      {menu && (
+        <Sheet title={problem.name} onClose={() => setMenu(false)}>
+          {canEdit && <Link className="button secondary big-button" to={`/bloques/${problem.id}/editar`}>Editar bloque</Link>}
+          {!problem.is_draft && <button type="button" className="big-button secondary" onClick={() => share(problem)}>{copied ? 'Enlace copiado' : 'Compartir'}</button>}
+          {canDelete && <button type="button" className="big-button danger-solid" disabled={deleting} onClick={() => { setMenu(false); askDelete(problem) }}>Borrar bloque</button>}
+          <button type="button" className="link" onClick={() => setMenu(false)}>Cancelar</button>
+        </Sheet>
       )}
       {confirming !== null && (
         <Sheet title={`¿Borrar «${problem.name}»?`} onClose={() => setConfirming(null)}>

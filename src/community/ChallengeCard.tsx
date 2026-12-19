@@ -39,7 +39,7 @@ export function Ring({ done, target, size, bare }: { done: number; target: numbe
   return (
     <svg viewBox="0 0 64 64" className="ring" aria-hidden="true" style={size ? { width: size, height: size } : undefined}>
       <circle cx="32" cy="32" r={r} />
-      <circle cx="32" cy="32" r={r} className="on" strokeDasharray={`${f * c} ${c}`} />
+      {f > 0 && <circle cx="32" cy="32" r={r} className="on" strokeDasharray={`${f * c} ${c}`} />}
       {!bare && <text x="32" y="36">{Math.round(f * 100)}%</text>}
     </svg>
   )

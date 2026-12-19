@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useBasic } from '../auth/useBasic.ts'
 import { logAscent } from '../data/ascents.ts'
 import { MAX_ATTEMPTS } from '../lib/attempts.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
@@ -15,6 +16,7 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
   const [attempts, setAttempts] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const basic = useBasic()
 
   const missing = [!attempts && 'los intentos', !stars && 'las estrellas'].filter(Boolean).join(' y ')
 
@@ -34,6 +36,16 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
 
   // Mientras guarda no se cierra: reabrirla permitiría apuntar lo mismo dos veces
   const close = () => { if (!busy) onClose() }
+
+  // Avisar al abrir, no después de rellenarlo (la base lo rechaza igualmente)
+  if (!basic) {
+    return (
+      <Sheet title="¡Hecho!" onClose={onClose}>
+        <p>Tu cuenta está en solo lectura: puedes ver los bloques, pero no apuntar.</p>
+        <div className="sheet-actions"><button type="button" onClick={onClose}>Entendido</button></div>
+      </Sheet>
+    )
+  }
 
   return (
     <Sheet title="¡Hecho!" onClose={close}>

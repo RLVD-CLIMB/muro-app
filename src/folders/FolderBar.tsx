@@ -49,7 +49,7 @@ export function FolderBar({ folders, chosen, onChoose }: Props) {
   return (
     <>
       <div role="group" aria-label="Carpetas">
-        <div className="seg">
+        <div className="seg folder-tabs">
           {chip(null, 'Todos')}
           {chip('favoritos', '♥ Favoritos')}
           {chip('borradores', 'Borradores')}

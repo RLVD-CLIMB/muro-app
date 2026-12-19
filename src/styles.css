@@ -1631,3 +1631,8 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .folder-row input[type='checkbox']:checked::after { content: '♥'; color: var(--accent); }
 .pw button { width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; }
 .pw button[aria-pressed='true'] { color: var(--accent); }
+
+/* Las tres pestañas de la lista, cada una con su sitio */
+.pcard .card-more .seg.folder-tabs button, .seg.folder-tabs button { flex: 1 1 auto; padding: 4px 8px; font-size: 0.75rem; white-space: nowrap; }
+.folder-tabs { gap: 4px; }
+.sheet-q svg { vertical-align: middle; }

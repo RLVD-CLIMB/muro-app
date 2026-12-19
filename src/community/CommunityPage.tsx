@@ -40,15 +40,20 @@ function Podium({ rows }: { rows: LeagueRow[] }) {
 }
 
 /** Tu puesto y lo que te falta para subir */
-function MyPlace({ rows, userId }: { rows: LeagueRow[]; userId: string }) {
+function MyPlace({ rows, userId, table }: { rows: LeagueRow[]; userId: string; table: GradePoints }) {
   const at = rows.findIndex((r) => r.userId === userId)
   if (at < 0) return null
   const mine = rows[at]!
   const goal = at === 0 ? null : rows[Math.min(at - 1, 2)]!
+  // El bloque más fácil que basta para pasar a quien va delante
+  const gap = goal ? goal.points - mine.points : 0
+  const grade = FONT_GRADES.findIndex((_, g) => pointsFor(g, table) > gap)
+  const hint = !goal || grade < 0 ? ''
+    : `: ${grade === 0 ? 'un bloque más' : `un ${gradeLabel(grade)} más`} y ${at >= 3 ? 'subes al podio' : 'pasas delante'}`
   return (
     <div className="me-card">
       <p className="top"><span className="pos">{at + 1}.º</span><span className="pts">{mine.points} pts</span><span className="muted">de {rows.length}</span></p>
-      <p className="muted">{goal ? `A ${goal.points - mine.points} pts del ${Math.min(at, 3)}.º` : 'Vas en cabeza'}</p>
+      <p className="muted">{goal ? `A ${gap} pts del ${Math.min(at, 3)}.º${hint}` : 'Vas en cabeza'}</p>
     </div>
   )
 }
@@ -118,7 +123,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       {rows?.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
       {rows && rows.length > 0 && (
         <>
-          <MyPlace rows={rows} userId={userId} />
+          <MyPlace rows={rows} userId={userId} table={table ?? {}} />
           <Podium rows={rows} />
           <ol className="ranking pts" aria-label="Ranking por puntos">
             {rows.map((r, i) => (

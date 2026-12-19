@@ -36,7 +36,7 @@ test('el ranking del mes por puntos, con lo de cada uno, y flechas para ver otro
   await table()
   expect(api.listClimbs).toHaveBeenCalledWith({ from: '2026-03-01', to: '2026-03-31' })
   expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50 pts', '2YOYo2 bloques · máx. 6A+22 pts'])
-  expect(screen.getByText('A 28 pts del 1.º')).toBeInTheDocument()
+  expect(screen.getByText(/^A 28 pts del 1\.º/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Mes anterior' }))
   expect(api.listClimbs).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-28' })

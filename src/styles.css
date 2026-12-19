@@ -16,7 +16,7 @@
   -webkit-font-smoothing: antialiased;
 }
 @media (prefers-color-scheme: light) {
-  :root { --bg: #f2f2f7; --surface: #ffffff; --fill: #e6e6eb; --sep: rgba(60,60,67,0.16); --text: #0b0b0d; --muted: #5f5f66; --accent: #c2410c; --on-accent: #ffffff; --error: #d70015; }
+  :root { --bg: #f2f2f7; --surface: #ffffff; --fill: #e6e6eb; --sep: rgba(60,60,67,0.16); --text: #0b0b0d; --muted: #54545b; --accent: #ad3a0a; --on-accent: #ffffff; --error: #d70015; }
 }
 
 * { box-sizing: border-box; }
@@ -1710,3 +1710,18 @@ button.link.rey { min-height: 44px; margin: -12px 0; }
 .back-nav:active, .menu-link:active { opacity: 0.6; }
 .profile .me-head { display: block; }
 .mi-roco strong { color: var(--text); }
+
+/* Cartel del código: en pantalla y en papel, siempre negro sobre blanco para que la cámara lo lea */
+.poster { background: #fff; color: #111; border-radius: 20px; padding: 28px 20px; text-align: center; margin-bottom: 16px; }
+.poster img { image-rendering: pixelated; max-width: 100%; height: auto; }
+.poster .wall-code { font-size: 2.5rem; font-weight: 800; letter-spacing: 0.15em; margin: 8px 0; }
+@media print { .no-print, .tab-bar { display: none !important; } body { background: #fff; } }
+
+/* 44 px para tocar: los «← volver», y zona ampliada donde crecer movería la pantalla */
+.narrow > p:first-of-type > a, a[href$='/admin/paredes'] { display: inline-flex; align-items: center; min-height: 44px; }
+.site-line, .pcard .grip { position: relative; }
+.site-line::after { content: ''; position: absolute; inset: -10px 0; }
+.pcard .grip::after { content: ''; position: absolute; inset: 0 0 -16px; }
+.select-button, button[aria-label='Filas'], button[aria-label='Cartas'] { min-height: 44px; }
+button.admin-code { min-width: 44px; }
+.profile table a { display: inline-block; padding: 13px 0; }

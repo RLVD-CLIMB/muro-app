@@ -229,6 +229,8 @@ export function ProblemDetailPage() {
 
   const who = ascentsResult && 'value' in ascentsResult ? ascentsResult.value.filter((a) => a.id !== undo) : []
 
+  const voters = new Set(who.map((a) => a.userId)).size
+
   return (
     <main className="narrow detail">
       <div className="nav-top">
@@ -269,7 +271,7 @@ export function ProblemDetailPage() {
       <dl className="detail-data">
         {problem.setterName && <><dt>Autor</dt><dd>{problem.setterName}</dd></>}
         <dt>Grado del autor</dt><dd>{gradeLabel(problem.setter_grade)}</dd>
-        <dt>Grado de la gente</dt><dd>{problem.consensus_grade === null ? '–' : gradeLabel(problem.consensus_grade)}</dd>
+        <dt>Grado de la gente</dt><dd>{problem.consensus_grade === null ? '–' : `${gradeLabel(problem.consensus_grade)}${voters ? ` (${voters === 1 ? '1 voto' : `${voters} votos`})` : ''}`}</dd>
       </dl>
       {problem.description && <p className="detail-description">{problem.description}</p>}
 

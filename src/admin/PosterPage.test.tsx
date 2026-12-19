@@ -1,0 +1,14 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+
+vi.mock('../data/adminApi.ts', () => ({ listVersions: async () => [{ id: 'v', name: 'Test 3', site_id: 's' }] }))
+vi.mock('../data/sites.ts', () => ({ listSites: async () => [{ id: 's', name: 'Sputnik' }], listWallCodes: async () => [{ version_id: 'v', code: '123456' }] }))
+
+const { default: PosterPage } = await import('./PosterPage.tsx')
+
+test('el cartel enseña el sitio, el código y su QR', async () => {
+  render(<MemoryRouter initialEntries={['/c/v']}><Routes><Route path="/c/:versionId" element={<PosterPage />} /></Routes></MemoryRouter>)
+  expect(await screen.findByRole('heading', { name: 'Sputnik' })).toBeInTheDocument()
+  expect(screen.getByText('123456')).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'Código QR de la pared' }).getAttribute('src')).toMatch(/^data:image\/gif/)
+})

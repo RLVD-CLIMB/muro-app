@@ -317,7 +317,8 @@ export function VersionsPage() {
                   {site?.is_private && codes.get(v.id) && (
                     <div>Código <strong className="wall-code">{codes.get(v.id)}</strong>{' '}
                       <button type="button" className="link" disabled={busy} aria-label={`Cambiar el código de ${v.name}`}
-                        onClick={() => { if (window.confirm('El código de ahora dejará de valer. Quien ya entró sigue dentro.')) run(() => rotateWallCode(v.id)) }}>Cambiar</button>
+                        onClick={() => { if (window.confirm('El código de ahora dejará de valer. Quien ya entró sigue dentro.')) run(() => rotateWallCode(v.id)) }}>Cambiar</button>{' '}
+                      <Link to={`/admin/paredes/cartel/${v.id}`} aria-label={`Cartel de ${v.name}`}>Cartel</Link>
                     </div>
                   )}
                   <div className="muted">Publicada el {formatDate(v.published_at)} · {count(v.panels.length, 'panel', 'paneles')}</div>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
 import { setCurrentSite, siteWalls } from '../data/currentSite.ts'
@@ -19,8 +19,10 @@ export function SitePickerPage() {
   const navigate = useNavigate()
   const [data, setData] = useState<{ sites: Site[]; walls: PublishedWall[]; access: string[] } | null>(null)
   const [view, setView] = useState<View>('mine')
-  const [asking, setAsking] = useState<string | null>(null)
-  const [code, setCode] = useState('')
+  const [params] = useSearchParams()
+  const scanned = params.get('codigo')?.replace(/\D/g, '').slice(0, 6) ?? ''
+  const [asking, setAsking] = useState<string | null>(scanned ? '' : null)
+  const [code, setCode] = useState(scanned)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

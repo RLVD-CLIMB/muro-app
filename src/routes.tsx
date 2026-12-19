@@ -28,6 +28,7 @@ function Home() {
 const AdminPage = page(() => import('./admin/AdminPage.tsx'), 'AdminPage')
 const SitesPage = page(() => import('./admin/SitesPage.tsx'), 'SitesPage')
 const SiteNewPage = page(() => import('./admin/SiteNewPage.tsx'), 'SiteNewPage')
+const PosterPage = lazy(() => import('./admin/PosterPage.tsx'))
 const VersionsPage = page(() => import('./admin/VersionsPage.tsx'), 'VersionsPage')
 const BadgesPage = page(() => import('./admin/BadgesPage.tsx'), 'BadgesPage')
 const GradePointsPage = page(() => import('./admin/GradePointsPage.tsx'), 'GradePointsPage')
@@ -74,6 +75,7 @@ export function AppRoutes() {
       <Route path="/admin" element={<Admin><AdminPage /></Admin>} />
       <Route path="/admin/paredes" element={<Admin><SitesPage /></Admin>} />
       <Route path="/admin/paredes/nuevo" element={<Admin><SiteNewPage /></Admin>} />
+      <Route path="/admin/paredes/cartel/:versionId" element={<Admin><PosterPage /></Admin>} />
       <Route path="/admin/paredes/:siteId" element={<Admin><VersionsPage /></Admin>} />
       <Route path="/admin/insignias" element={<Admin><BadgesPage /></Admin>} />
       <Route path="/admin/puntos" element={<Admin><GradePointsPage /></Admin>} />

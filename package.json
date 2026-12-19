@@ -22,6 +22,7 @@
     "heic-to": "1.6.7",
     "leaflet": "^1.9.4",
     "onnxruntime-web": "1.31.1",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^7.18.7",

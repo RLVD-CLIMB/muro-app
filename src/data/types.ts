@@ -1208,7 +1208,15 @@ export type Database = {
           published_at?: string | null
           site_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "wall_versions_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

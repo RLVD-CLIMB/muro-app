@@ -36,7 +36,7 @@ async function fetchVersion(versionId?: string): Promise<WallData | null> {
   return { version, panels: panels ?? [], holds: visibleHolds(panels ?? [], holds.map(toHold)) }
 }
 
-export type PublishedWall = { id: string; name: string; is_active: boolean; site_id: string }
+export type PublishedWall = { id: string; name: string; is_active: boolean; site_id: string; sites?: { is_private: boolean } | null }
 
 /** Las paredes publicadas: la activa primero y luego de la más nueva a la más antigua. */
 export const listPublishedWalls = (): Promise<PublishedWall[]> => cached('paredes', fetchPublishedWalls)
@@ -44,7 +44,7 @@ export const listPublishedWalls = (): Promise<PublishedWall[]> => cached('parede
 async function fetchPublishedWalls(): Promise<PublishedWall[]> {
   const { data, error } = await supabase
     .from('wall_versions')
-    .select('id, name, is_active, site_id')
+    .select('id, name, is_active, site_id, sites(is_private)')
     // El admin también puede leer la pared en preparación: aquí no entra
     .not('published_at', 'is', null)
     .order('is_active', { ascending: false })

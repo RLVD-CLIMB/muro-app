@@ -18,3 +18,12 @@ test('si el elegido ya no está a la vista, vuelve al de la primera activa', () 
   setCurrentSite('s9')
   expect(siteWalls(walls).map((w) => w.id)).toEqual(['a', 'c'])
 })
+
+test('sin elegir sitio, el privado va antes que uno público publicado después', () => {
+  localStorage.clear()
+  const walls = [
+    { site_id: 'parque', is_active: true, sites: { is_private: false } },
+    { site_id: 'mio', is_active: true, sites: { is_private: true } },
+  ]
+  expect(siteWalls(walls).map((w) => w.site_id)).toEqual(['mio'])
+})

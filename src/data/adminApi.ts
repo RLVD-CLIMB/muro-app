@@ -24,8 +24,8 @@ export async function listVersions(): Promise<VersionWithPanels[]> {
   }))
 }
 
-export async function createVersion(name: string): Promise<WallVersion> {
-  const { data, error } = await supabase.from('wall_versions').insert({ name: name.trim() }).select().single()
+export async function createVersion(name: string, siteId: string): Promise<WallVersion> {
+  const { data, error } = await supabase.from('wall_versions').insert({ name: name.trim(), site_id: siteId }).select().single()
   if (error || !data) throw new Error('No se pudo crear la pared')
   return data
 }
@@ -43,14 +43,15 @@ export async function deleteVersion(id: string): Promise<{ photosLeft: number }>
   return { photosLeft: await removeAllPhotos((data ?? []).map((p) => p.image_path)) }
 }
 
-export async function publishVersion(id: string): Promise<void> {
-  const { error } = await supabase.rpc('publish_version', { v: id })
+/** `keep`: es otra pared más; sin él sustituye a las activas de su sitio */
+export async function publishVersion(id: string, keep = false): Promise<void> {
+  const { error } = await supabase.rpc('publish_version', { v: id, keep })
   if (error) throw new Error(error.message || 'No se pudo publicar la pared')
 }
 
 /** Activa o desactiva una pared publicada. Activar apaga la anterior activa (lo hace la base). */
-export async function setVersionActive(id: string, active: boolean): Promise<void> {
-  const { error } = await supabase.rpc('set_version_active', { v: id, active })
+export async function setVersionActive(id: string, active: boolean, keep = false): Promise<void> {
+  const { error } = await supabase.rpc('set_version_active', { v: id, active, keep })
   if (error) throw new Error('No se pudo cambiar la pared activa')
 }
 

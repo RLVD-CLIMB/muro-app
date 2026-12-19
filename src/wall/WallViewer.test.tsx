@@ -13,7 +13,7 @@ const hold = (id: string, panelId: string, cx: number, cy: number, r = 20): Hold
 })
 
 const data: WallData = {
-  version: { id: 'v1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true },
+  version: { id: 'v1', site_id: 's1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true },
   panels: [panel({ id: 'p1' }), panel({ id: 'p2', position: 2, offset_x: 1000, px_per_step: 50, width_px: 500, height_px: 600,
     outline: [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 500, y: 600 }, { x: 0, y: 600 }] })],
   holds: [hold('h1', 'p1', 200, 300), hold('h2', 'p1', 600, 900), hold('h3', 'p2', 100, 100)],

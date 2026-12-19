@@ -12,9 +12,14 @@ const api = vi.hoisted(() => ({
   setVersionActive: vi.fn(async () => {}),
   wallDeletionSummary: vi.fn(async () => ({ problems: 5, drafts: 2, ascents: 7 })),
   deleteWall: vi.fn(async () => ({ photosLeft: 0 })),
-  findOrphanPhotos: vi.fn(async () => [] as string[]),
-  removeAllPhotos: vi.fn(async () => 0),
 }))
+const sites = vi.hoisted(() => ({
+  listSites: vi.fn(async () => [{ id: 's1', name: 'Muro del grupo', kind: 'rocodromo', is_private: true, lat: null, lng: null, status: 'aprobado', group_id: null }]),
+  updateSite: vi.fn(async () => {}),
+  renameWall: vi.fn(async () => {}),
+}))
+vi.mock('../data/sites.ts', () => sites)
+vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { is_owner: true } }) }))
 const walls = vi.hoisted(() => ({ loadVersion: vi.fn() }))
 vi.mock('../data/adminApi.ts', () => api)
 vi.mock('../data/wallsApi.ts', () => ({
@@ -48,8 +53,10 @@ vi.mock('./PanelWizard.tsx', () => ({
 }))
 
 const { VersionsPage: Page } = await import('./VersionsPage.tsx')
-const { MemoryRouter } = await import('react-router')
-const VersionsPage = () => <MemoryRouter><Page /></MemoryRouter>
+const { MemoryRouter, Route, Routes } = await import('react-router')
+const VersionsPage = () => (
+  <MemoryRouter initialEntries={['/admin/paredes/s1']}><Routes><Route path="/admin/paredes/:siteId" element={<Page />} /></Routes></MemoryRouter>
+)
 
 type Scope = Pick<typeof screen, 'findAllByRole'>
 /** Las acciones de un borrador viven en su menú «Acciones» */
@@ -66,9 +73,9 @@ const panel = (id: string, position: number) => ({
   id, position, name: `Panel ${position}`, image_path: `v/${id}.jpg`, version_id: 'v', angle_deg: 0,
   width_px: 100, height_px: 100, grid_cols: 1, grid_rows: 1, px_per_step: 100, outline: [], offset_x: 0, offset_y: 0,
 })
-const draft = { id: 'v3', name: 'Muro de mayo', created_at: '2026-11-29', published_at: null, is_active: false, panels: [panel('a', 1), panel('b', 2)] }
-const active = { id: 'v2', name: 'Muro de noviembre', created_at: '2026-11-01', published_at: '2026-11-02', is_active: true, panels: [panel('c', 1)] }
-const old = { id: 'v1', name: 'Muro de mayo pasado', created_at: '2026-05-01', published_at: '2026-05-02', is_active: false, panels: [] }
+const draft = { id: 'v3', site_id: 's1', name: 'Muro de mayo', created_at: '2026-11-29', published_at: null, is_active: false, panels: [panel('a', 1), panel('b', 2)] }
+const active = { id: 'v2', site_id: 's1', name: 'Muro de noviembre', created_at: '2026-11-01', published_at: '2026-11-02', is_active: true, panels: [panel('c', 1)] }
+const old = { id: 'v1', site_id: 's1', name: 'Muro de mayo pasado', created_at: '2026-05-01', published_at: '2026-05-02', is_active: false, panels: [] }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -83,7 +90,7 @@ describe('VersionsPage', () => {
     expect(within(borrador).getAllByRole('img')).toHaveLength(2)
     const publicadas = screen.getByRole('region', { name: 'Paredes publicadas' })
     expect(within(publicadas).getByText('Muro de noviembre')).toBeInTheDocument()
-    expect(within(publicadas).getByText('Actual')).toBeInTheDocument()
+    expect(within(publicadas).getByText('Activa')).toBeInTheDocument()
     expect(within(publicadas).queryByRole('button', { name: /^Borrar el borrador/ })).not.toBeInTheDocument()
     // Crear va siempre primero, antes de los borradores
     const nueva = screen.getByRole('region', { name: 'Pared nueva' })
@@ -100,7 +107,7 @@ describe('VersionsPage', () => {
     const b = screen.getByRole('region', { name: 'Borrador «Muro de junio»' })
     await action(user, 'Publicar', within(b))
     expect(within(a).queryByText(/será la pared actual/)).not.toBeInTheDocument()
-    await user.click(within(b).getByRole('button', { name: 'Sí, publicar' }))
+    await user.click(within(b).getByRole('button', { name: 'Sustituir' }))
     expect(api.publishVersion).toHaveBeenCalledWith('v4')
     expect(api.publishVersion).toHaveBeenCalledTimes(1)
   })
@@ -111,7 +118,7 @@ describe('VersionsPage', () => {
     render(<VersionsPage />)
     await user.type(await screen.findByLabelText('Nombre de la pared nueva'), 'Muro de enero')
     await user.click(screen.getByRole('button', { name: 'Crear pared nueva' }))
-    expect(api.createVersion).toHaveBeenCalledWith('Muro de enero')
+    expect(api.createVersion).toHaveBeenCalledWith('Muro de enero', 's1')
     expect(api.listVersions).toHaveBeenCalledTimes(2)
   })
 
@@ -130,8 +137,8 @@ describe('VersionsPage', () => {
     render(<VersionsPage />)
     await action(user, 'Publicar')
     expect(api.publishVersion).not.toHaveBeenCalled()
-    expect(screen.getByText(/pasará a ser anterior/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Sí, publicar' }))
+    expect(screen.getByText(/sustituye a la pared de ahora/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sustituir' }))
     expect(api.publishVersion).toHaveBeenCalledWith('v3')
   })
 
@@ -223,25 +230,6 @@ describe('VersionsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
 
-  test('busca fotos sueltas y, si hay, las borra tras confirmar', async () => {
-    const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    api.findOrphanPhotos.mockResolvedValueOnce(['v9/a.jpg', 'v9/b.jpg'])
-    render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Buscar fotos sueltas' }))
-    expect(confirm).toHaveBeenCalledWith('Hay 2 fotos sin pared. ¿Borrarlas?')
-    expect(api.removeAllPhotos).toHaveBeenCalledWith(['v9/a.jpg', 'v9/b.jpg'])
-    expect(await screen.findByRole('alert')).toHaveTextContent('2 fotos borradas.')
-  })
-
-  test('sin fotos sueltas lo dice y no borra nada', async () => {
-    const user = userEvent.setup()
-    render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Buscar fotos sueltas' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('No hay fotos sueltas.')
-    expect(api.removeAllPhotos).not.toHaveBeenCalled()
-  })
-
   test('el número de paneles usa el singular cuando hay uno', async () => {
     render(<VersionsPage />)
     expect(await screen.findByText(/· 1 panel$/)).toBeInTheDocument()
@@ -253,15 +241,15 @@ describe('VersionsPage', () => {
     api.publishVersion.mockRejectedValueOnce(new Error('La versión no tiene paneles'))
     render(<VersionsPage />)
     await action(user, 'Publicar')
-    await user.click(screen.getByRole('button', { name: 'Sí, publicar' }))
+    await user.click(screen.getByRole('button', { name: 'Sustituir' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('La versión no tiene paneles')
   })
 })
 
 describe('VersionsPage: interruptor de pared activa', () => {
-  const ON_ALONE = '«Muro de mayo pasado» será la pared actual. La de ahora, si hay, pasará a ser anterior.'
-  const ON = `${ON_ALONE} En la de ahora no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.`
+  const ON = '«Muro de mayo pasado» quedará activa.'
   const OFF = 'No quedará ninguna pared activa. En «Muro de noviembre» no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
+  const onlyOld = () => api.listVersions.mockResolvedValue([{ ...active, is_active: false }, old])
 
   test('hay un interruptor por pared publicada, encendido solo en la activa', async () => {
     render(<VersionsPage />)
@@ -271,10 +259,11 @@ describe('VersionsPage: interruptor de pared activa', () => {
   })
 
   test.each([
-    ['Muro de mayo pasado', ON],
-    ['Muro de noviembre', OFF],
-  ])('cancelar la confirmación de «%s» no llama a nada', async (name, message) => {
+    ['encender', 'Muro de mayo pasado', ON, onlyOld],
+    ['apagar', 'Muro de noviembre', OFF, () => {}],
+  ])('cancelar al %s no llama a nada', async (_, name, message, setUp) => {
     const user = userEvent.setup()
+    setUp()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<VersionsPage />)
     await user.click(await screen.findByRole('switch', { name: `Activa: ${name}` }))
@@ -282,25 +271,25 @@ describe('VersionsPage: interruptor de pared activa', () => {
     expect(api.setVersionActive).not.toHaveBeenCalled()
   })
 
-  test.each([
-    ['Muro de mayo pasado', 'v1', true],
-    ['Muro de noviembre', 'v2', false],
-  ])('aceptar en «%s» cambia la pared activa y recarga', async (name, id, value) => {
+  test('aceptar al apagar cambia la pared activa y recarga', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('switch', { name: `Activa: ${name}` }))
-    expect(api.setVersionActive).toHaveBeenCalledWith(id, value)
+    await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de noviembre' }))
+    expect(api.setVersionActive).toHaveBeenCalledWith('v2', false)
     await waitFor(() => expect(api.listVersions).toHaveBeenCalledTimes(2))
   })
 
-  test('sin otra pared activa, encender no avisa de que ninguna quede en solo lectura', async () => {
+  test.each([
+    ['Sustituir', ['v1', true]],
+    ['Es otra pared', ['v1', true, true]],
+  ])('encender con otra activa pregunta: «%s»', async (button, args) => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    api.listVersions.mockResolvedValue([{ ...active, is_active: false }, old])
     render(<VersionsPage />)
     await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de mayo pasado' }))
-    expect(confirm).toHaveBeenCalledWith(ON_ALONE)
+    expect(api.setVersionActive).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: button }))
+    expect(api.setVersionActive).toHaveBeenCalledWith(...args)
   })
 
   test('al apagar la activa desaparece «Corregir presas»', async () => {
@@ -317,6 +306,7 @@ describe('VersionsPage: interruptor de pared activa', () => {
   test('si el cambio falla, muestra el motivo y el interruptor no se mueve', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
+    onlyOld()
     api.setVersionActive.mockRejectedValueOnce(new Error('No se pudo cambiar la pared activa'))
     render(<VersionsPage />)
     await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de mayo pasado' }))

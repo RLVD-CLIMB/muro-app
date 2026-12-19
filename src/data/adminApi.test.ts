@@ -98,13 +98,13 @@ describe('deletePanel', () => {
 
 describe('createVersion y publishVersion', () => {
   test('crea un borrador con el nombre limpio', async () => {
-    await createVersion('  Muro de mayo ')
-    expect(mock.insertSingle).toHaveBeenCalledWith('wall_versions', { name: 'Muro de mayo' })
+    await createVersion('  Muro de mayo ', 's1')
+    expect(mock.insertSingle).toHaveBeenCalledWith('wall_versions', { name: 'Muro de mayo', site_id: 's1' })
   })
 
   test('publicar llama a publish_version', async () => {
     await publishVersion('v1')
-    expect(mock.rpc).toHaveBeenCalledWith('publish_version', { v: 'v1' })
+    expect(mock.rpc).toHaveBeenCalledWith('publish_version', { v: 'v1', keep: false })
   })
 
   test('si publicar falla, da el motivo', async () => {
@@ -129,7 +129,7 @@ describe('updatePanelOffsets', () => {
 describe('setVersionActive', () => {
   test('llama a set_version_active con la versión y el estado', async () => {
     await setVersionActive('v1', true)
-    expect(mock.rpc).toHaveBeenCalledWith('set_version_active', { v: 'v1', active: true })
+    expect(mock.rpc).toHaveBeenCalledWith('set_version_active', { v: 'v1', active: true, keep: false })
   })
 
   test('si falla, lo dice', async () => {

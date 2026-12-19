@@ -1,0 +1,128 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { findOrphanPhotos, listVersions, removeAllPhotos, type VersionWithPanels } from '../data/adminApi.ts'
+import { listGroups, listSites, renameGroup, type Site, type SiteGroup } from '../data/sites.ts'
+import { TabBar } from '../ui/TabBar.tsx'
+import { NameSheet } from './NameSheet.tsx'
+
+const SiteMap = lazy(() => import('./SiteMap.tsx'))
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const KIND = { rocodromo: 'Rocódromo', calle: 'Muro callejero' }
+
+function wallsLine(walls: VersionWithPanels[]): string {
+  const active = walls.filter((w) => w.is_active).length
+  if (active) return count(active, 'pared activa', 'paredes activas')
+  return walls.some((w) => !w.published_at) ? 'en preparación' : 'sin paredes activas'
+}
+
+/** `/admin/paredes`: carpetas de grupos y sitios. Con `?grupo=`, los sitios de ese grupo. */
+export function SitesPage() {
+  const [params] = useSearchParams()
+  const groupId = params.get('grupo')
+  const navigate = useNavigate()
+  const [data, setData] = useState<{ sites: Site[]; groups: SiteGroup[]; walls: VersionWithPanels[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [query, setQuery] = useState('')
+  const [map, setMap] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+
+  const reload = useCallback(() => Promise.all([listSites(), listGroups(), listVersions()])
+    .then(([sites, groups, walls]) => setData({ sites, groups, walls }))
+    .catch(() => setError('No se pudieron cargar las paredes')), [])
+  useEffect(() => { void reload() }, [reload])
+
+  /** Fotos que quedaron en Storage sin panel porque falló su borrado */
+  async function cleanOrphans() {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const paths = await findOrphanPhotos()
+      if (paths.length === 0) return setNotice('No hay fotos sin usar.')
+      if (!window.confirm(`Hay ${count(paths.length, 'foto', 'fotos')} sin pared. ¿${paths.length === 1 ? 'Borrarla' : 'Borrarlas'}?`)) return
+      const left = await removeAllPhotos(paths)
+      const done = count(paths.length - left, 'foto borrada', 'fotos borradas')
+      setNotice(left > 0 ? `${done}; ${left} no se pudieron eliminar.` : `${done}.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Algo ha fallado')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sites = data?.sites ?? []
+  const groups = data?.groups ?? []
+  const group = groups.find((g) => g.id === groupId)
+  const wallsOf = (id: string) => data?.walls.filter((w) => w.site_id === id) ?? []
+  const search = plain(query.trim())
+  const match = (name: string) => plain(name).includes(search)
+  const shownGroups = group || search ? groups.filter((g) => !group && match(g.name)) : groups
+  const shownSites = sites.filter((s) => (group ? s.group_id === group.id : search || !s.group_id) && (!search || match(s.name)))
+  const newPath = group ? `/admin/paredes/nuevo?grupo=${group.id}` : '/admin/paredes/nuevo'
+
+  return (
+    <main className="narrow sitios">
+      <p><Link to={group ? '/admin/paredes' : '/admin'}>← {group ? 'Sitios y paredes' : 'Administración'}</Link></p>
+      <div className="title-row">
+        <h1>{group ? group.name : 'Sitios y paredes'}</h1>
+        {group
+          ? <button type="button" className="link" onClick={() => setRenaming(true)}>Renombrar</button>
+          : <Link className="plus" to={newPath} aria-label="Sitio nuevo">+</Link>}
+      </div>
+      {data === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
+      {error && <p role="alert" className="error">{error}</p>}
+
+      {data !== null && (
+        <>
+          <input type="search" aria-label="Buscar sitio" placeholder="Busca un grupo, rocódromo o muro" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <div className="seg" role="group" aria-label="Ver">
+            <button type="button" aria-pressed={!map} onClick={() => setMap(false)}>Lista</button>
+            <button type="button" aria-pressed={map} onClick={() => setMap(true)}>Mapa</button>
+          </div>
+          {map ? (
+            <>
+              <Suspense fallback={<p className="muted" aria-busy="true">Cargando el mapa…</p>}>
+                <SiteMap markers={shownSites.concat(group ? [] : sites.filter((s) => s.group_id && !search))
+                  .flatMap((s) => (s.lat === null || s.lng === null ? [] : [{ lat: s.lat, lng: s.lng, label: s.name, onTap: () => void navigate(`/admin/paredes/${s.id}`) }]))} />
+              </Suspense>
+              <p className="muted">Solo salen los sitios que tienen ubicación.</p>
+            </>
+          ) : (
+            <ul className="grupo">
+              {shownGroups.map((g) => (
+                <li key={g.id}>
+                  <Link className="rowlink folder-row" to={`/admin/paredes?grupo=${g.id}`}>
+                    <span aria-hidden="true">📁</span>
+                    <span className="txt">{g.name}<small>Grupo · {count(sites.filter((s) => s.group_id === g.id).length, 'sitio', 'sitios')}</small></span>
+                  </Link>
+                </li>
+              ))}
+              {shownSites.map((s) => (
+                <li key={s.id}>
+                  <Link className="rowlink folder-row" to={`/admin/paredes/${s.id}`}>
+                    <span aria-hidden="true">{s.kind === 'calle' ? '🧱' : '🏢'}</span>
+                    <span className="txt">{s.name}<small>{KIND[s.kind]} · {wallsLine(wallsOf(s.id))}</small></span>
+                    <span className="vis-tag">{s.status !== 'aprobado' ? 'En revisión' : s.is_private ? '🔒 Privado' : 'Público'}</span>
+                  </Link>
+                </li>
+              ))}
+              {!shownGroups.length && !shownSites.length && <li className="muted">Nada con ese nombre.</li>}
+            </ul>
+          )}
+          {group && <Link className="secondary button-link" to={newPath}>+ Sitio nuevo en {group.name}</Link>}
+          {!group && <button type="button" className="link" disabled={busy} onClick={cleanOrphans}>Borrar fotos sin usar</button>}
+        </>
+      )}
+      {notice && <p role="alert" className="error">{notice}</p>}
+      {renaming && group && (
+        <NameSheet title="Nombre del grupo" initial={group.name} onClose={() => setRenaming(false)}
+          onSave={async (name) => { await renameGroup(group.id, name); await reload() }} />
+      )}
+      <TabBar />
+    </main>
+  )
+}

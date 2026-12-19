@@ -283,11 +283,11 @@ export function watchMessages(coach: string, client: string, onNew: (m: Message)
 /** Bloques publicados de la pared activa, con su grado (el de consenso si lo hay). */
 export const listWallProblems = (): Promise<WallProblem[]> => cached('entreno:bloques', fetchWallProblems)
 async function fetchWallProblems(): Promise<WallProblem[]> {
-  const { data: version, error } = await supabase.from('wall_versions').select('id').eq('is_active', true).maybeSingle()
+  const { data: walls, error } = await supabase.from('wall_versions').select('id').eq('is_active', true)
   if (error) throw error
-  if (!version) return []
+  if (!walls?.length) return []
   const list = await allRows((from, to) => supabase.from('problems').select('id,name,setter_grade,consensus_grade')
-    .eq('version_id', version.id).eq('is_draft', false).order('id').range(from, to))
+    .in('version_id', walls.map((w) => w.id)).eq('is_draft', false).order('id').range(from, to))
   return list.map((p) => ({ id: p.id, name: p.name, grade: Math.round(p.consensus_grade ?? p.setter_grade) }))
     .sort((a, b) => a.grade - b.grade || a.name.localeCompare(b.name, 'es'))
 }

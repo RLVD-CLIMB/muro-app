@@ -17,7 +17,7 @@ async function fetchVersion(versionId?: string): Promise<WallData | null> {
   const versionQuery = supabase.from('wall_versions').select('*')
   const { data: version, error } = await (versionId
     ? versionQuery.eq('id', versionId)
-    : versionQuery.eq('is_active', true)
+    : versionQuery.eq('is_active', true).order('published_at', { ascending: false }).limit(1)
   ).maybeSingle()
   // 22P02: el id de la dirección no es un uuid, así que no hay tal pared
   if (error?.code === '22P02') return null

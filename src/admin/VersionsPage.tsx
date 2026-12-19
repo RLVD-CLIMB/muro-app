@@ -1,10 +1,13 @@
 import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useParams } from 'react-router'
 import {
-  createVersion, deletePanel, deleteVersion, deleteWall, findOrphanPhotos, listVersions, removeAllPhotos, publishVersion, saveHolds, setVersionActive,
+  createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive,
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
+import { listSites, renameWall, updateSite, type Site } from '../data/sites.ts'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { NameSheet } from './NameSheet.tsx'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { HoldEditor } from './HoldEditor.tsx'
@@ -21,12 +24,6 @@ function formatDate(iso: string | null): string {
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 const READ_ONLY = 'no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
-
-function activationMessage(v: VersionWithPanels, otherActive: boolean): string {
-  if (v.is_active) return `No quedará ninguna pared activa. En «${v.name}» ${READ_ONLY}`
-  const message = `«${v.name}» será la pared actual. La de ahora, si hay, pasará a ser anterior.`
-  return otherActive ? `${message} En la de ahora ${READ_ONLY}` : message
-}
 
 function photosLeftMessage(deleted: string, n: number): string {
   return `${deleted}, pero ${n === 1 ? '1 foto no se pudo' : `${n} fotos no se pudieron`} eliminar.`
@@ -55,6 +52,12 @@ function WallActions({ name, actions, deleteLabel, onDelete, disabled }: {
 }
 
 export function VersionsPage() {
+  const { siteId = '' } = useParams()
+  const owner = Boolean(useAuth().profile?.is_owner)
+  const [site, setSite] = useState<Site | null>(null)
+  const [renaming, setRenaming] = useState<{ title: string; name: string; save: (name: string) => Promise<void> } | null>(null)
+  /** Activar habiendo otra activa: se pregunta si la sustituye */
+  const [activating, setActivating] = useState<VersionWithPanels | null>(null)
   const [versions, setVersions] = useState<VersionWithPanels[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -88,11 +91,13 @@ export function VersionsPage() {
 
   const reload = useCallback(async () => {
     try {
-      setVersions(await listVersions())
+      const [all, sites] = await Promise.all([listVersions(), listSites()])
+      setVersions(all.filter((v) => v.site_id === siteId))
+      setSite(sites.find((s) => s.id === siteId) ?? null)
     } catch {
       setError('No se pudieron cargar las paredes')
     }
-  }, [])
+  }, [siteId])
 
   useEffect(() => {
     // Carga inicial desde la base de datos
@@ -127,19 +132,14 @@ export function VersionsPage() {
     if (photosLeft > 0) setNotice(photosLeftMessage('Borrador borrado', photosLeft))
   }
 
-  /** Fotos que quedaron en Storage sin panel porque falló su borrado */
-  async function cleanOrphans() {
-    const paths = await findOrphanPhotos()
-    if (paths.length === 0) return setNotice('No hay fotos sueltas.')
-    if (!window.confirm(`Hay ${count(paths.length, 'foto', 'fotos')} sin pared. ¿${paths.length === 1 ? 'Borrarla' : 'Borrarlas'}?`)) return
-    const left = await removeAllPhotos(paths)
-    const done = count(paths.length - left, 'foto borrada', 'fotos borradas')
-    setNotice(left > 0 ? `${done}; ${left} no se pudieron eliminar.` : `${done}.`)
-  }
+  const others = (v: VersionWithPanels) => versions?.filter((o) => o.is_active && o.id !== v.id) ?? []
 
   function toggleActive(v: VersionWithPanels) {
-    const otherActive = !!versions?.some((o) => o.is_active && o.id !== v.id)
-    if (window.confirm(activationMessage(v, otherActive))) run(() => setVersionActive(v.id, !v.is_active))
+    if (v.is_active) {
+      const alone = others(v).length ? '' : 'No quedará ninguna pared activa. '
+      if (window.confirm(`${alone}En «${v.name}» ${READ_ONLY}`)) run(() => setVersionActive(v.id, false))
+    } else if (others(v).length) setActivating(v)
+    else if (window.confirm(`«${v.name}» quedará activa.`)) run(() => setVersionActive(v.id, true))
   }
 
   // El recuento se pide antes de abrir la hoja: sin saber qué se pierde no se ofrece borrar
@@ -228,15 +228,32 @@ export function VersionsPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/admin">← Administración</Link></p>
-      <h1>Paredes</h1>
+      <p><Link to="/admin/paredes">← Sitios y paredes</Link></p>
+      <div className="title-row">
+        <h1>{site?.name ?? 'Paredes'}</h1>
+        {site && <button type="button" className="link" onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => updateSite(site.id, { name }) })}>Renombrar</button>}
+      </div>
+      {site && (
+        <>
+          <div className="seg" role="group" aria-label="Quién puede verlo">
+            <button type="button" disabled={busy} aria-pressed={!site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: false }))}>Público</button>
+            <button type="button" disabled={busy} aria-pressed={site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: true }))}>🔒 Privado</button>
+          </div>
+          {site.status !== 'aprobado' && (
+            <div className="card">
+              <p className="muted">En revisión: todavía no lo ve nadie más.</p>
+              {owner && <button type="button" disabled={busy} onClick={() => run(() => updateSite(site.id, { status: 'aprobado' }))}>Aprobar</button>}
+            </div>
+          )}
+        </>
+      )}
       {versions === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
 
       {versions !== null && (
         <section className="card" aria-labelledby="nueva-titulo">
           <h2 id="nueva-titulo">Pared nueva</h2>
           <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala. Puedes tener varias en preparación y publicarlas de una en una.</p>
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName); setNewName('') }) }}>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName, siteId); setNewName('') }) }}>
             <label>
               Nombre de la pared nueva
               <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -268,12 +285,15 @@ export function VersionsPage() {
             onDelete={() => { if (window.confirm(`¿Borrar el borrador «${draft.name}» y sus paneles? No se puede deshacer.`)) run(() => removeDraft(draft.id)) }} />
           {confirmPublish === draft.id && (
             <div className="confirm">
-              <p>
-                Al publicar, <strong>{draft.name}</strong> será la pared actual y la de ahora, si hay, pasará a ser anterior
-                (sus bloques se podrán consultar, pero no añadir nada).
-              </p>
+              {others(draft).length === 0 ? <p>Al publicar, <strong>{draft.name}</strong> quedará activa.</p> : (
+                <p>
+                  ¿<strong>{draft.name}</strong> sustituye a la pared de ahora (sus bloques se podrán consultar, pero no añadir nada)
+                  o es otra pared más?
+                </p>
+              )}
               <div className="row">
-                <button type="button" disabled={busy} onClick={() => run(() => publishVersion(draft.id))}>Sí, publicar</button>
+                <button type="button" disabled={busy} onClick={() => run(() => publishVersion(draft.id))}>{others(draft).length ? 'Sustituir' : 'Sí, publicar'}</button>
+                {others(draft).length > 0 && <button type="button" disabled={busy} onClick={() => run(() => publishVersion(draft.id, true))}>Es otra pared</button>}
                 <button type="button" className="secondary" onClick={() => setConfirmPublish(null)}>Cancelar</button>
               </div>
             </div>
@@ -289,7 +309,9 @@ export function VersionsPage() {
               <li key={v.id}>
                 {v.panels[0] && <img src={panelImageUrl(v.panels[0])} alt="" />}
                 <div className="version-info">
-                  <strong>{v.name}</strong> {v.is_active && <span className="badge">Actual</span>}
+                  <strong>{v.name}</strong> {v.is_active && <span className="badge">Activa</span>}
+                  <button type="button" className="link" aria-label={`Cambiar el nombre de ${v.name}`} disabled={busy}
+                    onClick={() => setRenaming({ title: 'Nombre de la pared', name: v.name, save: (name) => renameWall(v.id, name) })}>Renombrar</button>
                   <div className="muted">Publicada el {formatDate(v.published_at)} · {count(v.panels.length, 'panel', 'paneles')}</div>
                   <WallActions name={v.name} disabled={busy} deleteLabel={`Borrar el muro ${v.name}`} onDelete={() => askDeleteWall(v)}
                     actions={v.is_active && !busy ? [
@@ -306,10 +328,22 @@ export function VersionsPage() {
         </section>
       )}
 
-      <button type="button" className="link" disabled={busy} onClick={() => run(cleanOrphans)}>Buscar fotos sueltas</button>
-
       {notice && <p role="alert" className="error">{notice}</p>}
       {error && !deleting && <p role="alert" className="error">{error}</p>}
+
+      {renaming && (
+        <NameSheet title={renaming.title} initial={renaming.name} onClose={() => setRenaming(null)}
+          onSave={async (name) => { await renaming.save(name); await reload() }} />
+      )}
+      {activating && (
+        <Sheet title={`Activar «${activating.name}»`} onClose={() => setActivating(null)}>
+          <p>Ya hay otra pared activa. ¿La sustituye o es otra pared más?</p>
+          <div className="sheet-actions">
+            <button type="button" onClick={() => { const v = activating; setActivating(null); run(() => setVersionActive(v.id, true)) }}>Sustituir</button>
+            <button type="button" onClick={() => { const v = activating; setActivating(null); run(() => setVersionActive(v.id, true, true)) }}>Es otra pared</button>
+          </div>
+        </Sheet>
+      )}
 
       {deleting && (
         <Sheet title={`¿Borrar «${deleting.wall.name}»?`} onClose={closeDeleteSheet}>

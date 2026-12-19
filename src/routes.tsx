@@ -16,6 +16,8 @@ import { TrainingPage } from './training/TrainingPage.tsx'
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })))
 const AdminPage = page(() => import('./admin/AdminPage.tsx'), 'AdminPage')
+const SitesPage = page(() => import('./admin/SitesPage.tsx'), 'SitesPage')
+const SiteNewPage = page(() => import('./admin/SiteNewPage.tsx'), 'SiteNewPage')
 const VersionsPage = page(() => import('./admin/VersionsPage.tsx'), 'VersionsPage')
 const BadgesPage = page(() => import('./admin/BadgesPage.tsx'), 'BadgesPage')
 const GradePointsPage = page(() => import('./admin/GradePointsPage.tsx'), 'GradePointsPage')
@@ -59,7 +61,9 @@ export function AppRoutes() {
       <Route path="/bloques/:id/editar" element={<RequireMember><Suspense fallback={<Loading />}><ProblemEditorPage /></Suspense></RequireMember>} />
       {/* Solo admin */}
       <Route path="/admin" element={<Admin><AdminPage /></Admin>} />
-      <Route path="/admin/paredes" element={<Admin><VersionsPage /></Admin>} />
+      <Route path="/admin/paredes" element={<Admin><SitesPage /></Admin>} />
+      <Route path="/admin/paredes/nuevo" element={<Admin><SiteNewPage /></Admin>} />
+      <Route path="/admin/paredes/:siteId" element={<Admin><VersionsPage /></Admin>} />
       <Route path="/admin/insignias" element={<Admin><BadgesPage /></Admin>} />
       <Route path="/admin/puntos" element={<Admin><GradePointsPage /></Admin>} />
       <Route path="/admin/usuarios" element={<Admin><UsersPage /></Admin>} />

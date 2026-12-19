@@ -14,7 +14,7 @@ export function cspPolicy(supabaseUrl: string): string {
     "default-src 'self'",
     `script-src 'self' 'wasm-unsafe-eval' ${ORT_CDN}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${supabase} https://i.ytimg.com`, // i.ytimg.com: miniaturas de los vídeos de ejercicios
+    `img-src 'self' data: blob: ${supabase} https://i.ytimg.com https://tile.openstreetmap.org`, // vídeos de ejercicios y mapa de sitios
     "font-src 'self'",
     `connect-src 'self' ${supabase} ${supabase.replace('https://', 'wss://')} https://huggingface.co https://*.huggingface.co https://*.hf.co ${ORT_CDN}`,
     "worker-src 'self' blob:",
@@ -36,7 +36,7 @@ export function securityHeaders(supabaseUrl: string): string {
     '  X-Frame-Options: DENY',
     '  X-Content-Type-Options: nosniff',
     '  Referrer-Policy: strict-origin-when-cross-origin',
-    '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
+    '  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()',
     // Los ficheros de assets llevan un hash en el nombre: no cambian nunca
     '/assets/*',
     '  Cache-Control: public, max-age=31536000, immutable',

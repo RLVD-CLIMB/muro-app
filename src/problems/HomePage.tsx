@@ -116,7 +116,8 @@ export function HomePage() {
   function setWalls(next: string[]) {
     if (!next.length) return
     set((p) => {
-      const onlyActive = next.length === 1 && walls?.find((w) => w.id === next[0])?.is_active
+      const active = walls?.filter((w) => w.is_active).map((w) => w.id) ?? []
+      const onlyActive = next.length === active.length && active.every((id) => next.includes(id))
       if (onlyActive) p.delete('paredes')
       else p.set('paredes', next.join(','))
     })

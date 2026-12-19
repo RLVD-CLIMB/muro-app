@@ -10,7 +10,8 @@ const m = vi.hoisted(() => ({
   loadProblem: vi.fn(),
   profile: { id: 'u1', display_name: 'Yo', is_admin: false } as { id: string; display_name: string; is_admin: boolean },
 }))
-vi.mock('../data/wallsApi.ts', () => ({ loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
+const activeWalls = vi.hoisted(() => ({ list: [] as { id: string; name: string; is_active: boolean }[] }))
+vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: async () => activeWalls.list, loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', async (orig) => ({
   ...(await orig<typeof import('../data/problems.ts')>()),
   saveProblem: m.saveProblem,
@@ -30,7 +31,7 @@ const panel: Panel = {
 }
 const holdAt = (id: string, cx: number, cy: number) => ({ id, panelId: 'p1', kind: 'hold' as const, shape: { type: 'ellipse' as const, cx, cy, rx: 20, ry: 20, rot: 0 } })
 const wall: WallData = {
-  version: { id: 'v1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true },
+  version: { id: 'v1', site_id: 's1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true },
   panels: [panel],
   holds: [holdAt('h1', 100, 100), holdAt('h2', 300, 300), holdAt('h3', 500, 500), holdAt('h4', 900, 900)],
 }
@@ -375,4 +376,19 @@ test('crear una variante parte de las presas del bloque principal y la cuelga de
   await user.type(screen.getByLabelText(/Nombre/), 'Sin pie')
   await user.click(screen.getByRole('button', { name: 'Publicar bloque' }))
   await vi.waitFor(() => expect(variants.setProblemParent).toHaveBeenCalledWith('nuevo', 'base'))
+})
+
+describe('varias paredes activas', () => {
+  afterEach(() => { activeWalls.list = [] })
+
+  test('el bloque nuevo deja elegir la pared', async () => {
+    const user = userEvent.setup()
+    activeWalls.list = [{ id: 'v1', name: 'Noviembre', is_active: true }, { id: 'v2', name: 'Plafón', is_active: true }]
+    renderAt('/bloques/nuevo')
+    await wallSvg()
+    await user.click(screen.getByRole('button', { name: /Noviembre/ }))
+    await user.click(await screen.findByRole('button', { name: 'Plafón' }))
+    await screen.findByRole('img', { name: /Muro/ })
+    expect(m.loadVersion).toHaveBeenLastCalledWith('v2')
+  })
 })

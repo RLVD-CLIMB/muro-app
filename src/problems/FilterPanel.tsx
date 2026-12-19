@@ -44,7 +44,8 @@ type Props = {
   problems: ProblemListItem[]
 }
 
-const wallName = (w: PublishedWall) => (w.is_active ? 'Actual' : w.name)
+/** «Actual» solo si no hay duda de cuál es */
+const wallName = (w: PublishedWall, all: PublishedWall[]) => (w.is_active && all.filter((x) => x.is_active).length === 1 ? 'Actual' : w.name)
 
 /** Estrellas mínimas y orden: botones en vez de listas, como en la maqueta */
 const STARS: [number | undefined, string][] = [[undefined, 'Todas'], [3, '3+'], [4, '4+'], [5, '5']]
@@ -76,7 +77,7 @@ export function FilterPanel({ filter, onChange, onClear, walls, selected, onWall
           <span className="muted">Para tu nivel {gradeLabel(Math.round(mine!))}: {gradeLabel(warm[0])}{warm[0] !== warm[1] && ` y ${gradeLabel(warm[1])}`}</span>
         </div>
       )}
-      <div className="frow"><span>Pared</span><MenuSelect label="Pared" multiple options={walls.map((w) => ({ value: w.id, label: wallName(w) }))} chosen={selected.map((w) => w.id)} onChange={onWalls} /></div>
+      <div className="frow"><span>Pared</span><MenuSelect label="Pared" multiple options={walls.map((w) => ({ value: w.id, label: wallName(w, walls) }))} chosen={selected.map((w) => w.id)} onChange={onWalls} /></div>
       <div className="frow">
         <span>Grado</span>
         <GradeRange min={filter.gradeMin} max={filter.gradeMax} onChange={onChange} />

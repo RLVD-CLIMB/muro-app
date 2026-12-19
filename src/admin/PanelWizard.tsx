@@ -415,7 +415,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
 function previewWall(rect: Rectification, url: string, outline: Point[], shapes: HoldShape[]): WallData {
   const panel = previewPanel(rect, url, outline, rect.pxPerStep, { offsetX: 0, offsetY: 0 })
   return {
-    version: { id: '', name: 'Vista previa', created_at: '', published_at: null, is_active: false },
+    version: { id: '', site_id: '', name: 'Vista previa', created_at: '', published_at: null, is_active: false },
     panels: [panel],
     holds: shapes.map((shape, i) => ({ id: `det-${i}`, panelId: panel.id, kind: 'hold', shape })),
   }
@@ -432,7 +432,7 @@ function previewPanel(rect: Rectification, url: string, outline: Point[], pxPerS
 /** La pared entera con el panel nuevo, para elegir su tamaño */
 function wallWith(rect: Rectification, url: string, outline: Point[], others: Panel[], pxPerStep: number, at: { offsetX: number; offsetY: number }): WallData {
   return {
-    version: { id: '', name: 'Cómo queda', created_at: '', published_at: null, is_active: false },
+    version: { id: '', site_id: '', name: 'Cómo queda', created_at: '', published_at: null, is_active: false },
     panels: [...others, previewPanel(rect, url, outline, pxPerStep, at)],
     holds: [],
   }

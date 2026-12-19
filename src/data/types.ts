@@ -1127,6 +1127,47 @@ export type Database = {
           },
         ]
       }
+      site_groups: {
+        Row: { created_at: string; id: string; name: string }
+        ComputedFields: never
+        Insert: { created_at?: string; id?: string; name: string }
+        Update: { created_at?: string; id?: string; name?: string }
+        Relationships: []
+      }
+      sites: {
+        Row: {
+          group_id: string | null
+          id: string
+          is_private: boolean
+          kind: string
+          lat: number | null
+          lng: number | null
+          name: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_id?: string | null
+          id?: string
+          is_private: boolean
+          kind: string
+          lat?: number | null
+          lng?: number | null
+          name: string
+          status?: string
+        }
+        Update: {
+          group_id?: string | null
+          id?: string
+          is_private?: boolean
+          kind?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          status?: string
+        }
+        Relationships: []
+      }
       wall_versions: {
         Row: {
           created_at: string
@@ -1134,6 +1175,7 @@ export type Database = {
           is_active: boolean
           name: string
           published_at: string | null
+          site_id: string
         }
         ComputedFields: never
         Insert: {
@@ -1142,6 +1184,7 @@ export type Database = {
           is_active?: boolean
           name: string
           published_at?: string | null
+          site_id?: string
         }
         Update: {
           created_at?: string
@@ -1149,6 +1192,7 @@ export type Database = {
           is_active?: boolean
           name?: string
           published_at?: string | null
+          site_id?: string
         }
         Relationships: []
       }
@@ -1195,7 +1239,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      publish_version: { Args: { v: string }; Returns: undefined }
+      publish_version: { Args: { keep?: boolean; v: string }; Returns: undefined }
       reset_password: {
         Args: { new_password: string; u: string }
         Returns: undefined
@@ -1229,7 +1273,7 @@ export type Database = {
         Returns: undefined
       }
       set_version_active: {
-        Args: { active: boolean; v: string }
+        Args: { active: boolean; keep?: boolean; v: string }
         Returns: undefined
       }
       wall_deletion_summary: { Args: { v: string }; Returns: Json }

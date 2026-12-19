@@ -5,7 +5,7 @@ import { useBasic } from '../auth/useBasic.ts'
 import { setProblemParent } from '../data/variants.ts'
 import { loadProblem, saveProblem, ProblemSaveError, type FeetRule } from '../data/problems.ts'
 import type { Hold, WallData } from '../data/walls.ts'
-import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
+import { listPublishedWalls, loadVersion, panelImageUrl, type PublishedWall } from '../data/wallsApi.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
 import { HOLD_ROLES, ROLE_LABEL, ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
 import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
@@ -73,6 +73,9 @@ export function ProblemEditorPage() {
   const [noSharing, setNoSharing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Con varias paredes activas se elige en cuál es el bloque nuevo */
+  const [activeWalls, setActiveWalls] = useState<PublishedWall[]>([])
+  const [wantedWall, setWantedWall] = useState<string | null>(null)
   const [help, setHelp] = useState(() => !helpHidden())
   const [neverAgain, setNeverAgain] = useState(false)
 
@@ -87,12 +90,14 @@ export function ProblemEditorPage() {
     ;(async () => {
       try {
         if (!id) {
-          const wall = await loadVersion()
-          if (!alive) return
           // Variante: parte de las presas, el grado y el aviso del bloque principal
+          const base = variantOf ? await loadProblem(variantOf) : null
+          const actives = (await listPublishedWalls()).filter((w) => w.is_active)
+          const asked = actives.find((w) => w.id === (base?.version_id ?? wantedWall))
+          const wall = await loadVersion(asked?.id)
+          if (!alive) return
+          setActiveWalls(actives)
           if (variantOf) {
-            const base = await loadProblem(variantOf)
-            if (!alive) return
             if (base && wall && base.version_id === wall.version.id && !base.parent_id) {
               setRoles(base.roles)
               setGrade(base.setter_grade)
@@ -137,7 +142,7 @@ export function ProblemEditorPage() {
       }
     })()
     return () => { alive = false }
-  }, [id, profile, variantOf])
+  }, [id, profile, variantOf, wantedWall])
 
   function onHoldTap(h: Hold) {
     setRoles((r) => applyRole(r, h.id, active))
@@ -232,7 +237,10 @@ export function ProblemEditorPage() {
       <section className="wizard editor">
         <header className="editor-head">
           <button type="button" className="link" onClick={() => { setError(null); if (changed) setLeaving(-1); else navigate(-1) }}>Cancelar</button>
-          <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>
+          {!id && !variantOf && activeWalls.length > 1
+            ? <MenuSelect label="Pared" chosen={[loaded.wall.version.id]} options={activeWalls.map((w) => ({ value: w.id, label: w.name }))}
+                onChange={([w]) => { if (w && w !== loaded.wall.version.id) { setRoles({}); setWantedWall(w) } }} />
+            : <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>}
           <button type="button" className="link strong" aria-label="Guardar Bloque" onClick={() => { setError(null); setSaving(true) }}>Guardar</button>
         </header>
 

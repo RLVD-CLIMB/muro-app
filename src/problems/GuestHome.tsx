@@ -3,27 +3,25 @@ import { Link } from 'react-router'
 import { guestSample, type GuestSample } from '../data/guest.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { gradeLabel } from '../lib/grades.ts'
+import { locate } from '../lib/location.ts'
+import { BackLink } from '../ui/BackLink.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { HomeHeader } from './HomeHeader.tsx'
 
 type State = { at: 'ask' | 'looking' | 'outside' } | { at: 'denied'; message: string } | { at: 'here'; sample: GuestSample }
 
-/** El inicio de quien no tiene sesión: solo ve algo si está junto a un muro público */
+/** «Mi rocódromo» sin sesión: solo se ve algo si está junto a un muro público */
 export function GuestHome() {
   const [state, setState] = useState<State>({ at: 'ask' })
   const [index, setIndex] = useState(0)
 
-  function locate() {
-    if (!navigator.geolocation) return setState({ at: 'denied', message: 'Este dispositivo no da la ubicación' })
+  function search() {
     setState({ at: 'looking' })
-    navigator.geolocation.getCurrentPosition(
-      (p) => guestSample(p.coords.latitude, p.coords.longitude)
-        .then((sample) => setState(sample ? { at: 'here', sample } : { at: 'outside' }))
-        .catch(() => setState({ at: 'denied', message: 'No se pudo cargar el muro' })),
-      () => setState({ at: 'denied', message: 'Sin tu ubicación no podemos saber si estás junto a un muro. Revisa el permiso del navegador.' }),
-      { timeout: 15_000, maximumAge: 60_000 },
-    )
+    locate()
+      .then((p) => guestSample(p.lat, p.lng).catch(() => { throw new Error('No se pudo cargar el muro') }))
+      .then((sample) => setState(sample ? { at: 'here', sample } : { at: 'outside' }))
+      .catch((e: Error) => setState({ at: 'denied', message: e.message }))
   }
 
   const problems = state.at === 'here' ? state.sample.problems : []
@@ -54,7 +52,8 @@ export function GuestHome() {
 
   return (
     <main className="narrow guest">
-      <h1>Spray<i>wall</i></h1>
+      <BackLink to="/" label="Inicio" />
+      <h1>Tu rocódromo</h1>
       {state.at === 'outside' ? (
         <>
           <h2>No estás junto a un muro</h2>
@@ -67,7 +66,7 @@ export function GuestHome() {
         </>
       )}
       {state.at === 'denied' && <p role="alert" className="error">{state.message}</p>}
-      <button type="button" disabled={state.at === 'looking'} onClick={locate}>{state.at === 'looking' ? 'Buscando…' : 'Usar mi ubicación'}</button>
+      <button type="button" disabled={state.at === 'looking'} onClick={search}>{state.at === 'looking' ? 'Buscando…' : 'Usar mi ubicación'}</button>
       <Link className="secondary button-link" to="/login">Entrar o crear cuenta</Link>
       <TabBar />
     </main>

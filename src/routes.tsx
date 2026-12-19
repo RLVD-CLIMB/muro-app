@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { useAuth } from './auth/AuthProvider.tsx'
 import { GuestHome } from './problems/GuestHome.tsx'
+import { GuestStart } from './problems/GuestStart.tsx'
 import { Loading, RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
 import { CommunityPage } from './community/CommunityPage.tsx'
@@ -18,11 +19,18 @@ import { TrainingPage } from './training/TrainingPage.tsx'
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })))
 const SitePickerPage = page(() => import('./sites/SitePickerPage.tsx'), 'SitePickerPage')
-/** Sin sesión, el inicio es la muestra del muro cercano */
+/** Sin sesión, el inicio solo presenta la app */
 function Home() {
   const { session, loading } = useAuth()
   if (loading) return <Loading />
-  return session ? <HomePage /> : <GuestHome />
+  return session ? <HomePage /> : <GuestStart />
+}
+
+/** «Mi rocódromo»: sin sesión, la muestra del muro cercano */
+function Gym() {
+  const { session, loading } = useAuth()
+  if (loading) return <Loading />
+  return session ? <RequireMember><Suspense fallback={<Loading />}><SitePickerPage /></Suspense></RequireMember> : <GuestHome />
 }
 
 const AdminPage = page(() => import('./admin/AdminPage.tsx'), 'AdminPage')
@@ -62,7 +70,7 @@ export function AppRoutes() {
       {/* Cuenta sin unirse todavía al grupo */}
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
-      <Route path="/rocodromo" element={<RequireMember><Suspense fallback={<Loading />}><SitePickerPage /></Suspense></RequireMember>} />
+      <Route path="/rocodromo" element={<Gym />} />
       <Route path="/perfil" element={<RequireMember><ProfilePage /></RequireMember>} />
       <Route path="/comunidad" element={<RequireMember><CommunityPage /></RequireMember>} />
       <Route path="/entreno" element={<RequireMember><TrainingPage /></RequireMember>} />

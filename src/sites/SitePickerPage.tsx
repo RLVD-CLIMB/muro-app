@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
 import { setCurrentSite, siteWalls } from '../data/currentSite.ts'
+import { distanceKm, locate, type Position } from '../lib/location.ts'
 import { leaveWalls, listMyAccess, listSites, redeemWallCode, type Site } from '../data/sites.ts'
 import { listPublishedWalls, type PublishedWall } from '../data/wallsApi.ts'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -22,6 +23,8 @@ export function SitePickerPage() {
   const [asking, setAsking] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [me, setMe] = useState<Position | null>(null)
+  const [locating, setLocating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(() => Promise.all([listSites(), listPublishedWalls(), listMyAccess(userId)])
@@ -36,6 +39,22 @@ export function SitePickerPage() {
   /** Se puede ver: tiene alguna pared a la vista (la base solo enseña las permitidas) */
   const open = (s: Site) => walls.some((w) => w.site_id === s.id)
   const mine = sites.filter((s) => entered(s).length > 0 || s.id === current)
+
+  const km = (s: Site) => (me && s.lat !== null && s.lng !== null ? distanceKm(me, { lat: s.lat, lng: s.lng }) : null)
+  const list = view === 'mine' ? mine : me ? [...sites].sort((a, b) => (km(a) ?? Infinity) - (km(b) ?? Infinity)) : sites
+  const far = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1).replace('.', ',')} km`)
+
+  async function near() {
+    setLocating(true)
+    setError(null)
+    try {
+      setMe(await locate())
+      setView('all')
+    } catch (err) {
+      setError((err as Error).message)
+    }
+    setLocating(false)
+  }
 
   function choose(s: Site) {
     if (!open(s)) return setAsking(s.name)
@@ -80,6 +99,7 @@ export function SitePickerPage() {
         {VIEWS.map(([v, label]) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>)}
       </div>
       <button type="button" onClick={() => setAsking('')}>🔒 Tengo un código</button>
+      <button type="button" className="secondary" disabled={locating} onClick={() => void near()}>{locating ? 'Buscando…' : '📍 Usar mi ubicación'}</button>
       {data === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {error && asking === null && <p role="alert" className="error">{error}</p>}
       {view === 'map' ? (
@@ -88,11 +108,11 @@ export function SitePickerPage() {
         </Suspense>
       ) : (
         <ul className="grupo">
-          {(view === 'mine' ? mine : sites).map((s) => (
+          {list.map((s) => (
             <li key={s.id} className="folder-row">
               <button type="button" className="site-row" aria-current={s.id === current || undefined} onClick={() => choose(s)}>
                 <span aria-hidden="true">{s.kind === 'calle' ? '🧱' : '🏢'}</span>
-                <span className="txt">{s.name}<small>{s.id === current ? 'Estás aquí' : open(s) ? 'Disponible' : 'Hace falta su código'}</small></span>
+                <span className="txt">{s.name}<small>{s.id === current ? 'Estás aquí' : open(s) ? 'Disponible' : 'Hace falta su código'}{km(s) !== null && ` · a ${far(km(s)!)}`}</small></span>
                 <span className="vis-tag">{s.is_private ? '🔒' : 'Público'}</span>
               </button>
               {view === 'mine' && s.is_private && entered(s).length > 0 && (

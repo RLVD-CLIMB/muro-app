@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event'
 const basic = vi.hoisted(() => ({ value: true }))
 const sites = vi.hoisted(() => ({
   listSites: vi.fn(async () => [
-    { id: 's1', name: 'Muro del grupo', kind: 'rocodromo', is_private: true, lat: null, lng: null, status: 'aprobado', group_id: null },
-    { id: 's2', name: 'Otro rocódromo', kind: 'rocodromo', is_private: true, lat: null, lng: null, status: 'aprobado', group_id: null },
+    { id: 's1', name: 'Muro del grupo', kind: 'rocodromo', is_private: true, lat: 43.4, lng: -3, status: 'aprobado', group_id: null },
+    { id: 's2', name: 'Otro rocódromo', kind: 'rocodromo', is_private: true, lat: 43.001, lng: -3, status: 'aprobado', group_id: null },
   ]),
   listMyAccess: vi.fn(async () => ['v1']),
   redeemWallCode: vi.fn(async () => null as null | { site_id: string }),
@@ -55,4 +55,17 @@ test('sin Básica no se puede meter un código', async () => {
   await user.click(await screen.findByRole('button', { name: '🔒 Tengo un código' }))
   expect(screen.queryByLabelText('Código de la pared')).not.toBeInTheDocument()
   expect(screen.getByText(/hace falta la Básica/)).toBeInTheDocument()
+})
+
+test('con la ubicación, los sitios salen del más cercano al más lejano', async () => {
+  const user = userEvent.setup()
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 43, longitude: -3 } }) },
+  })
+  open()
+  await user.click(await screen.findByRole('button', { name: '📍 Usar mi ubicación' }))
+  const rows = screen.getAllByRole('button', { name: /rocódromo|grupo/i }).filter((b) => b.className === 'site-row')
+  expect(rows[0]).toHaveTextContent('Otro rocódromo')
+  expect(rows[0]).toHaveTextContent('a 111 m')
 })

@@ -39,3 +39,14 @@ test('lejos de todo lo dice', async () => {
   await open()
   expect(await screen.findByRole('heading', { name: 'No estás junto a un muro' })).toBeInTheDocument()
 })
+
+test('sin permiso dice cómo darlo', async () => {
+  const user = userEvent.setup()
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { getCurrentPosition: (_: unknown, no: (e: unknown) => void) => no({ code: 1 }) },
+  })
+  render(<MemoryRouter><GuestHome /></MemoryRouter>)
+  await user.click(screen.getByRole('button', { name: 'Usar mi ubicación' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sitios web de Safari')
+})

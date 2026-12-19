@@ -238,6 +238,7 @@ test.each([['Aceptar', true], ['Rechazar', false]])('la primera vez en Entreno s
   renderPage()
   const banner = await screen.findByRole('dialog', { name: 'Tus datos de entreno' })
   expect(banner).toHaveTextContent('Acepto que Spraywall use mis entrenamientos de forma anónima')
+  expect(within(banner).getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad.html#entreno')
   await user.click(within(banner).getByRole('button', { name: button }))
   expect(api.setTrainingConsent).toHaveBeenCalledWith('u1', on)
   expect(screen.queryByRole('dialog')).toBeNull()

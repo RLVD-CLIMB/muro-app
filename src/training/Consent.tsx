@@ -52,7 +52,10 @@ export function ConsentBanner() {
         <button type="button" className="round close" aria-label="Rechazar" onClick={() => answer(false)}>✕</button>
         <h2 id="permiso-titulo">Tus datos de entreno</h2>
         <p>{consentText(profile!.is_coach)}</p>
-        <p className="muted">Es opcional y puedes cambiarlo cuando quieras en tu perfil.</p>
+        <p className="muted">
+          Es opcional y puedes cambiarlo cuando quieras en tu perfil.{' '}
+          <a href={`${import.meta.env.BASE_URL}privacidad.html#entreno`} target="_blank" rel="noreferrer">Política de privacidad</a>
+        </p>
         <button type="button" className="go" onClick={() => answer(true)}>Aceptar</button>
       </div>
     </div>

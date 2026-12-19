@@ -64,3 +64,9 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Comunidad en una pantalla, filtrada por el sitio actual; una sola fórmula de puntos (ranking, retos, insignias). Sin migraciones.
 - Perfil nuevo («Salir en el ranking» vive aquí); detalle del bloque con menú «⋯», rey explicado y reglas como pastillas; `ui/BackLink`; borrar una ascensión se puede deshacer durante 6 s.
 - Sin hacer de las fases 6–7: hojas que nacen de su botón, aviso «a un 5 del podio», recuento de votos del grado. Sin probar en iPhone.
+
+### Datos de prueba e invitados (2026-12-20, rama `rediseno`)
+- Sin cuenta, `/` enseña la pared del primer sitio (`guest_wall`, migración `20270101100000`, aplicada solo en pruebas). No pide ubicación.
+- Sin sitio elegido, un sitio privado va antes que uno público (`siteWalls`).
+- La ubicación de un sitio se guarda desde Administración → Paredes.
+- Datos inventados en pruebas: `python3 dev-demo/sembrar_pruebas.py` genera el SQL (repetible; comprueba que la carpeta esté enlazada a `spraywall-pruebas`).

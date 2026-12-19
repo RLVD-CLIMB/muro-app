@@ -1,3 +1,4 @@
+import type { GradePoints } from './league.ts'
 import { challengeProgress, longestStreak, periodRange, type GroupClimb } from './community.ts'
 import { FONT_GRADES } from './grades.ts'
 
@@ -10,10 +11,13 @@ export type BadgeKind = (typeof BADGE_KINDS)[number]
 
 /** Una regla de insignia: qué medir y cuánto. Las de la base de datos llevan nombre. */
 export type BadgeDef = { id: string; icon: string; kind: BadgeKind; target: number; grade?: number; name?: string }
-export type Badge = { id: string; icon: string; label: string; earned: boolean }
+export type Badge = { id: string; icon: string; label: string; earned: boolean ; value: number; target: number; how: string }
 
 /** Lo que hace falta saber de alguien para decidir qué insignias tiene */
 export type BadgeContext = {
+  /** Los puntos por grado del administrador */
+  points?: GradePoints
+ 
   /** Todas sus ascensiones */
   climbs: GroupClimb[]
   /** Bloques a los que ha dado 5 estrellas */
@@ -85,7 +89,7 @@ function bestGroup(climbs: GroupClimb[], key: (c: GroupClimb) => string): number
 }
 
 /** Cuánto lleva alguien de una insignia (se tiene cuando llega al objetivo) */
-export function badgeValue(d: BadgeDef, { climbs, stars5, kings, sets }: BadgeContext): number {
+export function badgeValue(d: BadgeDef, { climbs, stars5, kings, sets, points }: BadgeContext): number {
   const blocks = new Map(climbs.map((c) => [c.problemId, c]))
   const grade = d.grade ?? 0
   switch (d.kind) {
@@ -108,7 +112,7 @@ export function badgeValue(d: BadgeDef, { climbs, stars5, kings, sets }: BadgeCo
       for (const x of climbs) times.set(x.problemId, (times.get(x.problemId) ?? 0) + 1)
       return Math.max(0, ...times.values())
     }
-    case 'puntos': return challengeProgress({ metric: 'puntos', target: 1 }, climbs, [], { from: '0000-01-01', to: '9999-12-31' })
+    case 'puntos': return challengeProgress({ metric: 'puntos', target: 1 }, climbs, [], { from: '0000-01-01', to: '9999-12-31' }, points)
     case 'autores': return distinct(climbs.map((c) => c.setterId)).length
     case 'sinCompartir': return [...blocks.values()].filter((c) => c.noSharing).length
     case 'estrellas5': return stars5
@@ -119,5 +123,8 @@ export function badgeValue(d: BadgeDef, { climbs, stars5, kings, sets }: BadgeCo
 
 /** Todas las insignias, con las que ya se tienen marcadas */
 export function badges(defs: BadgeDef[], context: BadgeContext): Badge[] {
-  return defs.map((d) => ({ id: d.id, icon: d.icon, label: badgeName(d), earned: badgeValue(d, context) >= d.target }))
+  return defs.map((d) => {
+    const value = badgeValue(d, context)
+    return { id: d.id, icon: d.icon, label: badgeName(d), earned: value >= d.target, value: Math.min(value, d.target), target: d.target, how: KINDS[d.kind].text }
+  })
 }

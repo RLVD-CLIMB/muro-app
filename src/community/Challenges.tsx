@@ -9,14 +9,15 @@ type Props = {
   mine: GroupClimb[] | null
   sets: string[]
   today: string
+  points?: ChallengeProps['points']
 }
 
 /** Mis retos: solo los activos, todos del mismo tamaño. El + añade uno de los que no lo están; para quitarlo, se toca y se desactiva. */
-export function ChallengeSet({ challenges, onChange, mine, sets, today }: Props) {
+export function ChallengeSet({ challenges, onChange, mine, sets, today, points }: Props) {
   const [editing, setEditing] = useState<Period | null>(null)
   const [adding, setAdding] = useState(false)
   const props = (period: Period): ChallengeProps => ({
-    period, challenge: challenges[period], mine, sets, today, onChange: (next) => onChange(period, next),
+    period, challenge: challenges[period], mine, sets, today, points, onChange: (next) => onChange(period, next),
   })
   const active = PERIODS.filter((p) => challenges[p])
   const inactive = PERIODS.filter((p) => !challenges[p])

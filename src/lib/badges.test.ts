@@ -26,7 +26,7 @@ test('totales: bloques distintos, días, meses y puntos', () => {
   expect(value(def('bloques', 1), climbs)).toBe(2)
   expect(value(def('dias', 1), climbs)).toBe(3)
   expect(value(def('meses', 1), climbs)).toBe(2)
-  expect(value(def('puntos', 1), climbs)).toBe(50 + 110)
+  expect(value(def('puntos', 1), climbs)).toBe(10 + 22)
 })
 
 test('mejores marcas en un día, una semana y un mes: cuentan bloques distintos', () => {

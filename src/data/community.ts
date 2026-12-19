@@ -9,12 +9,12 @@ type Row = {
   climbed_on: string
   created_at: string
   profiles: { display_name: string; hide_ranking: boolean } | null
-  problems: { setter_grade: number; consensus_grade: number | null; setter_id: string; no_sharing: boolean } | null
+  problems: { setter_grade: number; consensus_grade: number | null; setter_id: string; no_sharing: boolean; version_id: string } | null
 }
 
 const SELECT = 'user_id, problem_id, climbed_on, created_at, '
   + 'profiles!ascents_user_id_fkey(display_name, hide_ranking), '
-  + 'problems!ascents_problem_id_fkey(setter_grade, consensus_grade, setter_id, no_sharing)'
+  + 'problems!ascents_problem_id_fkey(setter_grade, consensus_grade, setter_id, no_sharing, version_id)'
 
 /** Las ascensiones del grupo (solo miembros), de un periodo o de una persona. */
 export async function listClimbs(filter: { from?: string; to?: string; userId?: string }): Promise<GroupClimb[]> {
@@ -30,6 +30,7 @@ export async function listClimbs(filter: { from?: string; to?: string; userId?: 
     name: r.profiles?.display_name ?? '',
     hidden: Boolean(r.profiles?.hide_ranking),
     problemId: r.problem_id,
+    versionId: r.problems!.version_id,
     climbedOn: r.climbed_on,
     createdAt: r.created_at,
     grade: r.problems!.consensus_grade ?? r.problems!.setter_grade,

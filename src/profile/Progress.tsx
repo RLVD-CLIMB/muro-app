@@ -144,33 +144,48 @@ export function Progress({ ascents, today = new Date().toISOString().slice(0, 10
   const pyramid = gradeCounts(ascents)
   const most = Math.max(...pyramid.map((p) => p.count))
 
+  const bars = (
+    <ul className="pyramid" aria-label="Bloques por grado">
+      {pyramid.map((p) => (
+        <li key={p.grade}>
+          <span>{gradeLabel(p.grade)}</span>
+          <i style={{ width: `${(p.count / most) * 100}%` }} aria-hidden="true" />
+          <strong>{p.count}</strong>
+        </li>
+      ))}
+    </ul>
+  )
+  const tiles = (
+    <dl className="tiles">
+      <div><dt>Nivel (90 días)</dt><dd>{label(now.current)}</dd></div>
+      <div><dt>Máximo</dt><dd>{label(now.best)}</dd></div>
+      <div><dt>Bloques</dt><dd>{now.problems}</dd></div>
+    </dl>
+  )
+
+  if (part === 'main') {
+    return (
+      <section className="card">
+        <h2>Grados que has hecho <small>{now.problems} {now.problems === 1 ? 'bloque' : 'bloques'}</small></h2>
+        {bars}
+        {months.length < 3 && <p className="muted">La gráfica por meses aparece cuando lleves tres meses.</p>}
+      </section>
+    )
+  }
+  if (part === 'detail') {
+    return (
+      <>
+        {tiles}
+        {months.length >= 3 && <div className="chart-box"><Timeline months={months} show="all" /></div>}
+      </>
+    )
+  }
   return (
     <>
-      {part !== 'detail' && (
-        <>
-          <dl className="tiles">
-            <div><dt>Nivel (90 días)</dt><dd>{label(now.current)}</dd></div>
-            <div><dt>Máximo</dt><dd>{label(now.best)}</dd></div>
-            <div><dt>Bloques</dt><dd>{now.problems}</dd></div>
-          </dl>
-          <div className="chart-box"><Timeline months={months} show={part === 'main' ? 'chart' : 'all'} /></div>
-        </>
-      )}
-      {part === 'detail' && <Chart months={months.filter((m) => m.count > 0)} show="detail" />}
-      {part !== 'main' && (
-        <>
-          <h3>Bloques por grado</h3>
-          <ul className="pyramid" aria-label="Bloques por grado">
-            {pyramid.map((p) => (
-              <li key={p.grade}>
-                <span>{gradeLabel(p.grade)}</span>
-                <i style={{ width: `${(p.count / most) * 100}%` }} aria-hidden="true" />
-                <strong>{p.count}</strong>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {tiles}
+      <div className="chart-box"><Timeline months={months} show="all" /></div>
+      <h3>Bloques por grado</h3>
+      {bars}
     </>
   )
 }

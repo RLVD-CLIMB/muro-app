@@ -1,7 +1,7 @@
-import { ProfileButton } from '../ui/ProfileButton.tsx'
+import { BackLink } from '../ui/BackLink.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
-import { useEffect, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { PasswordField } from '../auth/PasswordField.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '../auth/password.ts'
@@ -9,7 +9,17 @@ import { listMyAscents, type MyAscent } from '../data/ascents.ts'
 import { updateNames } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { listBadgeDefs } from '../data/badges.ts'
-import { listClimbs, listMySets } from '../data/community.ts'
+import { listClimbs, listMySets, savePreferences } from '../data/community.ts'
+import { siteWalls } from '../data/currentSite.ts'
+import { listGradePoints } from '../data/gradePoints.ts'
+import { listSites } from '../data/sites.ts'
+import { getPlans } from '../data/subscriptions.ts'
+import { listPublishedWalls } from '../data/wallsApi.ts'
+import { gradeLabel } from '../lib/grades.ts'
+import { league, type GradePoints } from '../lib/league.ts'
+import { planSummary, type Plan } from '../lib/plans.ts'
+import { level } from '../lib/progress.ts'
+import { Badges } from './Badges.tsx'
 import { badges, DEFAULT_BADGES, type BadgeDef } from '../lib/badges.ts'
 import { kingCount, type GroupClimb } from '../lib/community.ts'
 import { AscentTable } from './AscentTable.tsx'
@@ -179,21 +189,26 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** Mis ascensiones: el progreso y las insignias de arriba, y las filas de la lista de abajo */
+/** Mis ascensiones y lo que sale de ellas: nivel, puesto, reinados, grados e insignias */
 function useMyAscents(userId: string | undefined) {
   const [rows, setRows] = useState<MyAscent[] | null>(null)
   const [failed, setFailed] = useState(false)
-  // Lo que hace falta para las insignias además de las ascensiones: las del administrador, ser rey y los bloques creados
-  const [extra, setExtra] = useState<{ defs: BadgeDef[]; kings: number; sets: number; mine: GroupClimb[] }>({ defs: [], kings: 0, sets: 0, mine: [] })
+  const [extra, setExtra] = useState<{ defs: BadgeDef[]; group: GroupClimb[]; sets: number; mine: GroupClimb[]; points: GradePoints; walls: Set<string>; site: string | null } | null>(null)
 
   useEffect(() => {
     if (!userId) return
     let alive = true
-    const today = new Date().toISOString().slice(0, 10)
     const since = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10)
-    // Si algo falla, las insignias se calculan con lo que haya
-    Promise.all([listBadgeDefs().catch(() => []), listClimbs({ from: since }).catch(() => []), listMySets(userId).catch(() => []), listClimbs({ userId }).catch(() => [])])
-      .then(([defs, group, sets, mine]) => { if (alive) setExtra({ defs, kings: kingCount(group, userId, today), sets: sets.length, mine }) })
+    // Si algo falla, se calcula con lo que haya
+    Promise.all([
+      listBadgeDefs().catch(() => []), listClimbs({ from: since }).catch(() => []), listMySets(userId).catch(() => []),
+      listClimbs({ userId }).catch(() => []), listGradePoints().catch(() => ({})),
+      listPublishedWalls().catch(() => []), listSites().catch(() => []),
+    ]).then(([defs, group, sets, mine, points, published, sites]) => {
+      if (!alive) return
+      const here = siteWalls(published)
+      setExtra({ defs, group, sets: sets.length, mine, points, walls: new Set(here.map((w) => w.id)), site: sites.find((x) => x.id === here[0]?.site_id)?.name ?? null })
+    })
     return () => { alive = false }
   }, [userId])
 
@@ -206,89 +221,27 @@ function useMyAscents(userId: string | undefined) {
     return () => { alive = false }
   }, [userId])
 
-  const status = (
-    <>
-      {!rows && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
-      {failed && <p role="alert" className="error">No se pudieron cargar tus ascensiones</p>}
-    </>
-  )
+  const today = new Date().toLocaleDateString('sv-SE')
+  const month = today.slice(0, 7)
+  const here = extra ? extra.group.filter((c) => !extra.walls.size || !c.versionId || extra.walls.has(c.versionId)) : []
+  const place = extra ? league(here.filter((c) => c.climbedOn.startsWith(month)), extra.points).findIndex((r) => r.userId === userId) + 1 : 0
+  const kings = userId ? kingCount(here, userId, today) : 0
+  const list = rows && extra
+    ? badges(extra.defs.length ? extra.defs : DEFAULT_BADGES, { climbs: extra.mine, stars5: new Set(rows.filter((r) => r.stars === 5).map((r) => r.problemId)).size, kings, sets: extra.sets, points: extra.points })
+    : null
+  const first = rows?.map((r) => r.climbedOn).sort()[0]
+  const now = rows ? level(rows, today).current : null
 
   return {
-    top: (
-      <>
-        <section aria-label="Mi progreso">
-          {status}
-          {rows && <Progress ascents={rows} part="main" />}
-        </section>
-        {rows && (
-          <section aria-label="Insignias">
-            <h3>Insignias</h3>
-            <ul className="medals" onPointerDown={dragScroll}>
-              {badges(extra.defs.length ? extra.defs : DEFAULT_BADGES, { climbs: extra.mine, stars5: new Set(rows.filter((r) => r.stars === 5).map((r) => r.problemId)).size, kings: extra.kings, sets: extra.sets }).map((b) => (
-                <li key={b.id} className={b.earned ? '' : 'off'}>
-                  <span aria-hidden="true">{b.icon}</span>
-                  <small>{b.label}<span className="sr-only">{b.earned ? ' (conseguida)' : ' (sin conseguir)'}</span></small>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </>
-    ),
-    rows: (
-      <>
-        <Group title={rows?.length ? `Mis ascensiones (${rows.length})` : 'Mis ascensiones'}>
-          {status}
-          {rows?.length === 0 && <p className="muted">Aún no has apuntado ninguna ascensión</p>}
-          {rows && rows.length > 0 && <AscentTable rows={rows} />}
-        </Group>
-        {rows && rows.length > 0 && <Group title="Mi progreso en detalle"><Progress ascents={rows} part="detail" /></Group>}
-      </>
-    ),
+    rows,
+    failed,
+    site: extra?.site ?? null,
+    since: first ? new Date(`${first}T12:00:00`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }) : null,
+    level: now === null ? '–' : gradeLabel(Math.round(now)),
+    place,
+    kings,
+    badges: list,
   }
-}
-
-/** Arrastrar con el ratón desplaza la fila (con el dedo ya lo hace el navegador): al soltar sigue con inercia y se asienta en una insignia. */
-function dragScroll(e: PointerEvent<HTMLElement>) {
-  if (e.pointerType !== 'mouse' || e.button !== 0) return
-  const el = e.currentTarget
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  let last = { x: e.clientX, t: performance.now() }
-  let v = 0 // px/ms, hacia la derecha del contenido
-  el.classList.add('dragging')
-  const move = (m: globalThis.PointerEvent) => {
-    const now = performance.now()
-    const dt = Math.max(1, now - last.t)
-    v = 0.8 * v + 0.2 * ((last.x - m.clientX) / dt) // media móvil: ignora un pico suelto
-    el.scrollLeft += last.x - m.clientX
-    last = { x: m.clientX, t: now }
-  }
-  const settle = () => {
-    const first = el.firstElementChild as HTMLElement | null
-    const stops = [...el.children].map((c) => (c as HTMLElement).offsetLeft - (first?.offsetLeft ?? 0))
-    const to = stops.reduce((best, x) => (Math.abs(x - el.scrollLeft) < Math.abs(best - el.scrollLeft) ? x : best), 0)
-    el.scrollTo({ left: Math.min(to, el.scrollWidth - el.clientWidth), behavior: reduced ? 'auto' : 'smooth' })
-    setTimeout(() => el.classList.remove('dragging'), reduced ? 0 : 350)
-  }
-  const glide = (prev: number) => {
-    const now = performance.now()
-    const dt = Math.min(32, now - prev)
-    const before = el.scrollLeft
-    el.scrollLeft += v * dt
-    v *= Math.pow(0.95, dt / 16) // rozamiento tipo iOS
-    if (Math.abs(v) > 0.05 && el.scrollLeft !== before) requestAnimationFrame(() => glide(now))
-    else settle()
-  }
-  const up = () => {
-    window.removeEventListener('pointermove', move)
-    window.removeEventListener('pointerup', up)
-    window.removeEventListener('pointercancel', up)
-    if (reduced || performance.now() - last.t > 80) v = 0 // soltó parado: sin lanzamiento
-    glide(performance.now())
-  }
-  window.addEventListener('pointermove', move)
-  window.addEventListener('pointerup', up)
-  window.addEventListener('pointercancel', up)
 }
 
 /** Perfil: información (email, nombre y contraseña), mis ascensiones y cerrar sesión. */
@@ -298,34 +251,85 @@ export function ProfilePage() {
   const mine = useMyAscents(profile?.id)
   const muted = useAppMuted()
   const vibration = useVibration()
+  const back = (useLocation().state as { from?: string } | null)?.from ?? '/'
+  const [hidden, setHidden] = useState(Boolean(profile?.hide_ranking))
+  const [plans, setPlans] = useState<Plan[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const userId = profile?.id
+  useEffect(() => {
+    if (userId) getPlans(userId).then(setPlans, () => {})
+  }, [userId])
 
   if (!profile) return null
+
+  function toggleRanking() {
+    setError(null)
+    setHidden(!hidden)
+    savePreferences(profile!.id, { hide_ranking: !hidden }).then(refreshProfile)
+      .catch(() => { setHidden(hidden); setError('No se pudo guardar') })
+  }
 
   async function leave() {
     await signOut()
     navigate('/', { replace: true })
   }
 
+  const empty = mine.rows?.length === 0
+
   return (
     <main className="narrow profile">
+      <BackLink to={back} label={back === '/' ? 'Muro' : 'Volver'} />
       <div className="me-head">
         <h1>{profile.display_name}</h1>
+        {mine.since && <p className="muted">Escalando aquí desde {mine.since}</p>}
       </div>
-      <ProfileButton open />
-      {mine.top}
+      <Link className="menu-link mi-roco" to="/rocodromo">
+        <span><small>Mi rocódromo</small><strong>{mine.site ?? 'Elegir'}</strong></span>
+        <span className="cambiar">Cambiar</span>
+      </Link>
+
+      {!mine.rows && !mine.failed && <p className="muted" aria-busy="true">Cargando…</p>}
+      {mine.failed && <p role="alert" className="error">No se pudieron cargar tus ascensiones</p>}
+      {empty && (
+        <div className="empty">
+          <h2>Tu primera ascensión</h2>
+          <p>Cuando hagas tu primer bloque verás aquí tu nivel, tus grados y tus insignias.</p>
+          <Link className="button" to="/">Ir al muro</Link>
+        </div>
+      )}
+      {mine.rows && mine.rows.length > 0 && (
+        <>
+          <dl className="tiles stats">
+            <div><dt>Tu nivel</dt><dd>{mine.level}</dd></div>
+            <div><Link to="/comunidad"><dt>Este mes</dt><dd>{mine.place ? `${mine.place}.º` : '–'}</dd></Link></div>
+            <div><dt>Reinados</dt><dd>👑 {mine.kings}</dd></div>
+          </dl>
+          <section aria-label="Mi progreso"><Progress ascents={mine.rows} part="main" /></section>
+        </>
+      )}
+      {mine.badges && <Badges list={mine.badges} />}
+
+      {mine.rows && mine.rows.length > 0 && (
+        <>
+          <h2 className="grupo-titulo">Mi escalada</h2>
+          <div className="menu">
+            <Group title={`Mis ascensiones (${mine.rows.length})`}><AscentTable rows={mine.rows} /></Group>
+            <Group title="Mi progreso en detalle"><Progress ascents={mine.rows} part="detail" /></Group>
+          </div>
+        </>
+      )}
+
+      <h2 className="grupo-titulo">Ajustes</h2>
       <div className="menu">
-        {mine.rows}
-        <Group title="Información del perfil">
+        <Group title="Cuenta y contraseña">
           <AccessInfo />
           <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
           <PasswordForm onChanged={refreshProfile} />
-          <LevelPicker />
-          <TrainingConsent />
         </Group>
-        <Group title="Tamaño de la app">
+        <Group title="Tamaño de la letra">
           <SizeSlider />
         </Group>
-        <Group title="Vibración y sonido">
+        <Group title="Sonido y vibración">
           <div className="hide-row">
             <span>Sonido</span>
             <button type="button" role="switch" className="switch" aria-checked={!muted} aria-label="Sonido" onClick={() => setAppMuted(!muted)} />
@@ -336,11 +340,23 @@ export function ProfilePage() {
           </div>
         </Group>
         <PushToggle />
-        <Link className="menu-link" to="/rocodromo">Mi rocódromo<span aria-hidden="true">›</span></Link>
+        <Group title="Tu suscripción">
+          <p><strong>{plans ? planSummary(plans) : '…'}</strong></p>
+          <p className="muted">De momento no se cobra nada. La gestiona quien administra la app.</p>
+        </Group>
+        <Group title="Entreno: nivel y privacidad">
+          <LevelPicker />
+          <TrainingConsent />
+        </Group>
+        <div className="hide-row ranking-row">
+          <span>Salir en el ranking<small className="muted">Si lo apagas, tus bloques no cuentan en Comunidad</small></span>
+          <button type="button" role="switch" className="switch" aria-checked={!hidden} aria-label="Salir en el ranking" onClick={toggleRanking} />
+        </div>
         {profile.is_admin && <Link className="menu-link" to="/admin">Administración<span aria-hidden="true">›</span></Link>}
       </div>
+      {error && <p role="alert" className="error">{error}</p>}
       <section aria-label="Cuenta">
-        <button type="button" className="link" onClick={leave}>Cerrar sesión</button>
+        <button type="button" className="link danger" onClick={leave}>Cerrar sesión</button>
       </section>
       <TabBar />
     </main>

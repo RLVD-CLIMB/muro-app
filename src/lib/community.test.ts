@@ -51,7 +51,7 @@ test('cuánto llevo de cada medida, solo con lo del periodo', () => {
   expect(done('equipar')).toBe(1)
   expect(done('autores')).toBe(3)
   expect(done('estilo')).toBe(1)
-  expect(done('puntos')).toBe((9 + 5 + 6 + 11) * 10)
+  expect(done('puntos')).toBe(18 + 10 + 12 + 22) // los mismos puntos que el ranking
   expect(done('constancia')).toBe(3) // semanas del 2, 9 y 16 seguidas
   expect(done('maximo')).toBe(1) // 10 supera el 8 de antes
 })

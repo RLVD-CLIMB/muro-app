@@ -1,3 +1,4 @@
+import { pointsFor, type GradePoints } from './league.ts'
 /** Una ascensión de cualquiera del grupo, con lo del bloque que cuenta para ranking y retos. */
 export type GroupClimb = {
   userId: string
@@ -5,6 +6,8 @@ export type GroupClimb = {
   /** No quiere salir en el ranking */
   hidden: boolean
   problemId: string
+  /** La pared del bloque, para filtrar por sitio */
+  versionId?: string
   /** AAAA-MM-DD */
   climbedOn: string
   createdAt: string
@@ -94,7 +97,7 @@ export const METRICS = {
   equipar: { name: 'Equipar bloques', unit: 'bloques creados', from: 'week', targets: [1, 2, 6, 12, 24] },
   autores: { name: 'Autores distintos', unit: 'autores', from: 'week', targets: [2, 3, 4, 5, 6] },
   estilo: { name: 'Prohibido compartir', unit: 'bloques', from: 'week', targets: [1, 5, 12, 25, 50] },
-  puntos: { name: 'Puntos', unit: 'puntos', from: 'week', targets: [200, 800, 2400, 4800, 9600] },
+  puntos: { name: 'Puntos', unit: 'puntos', from: 'week', targets: [40, 150, 450, 900, 1800] },
   constancia: { name: 'Semanas seguidas', unit: 'semanas', from: 'month', targets: [1, 4, 10, 20, 40] },
   maximo: { name: 'Superar tu máximo', unit: 'grado nuevo', from: 'quarter', targets: [1, 1, 1, 1, 1] },
 } as const satisfies Record<string, { name: string; unit: string; from: Period; targets: readonly number[] }>
@@ -128,7 +131,7 @@ export function longestStreak(dates: string[]): number {
 
 /** Cuánto lleva alguien de un reto. `mine` son todas sus ascensiones; `sets`, cuándo creó sus bloques. */
 export function challengeProgress(
-  challenge: Challenge, mine: GroupClimb[], sets: string[], range: { from: string; to: string },
+  challenge: Challenge, mine: GroupClimb[], sets: string[], range: { from: string; to: string }, points: GradePoints = {},
 ): number {
   const inRange = (date: string) => date >= range.from && date <= range.to
   const now = mine.filter((c) => inRange(c.climbedOn))
@@ -152,7 +155,7 @@ export function challengeProgress(
     case 'equipar': return sets.filter((s) => inRange(s.slice(0, 10))).length
     case 'autores': return new Set(blocks.map((c) => c.setterId)).size
     case 'estilo': return blocks.filter((c) => c.noSharing).length
-    case 'puntos': return blocks.reduce((sum, c) => sum + (c.grade + 1) * 10, 0)
+    case 'puntos': return blocks.reduce((sum, c) => sum + pointsFor(c.grade, points), 0)
     case 'constancia': return longestStreak(now.map((c) => c.climbedOn))
     case 'maximo': {
       if (!before.length) return 0

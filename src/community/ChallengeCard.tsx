@@ -1,3 +1,4 @@
+import type { GradePoints } from '../lib/league.ts'
 import { useState } from 'react'
 import {
   challengeProgress, metricsFor, METRICS, PERIOD_NAME, periodRange, suggestedTarget,
@@ -14,6 +15,8 @@ export type ChallengeProps = {
   mine: GroupClimb[] | null
   sets: string[]
   today: string
+  /** Los puntos por grado del administrador */
+  points?: GradePoints
 }
 
 const DEFAULT_GRADE = 4 // 6A
@@ -24,12 +27,12 @@ export const makeChallenge = (metric: Metric, period: Period, grade = DEFAULT_GR
 })
 
 /** Cuánto lleva de su reto (null mientras se calcula o si no hay reto) */
-export function progressOf({ period, challenge, mine, sets, today }: ChallengeProps): number | null {
-  return challenge && mine ? challengeProgress(challenge, mine, sets, periodRange(period, today)) : null
+export function progressOf({ period, challenge, mine, sets, today, points }: ChallengeProps): number | null {
+  return challenge && mine ? challengeProgress(challenge, mine, sets, periodRange(period, today), points) : null
 }
 
 /** Anillo de avance: decorativo, el dato también va escrito debajo */
-export function Ring({ done, target, size }: { done: number; target: number; size?: number }) {
+export function Ring({ done, target, size, bare }: { done: number; target: number; size?: number; bare?: boolean }) {
   const r = 26
   const c = 2 * Math.PI * r
   const f = target > 0 ? Math.min(1, done / target) : 0
@@ -37,7 +40,7 @@ export function Ring({ done, target, size }: { done: number; target: number; siz
     <svg viewBox="0 0 64 64" className="ring" aria-hidden="true" style={size ? { width: size, height: size } : undefined}>
       <circle cx="32" cy="32" r={r} />
       <circle cx="32" cy="32" r={r} className="on" strokeDasharray={`${f * c} ${c}`} />
-      <text x="32" y="36">{Math.round(f * 100)}%</text>
+      {!bare && <text x="32" y="36">{Math.round(f * 100)}%</text>}
     </svg>
   )
 }

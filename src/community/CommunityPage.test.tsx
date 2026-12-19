@@ -9,7 +9,8 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../data/community.ts', () => api)
 vi.mock('../data/gradePoints.ts', () => ({ listGradePoints: vi.fn(async () => ({ 12: 50 })) }))
-vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: vi.fn(async () => []), panelImageUrl: () => 'blob:x' }))
+const walls = vi.hoisted(() => ({ list: [] as { id: string; site_id: string; is_active: boolean }[] }))
+vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: vi.fn(async () => walls.list), panelImageUrl: () => 'blob:x' }))
 const auth = vi.hoisted(() => ({ profile: {} as Record<string, unknown>, refreshProfile: vi.fn(async () => {}) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
@@ -20,7 +21,8 @@ const c = (userId: string, name: string, problemId: string, climbedOn: string, g
 })
 const climbs = [c('u1', 'Yo', 'a', '2026-03-02', 4), c('u1', 'Yo', 'b', '2026-03-03', 5), c('u2', 'Pau', 'c', '2026-03-04', 12)]
 const renderPage = () => render(<MemoryRouter><CommunityPage today="2026-03-10" /></MemoryRouter>)
-const names = (list: string) => within(screen.getByRole('list', { name: list })).getAllByRole('listitem').map((li) => li.querySelector('strong')!.textContent)
+const rows = () => within(screen.getByRole('list', { name: 'Ranking por puntos' })).getAllByRole('listitem').map((li) => li.textContent)
+const table = () => screen.findByRole('list', { name: 'Ranking por puntos' })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -28,40 +30,44 @@ beforeEach(() => {
   api.listClimbs.mockImplementation(async (f: { userId?: string }) => (f.userId ? climbs.filter((x) => x.userId === f.userId) : climbs))
 })
 
-test('el ranking del mes en curso, con podio y selector, y se pueden ver meses anteriores', async () => {
+test('el ranking del mes por puntos, con lo de cada uno, y flechas para ver otros meses', async () => {
   const user = userEvent.setup()
   renderPage()
-  await screen.findByRole('list', { name: 'Más bloques' })
+  await table()
   expect(api.listClimbs).toHaveBeenCalledWith({ from: '2026-03-01', to: '2026-03-31' })
-  expect(screen.getByRole('heading', { level: 2, name: 'Ranking mensual' })).toBeInTheDocument()
-  expect(names('Más bloques')).toEqual(['Yo', 'Pau'])
-  await user.click(screen.getByRole('button', { name: 'Grado más duro' }))
-  expect(names('Grado más duro')).toEqual(['Pau', 'Yo'])
-  expect(screen.queryByRole('list', { name: 'Más bloques' })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Más bloques' }))
-  // Sin flechas: mes en curso, mes anterior u otro de una lista
-  const group = screen.getByRole('group', { name: 'Mes del ranking' })
-  expect(within(group).getByRole('button', { name: 'Marzo' })).toHaveAttribute('aria-pressed', 'true')
-  await user.click(within(group).getByRole('button', { name: 'Febrero' }))
+  expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50 pts', '2YOYo2 bloques · máx. 6A+22 pts'])
+  expect(screen.getByText('A 28 pts del 1.º')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Mes anterior' }))
   expect(api.listClimbs).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-28' })
-  expect(screen.getByRole('heading', { level: 2, name: 'Ranking mensual' })).toBeInTheDocument()
-  expect(within(group).getByRole('button', { name: 'Febrero' })).toHaveAttribute('aria-pressed', 'true')
-  await user.click(within(group).getByRole('button', { name: 'Otros meses' }))
-  const meses = screen.getByRole('listbox', { name: 'Meses' })
-  expect(within(meses).getAllByRole('option')).toHaveLength(12)
-  await user.click(within(meses).getByRole('button', { name: 'Enero de 2026' }))
-  expect(api.listClimbs).toHaveBeenCalledWith({ from: '2026-01-01', to: '2026-01-31' })
-  expect(within(group).getByRole('button', { name: 'Enero' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('Febrero')).toBeInTheDocument()
 })
 
-test('ocultarse quita del ranking y lo guarda', async () => {
+test('quien no quiere salir no sale', async () => {
+  auth.profile = { id: 'u1', display_name: 'Yo', hide_ranking: true, challenges: {} }
+  renderPage()
+  await table()
+  expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50 pts'])
+})
+
+test('solo cuentan los bloques del sitio actual', async () => {
+  walls.list = [{ id: 'w1', site_id: 's1', is_active: true }]
+  api.listClimbs.mockImplementation(async () => [{ ...climbs[0]!, versionId: 'w1' }, { ...climbs[2]!, versionId: 'otra' }])
+  renderPage()
+  await table()
+  expect(rows()).toEqual(['1YOYo1 bloque · máx. 6A10 pts'])
+  walls.list = []
+})
+
+test('los puntos se explican en una hoja y salen los reyes y lo último', async () => {
   const user = userEvent.setup()
   renderPage()
-  await screen.findByRole('list', { name: 'Más bloques' })
-  await user.click(screen.getByRole('switch', { name: 'No salir en el ranking' }))
-  expect(api.savePreferences).toHaveBeenCalledWith('u1', { hide_ranking: true })
-  expect(await screen.findByRole('list', { name: 'Más bloques' })).toBeInTheDocument()
-  expect(names('Más bloques')).toEqual(['Pau'])
+  await table()
+  await user.click(screen.getByRole('button', { name: /Cómo se cuentan los puntos/ }))
+  expect(screen.getByRole('dialog', { name: 'Cómo se cuentan los puntos' })).toHaveTextContent('7B: 50')
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('list', { name: 'Reyes del muro' })).toHaveTextContent('👑')
+  expect(screen.getByRole('list', { name: 'Actividad del grupo' })).toHaveTextContent('Pau hizo un bloque')
 })
 
 test('Mis retos: solo los activos, y el + deja añadir uno; para quitarlo se toca y se desactiva', async () => {
@@ -114,22 +120,6 @@ test('si no se puede guardar, vuelve atrás y lo dice', async () => {
   expect(screen.queryByRole('button', { name: /^Reto anual/ })).not.toBeInTheDocument()
 })
 
-test('las secciones van en este orden: ranking y retos', async () => {
-  renderPage()
-  await screen.findByRole('list', { name: 'Más bloques' })
-  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Ranking mensual', 'Mis retos'])
-})
-
-test('las dos tablas llevan posición, nombre, bloques y grado, en ese orden', async () => {
-  const user = userEvent.setup()
-  renderPage()
-  const row = async (list: string) => within(await screen.findByRole('list', { name: list })).getAllByRole('listitem')[0]!.children
-  const texts = (cells: HTMLCollection) => [...cells].map((c) => c.textContent)
-  expect(texts(await row('Más bloques'))).toEqual(['1', 'Yo', '2 bloques', '6A+'])
-  await user.click(screen.getByRole('button', { name: 'Grado más duro' }))
-  expect(texts(await row('Grado más duro'))).toEqual(['1', 'Pau', '1 bloque', '7B'])
-})
-
 test.each([['0'], ['-5'], ['abc']])('un objetivo raro (%j) no se guarda', async (value) => {
   const user = userEvent.setup()
   auth.profile = { id: 'u1', display_name: 'Yo', hide_ranking: false, challenges: { month: { metric: 'bloques', target: 10 } } }
@@ -159,15 +149,3 @@ test('un objetivo enorme se queda en el máximo y un decimal se redondea hacia a
   expect(api.savePreferences).toHaveBeenLastCalledWith('u1', { challenges: { month: { metric: 'bloques', target: 2 } } })
 })
 
-test('tres apartados: Clasificación, Liga con los puntos del administrador y Actividad', async () => {
-  const user = userEvent.setup()
-  renderPage()
-  await screen.findByRole('list', { name: 'Más bloques' })
-  expect(screen.getByRole('tab', { name: 'Clasificación' })).toHaveAttribute('aria-selected', 'true')
-  await user.click(screen.getByRole('tab', { name: 'Liga' }))
-  const liga = await screen.findByRole('list', { name: 'Liga del mes' })
-  expect(within(liga).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1PAPau50 pts', '2YOYo22 pts'])
-  expect(screen.queryByRole('list', { name: 'Más bloques' })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('tab', { name: 'Actividad' }))
-  expect(await screen.findByRole('list', { name: 'Actividad del grupo' })).toHaveTextContent('Pau hizo un bloque')
-})

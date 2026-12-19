@@ -18,6 +18,7 @@ const m = vi.hoisted(() => ({
   listBadgeDefs: vi.fn(async () => [] as unknown[]),
   listClimbs: vi.fn(async () => [] as unknown[]),
   listMySets: vi.fn(async () => [] as string[]),
+  savePreferences: vi.fn(async (_id: string, _patch: unknown) => {}),
 }))
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSupabase> | null }))
 
@@ -32,7 +33,8 @@ vi.mock('../data/profiles.ts', () => ({
 }))
 vi.mock('../data/ascents.ts', () => ({ listMyAscents: m.listMyAscents }))
 vi.mock('../data/badges.ts', () => ({ listBadgeDefs: m.listBadgeDefs }))
-vi.mock('../data/community.ts', () => ({ listClimbs: m.listClimbs, listMySets: m.listMySets }))
+vi.mock('../data/community.ts', () => ({ listClimbs: m.listClimbs, listMySets: m.listMySets, savePreferences: m.savePreferences }))
+vi.mock('../data/subscriptions.ts', () => ({ getPlans: vi.fn(async () => ['basica']) }))
 
 const { ProfilePage } = await import('./ProfilePage.tsx')
 
@@ -241,7 +243,7 @@ describe('contraseña actual y datos de acceso', () => {
   test('nombre y contraseña están en un solo apartado', async () => {
     asMember()
     renderPage()
-    expect(await screen.findByText('Información del perfil')).toBeInTheDocument()
+    expect(await screen.findByText('Cuenta y contraseña')).toBeInTheDocument()
   })
 })
 
@@ -318,7 +320,8 @@ describe('mis ascensiones', () => {
   test('sin ascensiones lo dice', async () => {
     asMember()
     renderPage()
-    expect(await screen.findByText('Aún no has apuntado ninguna ascensión')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Tu primera ascensión' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir al muro' })).toHaveAttribute('href', '/')
   })
 })
 test('cerrar sesión cierra la sesión y lleva a la principal', async () => {
@@ -330,21 +333,29 @@ test('cerrar sesión cierra la sesión y lleva a la principal', async () => {
   expect(await screen.findByText('Pantalla principal')).toBeInTheDocument()
 })
 
-test('sin insignias guardadas salen las cuatro de la maqueta; con ellas, las guardadas', async () => {
+test('sin insignias guardadas salen las cuatro de siempre; con ellas, las guardadas, y al tocar una se explica', async () => {
+  const user = userEvent.setup()
   asMember()
   const mine = [{ userId: 'u1', name: 'Ana', hidden: false, problemId: 'p', climbedOn: '2026-03-01', createdAt: '2026-03-01T10:00:00Z', grade: 12, setterId: 's', noSharing: false }]
   m.listMyAscents.mockResolvedValue([{ id: 'a', problemId: 'p', problemName: 'Uno', climbedOn: '2026-03-01', stars: 3, grade: 12, problemGrade: 12 }])
   m.listClimbs.mockResolvedValue(mine)
   const { unmount } = renderPage()
   const section = await screen.findByRole('region', { name: 'Insignias' })
-  const names = () => within(section).getAllByRole('listitem').map((li) => li.textContent)
-  await vi.waitFor(() => expect(names()[3]).toContain('Primer 7B (conseguida)'))
-  expect(names()).toHaveLength(4)
-  expect(names()[0]).toContain('10 en un mes')
+  expect(within(section).getAllByRole('listitem')).toHaveLength(4)
+  expect(within(section).getByRole('button', { name: 'Primer 7B: ¡Hecha!' })).toBeInTheDocument()
+  await user.click(within(section).getByRole('button', { name: '10 en un mes: 1/10' }))
+  expect(screen.getByRole('dialog', { name: '10 en un mes' })).toHaveTextContent('Llevas 1 de 10')
   unmount()
   m.listBadgeDefs.mockResolvedValue([{ id: 'x', icon: '💪', kind: 'bloques', target: 1, name: 'Primer bloque' }])
   renderPage()
   const again = await screen.findByRole('region', { name: 'Insignias' })
-  await vi.waitFor(() => expect(within(again).getAllByRole('listitem')).toHaveLength(1))
-  expect(within(again).getByRole('listitem')).toHaveTextContent('Primer bloque (conseguida)')
+  expect(within(again).getByRole('button', { name: 'Primer bloque: ¡Hecha!' })).toBeInTheDocument()
+})
+
+test('«Salir en el ranking» se apaga y se guarda', async () => {
+  const user = userEvent.setup()
+  asMember()
+  renderPage()
+  await user.click(await screen.findByRole('switch', { name: 'Salir en el ranking' }))
+  expect(m.savePreferences).toHaveBeenCalledWith('u1', { hide_ranking: true })
 })

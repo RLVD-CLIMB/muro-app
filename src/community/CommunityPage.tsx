@@ -1,34 +1,37 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listClimbs, listMySets, savePreferences, type Challenges } from '../data/community.ts'
-import { periodRange, ranking, type GroupClimb, type RankRow } from '../lib/community.ts'
-import { gradeLabel } from '../lib/grades.ts'
+import { siteWalls } from '../data/currentSite.ts'
+import { listGradePoints } from '../data/gradePoints.ts'
+import { listPublishedWalls } from '../data/wallsApi.ts'
+import { periodRange, ranking, type GroupClimb } from '../lib/community.ts'
+import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
 import { initials } from '../lib/initials.ts'
+import { league, pointsFor, type GradePoints, type LeagueRow } from '../lib/league.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
+import { Sheet } from '../ui/Sheet.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ChallengeSet } from './Challenges.tsx'
-import { Activity, League } from './CommunityExtras.tsx'
-import { MonthPicker } from './MonthPicker.tsx'
+import { Activity, Kings } from './CommunityExtras.tsx'
+import { monthLabel } from './month.ts'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE')
 const shiftMonth = (m: string, by: number) => {
   const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + by
   return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`
 }
-
-const count = (r: RankRow) => `${r.count} ${r.count === 1 ? 'bloque' : 'bloques'}`
+const daysBefore = (today: string, days: number) => new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10)
+const blocks = (n: number) => `${n} ${n === 1 ? 'bloque' : 'bloques'}`
 
 /** Los tres primeros, el primero en el centro y más alto, como un podio */
-function Podium({ rows, value }: { rows: RankRow[]; value: (r: RankRow) => string }) {
-  const top = rows.slice(0, 3)
-  if (top.length === 0) return null
+function Podium({ rows }: { rows: LeagueRow[] }) {
   return (
-    <div className="podium" aria-hidden="true">
-      {[1, 0, 2].filter((i) => top[i]).map((i) => (
-        <div key={top[i]!.userId} className={`p${i}`}>
-          <b className="avatar">{initials(top[i]!.name)}</b>
-          <strong>{top[i]!.name}</strong>
-          <small>{value(top[i]!)}</small>
+    <div className="podium compact" aria-hidden="true">
+      {[1, 0, 2].filter((i) => rows[i]).map((i) => (
+        <div key={rows[i]!.userId} className={`p${i}`}>
+          <b className="avatar">{initials(rows[i]!.name)}</b>
+          <strong>{rows[i]!.name}</strong>
+          <small>{rows[i]!.points} pts</small>
           <i>{i + 1}</i>
         </div>
       ))}
@@ -36,33 +39,43 @@ function Podium({ rows, value }: { rows: RankRow[]; value: (r: RankRow) => strin
   )
 }
 
-/** Posición, nombre, bloques y grado: en este orden en las dos listas */
-function List({ title, rows, userId }: { title: string; rows: RankRow[]; userId: string }) {
+/** Tu puesto y lo que te falta para subir */
+function MyPlace({ rows, userId }: { rows: LeagueRow[]; userId: string }) {
+  const at = rows.findIndex((r) => r.userId === userId)
+  if (at < 0) return null
+  const mine = rows[at]!
+  const goal = at === 0 ? null : rows[Math.min(at - 1, 2)]!
   return (
-    <ol className="ranking" aria-label={title}>
-      {rows.map((r, i) => (
-        <li key={r.userId} className={r.userId === userId ? 'me' : ''}>
-          <span>{i + 1}</span><strong>{r.name}</strong><span>{count(r)}</span><em>{gradeLabel(r.best)}</em>
-        </li>
-      ))}
-    </ol>
+    <div className="me-card">
+      <p className="top"><span className="pos">{at + 1}.º</span><span className="pts">{mine.points} pts</span><span className="muted">de {rows.length}</span></p>
+      <p className="muted">{goal ? `A ${goal.points - mine.points} pts del ${Math.min(at, 3)}.º` : 'Vas en cabeza'}</p>
+    </div>
   )
 }
 
-/** Ranking del mes y los retos de cada uno. Solo para miembros. */
+/** El ranking del mes en el sitio actual y los retos de cada uno. Solo para miembros. */
 export function CommunityPage({ today = todayLocal() }: { today?: string }) {
   const { profile, refreshProfile } = useAuth()
   const userId = profile!.id
   const current = today.slice(0, 7)
   const [month, setMonth] = useState(current)
   const [loaded, setLoaded] = useState<{ month: string; climbs: GroupClimb[] }>()
+  const [recent, setRecent] = useState<GroupClimb[]>([])
+  const [walls, setWalls] = useState<ReadonlySet<string> | null>(null)
+  const [table, setTable] = useState<GradePoints | null>(null)
   const [mine, setMine] = useState<{ climbs: GroupClimb[]; sets: string[] }>()
-  const [hidden, setHidden] = useState(Boolean(profile!.hide_ranking))
   const [challenges, setChallenges] = useState<Challenges>((profile!.challenges ?? {}) as Challenges)
-  const months = Array.from({ length: 12 }, (_, i) => shiftMonth(current, -i))
-  const [by, setBy] = useState<'count' | 'grade'>('count')
-  const [tab, setTab] = useState<'clasificacion' | 'liga' | 'actividad'>('clasificacion')
+  const [explain, setExplain] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    // Sin paredes o sin tabla se enseña todo con los puntos de partida
+    listPublishedWalls().then((w) => { if (alive) setWalls(new Set(siteWalls(w).map((x) => x.id))) }, () => { if (alive) setWalls(new Set()) })
+    listGradePoints().then((t) => { if (alive) setTable(t) }, () => { if (alive) setTable({}) })
+    listClimbs({ from: daysBefore(today, 90) }).then((c) => { if (alive) setRecent(c) }, () => {})
+    return () => { alive = false }
+  }, [today])
 
   useEffect(() => {
     let alive = true
@@ -70,8 +83,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       .then((climbs) => { if (alive) setLoaded({ month, climbs }) })
       .catch(() => { if (alive) setError('No se pudo cargar el ranking') })
     return () => { alive = false }
-    // `hidden`: al ocultarse o mostrarse cambia quién sale
-  }, [month, hidden])
+  }, [month])
 
   useEffect(() => {
     let alive = true
@@ -81,86 +93,70 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
     return () => { alive = false }
   }, [userId])
 
-  async function save(patch: { hide_ranking?: boolean; challenges?: Challenges }, undo: () => void) {
-    setError(null)
-    try {
-      await savePreferences(userId, patch)
-      await refreshProfile()
-    } catch {
-      undo()
-      setError('No se pudo guardar')
-    }
-  }
-
-  const rank = loaded?.month === month
-    // La propia marca manda desde ya, aunque la lista se haya leído antes de guardarla
-    ? ranking(loaded.climbs.map((c) => (c.userId === userId ? { ...c, hidden } : c)))
-    : null
+  const hidden = Boolean(profile!.hide_ranking)
+  const here = (list: GroupClimb[]) => list
+    .filter((c) => !walls?.size || !c.versionId || walls.has(c.versionId))
+    .map((c) => (c.userId === userId ? { ...c, hidden } : c))
+  const climbs = loaded?.month === month && walls && table ? here(loaded.climbs) : null
+  const rows = climbs && league(climbs, table!)
+  // Bloques distintos y grado máximo de cada uno
+  const detail = new Map(climbs ? ranking(climbs).byCount.map((r) => [r.userId, r]) : [])
 
   return (
-    <main className="narrow">
+    <main className="narrow comunidad">
       <h1>Comunidad</h1>
       <ProfileButton />
       {error && <p role="alert" className="error">{error}</p>}
 
-      <div className="seg comunidad-tabs" role="tablist" aria-label="Apartados">
-        <button type="button" role="tab" aria-selected={tab === 'clasificacion'} aria-pressed={tab === 'clasificacion'} onClick={() => setTab('clasificacion')}>Clasificación</button>
-        <button type="button" role="tab" aria-selected={tab === 'liga'} aria-pressed={tab === 'liga'} onClick={() => setTab('liga')}>Liga</button>
-        <button type="button" role="tab" aria-selected={tab === 'actividad'} aria-pressed={tab === 'actividad'} onClick={() => setTab('actividad')}>Actividad</button>
+      <div className="month-nav">
+        <button type="button" className="secondary" aria-label="Mes anterior" disabled={month <= shiftMonth(current, -11)} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+        <strong aria-live="polite">{monthLabel(month, current)}</strong>
+        <button type="button" className="secondary" aria-label="Mes siguiente" disabled={month >= current} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
       </div>
-      {tab === 'clasificacion' && (
+
+      {!rows && !error && <p className="muted" aria-busy="true">Cargando…</p>}
+      {rows?.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
+      {rows && rows.length > 0 && (
         <>
-      <section aria-labelledby="ranking-titulo">
-        <h2 id="ranking-titulo">Ranking mensual</h2>
-        <MonthPicker month={month} current={current} months={months} onChange={setMonth} />
-        {!rank && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-        {rank && rank.byCount.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
-        {rank && rank.byCount.length > 0 && (
-          <>
-            {(() => {
-              const rows = by === 'count' ? rank.byCount : rank.byGrade
-              const value = by === 'count' ? count : (r: RankRow) => gradeLabel(r.best)
-              return (
-                <>
-                  <Podium rows={rows} value={value} />
-                  <div className="seg" role="group" aria-label="Ordenar el ranking">
-                    <button type="button" aria-pressed={by === 'count'} onClick={() => setBy('count')}>Más bloques</button>
-                    <button type="button" aria-pressed={by === 'grade'} onClick={() => setBy('grade')}>Grado más duro</button>
-                  </div>
-                  <List title={by === 'count' ? 'Más bloques' : 'Grado más duro'} rows={rows} userId={userId} />
-                </>
-              )
-            })()}
-          </>
-        )}
-        <label className="hide-row">
-          <span>No salir en el ranking</span>
-          <button type="button" role="switch" className="switch" aria-checked={hidden} aria-label="No salir en el ranking"
-            onClick={() => { setHidden(!hidden); save({ hide_ranking: !hidden }, () => setHidden(hidden)) }} />
-        </label>
-      </section>
+          <MyPlace rows={rows} userId={userId} />
+          <Podium rows={rows} />
+          <ol className="ranking pts" aria-label="Ranking por puntos">
+            {rows.map((r, i) => (
+              <li key={r.userId} className={r.userId === userId ? 'me' : ''}>
+                <span>{i + 1}</span>
+                <b className="avatar">{initials(r.name)}</b>
+                <span className="who"><strong>{r.name}</strong><small>{blocks(detail.get(r.userId)!.count)} · máx. {gradeLabel(detail.get(r.userId)!.best)}</small></span>
+                <em>{r.points}<small> pts</small></em>
+              </li>
+            ))}
+          </ol>
+          <button type="button" className="link" onClick={() => setExplain(true)}>ⓘ ¿Cómo se cuentan los puntos?</button>
+        </>
+      )}
 
       <section aria-labelledby="retos-titulo">
-        <ChallengeSet challenges={challenges} mine={mine?.climbs ?? null} sets={mine?.sets ?? []} today={today}
+        <ChallengeSet challenges={challenges} mine={mine?.climbs ?? null} sets={mine?.sets ?? []} today={today} points={table ?? {}}
           onChange={(period, next) => {
             const before = challenges
             const after = { ...challenges, [period]: next }
             if (!next) delete after[period]
             setChallenges(after)
-            save({ challenges: after }, () => setChallenges(before))
+            setError(null)
+            savePreferences(userId, { challenges: after }).then(refreshProfile)
+              .catch(() => { setChallenges(before); setError('No se pudo guardar') })
           }} />
       </section>
-        </>
-      )}
-      {tab !== 'clasificacion' && (
-        <section>
-          <MonthPicker month={month} current={current} months={months} onChange={setMonth} />
-          {!rank && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-          {rank && tab === 'liga' && <League climbs={loaded!.climbs.map((c) => (c.userId === userId ? { ...c, hidden } : c))} userId={userId} />}
-          {rank && tab === 'actividad' && <Activity climbs={loaded!.climbs} />}
-        </section>
-      )}
 
+      <Kings climbs={here(recent)} today={today} />
+      {climbs && <Activity climbs={climbs} />}
+
+      {explain && (
+        <Sheet title="Cómo se cuentan los puntos" onClose={() => setExplain(false)}>
+          <p>Cada bloque distinto que hagas en el mes suma sus puntos una vez, según su grado. Solo cuenta este rocódromo.</p>
+          <p className="muted">{FONT_GRADES.map((g, i) => `${g}: ${pointsFor(i, table ?? {})}`).join(' · ')}</p>
+          <div className="sheet-actions"><button type="button" onClick={() => setExplain(false)}>Entendido</button></div>
+        </Sheet>
+      )}
       <TabBar />
     </main>
   )

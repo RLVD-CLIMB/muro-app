@@ -1652,3 +1652,10 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .map { height: 320px; border-radius: 16px; overflow: hidden; isolation: isolate; }
 .map-pin { border-radius: 50% 50% 50% 0; background: #f0824f; border: 2px solid #fff; transform: rotate(-45deg); }
 .sitios input[type='search'] { width: 100%; }
+.site-line { font-size: 0.85rem; min-height: 32px; display: inline-flex; align-items: center; gap: 4px; }
+.wall-code { letter-spacing: 0.15em; }
+.sitios li.folder-row { gap: 4px; }
+.sitios .site-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 56px; text-align: left; background: none; color: inherit; font-weight: 400; padding: 0 8px; }
+.wall-header .brand { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.wall-header .site-line { max-width: 100%; min-height: 24px; padding-left: 40px; color: inherit; opacity: 0.8; text-decoration: none; pointer-events: auto; }
+.wall-header:has(.site-line) { height: calc(var(--alto-nombre, 36px) + 48px); }

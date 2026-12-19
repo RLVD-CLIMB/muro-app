@@ -21,7 +21,7 @@ begin
     (tests.id('PR1'), tests.uid('C'), 4, 12);
 
   -- Se rellena como borrador y después se marca publicada (una archivada es de solo lectura)
-  insert into public.wall_versions (id, name) values (tests.v3(), 'Muro antiguo');
+  insert into public.wall_versions (id, name, site_id) values (tests.v3(), 'Muro antiguo', '50000000-0000-0000-0000-000000000001');
   insert into public.panels (id, version_id, position, name, angle_deg, image_path, width_px, height_px,
                              grid_cols, grid_rows, px_per_step, outline)
   values ('20000000-0000-0000-0000-000000000003', tests.v3(), 1, 'Frontal', 30, 'v3/p3.jpg',

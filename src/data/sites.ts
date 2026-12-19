@@ -55,3 +55,38 @@ export async function renameWall(id: string, name: string): Promise<void> {
   const { error } = await supabase.from('wall_versions').update({ name: name.trim() }).eq('id', id)
   fail(error, 'No se pudo cambiar el nombre')
 }
+
+export type Code = { version_id: string; code: string }
+
+/** Solo el admin los puede leer */
+export async function listWallCodes(): Promise<Code[]> {
+  const { data, error } = await supabase.from('wall_codes').select('version_id, code')
+  fail(error, 'No se pudieron cargar los códigos')
+  return data ?? []
+}
+
+export async function rotateWallCode(versionId: string): Promise<void> {
+  const { error } = await supabase.rpc('rotate_wall_code', { v: versionId })
+  fail(error, 'No se pudo cambiar el código')
+}
+
+/** Las paredes en las que esta persona entró con su código */
+export async function listMyAccess(userId: string): Promise<string[]> {
+  const { data, error } = await supabase.from('wall_access').select('version_id').eq('user_id', userId)
+  fail(error, 'No se pudieron cargar tus sitios')
+  return (data ?? []).map((a) => a.version_id)
+}
+
+export type Redeemed = { wall_id: string; wall: string; site_id: string; site: string }
+
+/** null: el código no es de ninguna pared */
+export async function redeemWallCode(code: string): Promise<Redeemed | null> {
+  const { data, error } = await supabase.rpc('redeem_wall_code', { code })
+  fail(error, error?.message || 'No se pudo comprobar el código')
+  return data as Redeemed | null
+}
+
+export async function leaveWalls(userId: string, versionIds: string[]): Promise<void> {
+  const { error } = await supabase.from('wall_access').delete().eq('user_id', userId).in('version_id', versionIds)
+  fail(error, 'No se pudo quitar')
+}

@@ -5,7 +5,7 @@ import {
   createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive,
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
-import { listSites, renameWall, updateSite, type Site } from '../data/sites.ts'
+import { listSites, listWallCodes, renameWall, rotateWallCode, updateSite, type Site } from '../data/sites.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { NameSheet } from './NameSheet.tsx'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
@@ -55,6 +55,7 @@ export function VersionsPage() {
   const { siteId = '' } = useParams()
   const owner = Boolean(useAuth().profile?.is_owner)
   const [site, setSite] = useState<Site | null>(null)
+  const [codes, setCodes] = useState<ReadonlyMap<string, string>>(new Map())
   const [renaming, setRenaming] = useState<{ title: string; name: string; save: (name: string) => Promise<void> } | null>(null)
   /** Activar habiendo otra activa: se pregunta si la sustituye */
   const [activating, setActivating] = useState<VersionWithPanels | null>(null)
@@ -91,7 +92,8 @@ export function VersionsPage() {
 
   const reload = useCallback(async () => {
     try {
-      const [all, sites] = await Promise.all([listVersions(), listSites()])
+      const [all, sites, found] = await Promise.all([listVersions(), listSites(), listWallCodes()])
+      setCodes(new Map(found.map((c) => [c.version_id, c.code])))
       setVersions(all.filter((v) => v.site_id === siteId))
       setSite(sites.find((s) => s.id === siteId) ?? null)
     } catch {
@@ -312,6 +314,12 @@ export function VersionsPage() {
                   <strong>{v.name}</strong> {v.is_active && <span className="badge">Activa</span>}
                   <button type="button" className="link" aria-label={`Cambiar el nombre de ${v.name}`} disabled={busy}
                     onClick={() => setRenaming({ title: 'Nombre de la pared', name: v.name, save: (name) => renameWall(v.id, name) })}>Renombrar</button>
+                  {site?.is_private && codes.get(v.id) && (
+                    <div>Código <strong className="wall-code">{codes.get(v.id)}</strong>{' '}
+                      <button type="button" className="link" disabled={busy} aria-label={`Cambiar el código de ${v.name}`}
+                        onClick={() => { if (window.confirm('El código de ahora dejará de valer. Quien ya entró sigue dentro.')) run(() => rotateWallCode(v.id)) }}>Cambiar</button>
+                    </div>
+                  )}
                   <div className="muted">Publicada el {formatDate(v.published_at)} · {count(v.panels.length, 'panel', 'paneles')}</div>
                   <WallActions name={v.name} disabled={busy} deleteLabel={`Borrar el muro ${v.name}`} onDelete={() => askDeleteWall(v)}
                     actions={v.is_active && !busy ? [

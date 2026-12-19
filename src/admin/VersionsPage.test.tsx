@@ -17,6 +17,8 @@ const sites = vi.hoisted(() => ({
   listSites: vi.fn(async () => [{ id: 's1', name: 'Muro del grupo', kind: 'rocodromo', is_private: true, lat: null, lng: null, status: 'aprobado', group_id: null }]),
   updateSite: vi.fn(async () => {}),
   renameWall: vi.fn(async () => {}),
+  listWallCodes: vi.fn(async () => [{ version_id: 'v2', code: '123456' }]),
+  rotateWallCode: vi.fn(async () => {}),
 }))
 vi.mock('../data/sites.ts', () => sites)
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { is_owner: true } }) }))

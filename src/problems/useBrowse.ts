@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { siteWalls } from '../data/currentSite.ts'
 import { listProblems, type ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
 import { listPublishedWalls, loadVersion, type PublishedWall } from '../data/wallsApi.ts'
 
 export type Browse = {
-  /** Paredes publicadas, la activa primero; null mientras cargan */
+  /** Paredes publicadas del sitio actual, la activa primero; null mientras cargan */
   walls: PublishedWall[] | null
   /** Las marcadas en `?paredes=`; si no hay ninguna válida, la activa */
   selected: PublishedWall[]
@@ -25,7 +26,7 @@ export function useBrowse(wanted: string | null): Browse {
   useEffect(() => {
     let alive = true
     listPublishedWalls()
-      .then((w) => { if (alive) setWalls(w) })
+      .then((w) => { if (alive) setWalls(siteWalls(w)) })
       .catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
   }, [userId])

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
+import { siteWalls } from '../data/currentSite.ts'
 import { setProblemParent } from '../data/variants.ts'
 import { loadProblem, saveProblem, ProblemSaveError, type FeetRule } from '../data/problems.ts'
 import type { Hold, WallData } from '../data/walls.ts'
@@ -92,9 +93,9 @@ export function ProblemEditorPage() {
         if (!id) {
           // Variante: parte de las presas, el grado y el aviso del bloque principal
           const base = variantOf ? await loadProblem(variantOf) : null
-          const actives = (await listPublishedWalls()).filter((w) => w.is_active)
+          const actives = siteWalls(await listPublishedWalls()).filter((w) => w.is_active)
           const asked = actives.find((w) => w.id === (base?.version_id ?? wantedWall))
-          const wall = await loadVersion(asked?.id)
+          const wall = await loadVersion(asked?.id ?? actives[0]?.id)
           if (!alive) return
           setActiveWalls(actives)
           if (variantOf) {

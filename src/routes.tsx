@@ -15,6 +15,7 @@ import { TrainingPage } from './training/TrainingPage.tsx'
 // La administración y el editor de bloques van en ficheros aparte: un visitante no los descarga
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })))
+const SitePickerPage = page(() => import('./sites/SitePickerPage.tsx'), 'SitePickerPage')
 const AdminPage = page(() => import('./admin/AdminPage.tsx'), 'AdminPage')
 const SitesPage = page(() => import('./admin/SitesPage.tsx'), 'SitesPage')
 const SiteNewPage = page(() => import('./admin/SiteNewPage.tsx'), 'SiteNewPage')
@@ -52,6 +53,7 @@ export function AppRoutes() {
       {/* Cuenta sin unirse todavía al grupo */}
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
+      <Route path="/rocodromo" element={<RequireMember><Suspense fallback={<Loading />}><SitePickerPage /></Suspense></RequireMember>} />
       <Route path="/perfil" element={<RequireMember><ProfilePage /></RequireMember>} />
       <Route path="/comunidad" element={<RequireMember><CommunityPage /></RequireMember>} />
       <Route path="/entreno" element={<RequireMember><TrainingPage /></RequireMember>} />

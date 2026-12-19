@@ -336,6 +336,7 @@ export function ProfilePage() {
           </div>
         </Group>
         <PushToggle />
+        <Link className="menu-link" to="/rocodromo">Mi rocódromo<span aria-hidden="true">›</span></Link>
         {profile.is_admin && <Link className="menu-link" to="/admin">Administración<span aria-hidden="true">›</span></Link>}
       </div>
       <section aria-label="Cuenta">

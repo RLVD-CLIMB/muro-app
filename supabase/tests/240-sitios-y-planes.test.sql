@@ -5,6 +5,9 @@ begin
   update public.profiles set is_owner = false where is_owner;
   update public.profiles set is_owner = true where id = tests.uid('A');
   update public.profiles set is_admin = true where id = tests.uid('C');
+  -- V1 en el sitio privado del grupo, con B ya dentro
+  update public.wall_versions set site_id = private.home_site() where id = tests.id('V1');
+  insert into public.wall_access (user_id, version_id) values (tests.uid('B'), tests.id('V1')) on conflict do nothing;
   insert into public.wall_versions (name) values ('Sin sitio');
   return next ok((select site_id from public.wall_versions where name = 'Sin sitio') = private.home_site(), 'la app antigua sigue creando paredes');
   return next is((select count(*) from public.subscriptions where user_id in (tests.uid('A'), tests.uid('B'), tests.uid('C')) and plans = array['basica']), 3::bigint, 'quien entra tiene la Básica');

@@ -1,3 +1,4 @@
+import { listSites } from '../data/sites.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -168,6 +169,14 @@ export function HomePage() {
     </div>
   )
 
+  const siteId = walls?.[0]?.site_id
+  const [sites, setSites] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    if (!profile) return
+    listSites().then(setSites, () => {})
+  }, [profile])
+  const siteName = sites.find((s) => s.id === siteId)?.name
+
   // La franja solo se quita al ampliar el muro, para que no tape presas
   const header = !wall || !zoomed
   const gap = wall ? wallGap(wallBounds(wall.panels), box.w, box.h) : 0
@@ -177,7 +186,7 @@ export function HomePage() {
       {!header && <h1 className="sr-only">Spraywall</h1>}
       <div className="stage">
         <div className="browser-wall" ref={measure} style={{ '--wall-gap': `${gap}px` } as React.CSSProperties}>
-          {header && <HomeHeader />}
+          {header && <HomeHeader site={siteName} />}
           {wall ? <WallViewer key={wall.version.id} data={wall} roles={current?.roles ?? {}} focus={Boolean(current)}
             imageUrl={panelImageUrl} onZoomChange={setZoomed} alignBottom />
             : (
@@ -186,6 +195,7 @@ export function HomePage() {
                   : walls && !wallId ? (
                     <>
                       <p>No hay ninguna pared activa</p>
+                      {profile && <p><Link to="/rocodromo">Tengo un código de pared</Link></p>}
                       {profile?.is_admin && <p><Link to="/admin">Ir a Administración</Link></p>}
                     </>
                   ) : <p className="muted" aria-busy="true">Cargando el muro…</p>}

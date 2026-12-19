@@ -1168,6 +1168,20 @@ export type Database = {
         }
         Relationships: []
       }
+      wall_access: {
+        Row: { created_at: string; user_id: string; version_id: string }
+        ComputedFields: never
+        Insert: { created_at?: string; user_id: string; version_id: string }
+        Update: { created_at?: string; user_id?: string; version_id?: string }
+        Relationships: []
+      }
+      wall_codes: {
+        Row: { code: string; version_id: string }
+        ComputedFields: never
+        Insert: { code: string; version_id: string }
+        Update: { code?: string; version_id?: string }
+        Relationships: []
+      }
       wall_versions: {
         Row: {
           created_at: string
@@ -1239,6 +1253,8 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      redeem_wall_code: { Args: { code: string }; Returns: Json }
+      rotate_wall_code: { Args: { v: string }; Returns: string }
       publish_version: { Args: { keep?: boolean; v: string }; Returns: undefined }
       reset_password: {
         Args: { new_password: string; u: string }

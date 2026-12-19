@@ -206,8 +206,6 @@ a.button { text-align: center; }
 .stars button.on { color: #facc15; }
 .attempts { display: grid; gap: 8px; margin: 12px 0; }
 .attempts button { background: var(--fill); color: var(--text); border: 0; border-radius: var(--radius); min-height: 44px; padding: 0; font-weight: 600; }
-.attempts .flash { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; font-size: 1.1rem; }
-.attempts-row { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
 .attempts button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 .bolt { width: 1em; height: 1em; fill: #facc15; vertical-align: -0.12em; }
 .attempts .flash[aria-pressed='true'] .bolt { fill: var(--on-accent); }
@@ -925,7 +923,6 @@ label { grid-template-columns: minmax(0, 1fr); }
 
 /* Contraseña con botón de ver: el botón queda a la altura del campo */
 .pw { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
-.pw button { min-width: 84px; }
 /* Los apartados dentro de «Información del perfil» van separados */
 details.group section + section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--fill); }
 /* Fechas de alta en Usuarios: con aire entre sí, con la búsqueda y con la lista */
@@ -1619,3 +1616,18 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 
 /* Aviso de cuenta en solo lectura */
 .read-only { margin: 0 12px 4px; text-align: center; }
+
+/* ¡Hecho!: intentos en dos filas */
+.attempts { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.attempts button { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.sheet-q { margin: 12px 0 6px; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.need { margin: 0; padding: 4px 16px; text-align: center; }
+.warm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+.warm-chip { min-height: 44px; }
+.warm-chip[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+/* Guardar en carpetas: corazones en vez de casillas */
+.folder-row input[type='checkbox'] { appearance: none; width: 44px; height: 44px; margin: 0; display: grid; place-items: center; background: none; border: 0; }
+.folder-row input[type='checkbox']::after { content: '♡'; font-size: 1.6rem; color: var(--muted); }
+.folder-row input[type='checkbox']:checked::after { content: '♥'; color: var(--accent); }
+.pw button { width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; }
+.pw button[aria-pressed='true'] { color: var(--accent); }

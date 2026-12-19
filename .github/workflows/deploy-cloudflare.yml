@@ -31,13 +31,14 @@ jobs:
       # En la raíz del dominio: sin VITE_BASE. Deja también dist/_headers (CSP y anti-iframe).
       - run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # Fuera de main, la base de datos de pruebas (variables del repositorio)
+          VITE_SUPABASE_URL: ${{ github.ref_name == 'main' && secrets.VITE_SUPABASE_URL || vars.PRUEBAS_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ github.ref_name == 'main' && secrets.VITE_SUPABASE_PUBLISHABLE_KEY || vars.PRUEBAS_SUPABASE_KEY }}
           VITE_PASSWORD_RESET_ENABLED: 'true'
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
 
-      # wrangler fijado por versión; --branch main = despliegue de producción
-      - run: npx --yes wrangler@4.171.0 pages deploy dist --project-name=spraywall --branch=main
+      # wrangler fijado por versión; --branch main = producción; otra rama = dirección de vista previa
+      - run: npx --yes wrangler@4.171.0 pages deploy dist --project-name=spraywall --branch="$GITHUB_REF_NAME"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

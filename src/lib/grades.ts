@@ -25,3 +25,10 @@ export function medianGrade(grades: readonly number[]): number | null {
 
 /** Los grados como opciones de un menú: el valor es el índice. */
 export const GRADE_OPTIONS = FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))
+
+/** Para calentar: dos números de grado por debajo de tu nivel (a un 6A le tocan 4 y 4+) */
+export function warmupRange(level: number): [number, number] {
+  const number = Math.max(4, parseInt(gradeLabel(Math.round(level))) - 2)
+  const found = FONT_GRADES.flatMap((g, i) => (parseInt(g) === number ? [i] : []))
+  return [found[0]!, found[found.length - 1]!]
+}

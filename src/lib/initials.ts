@@ -7,7 +7,8 @@ export function profileInitials(p: { display_name: string; first_name?: string |
 
 /** Dos letras para el círculo del perfil: nombre y apellido, o las dos primeras de un mote. */
 export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
+  // Sin signos delante: «Iker (prueba)» es IP, no I(
+  const words = name.split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+/u, '')).filter(Boolean)
   if (words.length === 0) return '?'
   const letters = words.length > 1
     ? [Array.from(words[0]!)[0]!, Array.from(words[words.length - 1]!)[0]!]

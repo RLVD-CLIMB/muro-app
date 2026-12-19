@@ -144,7 +144,7 @@ describe('Guardar Bloque', () => {
     await user.type(within(dialog).getByLabelText('Nombre'), 'Travesía')
     await choose(user, 'Grado', '7A', dialog)
     // Sin pies marcados sale ya «Pies libres»
-    expect(within(dialog).getByRole('radio', { name: 'Pies libres' })).toBeChecked()
+    expect(within(dialog).getByRole('button', { name: 'Libres' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(dialog).getByRole('button', { name: 'Publicar bloque' }))
     expect(m.saveProblem).toHaveBeenCalledWith({
       id: undefined, name: 'Travesía', setterGrade: 10, description: '', feetRule: 'free', noSharing: false, draft: false,
@@ -161,9 +161,9 @@ describe('Guardar Bloque', () => {
     tap(svg, 'h2')
     await user.click(screen.getByRole('button', { name: 'Guardar Bloque' }))
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByRole('radio', { name: 'Solo pies marcados' })).toBeChecked()
-    await user.click(within(dialog).getByRole('radio', { name: 'Pies libres' }))
-    expect(within(dialog).getByRole('radio', { name: 'Pies libres' })).toBeChecked()
+    expect(within(dialog).getByRole('button', { name: 'Solo los marcados' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(dialog).getByRole('button', { name: 'Libres' }))
+    expect(within(dialog).getByRole('button', { name: 'Libres' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('publicar sin top avisa y no guarda', async () => {

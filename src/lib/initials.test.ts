@@ -14,6 +14,7 @@ test('una sola palabra (un mote): sus dos primeras letras', () => {
 test('una sola letra o nada', () => {
   expect(initials('Z')).toBe('Z')
   expect(initials('   ')).toBe('?')
+  expect(initials('Iker (prueba)')).toBe('IP')
 })
 
 test('las del perfil: las del apodo y, sin apodo, las del nombre y apellido', () => {

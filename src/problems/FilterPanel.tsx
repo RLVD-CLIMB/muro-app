@@ -1,4 +1,9 @@
+import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { listClimbs } from '../data/community.ts'
+import { gradeLabel, warmupRange } from '../lib/grades.ts'
+import { level } from '../lib/progress.ts'
+import { localToday } from '../lib/today.ts'
 import type { ProblemListItem } from '../data/problems.ts'
 import type { PublishedWall } from '../data/wallsApi.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
@@ -49,11 +54,28 @@ const number = (v: string) => (v === '' ? undefined : Number(v))
 
 export function FilterPanel({ filter, onChange, onClear, walls, selected, onWalls, problems }: Props) {
   const { profile } = useAuth()
+  const me = profile?.id
+  const [mine, setMine] = useState<number | null>(null)
+  useEffect(() => {
+    if (!me) return
+    let alive = true
+    listClimbs({ userId: me }).then((c) => { if (alive) setMine(level(c.map((x) => ({ problemId: x.problemId, climbedOn: x.climbedOn, problemGrade: x.grade })), localToday()).current) }, () => {})
+    return () => { alive = false }
+  }, [me])
+  const warm = mine === null ? null : warmupRange(mine)
+  const warming = warm !== null && filter.gradeMin === warm[0] && filter.gradeMax === warm[1]
   const setters = [...new Map(problems.filter((p) => !p.is_draft && p.setterName).map((p) => [p.setter_id, p.setterName]))]
     .sort((a, b) => a[1].localeCompare(b[1], 'es'))
 
   return (
     <>
+      {warm && (
+        <div className="warm">
+          <button type="button" className="warm-chip" aria-pressed={warming}
+            onClick={() => onChange(warming ? { gradeMin: undefined, gradeMax: undefined } : { gradeMin: warm[0], gradeMax: warm[1] })}>Fáciles para calentar</button>
+          <span className="muted">Para tu nivel {gradeLabel(Math.round(mine!))}: {gradeLabel(warm[0])}{warm[0] !== warm[1] && ` y ${gradeLabel(warm[1])}`}</span>
+        </div>
+      )}
       <div className="frow"><span>Pared</span><MenuSelect label="Pared" multiple options={walls.map((w) => ({ value: w.id, label: wallName(w) }))} chosen={selected.map((w) => w.id)} onChange={onWalls} /></div>
       <div className="frow">
         <span>Grado</span>

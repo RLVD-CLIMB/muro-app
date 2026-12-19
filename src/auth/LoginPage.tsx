@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { INVALID_CODE_MESSAGE, joinGroup, JoinError } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
+import { PasswordField } from './PasswordField.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from './password.ts'
 
 type Mode = 'entrar' | 'crear' | 'olvido' | 'verificar'
@@ -164,11 +165,7 @@ export function LoginPage() {
       {mode === 'entrar' && (
         <form onSubmit={signIn}>
           <EmailField value={email} onChange={setEmail} />
-          <label>
-            Contraseña
-            <input type="password" autoComplete="current-password" required value={password}
-              onChange={(e) => setPassword(e.target.value)} />
-          </label>
+          <PasswordField label="Contraseña" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           <button type="submit" disabled={busy}>Entrar</button>
           <GoogleButton onClick={google} />
           <button type="button" className="link" onClick={() => switchMode('olvido')}>¿Olvidaste tu contraseña?</button>
@@ -199,11 +196,7 @@ export function LoginPage() {
             <input autoComplete="nickname" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} />
           </label>
           <EmailField value={email} onChange={setEmail} />
-          <label>
-            Contraseña
-            <input type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} value={password}
-              onChange={(e) => setPassword(e.target.value)} />
-          </label>
+          <PasswordField label="Contraseña" autoComplete="new-password" required minLength={MIN_PASSWORD} value={password} onChange={(e) => setPassword(e.target.value)} />
           <p className="muted">{PASSWORD_HINT}</p>
           <button type="submit" disabled={busy}>Crear mi cuenta</button>
           <GoogleButton onClick={google} />

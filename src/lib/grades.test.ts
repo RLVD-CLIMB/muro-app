@@ -1,4 +1,4 @@
-import { FONT_GRADES, gradeLabel, medianGrade } from './grades.ts'
+import { FONT_GRADES, gradeLabel, medianGrade, warmupRange } from './grades.ts'
 
 describe('FONT_GRADES', () => {
   test('tiene las 22 graduaciones de 4 a 8C+ en orden', () => {
@@ -40,4 +40,9 @@ describe('medianGrade', () => {
     medianGrade(grades)
     expect(grades).toEqual([12, 10, 11])
   })
+})
+
+test('para calentar, dos números por debajo del nivel', () => {
+  expect(warmupRange(4)).toEqual([0, 1])
+  expect(warmupRange(0)).toEqual([0, 1])
 })

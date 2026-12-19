@@ -48,11 +48,13 @@ export function FolderBar({ folders, chosen, onChoose }: Props) {
 
   return (
     <>
-      <div className="chips" role="group" aria-label="Carpetas">
-        {chip(null, 'Todos')}
-        {chip('favoritos', '♥ Favoritos')}
-        {chip('borradores', 'Borradores')}
-        {own.map((f) => chip(f.id, f.name))}
+      <div role="group" aria-label="Carpetas">
+        <div className="seg">
+          {chip(null, 'Todos')}
+          {chip('favoritos', '♥ Favoritos')}
+          {chip('borradores', 'Borradores')}
+        </div>
+        {own.length > 0 && <div className="chips">{own.map((f) => chip(f.id, f.name))}</div>}
       </div>
       {folders.failed && <p role="alert" className="error">No se pudieron cargar tus carpetas</p>}
       {current && !editing && (

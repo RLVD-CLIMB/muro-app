@@ -16,10 +16,11 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const missing = [!attempts && 'los intentos', !stars && 'las estrellas'].filter(Boolean).join(' y ')
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!stars) return setError('Elige las estrellas')
-    if (!attempts) return setError('Elige en cuántos intentos')
+    if (missing) return
     setBusy(true)
     setError(null)
     try {
@@ -37,6 +38,19 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
   return (
     <Sheet title="¡Hecho!" onClose={close}>
       <form onSubmit={submit}>
+        <p className="sheet-q">¿En cuántos intentos?</p>
+        <div className="attempts" role="group" aria-label="Intentos">
+          <button type="button" aria-label="Flash" aria-pressed={attempts === 1}
+            onClick={() => { setAttempts(1); setError(null) }}><BoltIcon />Flash</button>
+          {Array.from({ length: MAX_ATTEMPTS - 1 }, (_, i) => i + 2).map((n) => (
+            <button key={n} type="button" aria-pressed={attempts === n}
+              aria-label={n === MAX_ATTEMPTS ? '10 o más intentos' : `${n} intentos`}
+              onClick={() => { setAttempts(n); setError(null) }}>
+              {n === MAX_ATTEMPTS ? `${n}+` : n}
+            </button>
+          ))}
+        </div>
+        <p className="sheet-q">¿Cuántas estrellas?</p>
         <div className="stars" role="group" aria-label="Estrellas">
           {[1, 2, 3, 4, 5].map((n) => (
             <button key={n} type="button" aria-label={n === 1 ? '1 estrella' : `${n} estrellas`}
@@ -46,26 +60,14 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
             </button>
           ))}
         </div>
-        <div className="attempts" role="group" aria-label="Intentos">
-          <button type="button" className="flash" aria-label="Flash" aria-pressed={attempts === 1}
-            onClick={() => { setAttempts(1); setError(null) }}><BoltIcon />Flash</button>
-          <div className="attempts-row">
-            {Array.from({ length: MAX_ATTEMPTS - 1 }, (_, i) => i + 2).map((n) => (
-              <button key={n} type="button" aria-pressed={attempts === n}
-                aria-label={n === MAX_ATTEMPTS ? '10 o más intentos' : `${n} intentos`}
-                onClick={() => { setAttempts(n); setError(null) }}>
-                {n === MAX_ATTEMPTS ? `${n}+` : n}
-              </button>
-            ))}
-          </div>
-        </div>
         <label>
           Grado propuesto
           <MenuSelect label="Grado propuesto" chosen={[String(grade)]} options={FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))} onChange={([v]) => setGrade(Number(v))} />
         </label>
         {error && <p role="alert" className="error">{error}</p>}
         <div className="sheet-actions">
-          <button type="submit" disabled={busy}>Apuntar</button>
+          {missing && <p className="muted small" role="status">Te falta: {missing}</p>}
+          <button type="submit" disabled={busy || Boolean(missing)}>Apuntar</button>
           <button type="button" className="link" disabled={busy} onClick={close}>Cancelar</button>
         </div>
       </form>

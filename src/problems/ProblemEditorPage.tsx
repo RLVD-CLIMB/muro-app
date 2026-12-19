@@ -145,6 +145,7 @@ export function ProblemEditorPage() {
 
   const counts = Object.fromEntries(HOLD_ROLES.map((r) => [r, Object.values(roles).filter((x) => x === r).length]))
   const feetRule = chosenFeet ?? autoFeet(Object.values(roles))
+  const missing = [!counts.start && 'salida', !counts.top && 'top'].filter(Boolean).join(' y ')
 
   async function save(draft: boolean, then: string | -1 = '/') {
     if (!draft) {
@@ -241,6 +242,7 @@ export function ProblemEditorPage() {
           </div>
         </div>
 
+      {missing && <p className="muted need" role="status">Para publicar falta: <b>{missing}</b></p>}
         <div className="role-bar" role="group" aria-label="Tipo de presa">
           {HOLD_ROLES.map((r) => (
             <button
@@ -305,15 +307,17 @@ export function ProblemEditorPage() {
               Grado
               <MenuSelect label="Grado" chosen={[String(grade)]} options={FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))} onChange={([v]) => setGrade(Number(v))} />
             </label>
-            <fieldset className="radios">
-              <legend>Pies <FeetIcon free={feetRule === 'free'} /></legend>
-              <label><input type="radio" name="pies" checked={feetRule === 'marked'} onChange={() => setFeetRule('marked')} /> Solo pies marcados</label>
-              <label><input type="radio" name="pies" checked={feetRule === 'free'} onChange={() => setFeetRule('free')} /> Pies libres</label>
-            </fieldset>
-            <fieldset className="radios">
-              <legend>Manos <HandsIcon noSharing={noSharing} /></legend>
-              <label><input type="checkbox" checked={noSharing} onChange={(e) => setNoSharing(e.target.checked)} /> Prohibido compartir</label>
-            </fieldset>
+            <div>
+              <p className="sheet-q">Pies <FeetIcon free={feetRule === 'free'} /></p>
+              <div className="seg" role="group" aria-label="Pies">
+                <button type="button" aria-pressed={feetRule === 'marked'} onClick={() => setFeetRule('marked')}>Solo los marcados</button>
+                <button type="button" aria-pressed={feetRule === 'free'} onClick={() => setFeetRule('free')}>Libres</button>
+              </div>
+            </div>
+            <label className="hide-row">
+              <span>Prohibido compartir presa <HandsIcon noSharing={noSharing} /></span>
+              <button type="button" role="switch" className="switch" aria-checked={noSharing} aria-label="Prohibido compartir presa" onClick={() => setNoSharing(!noSharing)} />
+            </label>
             <label>
               Descripción (opcional)
               <textarea maxLength={500} rows={6} value={description} onChange={(e) => setDescription(e.target.value)} />

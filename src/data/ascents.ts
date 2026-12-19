@@ -1,3 +1,4 @@
+import { localToday } from '../lib/today.ts'
 import { allRows } from './allRows.ts'
 import { supabase } from './supabase.ts'
 
@@ -30,13 +31,6 @@ export type NewAscent = {
 /** Motivos que da la base de datos y que se pueden enseñar tal cual */
 const KNOWN_MESSAGES = ['La versión está archivada y es de solo lectura', 'Este bloque es un borrador', 'Hace falta la Básica para apuntar en esta pared']
 
-/** Hoy en la hora del móvil: la fecha por defecto de la base es la de UTC. */
-function today(): string {
-  const d = new Date()
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
-}
-
 /** Apunta una ascensión propia. La base actualiza las estadísticas del bloque. */
 export async function logAscent(a: NewAscent): Promise<void> {
   const { error } = await supabase.from('ascents').insert({
@@ -44,7 +38,7 @@ export async function logAscent(a: NewAscent): Promise<void> {
     stars: a.stars,
     grade: a.grade,
     attempts: a.attempts,
-    climbed_on: a.climbedOn ?? today(),
+    climbed_on: a.climbedOn ?? localToday(),
     note: a.note?.trim() ?? '',
   })
   if (error) {

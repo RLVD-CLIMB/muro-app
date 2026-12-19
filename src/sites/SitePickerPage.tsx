@@ -50,6 +50,7 @@ export function SitePickerPage() {
     try {
       setMe(await locate())
       setView('all')
+      if (sites.every((s) => s.lat === null)) setError('Ningún sitio tiene su ubicación puesta todavía')
     } catch (err) {
       setError((err as Error).message)
     }

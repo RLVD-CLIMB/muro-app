@@ -1255,6 +1255,10 @@ export type Database = {
       }
       redeem_wall_code: { Args: { code: string }; Returns: Json }
       rotate_wall_code: { Args: { v: string }; Returns: string }
+      guest_wall: {
+        Args: never
+        Returns: Json
+      }
       guest_sample: { Args: { lat: number; lng: number }; Returns: Json }
       open_account: {
         Args: { name: string }

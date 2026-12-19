@@ -32,4 +32,14 @@ begin
   update public.sites set is_private = true where id = '50000000-0000-0000-0000-000000000001';
   perform tests.as_anon();
   return next is(public.guest_sample(43.001, -3.0), null, 'si es privado, nada');
+
+  -- La pared del sitio del grupo (el primero) sale sin ubicación, aunque sea privado
+  perform tests.as_owner();
+  update public.wall_versions set site_id = (select id from public.sites order by created_at, id limit 1)
+    where is_active and site_id = '50000000-0000-0000-0000-000000000001';
+  perform tests.as_anon();
+  got := public.guest_wall();
+  return next ok(coalesce(jsonb_array_length(got -> 'problems'), 0) <= 6, 'sin ubicación, como mucho 6 bloques');
+  perform tests.as_owner();
+  return next is((got -> 'wall' -> 'version' ->> 'site_id')::uuid, (select id from public.sites order by created_at, id limit 1), 'del sitio del grupo');
 end $$;

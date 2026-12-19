@@ -117,7 +117,7 @@ describe('qué pantalla ve cada uno', () => {
     expect(fake.current!.client.auth.signOut).toHaveBeenCalled()
     fake.current!.state.profile = null
     fake.current!.emitAuth('SIGNED_OUT', null)
-    expect(await screen.findByRole('link', { name: 'Mi rocódromo' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Entrar o crear cuenta' })).toBeInTheDocument()
   })
 })
 

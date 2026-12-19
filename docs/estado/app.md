@@ -2,6 +2,11 @@
 
 Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-19.
 
+## Rediseño (rama `rediseno`, carpeta `../muro-rediseno`, desde 2026-12-19)
+- Todo de una vez, comprobando cada bloque. Vista previa: `https://rediseno.spraywall-3sg.pages.dev` (Actions → Desplegar en Cloudflare, sobre la rama), con la base de pruebas `spraywall-pruebas` (esta carpeta está enlazada a ella). Nada en `muro-dev` ni en `main` sin OK. No hay facturación.
+- Hecho: sitios y planes por persona (migración `20261228100000`, test 240) y arreglos de pantallas. Falta: sitios/códigos/sin cuenta, comunidad/perfil/detalle, socios y Entreno.
+- En la base de pruebas, `test_04` falla mientras no haya ninguna persona real registrada.
+
 ## Estado
 Todo el código está en `main` y desplegado en Cloudflare (dirección principal) y GitHub Pages (2026-12-19). Migraciones aplicadas en `muro-dev` hasta `20261227100000_permiso_preguntado.sql`.
 

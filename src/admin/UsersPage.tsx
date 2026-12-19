@@ -2,6 +2,8 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { listSubscriptions, setSubscription } from '../data/subscriptions.ts'
+import { PLANS, planSummary, type Plan } from '../lib/plans.ts'
 import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, setTrainingRoles, type Member } from '../data/members.ts'
 import { PASSWORD_HINT, passwordProblem } from '../auth/password.ts'
 import { initials } from '../lib/initials.ts'
@@ -30,10 +32,15 @@ export function UsersPage() {
   const [resetting, setResetting] = useState<Member | null>(null)
   const [training, setTraining] = useState<Member | null>(null)
   const [password, setPassword] = useState('')
+  const [plans, setPlans] = useState<Map<string, Plan[]>>(new Map())
+  const [planning, setPlanning] = useState<Member | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const reload = useCallback(
-    () => listMembers().then(setMembers, () => setError('No se pudieron cargar los usuarios')),
+    () => Promise.all([
+      listMembers().then(setMembers),
+      listSubscriptions().then(setPlans),
+    ]).then(() => {}, () => setError('No se pudieron cargar los usuarios')),
     [],
   )
   useEffect(() => { reload() }, [reload])
@@ -67,6 +74,7 @@ export function UsersPage() {
     setRemoving([])
     setResetting(null)
     setTraining(null)
+    setPlanning(null)
     setActing(null)
     setError(null)
   }
@@ -152,7 +160,7 @@ export function UsersPage() {
       </div>
       {notice && <p role="status">{notice}</p>}
       {!members && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      {error && !open && !resetting && <p role="alert" className="error">{error}</p>}
+      {error && !open && !resetting && !planning && <p role="alert" className="error">{error}</p>}
       {members && visible.length === 0 && <p className="muted">Nadie con esos filtros</p>}
       {members && visible.length > 0 && (
         <>
@@ -180,6 +188,7 @@ export function UsersPage() {
                   <strong>{m.name}</strong>
                   <span className="muted">{shortDate(m.joinedAt)} · {m.problems} {m.problems === 1 ? 'bloque' : 'bloques'}</span>
                   {kind(m) && <span className="badge">{kind(m)}</span>}
+                  {!m.isGeneric && <span className="muted">{planSummary(plans.get(m.id) ?? [])}</span>}
                 </div>
                 <button type="button" className="secondary acciones" disabled={busy} aria-label={`Acciones de ${m.name}`}
                   onClick={() => { setError(null); setNotice(null); setActing(m) }}>Acciones</button>
@@ -213,6 +222,10 @@ export function UsersPage() {
               <button type="button" className="secondary" aria-label={`${acting.isAdmin ? 'Quitar' : 'Hacer'} administrador a ${acting.name}`}
                 onClick={() => toggleAdmin(acting)}>{acting.isAdmin ? 'Quitar administrador' : 'Hacer administrador'}</button>
             )}
+            {owner && !acting.isGeneric && (
+              <button type="button" className="secondary" aria-label={`Suscripciones de ${acting.name}`}
+                onClick={() => { setPlanning(acting); setActing(null) }}>Suscripciones</button>
+            )}
             {!acting.isGeneric && (
               <button type="button" className="secondary" aria-label={`Entrenamiento de ${acting.name}`}
                 onClick={() => { setTraining(acting); setActing(null) }}>Entrenamiento</button>
@@ -245,6 +258,27 @@ export function UsersPage() {
           {error && <p role="alert" className="error">{error}</p>}
           <div className="sheet-actions">
             <button type="button" className="link" disabled={busy} onClick={() => { setActing(training); setTraining(null) }}>Volver</button>
+          </div>
+        </Sheet>
+      )}
+
+      {planning && (
+        <Sheet title={`Suscripciones de «${planning.name}»`} onClose={close}>
+          {PLANS.map((p) => {
+            const mine = plans.get(planning.id) ?? []
+            const on = mine.includes(p.id)
+            return (
+              <label key={p.id} className="hide-row">
+                <span>{p.name}<br /><small className="muted">{p.hint}</small></span>
+                <button type="button" role="switch" className="switch" aria-checked={on} aria-label={`${p.name}: ${planning.name}`} disabled={busy}
+                  onClick={() => run(() => setSubscription(planning.id, on ? mine.filter((x) => x !== p.id) : [...mine, p.id]))} />
+              </label>
+            )
+          })}
+          <p className="muted">Cualquiera de los tres últimos incluye la Básica. Sin ninguno, la cuenta queda en solo lectura.</p>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="sheet-actions">
+            <button type="button" className="link" disabled={busy} onClick={() => { setActing(planning); setPlanning(null) }}>Volver</button>
           </div>
         </Sheet>
       )}

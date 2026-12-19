@@ -16,6 +16,7 @@ import { FilterPanel } from './FilterPanel.tsx'
 import { HomeHeader } from './HomeHeader.tsx'
 import { problemGrade, problemMeta, withFilter, type ProblemFilter } from './filters.ts'
 import { ProblemCard } from './ProblemCard.tsx'
+import { useBasic } from '../auth/useBasic.ts'
 import { ProblemList } from './ProblemList.tsx'
 import { useBrowse, useWallsData } from './useBrowse.ts'
 import { useFilteredProblems } from './useFilteredProblems.ts'
@@ -32,6 +33,7 @@ export function HomePage() {
   const [params, setParams] = useSearchParams()
   const { walls, selected, problems, failed, remove } = useBrowse(params.get('paredes'))
   const folders = useFolders()
+  const basic = useBasic()
   // `?carpeta=`: la principal y la lista recorren solo lo de esa carpeta
   const folder = profile ? params.get('carpeta') : null
   const chosen = folders.folders?.find((f) => (folder === 'favoritos' ? f.isFavorites : f.id === folder))
@@ -193,6 +195,7 @@ export function HomePage() {
           )}
         </div>
         {error && <p role="alert" className="error browser-error">{error}</p>}
+        {!basic && <p role="status" className="muted read-only"><b>Solo lectura.</b> Puedes ver los bloques, pero no apuntar ni crear.</p>}
         {/* Arrastrar hacia arriba abre; otra vez, ya abierta, saca los filtros */}
         <ProblemCard open={pane !== null} onStep={step} head={<>{head}{actions}</>}
           onOpen={(open) => setPane(!open ? null : pane === null ? 'menu' : pane === 'menu' ? 'filtros' : pane)}>

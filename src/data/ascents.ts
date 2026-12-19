@@ -28,7 +28,7 @@ export type NewAscent = {
 }
 
 /** Motivos que da la base de datos y que se pueden enseñar tal cual */
-const KNOWN_MESSAGES = ['La versión está archivada y es de solo lectura', 'Este bloque es un borrador']
+const KNOWN_MESSAGES = ['La versión está archivada y es de solo lectura', 'Este bloque es un borrador', 'Hace falta la Básica para apuntar en esta pared']
 
 /** Hoy en la hora del móvil: la fecha por defecto de la base es la de UTC. */
 function today(): string {

@@ -12,6 +12,11 @@ const api = vi.hoisted(() => ({
   setTrainingRoles: vi.fn(async (_id: string, _coach: boolean, _self: boolean) => {}),
 }))
 vi.mock('../data/members.ts', () => api)
+const subs = vi.hoisted(() => ({
+  listSubscriptions: vi.fn(async () => new Map([['z', ['basica']]])),
+  setSubscription: vi.fn(async (_id: string, _plans: string[]) => {}),
+}))
+vi.mock('../data/subscriptions.ts', () => subs)
 const auth = vi.hoisted(() => ({ profile: { id: 'a', is_owner: true } }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
@@ -298,4 +303,21 @@ test('los roles de entrenamiento van en su propia carpeta', async () => {
   expect(api.setTrainingRoles).toHaveBeenLastCalledWith('z', true, true)
   await user.click(within(training).getByRole('button', { name: 'Volver' }))
   expect(screen.getByRole('dialog', { name: 'Acciones de «Zoe»' })).toBeInTheDocument()
+})
+
+test('cada persona muestra su plan y el principal los cambia', async () => {
+  renderPage()
+  const user = userEvent.setup()
+  expect(await row('Zoe')).toHaveTextContent('Básica')
+  await user.click(within(await acciones(user, 'Zoe')).getByRole('button', { name: 'Suscripciones de Zoe' }))
+  await user.click(screen.getByRole('switch', { name: 'Entrenador: Zoe' }))
+  expect(subs.setSubscription).toHaveBeenCalledWith('z', ['basica', 'entrenador'])
+})
+
+test('un admin que no es el principal no cambia planes, y un genérico no tiene', async () => {
+  auth.profile = { id: 'x', is_owner: false }
+  renderPage()
+  const user = userEvent.setup()
+  expect(await row('Antiguos')).not.toHaveTextContent('Sin suscripción')
+  expect(within(await acciones(user, 'Zoe')).queryByRole('button', { name: /Suscripciones/ })).not.toBeInTheDocument()
 })

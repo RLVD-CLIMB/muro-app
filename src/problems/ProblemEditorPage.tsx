@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { useBasic } from '../auth/useBasic.ts'
 import { setProblemParent } from '../data/variants.ts'
 import { loadProblem, saveProblem, ProblemSaveError, type FeetRule } from '../data/problems.ts'
 import type { Hold, WallData } from '../data/walls.ts'
@@ -51,6 +52,7 @@ export function ProblemEditorPage() {
   const variantOf = useSearchParams()[0].get('variante')
   const { profile } = useAuth()
   const navigate = useNavigate()
+  const basic = useBasic()
 
   const [loaded, setLoaded] = useState<Loaded>({ state: 'cargando' })
   const [roles, setRoles] = useState<Record<string, HoldRole>>({})
@@ -190,6 +192,18 @@ export function ProblemEditorPage() {
     e.preventDefault()
     setError(null)
     setLeaving(`/${link.getAttribute('href')!.slice(base.length)}`)
+  }
+
+  // La base lo rechaza igualmente: aquí se avisa antes de elegir presas
+  if (!id && !basic) {
+    return (
+      <main className="narrow">
+        <h1>Crear está en pausa</h1>
+        <p>Tu cuenta está en solo lectura. Tus bloques y tus marcas siguen guardados.</p>
+        <Link to="/">Volver al muro</Link>
+        <TabBar />
+      </main>
+    )
   }
 
   if (loaded.state === 'cargando') return <p className="center muted" aria-busy="true">Cargando el muro…</p>

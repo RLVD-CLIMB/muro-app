@@ -45,6 +45,7 @@ const KNOWN_MESSAGES = [
   'Solo el autor o el admin pueden editar este bloque',
   'La versión está archivada y es de solo lectura',
   'Este bloque ya tiene ascensiones',
+  'Hace falta la Básica para crear bloques',
 ]
 
 /** Guarda el bloque y sus presas de una vez (todo o nada), publicado o como borrador. Devuelve su id. */

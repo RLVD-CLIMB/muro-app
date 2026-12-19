@@ -39,6 +39,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      subscriptions: {
+        Row: { plans: string[]; updated_at: string; user_id: string }
+        Insert: { plans?: string[]; updated_at?: string; user_id: string }
+        Update: { plans?: string[]; updated_at?: string; user_id?: string }
+        Relationships: []
+      }
       ascents: {
         Row: {
           attempts: number | null
@@ -1214,6 +1220,10 @@ export type Database = {
       }
       set_problem_parent: { Args: { new_parent: string; p: string }; Returns: undefined }
       set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
+      set_subscription: {
+        Args: { new_plans: string[]; u: string }
+        Returns: undefined
+      }
       set_training_roles: {
         Args: { coach: boolean; self_coached: boolean; u: string }
         Returns: undefined

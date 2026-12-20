@@ -15,7 +15,6 @@ import { HoldEditor } from './HoldEditor.tsx'
 import { LayoutEditor } from './LayoutEditor.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { nextPosition } from './rectification.ts'
 
 function formatDate(iso: string | null): string {
@@ -32,22 +31,29 @@ function photosLeftMessage(deleted: string, n: number): string {
 
 type WallToDelete = { wall: VersionWithPanels; summary: WallDeletionSummary }
 
-type DraftAction = { key: string; label: string; run: () => void }
+type WallAction = { key: string; label: string; icon: string; run: () => void }
 
-/** Menú de acciones y, aparte, la papelera: borrar no se elige por descuido en la lista */
-function WallActions({ name, actions, deleteLabel, onDelete, disabled }: {
-  name: string; actions: DraftAction[]; deleteLabel: string; onDelete: () => void; disabled: boolean
+const ICONS = {
+  caras: 'M4 6h16v13H4ZM8 14l3-3 3 3 2-2 4 4',
+  presas: 'M3 20 10 6l4 7 2-3 5 10Z',
+  colocar: 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z',
+  publicar: 'M12 19V5M6 11l6-6 6 6',
+  borrar: 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
+}
+const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+const PENCIL = 'M4 20h4L19 9l-4-4L4 16ZM13.5 6.5l4 4'
+
+/** Una pared en una línea: foto, nombre, renombrar, interruptor (si está publicada) y «⋯». */
+function WallCard({ v, detail, disabled, onRename, onMenu, toggle }: {
+  v: VersionWithPanels; detail: string; disabled: boolean; onRename: () => void; onMenu: () => void; toggle?: () => void
 }) {
   return (
-    <div className="wall-actions">
-      {actions.length > 0 && (
-        <MenuSelect label={`Acciones de ${name}`} text="Acciones" chosen={[]}
-          options={actions.map((x) => ({ value: x.key, label: x.label }))}
-          onChange={([k]) => actions.find((x) => x.key === k)?.run()} />
-      )}
-      <button type="button" className="trash" aria-label={deleteLabel} disabled={disabled} onClick={onDelete}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
-      </button>
+    <div className="wall-card m">
+      {v.panels[0] ? <img src={panelImageUrl(v.panels[0])} alt="" /> : <i className="no-photo" />}
+      <span><strong>{v.name}</strong><small>{detail}</small></span>
+      <button type="button" className="icon-btn plain ren" aria-label={`Cambiar el nombre de ${v.name}`} disabled={disabled} onClick={onRename}><Icon d={PENCIL} /></button>
+      {toggle && <button type="button" role="switch" className="switch" aria-checked={v.is_active} aria-label={`Activa: ${v.name}`} disabled={disabled} onClick={toggle} />}
+      <button type="button" className="icon-btn" aria-label={`Acciones de ${v.name}`} disabled={disabled} onClick={onMenu}><Icon d="M5 12h.01M12 12h.01M19 12h.01" /></button>
     </div>
   )
 }
@@ -64,6 +70,10 @@ export function VersionsPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [newName, setNewName] = useState('')
+  const [creating, setCreating] = useState(false)
+  /** La pared cuyo «⋯» está abierto */
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const [tab, setTab] = useState<'paredes' | 'acceso'>('paredes')
   const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
   const [arranging, setArranging] = useState<VersionWithPanels | null>(null)
   /** Presas del borrador que se coloca, para unir paneles por presas comunes; llegan después */
@@ -216,141 +226,170 @@ export function VersionsPage() {
   }
 
   /** Solo las que se pueden hacer ahora: el menú no enseña opciones apagadas */
-  function draftActions(draft: VersionWithPanels): DraftAction[] {
-    const n = draft.panels.length
-    const all: (DraftAction | false)[] = [
-      { key: 'caras', label: 'Añadir caras', run: () => setAddingTo(draft) },
-      n > 0 && { key: 'presas', label: 'Marcar presas', run: () => openHoldEditor(draft.id) },
-      n > 1 && { key: 'colocar', label: 'Colocar paneles', run: () => openLayout(draft) },
-      n > 0 && { key: 'publicar', label: 'Publicar', run: () => setConfirmPublish(draft.id) },
+  function wallActions(v: VersionWithPanels): WallAction[] {
+    const n = v.panels.length
+    const draft = !v.published_at
+    if (!draft && !v.is_active) return []
+    const all: (WallAction | false)[] = [
+      { key: 'caras', label: 'Añadir caras', icon: ICONS.caras, run: () => setAddingTo(v) },
+      (n > 0 || !draft) && { key: 'presas', label: draft ? 'Marcar presas' : 'Corregir presas', icon: ICONS.presas, run: () => openHoldEditor(v.id) },
+      n > 1 && { key: 'colocar', label: 'Colocar paneles', icon: ICONS.colocar, run: () => openLayout(v) },
+      draft && n > 0 && { key: 'publicar', label: 'Publicar', icon: ICONS.publicar, run: () => setConfirmPublish(v.id) },
     ]
-    return busy ? [] : all.filter((x): x is DraftAction => x !== false)
+    return all.filter((x): x is WallAction => x !== false)
   }
   const drafts = versions?.filter((v) => !v.published_at) ?? []
   const published = versions?.filter((v) => v.published_at) ?? []
+  const coded = site?.is_private ? published.filter((v) => v.is_active && codes.has(v.id)) : []
+  const access = tab === 'acceso' && coded.length > 0
+  const menu = versions?.find((v) => v.id === menuId)
+  const publishing = drafts.find((v) => v.id === confirmPublish)
+  const rename = (v: VersionWithPanels) => setRenaming({ title: 'Nombre de la pared', name: v.name, save: (name) => renameWall(v.id, name) })
+  const card = (v: VersionWithPanels, detail: string) => (
+    <WallCard v={v} detail={detail} disabled={busy} onRename={() => rename(v)} onMenu={() => setMenuId(v.id)}
+      toggle={v.published_at ? () => toggleActive(v) : undefined} />
+  )
+  const panels = (n: number) => count(n, 'panel', 'paneles')
 
   return (
     <main className="narrow walls-admin">
       <div className="nav-top"><BackLink to="/admin/paredes" label="Sitios y paredes" /></div>
       <div className="title-row">
         <h1>{site?.name ?? 'Paredes'}</h1>
-        {site && <button type="button" className="icon-btn pencil-btn" aria-label="Renombrar" onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => updateSite(site.id, { name }) })}>✎</button>}
+        {site && <button type="button" className="icon-btn plain ren" aria-label={`Cambiar el nombre de ${site.name}`} onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => updateSite(site.id, { name }) })}><Icon d={PENCIL} /></button>}
       </div>
       {site && (
         <>
           <p className="muted site-kind">{site.kind === 'calle' ? 'Muro callejero' : 'Rocódromo'}</p>
-          <div className="card vis-card">
-          <p className="fieldlbl">Quién puede verlo</p>
-          <div className="seg" role="group" aria-label="Quién puede verlo">
-            <button type="button" disabled={busy} aria-pressed={!site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: false }))}>Público</button>
-            <button type="button" disabled={busy} aria-pressed={site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: true }))}>🔒 Privado</button>
-          </div>
-          <p className="muted">{site.is_private ? 'Privado: hace falta la Básica y el código de cada pared.' : 'Público: cualquiera con cuenta lo ve sin código.'}</p>
-          </div>
-          {site.status !== 'aprobado' && (
-            <div className="card">
-              <p className="muted">En revisión: todavía no lo ve nadie más.</p>
-              {owner && <button type="button" disabled={busy} onClick={() => run(() => updateSite(site.id, { status: 'aprobado' }))}>Aprobar</button>}
+          <div className="vis-card">
+            <p className="fieldlbl">Quién puede verlo</p>
+            <div className="seg" role="group" aria-label="Quién puede verlo">
+              <button type="button" disabled={busy} aria-pressed={!site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: false }))}>Público</button>
+              <button type="button" disabled={busy} aria-pressed={site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: true }))}>🔒 Privado</button>
             </div>
-          )}
+            <p className="muted vis-exp">{site.is_private ? 'Privado: hace falta la Básica y el código de cada pared.' : 'Público: cualquiera con cuenta lo ve sin código.'}</p>
+            {site.status !== 'aprobado' && (
+              <div className="review">
+                <p><strong>En revisión</strong><small className="muted">Todavía no lo ve nadie más.</small></p>
+                {owner && <button type="button" disabled={busy} onClick={() => run(() => updateSite(site.id, { status: 'aprobado' }))}>Aprobar</button>}
+              </div>
+            )}
+          </div>
         </>
+      )}
+      {coded.length > 0 && (
+        <div className="seg" role="group" aria-label="Apartados">
+          <button type="button" aria-pressed={!access} onClick={() => setTab('paredes')}>Paredes</button>
+          <button type="button" aria-pressed={access} onClick={() => setTab('acceso')}>Acceso</button>
+        </div>
       )}
       {versions === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
 
-      {drafts.map((draft) => (
-        <section key={draft.id} aria-labelledby={`borrador-${draft.id}`} className="card">
-          <h2 id={`borrador-${draft.id}`}>{drafts.length === 1 ? 'Pared en preparación' : `Borrador «${draft.name}»`}</h2>
-          {drafts.length === 1 && <p><strong>{draft.name}</strong></p>}
-          {draft.panels.length === 0 && <p className="muted">Aún no tiene paneles. Añade una foto por cada cara del muro.</p>}
-          <ul className="panel-list">
-            {draft.panels.map((p) => (
-              <li key={p.id}>
-                <img src={panelImageUrl(p)} alt={p.name} />
-                <span>{p.position}. {p.name}</span>
-                <button type="button" className="link danger" disabled={busy} aria-label={`Borrar panel ${p.name}`}
-                  onClick={() => { if (window.confirm(`¿Borrar el panel "${p.name}"?`)) run(() => removePanel(p as Panel)) }}>
-                  Borrar
-                </button>
-              </li>
-            ))}
-          </ul>
-          <WallActions name={draft.name} actions={draftActions(draft)} disabled={busy}
-            deleteLabel={`Borrar el borrador ${draft.name}`}
-            onDelete={() => { if (window.confirm(`¿Borrar el borrador «${draft.name}» y sus paneles? No se puede deshacer.`)) run(() => removeDraft(draft.id)) }} />
-          {confirmPublish === draft.id && (
-            <div className="confirm">
-              {others(draft).length === 0 ? <p>Al publicar, <strong>{draft.name}</strong> quedará activa.</p> : (
-                <p>
-                  ¿<strong>{draft.name}</strong> sustituye a la pared de ahora (sus bloques se podrán consultar, pero no añadir nada)
-                  o es otra pared más?
-                </p>
-              )}
-              <div className="row">
-                <button type="button" disabled={busy} onClick={() => run(() => publishVersion(draft.id))}>{others(draft).length ? 'Sustituir' : 'Sí, publicar'}</button>
-                {others(draft).length > 0 && <button type="button" disabled={busy} onClick={() => run(() => publishVersion(draft.id, true))}>Es otra pared</button>}
-                <button type="button" className="secondary" onClick={() => setConfirmPublish(null)}>Cancelar</button>
+      {access ? (
+        <section aria-label="Acceso">
+          <p className="muted">Cada pared activa tiene su código y su cartel. Quien lo escanee podrá elegirla.</p>
+          {coded.map((v) => (
+            <div key={v.id} className="code-card">
+              <span className="cc-head">{v.panels[0] && <img className="w-mini" src={panelImageUrl(v.panels[0])} alt="" />}<span><strong>{v.name}</strong><small>Código de esta pared</small></span></span>
+              <b className="code wall-code">{codes.get(v.id)}</b>
+              <div className="dual-actions">
+                <Link className="button" to={`/admin/paredes/cartel/${v.id}`} aria-label={`Cartel de ${v.name}`}>Imprimir cartel</Link>
+                <button type="button" className="secondary" disabled={busy} aria-label={`Cambiar el código de ${v.name}`}
+                  onClick={() => { if (window.confirm('El código de ahora dejará de valer. Quien ya entró sigue dentro.')) run(() => rotateWallCode(v.id)) }}>Cambiar código</button>
               </div>
             </div>
-          )}
-        </section>
-      ))}
-
-      {published.length > 0 && (
-        <section aria-label="Paredes publicadas">
-          {[['Paredes activas', published.filter((v) => v.is_active)] as const, ['Antiguas', published.filter((v) => !v.is_active)] as const].map(([title, list]) => list.length > 0 && (
-          <div key={title}>
-          <h2 className="sec-t">{title} <b>{list.length}</b></h2>
-          <ul className="version-list">
-            {list.map((v) => (
-              <li key={v.id}>
-                {v.panels[0] && <img src={panelImageUrl(v.panels[0])} alt="" />}
-                <div className="version-info">
-                  <strong>{v.name}</strong> {v.is_active && <span className="badge">Activa</span>}
-                  <button type="button" className="link" aria-label={`Cambiar el nombre de ${v.name}`} disabled={busy}
-                    onClick={() => setRenaming({ title: 'Nombre de la pared', name: v.name, save: (name) => renameWall(v.id, name) })}>Renombrar</button>
-                  {site?.is_private && codes.get(v.id) && (
-                    <div>Código <strong className="wall-code">{codes.get(v.id)}</strong>{' '}
-                      <button type="button" className="link" disabled={busy} aria-label={`Cambiar el código de ${v.name}`}
-                        onClick={() => { if (window.confirm('El código de ahora dejará de valer. Quien ya entró sigue dentro.')) run(() => rotateWallCode(v.id)) }}>Cambiar</button>{' '}
-                      <Link to={`/admin/paredes/cartel/${v.id}`} aria-label={`Cartel de ${v.name}`}>Cartel</Link>
-                    </div>
-                  )}
-                  <div className="muted">Publicada el {formatDate(v.published_at)} · {count(v.panels.length, 'panel', 'paneles')}</div>
-                  <WallActions name={v.name} disabled={busy} deleteLabel={`Borrar el muro ${v.name}`} onDelete={() => askDeleteWall(v)}
-                    actions={v.is_active && !busy ? [
-                      { key: 'caras', label: 'Añadir caras', run: () => setAddingTo(v) },
-                      { key: 'presas', label: 'Corregir presas', run: () => openHoldEditor(v.id) },
-                      v.panels.length > 1 && { key: 'colocar', label: 'Colocar paneles', run: () => openLayout(v) },
-                    ].filter((x): x is DraftAction => x !== false) : []} />
-                </div>
-                <button type="button" role="switch" className="switch" aria-checked={v.is_active} aria-label={`Activa: ${v.name}`}
-                  disabled={busy} onClick={() => toggleActive(v)} />
-              </li>
-            ))}
-          </ul>
-          </div>
           ))}
         </section>
+      ) : (
+        <>
+          {versions?.length === 0 && <p className="muted no-walls">Aún no hay ninguna pared. Crea la primera y sube una foto de cada cara.</p>}
+          {published.length > 0 && (
+            <section aria-label="Paredes publicadas">
+              {[['Paredes activas', published.filter((v) => v.is_active)] as const, ['Antiguas', published.filter((v) => !v.is_active)] as const].map(([title, list]) => list.length > 0 && (
+                <div key={title}>
+                  <h2 className="sec-t">{title} <b>{list.length}</b></h2>
+                  {list.map((v) => <div key={v.id}>{card(v, `${v.is_active ? `Desde el ${new Date(v.published_at!).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : formatDate(v.published_at)} · ${panels(v.panels.length)}`)}</div>)}
+                </div>
+              ))}
+            </section>
+          )}
+          {drafts.length > 0 && <h2 className="sec-t">En preparación <b>{drafts.length}</b></h2>}
+          {drafts.map((draft) => (
+            <section key={draft.id} aria-label={drafts.length === 1 ? 'Pared en preparación' : `Borrador «${draft.name}»`}>
+              {card(draft, `${draft.panels.length ? 'Sin publicar' : 'Sin fotos todavía'} · ${panels(draft.panels.length)}`)}
+            </section>
+          ))}
+          {versions !== null && <button type="button" className="secondary add-muro" onClick={() => setCreating(true)}>+ Pared nueva</button>}
+        </>
       )}
 
-      {versions !== null && (
-        <section className="new-wall" aria-labelledby="nueva-titulo">
-          <details>
-          <summary><h2 id="nueva-titulo">+ Pared nueva</h2></summary>
-          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala. Puedes tener varias en preparación y publicarlas de una en una.</p>
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName, siteId); setNewName('') }) }}>
+      {menu && (
+        <Sheet title={menu.name} onClose={() => setMenuId(null)}>
+          {!menu.published_at && menu.panels.length > 0 && (
+            <ul className="panel-list">
+              {menu.panels.map((p) => (
+                <li key={p.id}>
+                  <img src={panelImageUrl(p)} alt={p.name} />
+                  <span>{p.position}. {p.name}</span>
+                  <button type="button" className="link danger" disabled={busy} aria-label={`Borrar panel ${p.name}`}
+                    onClick={() => { if (window.confirm(`¿Borrar el panel "${p.name}"?`)) run(() => removePanel(p as Panel)) }}>
+                    Borrar
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="menu-sheet">
+            <ul className="grupo">
+              {wallActions(menu).map((a) => (
+                <li key={a.key}><button type="button" className="rowlink noarrow" onClick={() => { setMenuId(null); a.run() }}><span className="ico"><Icon d={a.icon} /></span><span className="txt">{a.label}</span></button></li>
+              ))}
+              <li>
+                <button type="button" className="rowlink noarrow danger" disabled={busy}
+                  aria-label={menu.published_at ? `Borrar el muro ${menu.name}` : `Borrar el borrador ${menu.name}`}
+                  onClick={() => {
+                    const v = menu
+                    if (v.published_at) { setMenuId(null); askDeleteWall(v) }
+                    else if (window.confirm(`¿Borrar el borrador «${v.name}» y sus paneles? No se puede deshacer.`)) { setMenuId(null); run(() => removeDraft(v.id)) }
+                  }}>
+                  <span className="ico"><Icon d={ICONS.borrar} /></span><span className="txt">{menu.published_at ? 'Borrar pared…' : 'Borrar borrador…'}</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </Sheet>
+      )}
+      {publishing && (
+        <Sheet title={`Publicar «${publishing.name}»`} onClose={() => setConfirmPublish(null)}>
+          {others(publishing).length === 0 ? <p>Al publicar, <strong>{publishing.name}</strong> quedará activa.</p> : (
+            <p>
+              ¿<strong>{publishing.name}</strong> sustituye a la pared de ahora (sus bloques se podrán consultar, pero no añadir nada)
+              o es otra pared más?
+            </p>
+          )}
+          <div className="sheet-actions">
+            <button type="button" disabled={busy} onClick={() => run(() => publishVersion(publishing.id))}>{others(publishing).length ? 'Sustituir' : 'Sí, publicar'}</button>
+            {others(publishing).length > 0 && <button type="button" disabled={busy} onClick={() => run(() => publishVersion(publishing.id, true))}>Es otra pared</button>}
+            <button type="button" className="link" onClick={() => setConfirmPublish(null)}>Cancelar</button>
+          </div>
+        </Sheet>
+      )}
+      {creating && (
+        <Sheet title="Pared nueva" onClose={() => setCreating(false)}>
+          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala.</p>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName, siteId); setNewName(''); setCreating(false) }) }}>
             <label>
               Nombre de la pared nueva
               <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </label>
             <button type="submit" disabled={busy}>Crear pared nueva</button>
           </form>
-          </details>
-        </section>
+          {error && <p role="alert" className="error">{error}</p>}
+        </Sheet>
       )}
 
       {notice && <p role="alert" className="error">{notice}</p>}
-      {error && !deleting && <p role="alert" className="error">{error}</p>}
+      {error && !deleting && !creating && <p role="alert" className="error">{error}</p>}
 
       {renaming && (
         <NameSheet title={renaming.title} initial={renaming.name} onClose={() => setRenaming(null)}

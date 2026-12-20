@@ -814,23 +814,6 @@ button.rowlink { width: 100%; text-align: left; background: none; border: 0; }
 .walls-admin .vis-card > .muted { margin: 8px 0 0; }
 .walls-admin .sec-t { font-size: 1.125rem; margin: 16px 0 8px; }
 .walls-admin .sec-t b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; background: var(--fill); font-size: 0.8125rem; }
-.walls-admin .version-list .badge { display: none; }
-.walls-admin .wall-actions .select-button { width: 44px; height: 44px; border-radius: 50%; justify-content: center; padding: 0; font-size: 0; }
-.walls-admin .wall-actions .select-button > * { display: none; }
-.walls-admin .wall-actions .select-button::after { content: '⋯'; font-size: 1.25rem; }
-.walls-admin .new-wall summary { list-style: none; cursor: pointer; margin-top: 12px; min-height: 48px; display: grid; place-items: center; border-radius: var(--radius); background: var(--fill); color: var(--accent-text); }
-.walls-admin .new-wall summary::-webkit-details-marker { display: none; }
-.walls-admin .new-wall summary h2 { margin: 0; font-size: 1rem; }
-.rows .done-btn, .coach button[aria-label^='Dar por vist'] { color: var(--ok); }
-.training button.seen { color: var(--ok); }
-.walls-admin .version-list li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.walls-admin .version-list li > img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; grid-column: 1; }
-.walls-admin .version-info { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-.walls-admin .version-info > div { flex-basis: 100%; }
-.walls-admin .version-info > .link { font-size: 0; min-width: 44px; min-height: 44px; }
-.walls-admin .version-info > .link::after { content: '✎'; font-size: 1.25rem; }
-.walls-admin .version-list li > .switch { grid-column: 3; }
-.walls-admin .wall-actions { display: flex; justify-content: flex-start; gap: 8px; }
 .sitios .fieldlbl { margin: 12px 0 6px; font-weight: 700; }
 .sitios .vis-card { margin-top: 12px; }
 .sitios .vis-card .fieldlbl { margin: 0 0 8px; }
@@ -869,3 +852,16 @@ button.me-card { width: 100%; text-align: left; font: inherit; font-weight: 400;
 /* Lo que se desplaza no asoma por debajo de la barra flotante */
 .narrow:has(.tab-bar)::after { content: ''; position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; pointer-events: none;
   height: calc(max(4px, env(safe-area-inset-bottom) - var(--bajar, 15px)) + 76px); background: linear-gradient(transparent, var(--bg) 14px); }
+
+/* Carpeta de un sitio: paredes en una línea cada una, como en la maqueta */
+.walls-admin .title-row h1 { margin: 0; }
+.walls-admin > .seg { margin: 14px 0 4px; }
+.walls-admin .wall-card { margin-bottom: 8px; }
+.walls-admin .wall-card > span strong { overflow-wrap: anywhere; }
+.walls-admin .wall-card small { font-size: 0.8125rem; }
+.walls-admin .no-photo { width: 56px; height: 56px; border-radius: 8px; background: var(--fill); }
+.walls-admin .wall-card img { width: 56px; height: 56px; }
+.walls-admin .add-muro { margin-top: 12px; }
+.walls-admin .no-walls { margin: 16px 4px 0; }
+.walls-admin .review { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 0.5px solid var(--sep); }
+.walls-admin .review p { display: grid; margin: 0; }

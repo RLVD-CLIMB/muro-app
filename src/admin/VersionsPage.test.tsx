@@ -60,15 +60,14 @@ const VersionsPage = () => (
   <MemoryRouter initialEntries={['/admin/paredes/s1']}><Routes><Route path="/admin/paredes/:siteId" element={<Page />} /></Routes></MemoryRouter>
 )
 
-type Scope = Pick<typeof screen, 'findAllByRole'>
-/** Las acciones de un borrador viven en su menú «Acciones» */
-async function openActions(user: ReturnType<typeof userEvent.setup>, scope: Scope = screen) {
-  // El primero es el del borrador: va antes que las publicadas
-  await user.click((await scope.findAllByRole('button', { name: 'Acciones' }))[0]!)
+type Scope = Pick<typeof screen, 'findByRole'>
+/** Las acciones de cada pared viven en su «⋯»; por defecto, la del borrador */
+async function openActions(user: ReturnType<typeof userEvent.setup>, wall = 'Muro de mayo', scope: Scope = screen) {
+  await user.click(await scope.findByRole('button', { name: `Acciones de ${wall}` }))
 }
-async function action(user: ReturnType<typeof userEvent.setup>, name: string, scope: Scope = screen) {
-  await openActions(user, scope)
-  await user.click(await screen.findByRole('button', { name }))
+async function action(user: ReturnType<typeof userEvent.setup>, name: string, wall?: string, scope: Scope = screen) {
+  await openActions(user, wall, scope)
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
 }
 
 const panel = (id: string, position: number) => ({
@@ -89,12 +88,10 @@ describe('VersionsPage', () => {
     render(<VersionsPage />)
     const borrador = await screen.findByRole('region', { name: 'Pared en preparación' })
     expect(within(borrador).getByText('Muro de mayo')).toBeInTheDocument()
-    expect(within(borrador).getAllByRole('img')).toHaveLength(2)
     const publicadas = screen.getByRole('region', { name: 'Paredes publicadas' })
     expect(within(publicadas).getByRole('heading', { name: 'Paredes activas 1' })).toBeInTheDocument()
     expect(within(publicadas).getByText('Muro de noviembre')).toBeInTheDocument()
-    expect(within(publicadas).getByText('Activa')).toBeInTheDocument()
-    expect(within(publicadas).queryByRole('button', { name: /^Borrar el borrador/ })).not.toBeInTheDocument()
+    expect(within(publicadas).getByRole('switch', { name: 'Activa: Muro de noviembre' })).toBeChecked()
   })
 
   test('con un borrador en marcha se puede crear otro: hay varios a la vez y se publican de uno en uno', async () => {
@@ -102,12 +99,12 @@ describe('VersionsPage', () => {
     const otro = { ...draft, id: 'v4', name: 'Muro de junio', panels: [panel('d', 1)] }
     api.listVersions.mockResolvedValue([otro, draft, active])
     render(<VersionsPage />)
-    expect(await screen.findByLabelText('Nombre de la pared nueva')).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Borrador «Muro de mayo»' })
     const a = screen.getByRole('region', { name: 'Borrador «Muro de mayo»' })
     const b = screen.getByRole('region', { name: 'Borrador «Muro de junio»' })
-    await action(user, 'Publicar', within(b))
-    expect(within(a).queryByText(/será la pared actual/)).not.toBeInTheDocument()
-    await user.click(within(b).getByRole('button', { name: 'Sustituir' }))
+    await action(user, 'Publicar', 'Muro de junio', within(b))
+    expect(within(a).queryByText(/quedará activa/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sustituir' }))
     expect(api.publishVersion).toHaveBeenCalledWith('v4')
     expect(api.publishVersion).toHaveBeenCalledTimes(1)
   })
@@ -116,7 +113,8 @@ describe('VersionsPage', () => {
     const user = userEvent.setup()
     api.listVersions.mockResolvedValue([active])
     render(<VersionsPage />)
-    await user.type(await screen.findByLabelText('Nombre de la pared nueva'), 'Muro de enero')
+    await user.click(await screen.findByRole('button', { name: '+ Pared nueva' }))
+    await user.type(screen.getByLabelText('Nombre de la pared nueva'), 'Muro de enero')
     await user.click(screen.getByRole('button', { name: 'Crear pared nueva' }))
     expect(api.createVersion).toHaveBeenCalledWith('Muro de enero', 's1')
     expect(api.listVersions).toHaveBeenCalledTimes(2)
@@ -178,9 +176,10 @@ describe('VersionsPage', () => {
     walls.loadVersion.mockResolvedValue({ version: { id: 'v2' }, panels: active.panels, holds: [] })
     render(<VersionsPage />)
     const publicadas = await screen.findByRole('region', { name: 'Paredes publicadas' })
-    // Solo la actual tiene menú de acciones (el borrador tiene el suyo, fuera de esta lista)
-    expect(within(publicadas).getAllByRole('button', { name: 'Acciones' })).toHaveLength(1)
-    await action(user, 'Corregir presas', within(publicadas))
+    await openActions(user, 'Muro de mayo pasado', within(publicadas))
+    expect(screen.queryByRole('button', { name: 'Corregir presas' })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await action(user, 'Corregir presas', 'Muro de noviembre', within(publicadas))
     expect(walls.loadVersion).toHaveBeenCalledWith('v2')
   })
 
@@ -188,7 +187,7 @@ describe('VersionsPage', () => {
     const user = userEvent.setup()
     render(<VersionsPage />)
     const publicadas = await screen.findByRole('region', { name: 'Paredes publicadas' })
-    await action(user, 'Añadir caras', within(publicadas))
+    await action(user, 'Añadir caras', 'Muro de noviembre', within(publicadas))
     expect(await screen.findByText(/Asistente para v2/)).toBeInTheDocument()
   })
 
@@ -204,7 +203,8 @@ describe('VersionsPage', () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<VersionsPage />)
-    await user.click((await screen.findAllByRole('button', { name: /Borrar panel/ }))[0]!)
+    await openActions(user)
+    await user.click(screen.getAllByRole('button', { name: /Borrar panel/ })[0]!)
     expect(api.deletePanel).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
   })
 
@@ -213,7 +213,8 @@ describe('VersionsPage', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     api.deletePanel.mockResolvedValueOnce({ photosLeft: 1 })
     render(<VersionsPage />)
-    await user.click((await screen.findAllByRole('button', { name: /Borrar panel/ }))[0]!)
+    await openActions(user)
+    await user.click(screen.getAllByRole('button', { name: /Borrar panel/ })[0]!)
     expect(await screen.findByRole('alert')).toHaveTextContent('Panel borrado, pero su foto no se pudo eliminar.')
   })
 
@@ -225,7 +226,8 @@ describe('VersionsPage', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     api.deleteVersion.mockResolvedValueOnce({ photosLeft })
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Borrar el borrador Muro de mayo' }))
+    await openActions(user)
+    await user.click(screen.getByRole('button', { name: 'Borrar el borrador Muro de mayo' }))
     expect(api.deleteVersion).toHaveBeenCalledWith('v3')
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
@@ -299,7 +301,8 @@ describe('VersionsPage: interruptor de pared activa', () => {
     render(<VersionsPage />)
     await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de noviembre' }))
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Activa: Muro de noviembre' })).not.toBeChecked())
-    expect(screen.queryByRole('button', { name: 'Acciones' })).not.toBeInTheDocument()
+    await openActions(user, 'Muro de noviembre')
+    expect(screen.queryByRole('button', { name: 'Corregir presas' })).not.toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Activa: Muro de noviembre' })).not.toBeChecked()
   })
 
@@ -318,7 +321,7 @@ describe('VersionsPage: interruptor de pared activa', () => {
 describe('VersionsPage: borrar muro', () => {
   async function openSheet(user: ReturnType<typeof userEvent.setup>) {
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Borrar el muro Muro de noviembre' }))
+    await action(user, 'Borrar el muro Muro de noviembre', 'Muro de noviembre')
     return screen.findByRole('dialog')
   }
 
@@ -372,7 +375,7 @@ describe('VersionsPage: borrar muro', () => {
     const user = userEvent.setup()
     api.wallDeletionSummary.mockRejectedValueOnce(new Error('No se pudo calcular lo que se borra'))
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: 'Borrar el muro Muro de noviembre' }))
+    await action(user, 'Borrar el muro Muro de noviembre', 'Muro de noviembre')
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo calcular lo que se borra')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -384,5 +387,19 @@ describe('VersionsPage: borrar muro', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Aceptar' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('No se pudo borrar el muro')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+})
+
+describe('VersionsPage: acceso', () => {
+  test('el código y el cartel van en su apartado, y se puede cambiar', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Acceso' }))
+    const acceso = screen.getByRole('region', { name: 'Acceso' })
+    expect(acceso).toHaveTextContent('123456')
+    expect(within(acceso).getByRole('link', { name: 'Cartel de Muro de noviembre' })).toHaveAttribute('href', '/admin/paredes/cartel/v2')
+    await user.click(within(acceso).getByRole('button', { name: 'Cambiar el código de Muro de noviembre' }))
+    expect(sites.rotateWallCode).toHaveBeenCalledWith('v2')
   })
 })

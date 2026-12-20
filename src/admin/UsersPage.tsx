@@ -1,9 +1,9 @@
 import { BackLink } from '../ui/BackLink.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { listSubscriptions, setSubscription } from '../data/subscriptions.ts'
+import { listCharged, listSubscriptions, setCharge, setSubscription } from '../data/subscriptions.ts'
 import { PLANS, planSummary, type Plan } from '../lib/plans.ts'
 import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, setTrainingRoles, type Member } from '../data/members.ts'
 import { PASSWORD_HINT, passwordProblem } from '../auth/password.ts'
@@ -11,6 +11,33 @@ import { initials } from '../lib/initials.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { joinedBetween, matchesSearch, shortDate } from './userSearch.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
+
+const ICONS = {
+  progreso: 'M4 19V9M10 19V5M16 19v-7M3 19h18',
+  admin: 'M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6Z',
+  clave: 'M6 11h12v9H6ZM8 11V8a4 4 0 0 1 8 0v3',
+  borrar: 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
+}
+function Action({ icon, label, name, danger, disabled, onClick }: { icon: string; label: string; name: string; danger?: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <li>
+      <button type="button" className={`rowlink noarrow${danger ? ' danger' : ''}`} aria-label={name} disabled={disabled} onClick={onClick}>
+        <span className="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg></span>
+        <span className="txt">{label}</span>
+      </button>
+    </li>
+  )
+}
+function Switch({ label, hint, name, on, disabled, onClick }: { label: string; hint: string; name: string; on: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <li>
+      <span className="switch-row">
+        <span>{label}<small>{hint}</small></span>
+        <button type="button" role="switch" className="switch" aria-checked={on} aria-label={name} disabled={disabled} onClick={onClick} />
+      </span>
+    </li>
+  )
+}
 
 const kind = (m: Member) => (m.isOwner ? 'Administrador principal' : m.isAdmin ? 'Administrador' : m.isGeneric ? 'Genérico' : m.isCoach ? 'Entrenador' : null)
 const people = (n: number) => `${n} ${n === 1 ? 'usuario' : 'usuarios'}`
@@ -22,7 +49,10 @@ export function UsersPage() {
   const [error, setError] = useState<string | null>(null)
   /** A quién se está a punto de eliminar (uno o varios) */
   const [removing, setRemoving] = useState<Member[]>([])
-  const [acting, setActing] = useState<Member | null>(null)
+  /** Sobre quién está abierta la hoja de opciones: una persona (⋯) o las seleccionadas */
+  const [target, setTarget] = useState<{ ids: string[]; bulk: boolean } | null>(null)
+  const [charged, setCharged] = useState<Set<string>>(new Set())
+  const navigate = useNavigate()
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [heir, setHeir] = useState('')
   const [name, setName] = useState('')
@@ -32,16 +62,15 @@ export function UsersPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [resetting, setResetting] = useState<Member | null>(null)
-  const [training, setTraining] = useState<Member | null>(null)
   const [password, setPassword] = useState('')
   const [plans, setPlans] = useState<Map<string, Plan[]>>(new Map())
-  const [planning, setPlanning] = useState<Member | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const reload = useCallback(
     () => Promise.all([
       listMembers().then(setMembers),
       listSubscriptions().then(setPlans),
+      listCharged().then(setCharged),
     ]).then(() => {}, () => setError('No se pudieron cargar los usuarios')),
     [],
   )
@@ -75,9 +104,7 @@ export function UsersPage() {
     if (busy) return
     setRemoving([])
     setResetting(null)
-    setTraining(null)
-    setPlanning(null)
-    setActing(null)
+    setTarget(null)
     setError(null)
   }
 
@@ -113,31 +140,56 @@ export function UsersPage() {
     }
   }
 
-  function toggleAdmin(m: Member) {
-    const question = m.isAdmin
-      ? `¿Quitar el permiso de administrador a «${m.name}»?`
-      : `¿Hacer administrador a «${m.name}»? Podrá gestionar paredes y usuarios, y borrar cualquier bloque.`
-    setActing(null)
-    if (window.confirm(question)) run(() => setAdmin(m.id, !m.isAdmin))
-  }
-
-  // ── En masa: se actúa sobre los seleccionados a los que se les puede hacer
+  const toggle = (id: string) => setSelected((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next })
   // Solo cuentan los que se ven: lo que quedó oculto por la búsqueda no se toca
   const chosenMembers = visible.filter((m) => selected.has(m.id))
-  const toMake = chosenMembers.filter((m) => canToggleAdmin(m) && !m.isAdmin)
-  const toUnmake = chosenMembers.filter((m) => canToggleAdmin(m) && m.isAdmin)
-  const toDelete = chosenMembers.filter(canDelete)
 
-  function bulkAdmin(list: Member[], value: boolean) {
+  // ── La hoja: actúa sobre los de la hoja a los que se les puede hacer
+  const sheet = members?.filter((m) => target?.ids.includes(m.id)) ?? []
+  const one = sheet.length === 1 ? sheet[0]! : null
+  const persons = sheet.filter((m) => !m.isGeneric)
+  const who = one ? one.name : people(sheet.length)
+  const toMake = sheet.filter((m) => canToggleAdmin(m) && !m.isAdmin)
+  const toUnmake = sheet.filter((m) => canToggleAdmin(m) && m.isAdmin)
+  const toDelete = sheet.filter(canDelete)
+
+  const plansOf = (m: Member) => plans.get(m.id) ?? []
+  /** El entrenamiento tiene además un rol: la suscripción y el rol van juntos en el mismo interruptor */
+  const has = (m: Member, plan: Plan) => plansOf(m).includes(plan) || (plan === 'entrenador' && m.isCoach) || (plan === 'entrenamiento' && m.isSelfCoached)
+  const allHave = (plan: Plan) => persons.every((m) => has(m, plan))
+
+  function setPlan(plan: Plan) {
+    const value = !allHave(plan)
+    if (!value && plan === 'entrenador' && persons.some((m) => m.isCoach)
+      && !window.confirm(`¿Quitar «Entrenador» a ${who}? Dejará de ver a sus clientes y sus grupos se vaciarán.`)) return
+    run(async () => {
+      for (const m of persons) {
+        if (owner) await setSubscription(m.id, value ? [...new Set([...plansOf(m), plan])] : plansOf(m).filter((x) => x !== plan))
+        if (plan === 'entrenador' && m.isCoach !== value) await setTrainingRoles(m.id, value, m.isSelfCoached)
+        if (plan === 'entrenamiento' && m.isSelfCoached !== value) await setTrainingRoles(m.id, m.isCoach, value)
+      }
+    })
+  }
+  const allCharged = persons.length > 0 && persons.every((m) => charged.has(m.id))
+  const toggleCharge = () => run(async () => { for (const m of persons) await setCharge(m.id, !allCharged) })
+
+  function changeAdmin(list: Member[], value: boolean) {
+    const name = list.length === 1 ? `«${list[0]!.name}»` : people(list.length)
     const question = value
-      ? `¿Hacer administradores a ${people(list.length)}? Podrán gestionar paredes y usuarios, y borrar cualquier bloque.`
-      : `¿Quitar el permiso de administrador a ${people(list.length)}?`
-    if (!window.confirm(question)) return
-    run(async () => { for (const m of list) await setAdmin(m.id, value) }).then((ok) => { if (ok) setSelected(new Set()) })
+      ? `¿Hacer administrador a ${name}? Podrá gestionar paredes y usuarios, y borrar cualquier bloque.`
+      : `¿Quitar el permiso de administrador a ${name}?`
+    if (window.confirm(question)) run(async () => { for (const m of list) await setAdmin(m.id, value) })
   }
 
-  const toggle = (id: string) => setSelected((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next })
-  const allVisible = visible.length > 0 && visible.every((m) => selected.has(m.id))
+  const detail = (m: Member) => {
+    const mine = plansOf(m)
+    return [
+      `Desde ${shortDate(m.joinedAt)}`,
+      `${m.problems} ${m.problems === 1 ? 'bloque' : 'bloques'}`,
+      kind(m),
+      !m.isGeneric && `${planSummary(mine)}${mine.length && !charged.has(m.id) ? ' gratis' : ''}`,
+    ].filter(Boolean).join(' · ')
+  }
 
   async function addGeneric(e: FormEvent) {
     e.preventDefault()
@@ -149,8 +201,14 @@ export function UsersPage() {
     <main className="narrow">
       <div className="nav-top"><BackLink to="/admin" label="Administración" /></div>
       <h1>Usuarios</h1>
+      <div className="cobro-aviso">
+        <span aria-hidden="true">💸</span>
+        <span>{charged.size === 0
+          ? <><strong>Ahora mismo no se cobra a nadie.</strong> «Cobrar» está apagado para todos; enciéndelo persona a persona cuando toque.</>
+          : <><strong>«Cobrar» está encendido para {people(charged.size)}.</strong> Todavía no hay pasarela de pago: no se le cobra nada.</>}</span>
+      </div>
       <div className="search-filter">
-        <input type="search" className="user-search" aria-label="Buscar usuarios" placeholder="Nombre, apellido o usuario"
+        <input type="search" className="user-search" aria-label="Buscar usuarios" placeholder="Nombre o usuario"
           value={search} onChange={(e) => setSearch(e.target.value)} />
         <button type="button" className="secondary" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>Filtrar{(from || to) && ' •'}</button>
       </div>
@@ -165,45 +223,29 @@ export function UsersPage() {
       </div>}
       {notice && <p role="status">{notice}</p>}
       {!members && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      {error && !open && !resetting && !planning && <p role="alert" className="error">{error}</p>}
+      {error && !open && !resetting && !target && <p role="alert" className="error">{error}</p>}
       {members && visible.length === 0 && <p className="muted">Nadie con esos filtros</p>}
       {members && visible.length > 0 && <p className="muted">Toca a alguien para seleccionarlo.</p>}
       {members && visible.length > 0 && (
-        <>
-          <div className={`bulk-bar${chosenMembers.length ? ' on' : ''}`} role="toolbar" aria-label="Acciones en masa">
-            <label className="check-row">
-              <input type="checkbox" checked={allVisible}
-                onChange={() => setSelected(allVisible ? new Set() : new Set(visible.map((m) => m.id)))} />
-              <span>{chosenMembers.length ? `${people(chosenMembers.length)} ${chosenMembers.length === 1 ? 'seleccionado' : 'seleccionados'}` : 'Seleccionar todos'}</span>
-            </label>
-            {chosenMembers.length > 0 && (
-              <div className="bulk-actions">
-                {owner && <button type="button" className="secondary" disabled={busy || toMake.length === 0} onClick={() => bulkAdmin(toMake, true)}>Hacer administradores ({toMake.length})</button>}
-                {owner && <button type="button" className="secondary" disabled={busy || toUnmake.length === 0} onClick={() => bulkAdmin(toUnmake, false)}>Quitar administradores ({toUnmake.length})</button>}
-                <button type="button" className="secondary danger" disabled={busy || toDelete.length === 0}
-                  onClick={() => { setError(null); setHeir(''); setRemoving(toDelete) }}>Eliminar ({toDelete.length})</button>
-              </div>
-            )}
-          </div>
-          <ul className="user-list" aria-label="Usuarios">
-            {visible.map((m) => (
-              <li key={m.id} className="user-row">
-                <label className="user-pick">
-                <input type="checkbox" className="sr-only" aria-label={`Seleccionar a ${m.name}`} checked={selected.has(m.id)} onChange={() => toggle(m.id)} />
-                <span className="avatar" aria-hidden="true">{initials(m.name)}</span>
-                <div className="user-main">
-                  <strong>{m.name}</strong>
-                  <span className="muted">{shortDate(m.joinedAt)} · {m.problems} {m.problems === 1 ? 'bloque' : 'bloques'}</span>
-                  {kind(m) && <span className="badge">{kind(m)}</span>}
-                  {!m.isGeneric && <span className="muted">{planSummary(plans.get(m.id) ?? [])}</span>}
-                </div>
-                </label>
-                <button type="button" className="secondary acciones" disabled={busy} aria-label={`Acciones de ${m.name}`}
-                  onClick={() => { setError(null); setNotice(null); setActing(m) }}>⋯</button>
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="rows ulist" aria-label="Usuarios">
+          {visible.map((m) => (
+            <li key={m.id}>
+              <button type="button" className="sel" aria-pressed={selected.has(m.id)} aria-label={`Seleccionar a ${m.name}`} onClick={() => toggle(m.id)}>
+                <span className="av" aria-hidden="true">{initials(m.name)}</span>
+                <span><strong>{m.name}</strong><small>{detail(m)}</small></span>
+              </button>
+              <button type="button" className="icon-btn" disabled={busy} aria-label={`Acciones de ${m.name}`}
+                onClick={() => { setError(null); setNotice(null); setTarget({ ids: [m.id], bulk: false }) }}>⋯</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {chosenMembers.length > 0 && (
+        <div className="bulk" role="toolbar" aria-label="Acciones en masa">
+          <span>{chosenMembers.length} {chosenMembers.length === 1 ? 'seleccionado' : 'seleccionados'}</span>
+          <button type="button" className="secondary" onClick={() => setSelected(new Set())}>Deseleccionar</button>
+          <button type="button" disabled={busy} onClick={() => { setError(null); setNotice(null); setTarget({ ids: chosenMembers.map((m) => m.id), bulk: true }) }}>Opciones</button>
+        </div>
       )}
       <details className="generic-new">
         <summary>Crear un usuario genérico</summary>
@@ -215,79 +257,37 @@ export function UsersPage() {
         <p className="muted">Un usuario genérico es solo un nombre: nadie entra con él. Sirve para guardar los bloques de quien se va.</p>
       </details>
 
-      {acting && (
-        <Sheet title={`Acciones de «${acting.name}»`} onClose={close}>
-          <div className="action-list">
-            {!acting.isGeneric && (
-              <Link className="button secondary" aria-label={`Ver progreso de ${acting.name}`}
-                to={`/admin/usuarios/${acting.id}`}>Ver progreso</Link>
-            )}
-            {canReset(acting) && (
-              <button type="button" className="secondary" aria-label={`Restablecer contraseña de ${acting.name}`}
-                onClick={() => { setPassword(''); setResetting(acting); setActing(null) }}>Restablecer contraseña</button>
-            )}
-            {canToggleAdmin(acting) && (
-              <button type="button" className="secondary" aria-label={`${acting.isAdmin ? 'Quitar' : 'Hacer'} administrador a ${acting.name}`}
-                onClick={() => toggleAdmin(acting)}>{acting.isAdmin ? 'Quitar administrador' : 'Hacer administrador'}</button>
-            )}
-            {owner && !acting.isGeneric && (
-              <button type="button" className="secondary" aria-label={`Suscripciones de ${acting.name}`}
-                onClick={() => { setPlanning(acting); setActing(null) }}>Suscripciones</button>
-            )}
-            {!acting.isGeneric && (
-              <button type="button" className="secondary" aria-label={`Entrenamiento de ${acting.name}`}
-                onClick={() => { setTraining(acting); setActing(null) }}>Entrenamiento</button>
-            )}
-            {canDelete(acting) && (
-              <button type="button" className="secondary danger" aria-label={`Eliminar a ${acting.name}`}
-                onClick={() => { setHeir(''); setRemoving([acting]); setActing(null) }}>Eliminar</button>
-            )}
-            {acting.isAdmin && !canReset(acting) && !canToggleAdmin(acting) && <p className="muted">No hay más acciones disponibles para este administrador.</p>}
+      {target && sheet.length > 0 && (
+        <Sheet title={target.bulk ? `${sheet.length} ${sheet.length === 1 ? 'persona' : 'personas'}` : sheet[0]!.name} onClose={close}>
+          <p className="sub">{target.bulk ? 'Se aplica a todas las elegidas' : detail(sheet[0]!)}</p>
+          {persons.length > 0 && (
+            <>
+              <p className="grupo-titulo">Suscripciones</p>
+              <ul className="grupo">
+                {PLANS.filter((p) => owner || p.id === 'entrenamiento' || p.id === 'entrenador').map((p) => (
+                  <Switch key={p.id} label={p.name} hint={p.hint} name={`${p.name}: ${who}`} on={allHave(p.id)} disabled={busy} onClick={() => setPlan(p.id)} />
+                ))}
+              </ul>
+              {owner && (
+                <ul className="grupo">
+                  <Switch label="Cobrar" hint={allCharged ? 'Encendido: aún no hay pasarela de pago' : 'Apagado: tiene lo de arriba gratis'} name={`Cobrar: ${who}`} on={allCharged} disabled={busy} onClick={toggleCharge} />
+                </ul>
+              )}
+            </>
+          )}
+          <p className="grupo-titulo">Cuenta</p>
+          <div className="menu-sheet">
+            <ul className="grupo">
+              {one && !one.isGeneric && <Action icon={ICONS.progreso} label="Ver progreso" name={`Ver progreso de ${who}`} onClick={() => navigate(`/admin/usuarios/${one.id}`)} />}
+              {toMake.length > 0 && <Action icon={ICONS.admin} label="Hacer administrador" name={`Hacer administrador a ${who}`} disabled={busy} onClick={() => changeAdmin(toMake, true)} />}
+              {toUnmake.length > 0 && <Action icon={ICONS.admin} label="Quitar administrador" name={`Quitar administrador a ${who}`} disabled={busy} onClick={() => changeAdmin(toUnmake, false)} />}
+              {one && canReset(one) && <Action icon={ICONS.clave} label="Contraseña provisional" name={`Restablecer contraseña de ${who}`} onClick={() => { setPassword(''); setResetting(one); setTarget(null) }} />}
+              {toDelete.length > 0 && <Action danger icon={ICONS.borrar} label={toDelete.length === 1 ? 'Eliminar usuario…' : `Eliminar ${people(toDelete.length)}…`} name={`Eliminar a ${who}`}
+                onClick={() => { setError(null); setHeir(''); setRemoving(toDelete); setTarget(null) }} />}
+            </ul>
           </div>
-          <div className="sheet-actions"><button type="button" className="link" onClick={close}>Cerrar</button></div>
-        </Sheet>
-      )}
-
-      {training && (
-        <Sheet title={`Entrenamiento de «${training.name}»`} onClose={close}>
-          <label className="hide-row">
-            <span>Entrenador</span>
-            <button type="button" role="switch" className="switch" aria-checked={training.isCoach} aria-label={`Entrenador: ${training.name}`}
-              disabled={busy} onClick={() => run(() => setTrainingRoles(training.id, !training.isCoach, training.isSelfCoached))
-                .then((ok) => { if (ok) setTraining({ ...training, isCoach: !training.isCoach }) })} />
-          </label>
-          <label className="hide-row">
-            <span>Autoentrenamiento</span>
-            <button type="button" role="switch" className="switch" aria-checked={training.isSelfCoached} aria-label={`Autoentrenamiento: ${training.name}`}
-              disabled={busy} onClick={() => run(() => setTrainingRoles(training.id, training.isCoach, !training.isSelfCoached))
-                .then((ok) => { if (ok) setTraining({ ...training, isSelfCoached: !training.isSelfCoached }) })} />
-          </label>
-          <p className="muted">Entrenador: prepara planes y sigue a sus clientes. Autoentrenamiento: se hace sus propios planes.</p>
           {error && <p role="alert" className="error">{error}</p>}
-          <div className="sheet-actions">
-            <button type="button" className="link" disabled={busy} onClick={() => { setActing(training); setTraining(null) }}>Volver</button>
-          </div>
-        </Sheet>
-      )}
-
-      {planning && (
-        <Sheet title={`Suscripciones de «${planning.name}»`} onClose={close}>
-          {PLANS.map((p) => {
-            const mine = plans.get(planning.id) ?? []
-            const on = mine.includes(p.id)
-            return (
-              <label key={p.id} className="hide-row">
-                <span>{p.name}<br /><small className="muted">{p.hint}</small></span>
-                <button type="button" role="switch" className="switch" aria-checked={on} aria-label={`${p.name}: ${planning.name}`} disabled={busy}
-                  onClick={() => run(() => setSubscription(planning.id, on ? mine.filter((x) => x !== p.id) : [...mine, p.id]))} />
-              </label>
-            )
-          })}
-          <p className="muted">Cualquiera de los tres últimos incluye la Básica. Sin ninguno, la cuenta queda en solo lectura.</p>
-          {error && <p role="alert" className="error">{error}</p>}
-          <div className="sheet-actions">
-            <button type="button" className="link" disabled={busy} onClick={() => { setActing(planning); setPlanning(null) }}>Volver</button>
-          </div>
+          <div className="sheet-actions"><button type="button" disabled={busy} onClick={close}>Listo</button></div>
         </Sheet>
       )}
 

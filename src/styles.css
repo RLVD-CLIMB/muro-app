@@ -818,25 +818,6 @@ details.group section > h2 { display: none; }
 .ring-box { position: relative; height: 158px; min-height: 0; overflow: hidden; }
 .ring-box .badge { position: absolute; top: 8px; right: 8px; margin: 0; }
 
-/* Administración → Usuarios: una fila limpia por persona, con casilla y un botón Acciones */
-.user-list { list-style: none; margin: 0 0 16px; padding: 0 12px; background: var(--surface); border-radius: var(--radius); }
-.user-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; }
-.user-row + .user-row { border-top: 0.5px solid var(--sep); }
-.user-row input[type='checkbox'], .bulk-bar input[type='checkbox'] { width: 22px; height: 22px; min-height: 0; padding: 0; accent-color: var(--accent); }
-.user-row .avatar { width: 40px; height: 40px; display: grid; place-content: center; border-radius: 50%; background: var(--fill); color: var(--text); font-weight: 700; }
-.user-main { display: grid; justify-items: start; min-width: 0; gap: 1px; }
-.user-main strong { overflow-wrap: anywhere; font-size: 1.0625rem; }
-.user-main .muted { font-size: 0.8125rem; }
-.user-main .badge { margin: 2px 0 0; white-space: nowrap; font-size: 0.75rem; }
-.user-row .acciones { min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 0.9375rem; }
-.bulk-bar { display: grid; gap: 8px; padding: 8px 12px; margin: 0 0 8px; background: var(--surface); border-radius: var(--radius); }
-.bulk-bar .check-row { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--text); font-size: 1rem; font-weight: 500; }
-.bulk-bar.on { position: sticky; top: 8px; z-index: 3; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
-.bulk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.bulk-actions button { min-height: 44px; border-radius: 999px; padding: 0 16px; font-size: 0.9375rem; }
-.bulk-actions button.danger, .action-list button.danger { color: var(--error); }
-.action-list { display: grid; gap: 8px; margin: 8px 0; }
-.action-list .button, .action-list button:not(.switch) { min-height: 52px; width: 100%; font-size: 1.0625rem; }
 .generic-new { background: var(--surface); border-radius: var(--radius); padding: 0 16px; margin: 0 0 16px; }
 .generic-new > summary { min-height: 52px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; list-style: none; }
 .generic-new > summary::-webkit-details-marker { display: none; }
@@ -882,8 +863,6 @@ label { color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
 .ascent-table th, .ascent-table td { padding-left: 6px; padding-right: 6px; }
 .ascent-table td:nth-child(2) { overflow-wrap: break-word; word-break: normal; min-width: 7.5em; }
 .ascent-table th:nth-child(3), .ascent-table td:nth-child(3) { width: 1%; }
-.user-row { gap: 10px; }
-.user-row .acciones { padding: 0 12px; }
 
 /* Mis retos: el + centrado en su círculo y con aire antes de los retos */
 .title-row { margin: 0 0 12px; }
@@ -933,13 +912,6 @@ input[type='date'] { display: flex; align-items: center; height: 44px; padding-t
 input[type='date']::-webkit-date-and-time-value { text-align: left; min-height: 0; margin: 0; }
 @supports (-webkit-touch-callout: none) { input[type='date'][value='']:not(:focus)::before { content: 'dd/mm/aaaa'; color: var(--muted); } }
 
-/* Casillas de selección en Usuarios: círculo propio; el fondo y borde base del input las dejaban como un disco negro */
-.user-row input[type='checkbox'], .bulk-bar input[type='checkbox'] {
-  -webkit-appearance: none; appearance: none; display: grid; place-content: center; flex: none;
-  background: transparent; border: 2px solid var(--muted); border-radius: 50%;
-}
-.user-row input[type='checkbox']:checked, .bulk-bar input[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
-.user-row input[type='checkbox']:checked::after, .bulk-bar input[type='checkbox']:checked::after { content: '✓'; color: #fff; font-size: 14px; font-weight: 700; line-height: 1; }
 
 /* Acceso con Google: separador «o» y botón con el logo */
 .or { display: flex; align-items: center; gap: 12px; margin: 6px 0; color: var(--muted); font-size: 0.875rem; }

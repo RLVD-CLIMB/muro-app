@@ -18,3 +18,14 @@ export async function setSubscription(userId: string, plans: Plan[]): Promise<vo
   const { error } = await supabase.rpc('set_subscription', { u: userId, new_plans: plans })
   if (error) throw new Error('No se pudo cambiar la suscripción')
 }
+
+/** A quiénes se les cobra (hoy, a nadie) */
+export async function listCharged(): Promise<Set<string>> {
+  const rows = await allRows((from, to) => supabase.from('subscriptions').select('user_id').eq('charge', true).order('user_id').range(from, to))
+  return new Set(rows.map((r) => r.user_id))
+}
+
+export async function setCharge(userId: string, value: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_charge', { u: userId, value })
+  if (error) throw new Error('No se pudo cambiar el cobro')
+}

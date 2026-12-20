@@ -1,3 +1,4 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { findOrphanPhotos, listVersions, removeAllPhotos, type VersionWithPanels } from '../data/adminApi.ts'
@@ -66,7 +67,7 @@ export function SitesPage() {
 
   return (
     <main className="narrow sitios">
-      <p><Link to={group ? '/admin/paredes' : '/admin'}>‹ {group ? 'Sitios y paredes' : 'Administración'}</Link></p>
+      <div className="nav-top"><BackLink to={group ? '/admin/paredes' : '/admin'} label={group ? 'Sitios y paredes' : 'Administración'} /></div>
       <div className="title-row">
         <h1>{group ? group.name : 'Sitios y paredes'}</h1>
         {group
@@ -96,7 +97,7 @@ export function SitesPage() {
               {shownGroups.map((g) => (
                 <li key={g.id}>
                   <Link className="rowlink folder-row" to={`/admin/paredes?grupo=${g.id}`}>
-                    <span aria-hidden="true">📁</span>
+                    <span className="fold-ico" aria-hidden="true">📁</span>
                     <span className="txt">{g.name}<small>Grupo · {count(sites.filter((s) => s.group_id === g.id).length, 'sitio', 'sitios')}</small></span>
                   </Link>
                 </li>
@@ -104,7 +105,7 @@ export function SitesPage() {
               {shownSites.map((s) => (
                 <li key={s.id}>
                   <Link className="rowlink folder-row" to={`/admin/paredes/${s.id}`}>
-                    <span aria-hidden="true">{s.kind === 'calle' ? '🧱' : '🏢'}</span>
+                    <span className="fold-ico" aria-hidden="true">{s.kind === 'calle' ? '🧱' : '🏢'}</span>
                     <span className="txt">{s.name}<small>{KIND[s.kind]} · {wallsLine(wallsOf(s.id))}</small></span>
                     <span className="vis-tag">{s.status !== 'aprobado' ? 'En revisión' : s.is_private ? '🔒 Privado' : 'Público'}</span>
                   </Link>
@@ -114,7 +115,19 @@ export function SitesPage() {
             </ul>
           )}
           {group && <Link className="secondary button-link" to={newPath}>+ Sitio nuevo en {group.name}</Link>}
-          {!group && <button type="button" className="link" disabled={busy} onClick={cleanOrphans}>Borrar fotos sin usar</button>}
+          {!group && (
+            <>
+              <h2 className="grupo-titulo">Mantenimiento</h2>
+              <ul className="grupo">
+                <li>
+                  <button type="button" className="rowlink folder-row" aria-label="Borrar fotos sin usar" disabled={busy} onClick={cleanOrphans}>
+                    <span className="fold-ico" aria-hidden="true">🖼</span>
+                    <span className="txt">Borrar fotos sin usar<small>Fotos que se subieron pero que ninguna pared usa. Ocupan espacio y no se ven en ningún sitio.</small></span>
+                  </button>
+                </li>
+              </ul>
+            </>
+          )}
         </>
       )}
       {notice && <p role="alert" className="error">{notice}</p>}

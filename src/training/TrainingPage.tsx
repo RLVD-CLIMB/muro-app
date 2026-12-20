@@ -1,3 +1,4 @@
+import { Sheet } from '../ui/Sheet.tsx'
 import { kindLabel, todayLocal } from '../lib/training.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -45,7 +46,9 @@ const SHOWCASE = [
   ['movilidad', 'Con entrenador o por tu cuenta', 'Tu entrenador prepara el plan y lo sigue contigo.'],
 ] as const
 
-function Intro() {
+function Intro({ name }: { name: string }) {
+  const [invited, setInvited] = useState(false)
+  const [copied, setCopied] = useState(false)
   return (
     <section className="training-intro" aria-labelledby="intro-titulo">
       <h2 id="intro-titulo">Entrena con un plan</h2>
@@ -57,7 +60,18 @@ function Intro() {
           </li>
         ))}
       </ul>
-      <p className="muted">Para empezar, pide a tu entrenador que te invite, o al administrador el autoentrenamiento.</p>
+      <button type="button" className="today-go" onClick={() => setInvited(true)}>Tengo una invitación de entrenador</button>
+      <p className="muted">Entreno será una suscripción aparte de la de bloques. Todavía no se cobra nada.</p>
+      {invited && (
+        <Sheet title="Entrar con tu entrenador" onClose={() => setInvited(false)}>
+          <p className="muted">Tu entrenador te invita desde su app con tu nombre de usuario. La invitación te saldrá aquí, en Entreno, para aceptarla.</p>
+          <p className="intro-user">
+            <span><small className="muted">Tu nombre de usuario</small><strong>{name}</strong></span>
+            <button type="button" className="link" onClick={() => { void navigator.clipboard?.writeText(name).then(() => setCopied(true)) }}>{copied ? 'Copiado' : 'Copiar'}</button>
+          </p>
+          <div className="sheet-actions"><button type="button" onClick={() => setInvited(false)}>Entendido</button></div>
+        </Sheet>
+      )}
     </section>
   )
 }
@@ -164,7 +178,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
           ))}
         </section>
       )}
-      {data && !current && <Intro />}
+      {data && !current && <Intro name={profile!.display_name} />}
       {editing && (
         <div className="seg" role="group" aria-label="Qué editar">
           <button type="button" aria-pressed={current === 'planes'} onClick={() => setTab('planes')}>Planes</button>
@@ -198,9 +212,9 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
       {data && current === 'planes' && !asking && (
         <>
           {!coach && <button type="button" className="today-go" onClick={() => setAsking(true)}>Prepárame un plan con unas preguntas</button>}
-          <h2 className="grupo-titulo">Mis planes</h2>
+          <h2 className="planes-h">Mis planes</h2>
           <PlansList data={data} me={me} coach={coach} />
-          <h2 className="grupo-titulo">Empezar con una plantilla</h2>
+          <h2 className="planes-h">Empezar con una plantilla</h2>
           <p className="goal-pills">
             {(['dedos', 'gimnasio', 'resistencia', 'movilidad'] as const).map((k) => <span key={k} {...kindProps(k)}>{k === 'gimnasio' ? 'Fuerza' : kindLabel(k)}</span>)}
           </p>

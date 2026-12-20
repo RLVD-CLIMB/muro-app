@@ -15,15 +15,17 @@ import { king } from '../lib/community.ts'
 import { gradeLabel } from '../lib/grades.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { problemGrade } from './filters.ts'
-import { BoltIcon } from '../ui/BoltIcon.tsx'
 import { AscentSheet } from './AscentSheet.tsx'
-import { attemptsLabel } from '../lib/attempts.ts'
+import { MAX_ATTEMPTS } from '../lib/attempts.ts'
+import { DoneIcon } from '../ui/CardIcons.tsx'
+import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
+import { initials } from '../lib/initials.ts'
 
 /** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
 /** Segundos para arrepentirse antes de que se borre de verdad */
 const UNDO_MS = 6000
 
-const shortDate = (iso: string) => iso.split('-').reverse().join('/')
+const dayMonth = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
 
 /** `stale`: se ve el último valor bueno porque la recarga falló */
 type Loaded<T> = { key: string; value: T; stale?: boolean } | { key: string; failed: true }
@@ -235,7 +237,7 @@ export function ProblemDetailPage() {
     <main className="narrow detail">
       <div className="nav-top">
         <BackLink to={`/?${back}`} label={inactive ? 'Lista' : 'Muro'} name={inactive ? 'Volver a la lista' : 'Volver al muro'} />
-        <button type="button" className="icon-btn" aria-label="Más opciones del bloque" onClick={() => setMenu(true)}>⋯</button>
+        <button type="button" className="icon-btn" aria-label="Más opciones del bloque" onClick={() => setMenu(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></button>
       </div>
       <div className="detail-title">
         <b className="grade">{gradeLabel(problemGrade(problem))}</b>
@@ -243,12 +245,12 @@ export function ProblemDetailPage() {
           <h1>{problem.name}{problem.is_draft && <> <span className="badge">Borrador</span></>}</h1>
           <p className="muted">
             ★ {problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1)} · {problem.repeats} {problem.repeats === 1 ? 'repetición' : 'repeticiones'}
-            {ruler && <> · <button type="button" className="link rey" aria-expanded={crown} aria-label={`Rey del bloque: ${ruler.name}. Qué significa`} onClick={() => setCrown(!crown)}>👑 {ruler.name}</button></>}
+            {ruler && <> · <button type="button" className="rey-btn" aria-expanded={crown} aria-label={`Rey del bloque: ${ruler.name}. Qué significa`} onClick={() => setCrown(!crown)}>👑 {ruler.name}</button></>}
           </p>
         </div>
       </div>
       {ruler && crown && (
-        <p className="globo" role="status"><strong>👑 Rey del bloque: {ruler.name}</strong><br />Es quien más veces lo ha repetido en los últimos 90 días ({ruler.times}). Lo ve todo el mundo; repítelo más y la corona pasa a ti.</p>
+        <p className="globo rey abajo" role="status"><strong>👑 Rey del bloque: {ruler.name}</strong><br />Lo ha repetido más veces que nadie en los últimos 90 días ({ruler.times}). Lo ve todo el mundo; repítelo más que {ruler.name} y la corona pasa a ti.</p>
       )}
 
       <div className="detail-wall">
@@ -257,16 +259,16 @@ export function ProblemDetailPage() {
           : <p className="muted" aria-busy="true">Cargando el muro…</p>}
       </div>
 
-      <div className="row">
+      <div className="act-row">
         {canLog && (profile
-          ? <button type="button" className="main" onClick={() => setLogging(true)}>¡Hecho!</button>
-          : <Link className="button main" to={withReturn(session ? '/unirse' : '/login', returnPath)}>¡Hecho!</Link>)}
-        <SaveButton problem={problem} folders={folders} returnPath={`${location.pathname}?${own}`} />
+          ? <button type="button" className="main" onClick={() => setLogging(true)}><DoneIcon />¡Hecho!</button>
+          : <Link className="button main" to={withReturn(session ? '/unirse' : '/login', returnPath)}><DoneIcon />¡Hecho!</Link>)}
+        <SaveButton compact className="icon-btn heart-btn" problem={problem} folders={folders} returnPath={`${location.pathname}?${own}`} />
       </div>
 
       <ul className="pills" aria-label="Reglas">
-        <li>{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</li>
-        <li>{problem.no_sharing ? 'Prohibido compartir' : 'Se puede compartir'}</li>
+        <li className="pill"><FeetIcon free={problem.feet_rule === 'free'} decorative />{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</li>
+        <li className="pill"><HandsIcon noSharing={Boolean(problem.no_sharing)} decorative />{problem.no_sharing ? 'Prohibido compartir' : 'Se comparte presa'}</li>
       </ul>
       <dl className="detail-data">
         {problem.setterName && <><dt>Autor</dt><dd>{problem.setterName}</dd></>}
@@ -285,24 +287,22 @@ export function ProblemDetailPage() {
       )}
       {withAscents && (
         <section>
-          <h2 id="quien">Quién lo ha hecho{who.length > 0 && ` (${who.length})`}</h2>
+          <div className="sec-head"><h2 id="quien">Quién lo ha hecho{who.length > 0 && ` (${who.length})`}</h2></div>
           {!ascentsResult ? <p className="muted" aria-busy="true">Cargando…</p>
             : 'failed' in ascentsResult ? <p role="alert" className="error">No se pudo cargar quién lo ha hecho</p>
             : who.length === 0 ? <p className="muted">Todavía nadie</p>
             : (
-              <ul className="problem-list" aria-label="Quién lo ha hecho">
+              <ul className="rows who-list" aria-label="Quién lo ha hecho">
                 {who.map((a) => (
-                  <li key={a.id}>
-                    <div className="problem-item">
-                      <strong>{a.name}</strong>
-                      <span className="muted">
-                        {shortDate(a.climbedOn)} · ★{a.stars} · {gradeLabel(a.grade)}
-                        {a.attempts ? <> · {a.attempts === 1 && <BoltIcon />}{attemptsLabel(a.attempts)}</> : null}
-                      </span>
-                    </div>
+                  <li key={a.id} className="row">
+                    <span className="av" aria-hidden="true">{initials(a.name)}</span>
+                    <strong>{a.name}</strong>
+                    <span className="muted">{dayMonth(a.climbedOn)}</span>
+                    {a.attempts === 1 ? <span className="tag">⚡ Flash</span>
+                      : a.attempts ? <span className="muted">{a.attempts >= MAX_ATTEMPTS ? `${MAX_ATTEMPTS}+` : a.attempts} int.</span> : null}
                     {/* La base no deja tocar ascensiones de una pared apagada */}
                     {active && a.userId === userId && (
-                      <button type="button" className="link danger" onClick={() => remove(a)}>Borrar</button>
+                      <button type="button" className="link danger" aria-label="Borrar" onClick={() => remove(a)}>✕</button>
                     )}
                   </li>
                 ))}
@@ -314,12 +314,14 @@ export function ProblemDetailPage() {
       {parent && <p className="muted">Variante de <Link to={`/bloques/${parent.id}`}>{parent.name}</Link></p>}
       {(variants.length > 0 || (profile && !problem.is_draft && !problem.parent_id && active)) && (
         <section className="variants" aria-label="Variantes">
-          <h2>Variantes ({variants.length})</h2>
+          <div className="sec-head">
+            <h2>Variantes ({variants.length})</h2>
+            {profile && !problem.is_draft && !problem.parent_id && active
+              && <Link to={`/bloques/nuevo?variante=${problem.id}`}>+ Crear variante</Link>}
+          </div>
           <ul>
             {variants.map((v) => <li key={v.id}><Link to={`/bloques/${v.id}`}>{v.name}</Link> <span className="muted">{gradeLabel(v.setter_grade)}</span></li>)}
           </ul>
-          {profile && !problem.is_draft && !problem.parent_id && active
-            && <Link className="button secondary" to={`/bloques/nuevo?variante=${problem.id}`}>Crear variante</Link>}
         </section>
       )}
 
@@ -347,7 +349,7 @@ export function ProblemDetailPage() {
         </Sheet>
       )}
       {logging && canLog && profile && (
-        <AscentSheet problemId={problem.id} grade={problemGrade(problem)} onClose={closeForm} onSaved={logged} />
+        <AscentSheet problemId={problem.id} name={problem.name} grade={problemGrade(problem)} onClose={closeForm} onSaved={logged} />
       )}
       <TabBar />
     </main>

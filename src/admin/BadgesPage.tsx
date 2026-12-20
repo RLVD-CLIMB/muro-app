@@ -1,5 +1,6 @@
+import { Sheet } from '../ui/Sheet.tsx'
+import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { createBadgeDef, deleteBadgeDef, listBadgeDefs, updateBadgeDef } from '../data/badges.ts'
 import { BADGE_KINDS, badgeName, DEFAULT_BADGES, KINDS, type BadgeDef, type BadgeKind } from '../lib/badges.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
@@ -22,6 +23,7 @@ export function BadgesPage() {
   const [kind, setKind] = useState<BadgeKind>('bloques')
   const [target, setTarget] = useState('10')
   const [grade, setGrade] = useState(10)
+  const [open, setOpen] = useState(false)
 
   const load = () => listBadgeDefs().then(setDefs).catch((e) => setError(message(e, 'No se pudieron leer las insignias')))
   useEffect(() => { void load() }, [])
@@ -32,7 +34,7 @@ export function BadgesPage() {
     if (!name.trim() || name === autoName(kind, target, grade)) setName(autoName(k, t, g))
   }
 
-  const reset = () => { setEditing(null); setName(''); setIcon(''); setKind('bloques'); setTarget('10'); setGrade(10) }
+  const reset = () => { setOpen(false); setEditing(null); setName(''); setIcon(''); setKind('bloques'); setTarget('10'); setGrade(10) }
   function edit(d: BadgeDef) {
     setError(null)
     setEditing(d.id)
@@ -41,7 +43,7 @@ export function BadgesPage() {
     setKind(d.kind)
     setTarget(String(d.target))
     setGrade(d.grade ?? 10)
-    document.getElementById('insignia-formulario')?.scrollIntoView?.({ behavior: 'smooth' })
+    setOpen(true)
   }
 
   async function save(e: FormEvent) {
@@ -83,31 +85,33 @@ export function BadgesPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/admin">‹ Administración</Link></p>
-      <h1>Insignias</h1>
-      {error && <p role="alert" className="error">{error}</p>}
-      <section aria-labelledby="insignias-todas">
-        <h2 id="insignias-todas">Todas las insignias</h2>
-        {defs === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-        {defs?.length === 0 && (
-          <p className="muted">Todavía no hay ninguna guardada: mientras tanto salen {DEFAULT_BADGES.map(badgeName).join(', ')}.</p>
-        )}
-        {defs && defs.length > 0 && (
-          <ul className="problem-list" aria-label="Insignias">
-            {defs.map((d) => (
-              <li key={d.id} className="badge-row">
-                <span aria-hidden="true" className="badge-icon">{d.icon}</span>
-                <span><strong>{badgeName(d)}</strong><span className="muted">{detail(d)}</span></span>
-                <button type="button" className="link" disabled={busy} onClick={() => edit(d)} aria-label={`Editar ${badgeName(d)}`}>Editar</button>
-                <button type="button" className="link danger" disabled={busy} onClick={() => remove(d)} aria-label={`Borrar ${badgeName(d)}`}>Borrar</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section aria-labelledby="insignia-formulario">
-        <h2 id="insignia-formulario">{editing ? 'Editar insignia' : 'Nueva insignia'}</h2>
-        <form onSubmit={save} className="card" noValidate>
+      <div className="nav-top"><BackLink to="/admin" label="Administración" /></div>
+      <div className="title-row">
+        <h1>Insignias</h1>
+        <button type="button" className="plus" aria-label="Insignia nueva" onClick={() => { reset(); setError(null); setOpen(true) }}>+</button>
+      </div>
+      <p className="muted">Toca una para cambiarla.</p>
+      {error && !open && <p role="alert" className="error">{error}</p>}
+      {defs === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
+      {defs?.length === 0 && (
+        <p className="muted">Todavía no hay ninguna guardada: mientras tanto salen {DEFAULT_BADGES.map(badgeName).join(', ')}.</p>
+      )}
+      {defs && defs.length > 0 && (
+        <ul className="grupo" aria-label="Insignias">
+          {defs.map((d) => (
+            <li key={d.id}>
+              <button type="button" className="rowlink folder-row" disabled={busy} onClick={() => edit(d)} aria-label={`Editar ${badgeName(d)}`}>
+                <span className="fold-ico" aria-hidden="true">{d.icon}</span>
+                <span className="txt">{badgeName(d)}<small>{detail(d)}</small></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <Sheet title={editing ? 'Editar insignia' : 'Nueva insignia'} onClose={reset}>
+          {error && <p role="alert" className="error">{error}</p>}
+        <form onSubmit={save} className="sheet-form" noValidate>
           <label>Nombre<input type="text" maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="Constante" /></label>
           <label>Símbolo<input type="text" maxLength={8} value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="💪" /></label>
           <label>Qué mide
@@ -127,9 +131,11 @@ export function BadgesPage() {
             <label>Cuántos<input type="number" inputMode="numeric" min={1} max={1000} value={target} onChange={(e) => { follow(kind, e.target.value, grade); setTarget(e.target.value) }} /></label>
           )}
           <button type="submit" disabled={busy}>{editing ? 'Guardar cambios' : 'Crear insignia'}</button>
-          {editing && <button type="button" className="link" onClick={reset}>Cancelar</button>}
+          {editing && <button type="button" className="link danger" disabled={busy} onClick={() => { const d = defs?.find((x) => x.id === editing); if (d) void remove(d) }} aria-label={`Borrar ${name}`}>Borrar</button>}
+          <button type="button" className="link" onClick={reset}>Cancelar</button>
         </form>
-      </section>
+        </Sheet>
+      )}
       <TabBar />
     </main>
   )

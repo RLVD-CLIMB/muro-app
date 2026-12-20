@@ -1,3 +1,4 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
@@ -229,17 +230,22 @@ export function VersionsPage() {
   const published = versions?.filter((v) => v.published_at) ?? []
 
   return (
-    <main className="narrow">
-      <p><Link to="/admin/paredes">‹ Sitios y paredes</Link></p>
+    <main className="narrow walls-admin">
+      <div className="nav-top"><BackLink to="/admin/paredes" label="Sitios y paredes" /></div>
       <div className="title-row">
         <h1>{site?.name ?? 'Paredes'}</h1>
-        {site && <button type="button" className="link" onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => updateSite(site.id, { name }) })}>Renombrar</button>}
+        {site && <button type="button" className="icon-btn pencil-btn" aria-label="Renombrar" onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => updateSite(site.id, { name }) })}>✎</button>}
       </div>
       {site && (
         <>
+          <p className="muted site-kind">{site.kind === 'calle' ? 'Muro callejero' : 'Rocódromo'}</p>
+          <div className="card vis-card">
+          <p className="fieldlbl">Quién puede verlo</p>
           <div className="seg" role="group" aria-label="Quién puede verlo">
             <button type="button" disabled={busy} aria-pressed={!site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: false }))}>Público</button>
             <button type="button" disabled={busy} aria-pressed={site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: true }))}>🔒 Privado</button>
+          </div>
+          <p className="muted">{site.is_private ? 'Privado: hace falta la Básica y el código de cada pared.' : 'Público: cualquiera con cuenta lo ve sin código.'}</p>
           </div>
           {site.status !== 'aprobado' && (
             <div className="card">
@@ -250,20 +256,6 @@ export function VersionsPage() {
         </>
       )}
       {versions === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-
-      {versions !== null && (
-        <section className="card" aria-labelledby="nueva-titulo">
-          <h2 id="nueva-titulo">Pared nueva</h2>
-          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala. Puedes tener varias en preparación y publicarlas de una en una.</p>
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName, siteId); setNewName('') }) }}>
-            <label>
-              Nombre de la pared nueva
-              <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            </label>
-            <button type="submit" disabled={busy}>Crear pared nueva</button>
-          </form>
-        </section>
-      )}
 
       {drafts.map((draft) => (
         <section key={draft.id} aria-labelledby={`borrador-${draft.id}`} className="card">
@@ -304,10 +296,12 @@ export function VersionsPage() {
       ))}
 
       {published.length > 0 && (
-        <section aria-labelledby="publicadas-titulo">
-          <h2 id="publicadas-titulo">Paredes publicadas</h2>
+        <section aria-label="Paredes publicadas">
+          {[['Paredes activas', published.filter((v) => v.is_active)] as const, ['Antiguas', published.filter((v) => !v.is_active)] as const].map(([title, list]) => list.length > 0 && (
+          <div key={title}>
+          <h2 className="sec-t">{title} <b>{list.length}</b></h2>
           <ul className="version-list">
-            {published.map((v) => (
+            {list.map((v) => (
               <li key={v.id}>
                 {v.panels[0] && <img src={panelImageUrl(v.panels[0])} alt="" />}
                 <div className="version-info">
@@ -334,6 +328,24 @@ export function VersionsPage() {
               </li>
             ))}
           </ul>
+          </div>
+          ))}
+        </section>
+      )}
+
+      {versions !== null && (
+        <section className="new-wall" aria-labelledby="nueva-titulo">
+          <details>
+          <summary><h2 id="nueva-titulo">+ Pared nueva</h2></summary>
+          <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala. Puedes tener varias en preparación y publicarlas de una en una.</p>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName, siteId); setNewName('') }) }}>
+            <label>
+              Nombre de la pared nueva
+              <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            </label>
+            <button type="submit" disabled={busy}>Crear pared nueva</button>
+          </form>
+          </details>
         </section>
       )}
 

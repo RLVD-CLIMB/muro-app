@@ -324,8 +324,9 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
           <h2>Sesión terminada</h2>
           <p className="muted">{`${list.length} ${list.length === 1 ? 'ejercicio' : 'ejercicios'}. Buen trabajo.`}</p>
           <Efforts label="Esfuerzo de la sesión" value={rpe} onPick={setRpe} />
-          <textarea rows={2} maxLength={1000} aria-label="Comentario" placeholder="¿Algo que contarle a tu entrenador?" value={comment} onChange={(e) => setComment(e.target.value)} />
-          <button type="button" className="big-button" disabled={busy} onClick={() => save(true)}>Guardar</button>
+          <textarea rows={2} maxLength={1000} aria-label="Comentario" placeholder="¿Algo que contarle a tu entrenador? (opcional)" value={comment} onChange={(e) => setComment(e.target.value)} />
+          <button type="button" className="big-button" disabled={busy || rpe == null} onClick={() => save(true)}>Guardar</button>
+          {rpe == null && <p className="muted">Elige cómo ha ido para guardar</p>}
           <button type="button" className="link" onClick={() => goTo(list.length - 1)}>Volver al último ejercicio</button>
         </section>
       )}

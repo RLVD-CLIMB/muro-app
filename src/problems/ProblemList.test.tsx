@@ -23,11 +23,11 @@ test('el interruptor cambia entre filas y cartas y lo recuerda', async () => {
   const user = userEvent.setup()
   const { unmount } = renderList()
   expect(screen.getByRole('list', { name: 'Bloques' })).toHaveClass('vista-filas')
-  await user.click(screen.getByRole('button', { name: 'Cartas' }))
+  await user.click(screen.getByRole('button', { name: 'Ver como cartas' }))
   expect(screen.getByRole('list', { name: 'Bloques' })).toHaveClass('vista-cartas')
   unmount()
   renderList()
-  expect(screen.getByRole('button', { name: 'Cartas' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Ver como cartas' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 function longPress() {

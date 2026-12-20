@@ -1,17 +1,21 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { listRecentMessages, type Message } from '../data/training.ts'
 import { shortDate } from '../lib/training.ts'
-import { longDate } from './Calendar.tsx'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 import { initials, useCoachBoard, type CoachBoard } from './useCoachBoard.ts'
 
 export type CoachView = 'mensajes' | 'esfuerzo' | 'saltadas' | 'acaban'
 
+const shortDay = (d: string) => {
+  const t = new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[,.]/g, '')
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
 const at = (view: CoachView) => `/entreno?tab=resumen&ver=${view}`
 const ficha = (id: string, ver = '') => `/entreno/clientes/${id}${ver && `?ver=${ver}`}`
-const Back = () => <Link to="/entreno?tab=resumen" className="back">‹ Hoy</Link>
+const Back = () => <div className="nav-top"><BackLink to="/entreno?tab=resumen" label="Hoy" /></div>
 
 /** «Hoy» del entrenador: cuatro carpetas con lo que pide atención y las cifras de la semana. */
 export function CoachHome({ data, me, unread, today, view, mode }: { data: TrainingData; me: string; unread: Message[]; today: string; view?: string; mode?: ReactNode }) {
@@ -46,7 +50,7 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
     <>
       <h1>Hoy</h1>
       <p className="muted page-sub">
-        {longDate(today)}{board.ready && board.needing.size > 0 && ` · ${board.needing.size === 1 ? '1 cliente necesita' : `${board.needing.size} clientes necesitan`} algo de ti`}
+        {shortDay(today)}{board.ready && board.needing.size > 0 && ` · ${board.needing.size === 1 ? '1 cliente necesita' : `${board.needing.size} clientes necesitan`} algo de ti`}
       </p>
       <ProfileButton />
       {mode}
@@ -54,7 +58,7 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
       <div className="hoy-grid">
         {boxes.map(([view, ico, title, ids, tone]) => (
           <Link key={view} className={`hoy-box ${ids.length ? tone : 'plain'}`} to={at(view)}>
-            <span className="hb-top"><span aria-hidden="true">{ico}</span><b>{view === 'mensajes' ? unread.length : ids.length}</b></span>
+            <span className="hb-top"><span className="at-ico" aria-hidden="true">{ico}</span><b>{view === 'mensajes' ? unread.length : ids.length}</b></span>
             <strong>{title}</strong>
             <small>{who(ids)}</small>
           </Link>
@@ -65,10 +69,9 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
         <div><dt>Sesiones hoy</dt><dd>{board.today}</dd></div>
         <div><dt>Cumplimiento</dt><dd>{board.compliance === null ? '–' : `${board.compliance} %`}</dd></div>
       </dl>
-      <Link className="all-ok" to="/entreno?tab=clientes">
-        <span aria-hidden="true">✓</span>
-        <span><strong>{total === 0 ? 'Aún no tienes clientes' : board.needing.size === 0 ? 'Todo en orden' : fine === 0 ? 'Tus clientes' : `Los otros ${fine}, todo en orden`}</strong><small>Ver todos los clientes</small></span>
-        <span className="chevron" aria-hidden="true">›</span>
+      <Link className="rowlink all-ok" to="/entreno?tab=clientes">
+        <span className="ico" aria-hidden="true">✓</span>
+        <span className="txt">{total === 0 ? 'Aún no tienes clientes' : board.needing.size === 0 ? 'Todo en orden' : fine === 0 ? 'Tus clientes' : `Los otros ${fine}, todo en orden`}<small>Ver todos los clientes</small></span>
       </Link>
     </>
   )

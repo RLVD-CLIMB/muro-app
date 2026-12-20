@@ -9,7 +9,7 @@ test('cada persona activa y quita sus avisos', async () => {
   const user = userEvent.setup()
   render(<PushToggle />)
   const box = await screen.findByRole('checkbox', { hidden: true })
-  await user.click(screen.getByText('Avisos en el móvil'))
+  await user.click(screen.getByText('Avisos'))
   await user.click(box)
   expect(push.enablePush).toHaveBeenCalled()
   await vi.waitFor(() => expect(box).toBeChecked())

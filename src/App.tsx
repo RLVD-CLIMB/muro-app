@@ -5,6 +5,7 @@ import { OfflineBanner } from './ui/OfflineBanner.tsx'
 import { MudanzaAviso } from './ui/MudanzaAviso.tsx'
 import { useSwipeBack } from './ui/useSwipeBack.ts'
 import './styles.css'
+import './maquetas.css'
 
 function Screens() {
   useSwipeBack()

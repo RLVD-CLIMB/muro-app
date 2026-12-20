@@ -1,3 +1,4 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
@@ -146,7 +147,7 @@ export function UsersPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/admin">‹ Administración</Link></p>
+      <div className="nav-top"><BackLink to="/admin" label="Administración" /></div>
       <h1>Usuarios</h1>
       <div className="search-filter">
         <input type="search" className="user-search" aria-label="Buscar usuarios" placeholder="Nombre, apellido o usuario"
@@ -166,6 +167,7 @@ export function UsersPage() {
       {!members && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {error && !open && !resetting && !planning && <p role="alert" className="error">{error}</p>}
       {members && visible.length === 0 && <p className="muted">Nadie con esos filtros</p>}
+      {members && visible.length > 0 && <p className="muted">Toca a alguien para seleccionarlo.</p>}
       {members && visible.length > 0 && (
         <>
           <div className={`bulk-bar${chosenMembers.length ? ' on' : ''}`} role="toolbar" aria-label="Acciones en masa">
@@ -186,7 +188,8 @@ export function UsersPage() {
           <ul className="user-list" aria-label="Usuarios">
             {visible.map((m) => (
               <li key={m.id} className="user-row">
-                <input type="checkbox" aria-label={`Seleccionar a ${m.name}`} checked={selected.has(m.id)} onChange={() => toggle(m.id)} />
+                <label className="user-pick">
+                <input type="checkbox" className="sr-only" aria-label={`Seleccionar a ${m.name}`} checked={selected.has(m.id)} onChange={() => toggle(m.id)} />
                 <span className="avatar" aria-hidden="true">{initials(m.name)}</span>
                 <div className="user-main">
                   <strong>{m.name}</strong>
@@ -194,6 +197,7 @@ export function UsersPage() {
                   {kind(m) && <span className="badge">{kind(m)}</span>}
                   {!m.isGeneric && <span className="muted">{planSummary(plans.get(m.id) ?? [])}</span>}
                 </div>
+                </label>
                 <button type="button" className="secondary acciones" disabled={busy} aria-label={`Acciones de ${m.name}`}
                   onClick={() => { setError(null); setNotice(null); setActing(m) }}>⋯</button>
               </li>

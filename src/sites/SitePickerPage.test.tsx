@@ -12,6 +12,7 @@ const sites = vi.hoisted(() => ({
   leaveWalls: vi.fn(async () => {}),
 }))
 vi.mock('../data/sites.ts', () => sites)
+vi.mock('../data/problems.ts', () => ({ listProblems: async () => [{}, {}] }))
 vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: async () => [{ id: 'v1', name: 'Mayo', is_active: true, site_id: 's1' }] }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'u1' } }) }))
 vi.mock('../auth/useBasic.ts', () => ({ useBasic: () => basic.value }))

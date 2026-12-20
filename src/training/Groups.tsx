@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { BackLink } from '../ui/BackLink.tsx'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { addToGroup, createGroup, deleteGroup, removeFromGroup, renameGroup, sendMessage, type Group } from '../data/training.ts'
+import { addToGroup, createGroup, deleteGroup, removeFromGroup, renameGroup, sendMessage, type Group, getPlan } from '../data/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Broadcast } from './Clients.tsx'
@@ -37,19 +38,33 @@ export function Groups({ data, me, onChange }: { data: TrainingData; me: string;
     }
   }
 
+  // Los días de la semana tipo del plan de cada grupo
+  const [days, setDays] = useState<Record<string, string>>({})
+  useEffect(() => {
+    for (const g of data.groups) {
+      const plan = data.plans.find((p) => p.group_id === g.id)
+      if (!plan) continue
+      Promise.resolve(getPlan(plan.id)).then((d) => {
+        if (!d) return
+        const on = [...new Set(d.sessions.filter((x) => x.week === null).map((x) => x.weekday))].sort()
+        setDays((now) => ({ ...now, [g.id]: on.map((x) => 'LMXJVSD'[x]).join(' ') }))
+      }).catch(() => {})
+    }
+  }, [data])
+
   return (
     <>
-      <Link to="/entreno?tab=clientes" className="back">‹ Clientes</Link>
+      <div className="nav-top"><BackLink to="/entreno?tab=clientes" label="Clientes" /></div>
       <div className="title-row">
         <h1>Grupos</h1>
         <button type="button" className="plus" aria-label="Grupo nuevo" onClick={() => show('nuevo')}>+</button>
       </div>
-      <p className="muted">Un grupo comparte plan y días. Cada cliente puede estar en uno o en ninguno.</p>
+      <p className="muted">Un grupo comparte plan y días. Cada cliente puede estar en uno o en ninguno. También puedes crear un grupo desde Clientes, con los que selecciones.</p>
       <ul className="grp-list" aria-label="Grupos">
         {groups.map((g) => (
           <li key={g.id}>
             <button type="button" className="grp-card" onClick={() => show(g.id)}>
-              <span><strong>{g.name}</strong><small>{g.members.length === 1 ? '1 cliente' : `${g.members.length} clientes`} · {planOf(g)?.name ?? 'Sin plan'}</small></span>
+              <span><strong>{g.name}</strong><small>{g.members.length === 1 ? '1 cliente' : `${g.members.length} clientes`} · {planOf(g)?.name ?? 'Sin plan'}{days[g.id] && ` · ${days[g.id]}`}</small></span>
               <span className="avs" aria-hidden="true">
                 {g.members.slice(0, 5).map((id) => <i key={id}>{initials(name(id))}</i>)}
                 {g.members.length > 5 && <i className="mas">+{g.members.length - 5}</i>}

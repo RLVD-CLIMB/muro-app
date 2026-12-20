@@ -23,29 +23,25 @@ beforeEach(() => { vi.clearAllMocks(); localStorage.clear() })
 const text = (key: string) => QUESTIONS.find((x) => x.key === key)!.text
 type U = ReturnType<typeof userEvent.setup>
 const pick = (user: U, key: string, option: string) => user.click(within(screen.getByRole('group', { name: text(key) })).getByRole('button', { name: option }))
-const next = (user: U, name = 'Siguiente') => user.click(screen.getByRole('button', { name }))
 
 async function answerAll(user: U) {
   await user.click(screen.getByRole('button', { name: 'Prepárame un plan' }))
-  await pick(user, 'edad', '18 o más')
-  await user.type(screen.getByRole('spinbutton', { name: text('peso') }), '70')
-  await user.type(screen.getByRole('spinbutton', { name: text('altura') }), '175')
-  await pick(user, 'dolor', 'Nada'); await pick(user, 'lesion', 'Ninguna'); await pick(user, 'medico', 'No')
-  await next(user)
-  await pick(user, 'sueno', '6 o 7 horas'); await pick(user, 'trabajo', 'Sentado casi todo el día'); await pick(user, 'estres', 'Normal')
-  await next(user)
-  await pick(user, 'dias', 'Lunes'); await pick(user, 'dias', 'Jueves'); await pick(user, 'tiempo', 'Una hora')
-  await pick(user, 'material', 'Gimnasio'); await pick(user, 'sesiones', '1 o 2')
-  await next(user)
-  await pick(user, 'constante', 'No entreno así'); await pick(user, 'parado', 'No'); await pick(user, 'pesas', 'Nada')
-  await next(user)
-  await pick(user, 'domi', 'De 1 a 5'); await pick(user, 'lastre', 'No lo sé')
-  await next(user)
-  await pick(user, 'anos', 'Menos de 1 año'); await pick(user, 'disciplina', 'Bloque'); await pick(user, 'roca', 'Sábado')
-  await pick(user, 'freno', 'No lo sé'); await pick(user, 'grado', 'Hasta 5+'); await pick(user, 'via', 'No hago cuerda')
-  await next(user)
-  await pick(user, 'objetivo', 'Un poco de todo'); await pick(user, 'metaTipo', 'Mejorar en general'); await pick(user, 'importancia', 'Me importa'); await pick(user, 'empieza', 'Hoy')
-  await next(user, 'Ver mi plan')
+  const given: Record<string, string[]> = {
+    edad: ['18 o más'], dolor: ['Nada'], lesion: ['Ninguna'], medico: ['No'], sueno: ['6 o 7 horas'], trabajo: ['Sentado casi todo el día'], estres: ['Normal'],
+    dias: ['Lunes', 'Jueves'], tiempo: ['Una hora'], material: ['Gimnasio'], sesiones: ['1 o 2'], constante: ['No entreno así'], parado: ['No'], pesas: ['Nada'],
+    domi: ['De 1 a 5'], lastre: ['No lo sé'], anos: ['Menos de 1 año'], disciplina: ['Bloque'], roca: ['Sábado'], freno: ['No lo sé'], grado: ['Hasta 5+'],
+    via: ['No hago cuerda'], objetivo: ['Un poco de todo'], metaTipo: ['Mejorar en general'], importancia: ['Me importa'], empieza: ['Hoy'],
+  }
+  const numbers: Record<string, string> = { peso: '70', altura: '175' }
+  // Una pregunta por pantalla: se contesta la que salga y se pasa
+  for (;;) {
+    const q = QUESTIONS.find((x) => screen.queryByRole('group', { name: x.text }))
+    if (!q) return
+    if (numbers[q.key]) await user.type(screen.getByRole('spinbutton', { name: q.text }), numbers[q.key]!)
+    for (const option of given[q.key] ?? []) await pick(user, q.key, option)
+    const last = screen.queryByRole('button', { name: 'Ver mi plan' })
+    await user.click(last ?? screen.getByRole('button', { name: 'Siguiente' }))
+  }
 }
 
 test('las preguntas dan un plan; se guardan el plan, el nivel y las respuestas', async () => {

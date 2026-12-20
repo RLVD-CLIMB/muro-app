@@ -4,6 +4,7 @@ import { supabase } from './supabase.ts'
 import type { Json } from './types.ts'
 
 type Row = {
+  attempts: number | null;
   user_id: string
   problem_id: string
   climbed_on: string
@@ -12,7 +13,7 @@ type Row = {
   problems: { setter_grade: number; consensus_grade: number | null; setter_id: string; no_sharing: boolean; version_id: string } | null
 }
 
-const SELECT = 'user_id, problem_id, climbed_on, created_at, '
+const SELECT = 'user_id, problem_id, climbed_on, created_at, attempts, '
   + 'profiles!ascents_user_id_fkey(display_name, hide_ranking), '
   + 'problems!ascents_problem_id_fkey(setter_grade, consensus_grade, setter_id, no_sharing, version_id)'
 
@@ -36,6 +37,7 @@ export async function listClimbs(filter: { from?: string; to?: string; userId?: 
     grade: r.problems!.consensus_grade ?? r.problems!.setter_grade,
     setterId: r.problems!.setter_id,
     noSharing: r.problems!.no_sharing,
+    attempts: r.attempts,
   }))
 }
 

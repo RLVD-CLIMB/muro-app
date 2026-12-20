@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listClimbs } from '../data/community.ts'
-import { gradeLabel, warmupRange } from '../lib/grades.ts'
+import { FONT_GRADES, gradeLabel, warmupRange } from '../lib/grades.ts'
 import { level } from '../lib/progress.ts'
 import { localToday } from '../lib/today.ts'
 import type { ProblemListItem } from '../data/problems.ts'
@@ -37,6 +37,8 @@ type Props = {
   filter: ProblemFilter
   onChange: (patch: Partial<ProblemFilter>) => void
   onClear: () => void
+  /** Cuántos bloques quedan con los filtros */
+  count?: number
   walls: PublishedWall[]
   selected: PublishedWall[]
   /** Las paredes marcadas, nunca ninguna */
@@ -53,7 +55,7 @@ const SORTS: [ProblemFilter['sort'], string][] = [['newest', 'Recientes'], ['pop
 
 const number = (v: string) => (v === '' ? undefined : Number(v))
 
-export function FilterPanel({ filter, onChange, onClear, walls, selected, onWalls, problems }: Props) {
+export function FilterPanel({ filter, onChange, onClear, walls, selected, onWalls, problems, count = 0 }: Props) {
   const { profile } = useAuth()
   const me = profile?.id
   const [mine, setMine] = useState<number | null>(null)
@@ -64,20 +66,43 @@ export function FilterPanel({ filter, onChange, onClear, walls, selected, onWall
     return () => { alive = false }
   }, [me])
   const warm = mine === null ? null : warmupRange(mine)
-  const warming = warm !== null && filter.gradeMin === warm[0] && filter.gradeMax === warm[1]
+  const top = FONT_GRADES.length - 1
+  const level_ = mine === null ? null : Math.round(mine)
+  const range = (min: number, max: number) => ({ gradeMin: Math.max(0, min), gradeMax: Math.min(top, max) })
+  /** Un toque pone el filtro y otro lo quita */
+  const quick: { label: string; patch: Partial<ProblemFilter> }[] = [
+    ...(level_ === null || !warm ? [] : [
+      { label: 'Mi nivel ± 1', patch: range(level_ - 1, level_ + 1) },
+      { label: 'Fáciles para calentar', patch: range(warm[0], warm[1]) },
+    ]),
+    ...(profile ? [{ label: 'Sin hacer', patch: { done: 'notMine' as const } }] : []),
+    ...(level_ === null ? [] : [{ label: 'Retos (+2)', patch: range(level_ + 2, level_ + 2) }]),
+  ]
+  const active = [filter.gradeMin ?? filter.gradeMax, filter.minStars, filter.setterId, filter.done, filter.feet, filter.sharing, filter.minRepeats]
+    .filter((x) => x !== undefined).length
   const setters = [...new Map(problems.filter((p) => !p.is_draft && p.setterName).map((p) => [p.setter_id, p.setterName]))]
     .sort((a, b) => a[1].localeCompare(b[1], 'es'))
 
   return (
     <>
-      {warm && (
-        <div className="warm">
-          <button type="button" className="warm-chip" aria-pressed={warming}
-            onClick={() => onChange(warming ? { gradeMin: undefined, gradeMax: undefined } : { gradeMin: warm[0], gradeMax: warm[1] })}>Fáciles para calentar</button>
-          <span className="muted">Para tu nivel {gradeLabel(Math.round(mine!))}: {gradeLabel(warm[0])}{warm[0] !== warm[1] && ` y ${gradeLabel(warm[1])}`}</span>
+      {active > 0 && (
+        <div className="active-filters">
+          <span>{active === 1 ? '1 filtro puesto' : `${active} filtros puestos`} · {count} {count === 1 ? 'bloque' : 'bloques'}</span>
+          <button type="button" onClick={onClear}>Quitar filtros</button>
         </div>
       )}
-      <div className="frow"><span>Pared</span><MenuSelect label="Pared" multiple options={walls.map((w) => ({ value: w.id, label: wallName(w, walls) }))} chosen={selected.map((w) => w.id)} onChange={onWalls} /></div>
+      {quick.length > 0 && (
+        <div className="quick" role="group" aria-label="Atajos">
+          {quick.map(({ label, patch }) => {
+            const on = (Object.keys(patch) as (keyof ProblemFilter)[]).every((k) => filter[k] === patch[k])
+            return (
+              <button key={label} type="button" aria-pressed={on}
+                onClick={() => onChange(on ? Object.fromEntries(Object.keys(patch).map((k) => [k, undefined])) : patch)}>{label}</button>
+            )
+          })}
+        </div>
+      )}
+      {warm && <p className="warm-note muted">Para calentar, tu nivel {gradeLabel(Math.round(mine!))}: {gradeLabel(warm[0])}{warm[0] !== warm[1] && ` y ${gradeLabel(warm[1])}`}</p>}
       <div className="frow">
         <span>Grado</span>
         <GradeRange min={filter.gradeMin} max={filter.gradeMax} onChange={onChange} />
@@ -98,6 +123,9 @@ export function FilterPanel({ filter, onChange, onClear, walls, selected, onWall
           ))}
         </div>
       </div>
+      <details className="more-f">
+        <summary>Más filtros <span className="muted">Montaje, autor, reglas…</span></summary>
+        <div className="frow"><span>Montaje</span><MenuSelect label="Montaje" multiple options={walls.map((w) => ({ value: w.id, label: wallName(w, walls) }))} chosen={selected.map((w) => w.id)} onChange={onWalls} /></div>
       <div className="frow">
         <span>Repeticiones</span>
         <MenuSelect label="Repeticiones" chosen={[String(filter.minRepeats ?? '')]} onChange={([v]) => onChange({ minRepeats: number(v!) })}
@@ -130,7 +158,7 @@ export function FilterPanel({ filter, onChange, onClear, walls, selected, onWall
           )
         })}
       </div>
-      <button type="button" className="link" onClick={onClear}>Quitar filtros</button>
+      </details>
     </>
   )
 }

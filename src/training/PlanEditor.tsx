@@ -1,3 +1,6 @@
+import { TrainingBar } from '../ui/TabBar.tsx'
+import { COACH_TABS } from './TrainingPage.tsx'
+import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -148,18 +151,20 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
 
   return (
     <main className="narrow training plan-editor">
-      <div className="title-row">
-        <Link to="/entreno?tab=planes" className="back">‹ Planes</Link>
-        <button type="button" className="plus" aria-label="Más opciones del plan" onClick={() => setPanel('menu')}>⋯</button>
+      <div className="nav-top">
+        <BackLink to="/entreno?tab=planes" label="Planes" />
+        <button type="button" className="icon-btn" aria-label="Más opciones del plan" onClick={() => setPanel('menu')}>⋯</button>
       </div>
       <h1>{plan.name}</h1>
-      <p className="saved" role="status">{busy ? 'Guardando…' : saved ? '✓ Guardado' : 'Los cambios se guardan solos'}</p>
+      <p className="saved" role="status">{busy ? 'Guardando…' : saved || !error ? '✓ Guardado' : 'Sin guardar'}</p>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="for-row">
         <span>Para</span>
         <MenuSelect label="Para" chosen={[form.target]} options={targetOptions} onChange={([t]) => change({ target: t ?? '' })} />
         <span>desde</span>
-        <input type="date" aria-label="Empieza la semana del" value={form.start_date} onChange={(e) => e.target.value && change({ start_date: mondayOf(e.target.value) })} />
+        <label className="date-chip">{shortDate(form.start_date)}
+          <input type="date" aria-label="Empieza la semana del" value={form.start_date} onChange={(e) => e.target.value && change({ start_date: mondayOf(e.target.value) })} />
+        </label>
       </div>
 
       <section className="card" aria-labelledby="linea-titulo">
@@ -183,7 +188,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
           <div role="group" aria-label={`Bloque ${block.name}`}>
             <div className="title-row">
               <h3>{`${block.name} · ${block.weeks} ${block.weeks === 1 ? 'semana' : 'semanas'}`}</h3>
-              <button type="button" className="link" onClick={() => setPanel('fase')}>Editar fase</button>
+              <button type="button" className="link" aria-label="Editar fase" onClick={() => setPanel('fase')}>✎ Editar</button>
             </div>
             <div className="scroll-chips" role="group" aria-label="Semana">
               <button type="button" aria-pressed={week === null} onClick={() => setWeek(null)}>Semana tipo</button>
@@ -226,7 +231,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
         )}
       </section>
 
-      <div className="choices">
+      <div className="dual-actions">
         {group && group.members.length > 0 && (
           <MenuSelect label="Personalizar para" text="Personalizar para…" chosen={[]}
             options={group.members.map((c) => ({ value: c, label: targets.clients.find((x) => x.id === c)?.name ?? 'Cliente' }))}
@@ -237,7 +242,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
             })} />
         )}
         {coach && (
-          <MenuSelect label="Asignar una copia a" text="Asignar una copia a…" chosen={[]}
+          <MenuSelect label="Asignar una copia a" text="Asignar a…" chosen={[]}
             options={targetOptions.filter((o) => o.value)} onChange={([t]) => t && run(async () => {
               const to = fromTarget(t)
               navigate(`/entreno/planes/${await copyPlan(plan.id, { client: to.client_id ?? undefined, group: to.group_id ?? undefined })}`)
@@ -289,6 +294,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
           sessionId={sheet.id} exercises={exercises} onClose={() => setSheet(null)}
           onChanged={(newId) => { if (newId) setSheet({ id: newId, weekday: sheet.weekday }); return reload() }} />
       )}
+      {coach && <TrainingBar items={COACH_TABS} current="planes" onChange={(t) => navigate(`/entreno?tab=${t}`)} />}
     </main>
   )
 }

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
 import { logAscent } from '../data/ascents.ts'
 import { MAX_ATTEMPTS } from '../lib/attempts.ts'
@@ -6,19 +7,21 @@ import { FONT_GRADES } from '../lib/grades.ts'
 import { BoltIcon } from '../ui/BoltIcon.tsx'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { doneToast } from './doneToast.ts'
 
-type AscentSheetProps = { problemId: string; grade: number; onClose: () => void; onSaved: (grade: number) => void }
+type AscentSheetProps = { problemId: string; name?: string; grade: number; onClose: () => void; onSaved: (grade: number) => void }
 
 /** Apuntar una ascensión: estrellas, intentos y el grado que propone quien la hace. */
-export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }: AscentSheetProps) {
+export function AscentSheet({ problemId, name, grade: initialGrade, onClose, onSaved }: AscentSheetProps) {
   const [stars, setStars] = useState(0)
   const [grade, setGrade] = useState(initialGrade)
   const [attempts, setAttempts] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const basic = useBasic()
+  const userId = useAuth().profile?.id
 
-  const missing = [!attempts && 'los intentos', !stars && 'las estrellas'].filter(Boolean).join(' y ')
+  const missing = [!attempts && 'intentos', !stars && 'estrellas'].filter(Boolean).join(' y ')
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -28,6 +31,7 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
     try {
       await logAscent({ problemId, stars, grade, attempts })
       onSaved(grade)
+      if (userId) void doneToast(userId, problemId)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo apuntar la ascensión')
       setBusy(false)
@@ -50,7 +54,8 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
   return (
     <Sheet title="¡Hecho!" onClose={close}>
       <form onSubmit={submit}>
-        <p className="sheet-q">¿En cuántos intentos?</p>
+        {name && <p className="sub">{name} · {FONT_GRADES[initialGrade]}</p>}
+        <p className="q">¿En cuántos intentos?</p>
         <div className="attempts" role="group" aria-label="Intentos">
           <button type="button" aria-label="Flash" aria-pressed={attempts === 1}
             onClick={() => { setAttempts(1); setError(null) }}><BoltIcon />Flash</button>
@@ -62,7 +67,7 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
             </button>
           ))}
         </div>
-        <p className="sheet-q">¿Cuántas estrellas?</p>
+        <p className="q">¿Qué te ha parecido?</p>
         <div className="stars" role="group" aria-label="Estrellas">
           {[1, 2, 3, 4, 5].map((n) => (
             <button key={n} type="button" aria-label={n === 1 ? '1 estrella' : `${n} estrellas`}
@@ -73,14 +78,13 @@ export function AscentSheet({ problemId, grade: initialGrade, onClose, onSaved }
           ))}
         </div>
         <label>
-          Grado propuesto
+          Grado que le darías
           <MenuSelect label="Grado propuesto" chosen={[String(grade)]} options={FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))} onChange={([v]) => setGrade(Number(v))} />
         </label>
         {error && <p role="alert" className="error">{error}</p>}
         <div className="sheet-actions">
-          {missing && <p className="muted small" role="status">Te falta: {missing}</p>}
           <button type="submit" disabled={busy || Boolean(missing)}>Apuntar</button>
-          <button type="button" className="link" disabled={busy} onClick={close}>Cancelar</button>
+          <p className="missing" role="status">{missing && `Te falta: ${missing}`}</p>
         </div>
       </form>
     </Sheet>

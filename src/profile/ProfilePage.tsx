@@ -179,11 +179,27 @@ function AccessInfo() {
   )
 }
 
+const ICONS = {
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6" /></>,
+  type: <><path d="M3 18l5-12 5 12M4.8 14h6.4M14 18l3.5-8 3.5 8M15.2 15.5h4.6" /></>,
+  sound: <><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6" /></>,
+  card: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
+  lock: <><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></>,
+  shield: <><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>,
+  exit: <><path d="M14 4H6v16h8M10 12h11M17.5 8.5 21 12l-3.5 3.5" /></>,
+  list: <><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></>,
+  chart: <><path d="M4 4v16h16M7.5 15l4-4.5 3 2.5 4.5-6" /></>,
+}
+type IconName = keyof typeof ICONS
+const Ico = ({ name, className = 'ico' }: { name: IconName; className?: string }) => (
+  <span className={className}><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg></span>
+)
+
 /** Un apartado plegado del perfil, para que no esté todo a la vista. */
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ icon, title, sub, val, children }: { icon: IconName; title: string; sub?: string; val?: number; children: ReactNode }) {
   return (
     <details className="group">
-      <summary>{title}</summary>
+      <summary><Ico name={icon} /><span className="txt">{title}{sub && <small>{sub}</small>}</span>{val !== undefined && <span className="val">{val}</span>}</summary>
       {children}
     </details>
   )
@@ -313,23 +329,23 @@ export function ProfilePage() {
         <>
           <h2 className="grupo-titulo">Mi escalada</h2>
           <div className="menu">
-            <Group title={`Mis ascensiones (${mine.rows.length})`}><AscentTable rows={mine.rows} /></Group>
-            <Group title="Mi progreso en detalle"><Progress ascents={mine.rows} part="detail" /></Group>
+            <Group icon="list" title="Mis ascensiones" val={mine.rows.length}><AscentTable rows={mine.rows} /></Group>
+            <Group icon="chart" title="Mi progreso en detalle"><Progress ascents={mine.rows} part="detail" /></Group>
           </div>
         </>
       )}
 
       <h2 className="grupo-titulo">Ajustes</h2>
       <div className="menu">
-        <Group title="Cuenta y contraseña">
+        <Group icon="user" title="Cuenta y contraseña" sub="Nombre, email, contraseña">
           <AccessInfo />
           <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
           <PasswordForm onChanged={refreshProfile} />
         </Group>
-        <Group title="Tamaño de la letra">
+        <Group icon="type" title="Tamaño de la letra">
           <SizeSlider />
         </Group>
-        <Group title="Sonido y vibración">
+        <Group icon="sound" title="Sonido y vibración">
           <div className="hide-row">
             <span>Sonido</span>
             <button type="button" role="switch" className="switch" aria-checked={!muted} aria-label="Sonido" onClick={() => setAppMuted(!muted)} />
@@ -340,24 +356,25 @@ export function ProfilePage() {
           </div>
         </Group>
         <PushToggle />
-        <Group title="Tu suscripción">
+        <Group icon="card" title="Tu suscripción" sub={plans ? planSummary(plans) : undefined}>
           <p><strong>{plans ? planSummary(plans) : '…'}</strong></p>
           <p className="muted">De momento no se cobra nada. La gestiona quien administra la app.</p>
         </Group>
-        <Group title="Entreno: nivel y privacidad">
-          <LevelPicker />
-          <TrainingConsent />
-        </Group>
         <div className="hide-row ranking-row">
+          <span className="ico" aria-hidden="true">🏆</span>
           <span>Salir en el ranking<small className="muted">Si lo apagas, tus bloques no cuentan en Comunidad</small></span>
           <button type="button" role="switch" className="switch" aria-checked={!hidden} aria-label="Salir en el ranking" onClick={toggleRanking} />
         </div>
-        {profile.is_admin && <Link className="menu-link" to="/admin">Administración<span aria-hidden="true">›</span></Link>}
+        <Group icon="lock" title="Privacidad del entreno">
+          <LevelPicker />
+          <TrainingConsent />
+        </Group>
+        {profile.is_admin && <Link className="menu-link" to="/admin"><Ico name="shield" className="ico acc" /><span className="txt">Administración</span><b className="chev" aria-hidden="true">›</b></Link>}
+        <section aria-label="Cuenta">
+          <button type="button" className="menu-link danger" onClick={leave}><Ico name="exit" /><span className="txt">Cerrar sesión</span></button>
+        </section>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
-      <section aria-label="Cuenta">
-        <button type="button" className="link danger" onClick={leave}>Cerrar sesión</button>
-      </section>
       <TabBar />
     </main>
   )

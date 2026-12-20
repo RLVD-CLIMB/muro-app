@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { PERIODS, PERIOD_NAME, type Challenge, type GroupClimb, type Period } from '../lib/community.ts'
+import { METRICS, PERIODS, PERIOD_NAME, type Challenge, type GroupClimb, type Period } from '../lib/community.ts'
 import { Sheet } from '../ui/Sheet.tsx'
-import { ChallengeEditor, makeChallenge, progressOf, Ring, statusText, type ChallengeProps } from './ChallengeCard.tsx'
+import { ChallengeEditor, makeChallenge, progressOf, statusText, type ChallengeProps } from './ChallengeCard.tsx'
 
 type Props = {
   challenges: Partial<Record<Period, Challenge>>
@@ -24,27 +24,27 @@ export function ChallengeSet({ challenges, onChange, mine, sets, today, points }
 
   return (
     <>
-      <div className="title-row">
-        <h2 id="retos-titulo">Mis retos</h2>
-        <button type="button" className="plus" aria-label="Añadir reto" disabled={inactive.length === 0} onClick={() => setAdding(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
-      </div>
-      {active.length === 0 && <p className="muted">Todavía no tienes retos activos: pulsa + para añadir uno.</p>}
-      <ul className="ring-grid">
+      <div className="sec-head"><h2 id="retos-titulo">Mis retos</h2></div>
+      {active.length === 0 && <p className="muted">Todavía no tienes retos activos: pulsa «+ Nuevo reto» para añadir uno.</p>}
+      <ul className="hscroll">
         {active.map((period) => {
           const p = props(period)
           const done = progressOf(p)
-          const name = PERIOD_NAME[period]
+          const { metric, target } = p.challenge!
+          const month = new Date(`${today}T12:00:00`).toLocaleDateString('es-ES', { month: 'long' })
+          const name = metric === 'puntos' ? 'Puntos' : period === 'month' ? month.charAt(0).toUpperCase() + month.slice(1) : PERIOD_NAME[period]
+          const percent = done === null || !target ? 0 : Math.min(100, Math.round(done / target * 100))
           return (
-            <li key={period} aria-label={`Reto ${name.toLowerCase()}`}>
-              <button type="button" className="ring-box" onClick={() => setEditing(period)} aria-label={`Reto ${name.toLowerCase()}: ${statusText(p)}`}>
-                {done !== null && p.challenge && <Ring done={done} target={p.challenge.target} />}
+            <li key={period} aria-label={`Reto ${PERIOD_NAME[period].toLowerCase()}`}>
+              <button type="button" className="reto" onClick={() => setEditing(period)} aria-label={`Reto ${PERIOD_NAME[period].toLowerCase()}: ${statusText(p)}`}>
+                <span className="ringc" style={{ '--p': percent, ...(percent === 100 && { '--rc': 'var(--ok)' }) } as React.CSSProperties}><span>{done === null ? '…' : `${done}/${target}`}</span></span>
                 <strong>{name}</strong>
-                <small>{statusText(p)}</small>
-                {p.challenge && done !== null && done >= p.challenge.target && <span className="badge">Conseguido</span>}
+                <small>{target} {METRICS[metric].unit}</small>
               </button>
             </li>
           )
         })}
+        {inactive.length > 0 && <li><button type="button" className="reto add" aria-label="Añadir reto" onClick={() => setAdding(true)}>+ Nuevo reto</button></li>}
       </ul>
       {adding && (
         <Sheet title="Añadir un reto" onClose={() => setAdding(false)}>

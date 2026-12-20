@@ -180,11 +180,17 @@ describe('entrar con email y contraseña', () => {
 })
 
 describe('crear cuenta', () => {
+  async function steps(user: ReturnType<typeof userEvent.setup>, code: string, name: string) {
+    await user.type(screen.getByLabelText('Código de invitación'), code)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.type(screen.getByLabelText('Tu nombre'), name)
+    await user.type(screen.getByLabelText('Email'), 'ana@test.invalid')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+  }
+
   async function fillSignup(user: ReturnType<typeof userEvent.setup>, code = '123456') {
     await user.click(await screen.findByRole('button', { name: 'Crear cuenta' }))
-    await user.type(screen.getByLabelText('Código de invitación'), code)
-    await user.type(screen.getByLabelText('Tu nombre'), ' Ana ')
-    await user.type(screen.getByLabelText('Email'), 'ana@test.invalid')
+    await steps(user, code, ' Ana ')
     await user.type(screen.getByLabelText('Contraseña'), 'Secreta123!')
     await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
   }
@@ -240,17 +246,16 @@ describe('crear cuenta', () => {
     expect(await screen.findByRole('heading', { name: 'Unirse al grupo' })).toBeInTheDocument()
   })
 
-  test('una contraseña débil dice qué le falta y no crea la cuenta', async () => {
+  test('una contraseña débil marca lo que falta y no deja crear la cuenta', async () => {
     const user = userEvent.setup()
     fake.current!.client.rpc.mockResolvedValue({ data: true, error: null })
     renderAt('/login')
     await user.click(await screen.findByRole('button', { name: 'Crear cuenta' }))
-    await user.type(screen.getByLabelText('Código de invitación'), '123456')
-    await user.type(screen.getByLabelText('Tu nombre'), 'Ana')
-    await user.type(screen.getByLabelText('Email'), 'ana@test.invalid')
+    await steps(user, '123456', 'Ana')
     await user.type(screen.getByLabelText('Contraseña'), 'secreta123')
-    await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('una mayúscula, un símbolo')
+    expect(screen.getByRole('button', { name: 'Crear mi cuenta' })).toBeDisabled()
+    expect(screen.getByText('Una mayúscula')).not.toHaveClass('ok')
+    expect(screen.getByText('Un número')).toHaveClass('ok')
     expect(fake.current!.client.auth.signUp).not.toHaveBeenCalled()
   })
 
@@ -311,6 +316,11 @@ describe('crear cuenta', () => {
   test('la contraseña necesita al menos 8 caracteres', async () => {
     renderAt('/login')
     await userEvent.click(await screen.findByRole('button', { name: 'Crear cuenta' }))
+    await userEvent.type(screen.getByLabelText('Código de invitación'), '123456')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.type(screen.getByLabelText('Tu nombre'), 'Ana')
+    await userEvent.type(screen.getByLabelText('Email'), 'ana@test.invalid')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('minLength', '8')
   })
 })

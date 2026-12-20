@@ -3,6 +3,15 @@ export const PASSWORD_HINT = 'Mínimo 8 caracteres, con mayúscula, minúscula, 
 // Los mismos símbolos que acepta Supabase en sus requisitos de contraseña
 const SYMBOL = /[!@#$%^&*()_+\-=[\]{};':"\\|<>?,./`~]/
 
+/** Las mismas reglas, para marcarlas según se escribe */
+export const PASSWORD_RULES: [string, (p: string) => boolean][] = [
+  ['8 caracteres o más', (p) => p.length >= 8],
+  ['Una mayúscula', (p) => /[A-Z]/.test(p)],
+  ['Una minúscula', (p) => /[a-z]/.test(p)],
+  ['Un número', (p) => /\d/.test(p)],
+  ['Un símbolo', (p) => SYMBOL.test(p)],
+]
+
 /** Qué le falta a la contraseña según las reglas del proyecto; null si cumple. */
 export function passwordProblem(password: string): string | null {
   const missing = [

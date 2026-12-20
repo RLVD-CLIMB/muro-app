@@ -1,6 +1,7 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import qrcode from 'qrcode-generator'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { listSites, listWallCodes } from '../data/sites.ts'
 import { listVersions } from '../data/adminApi.ts'
 
@@ -33,7 +34,7 @@ export default function PosterPage() {
 
   return (
     <main className="narrow poster-page">
-      <p className="no-print"><Link to="/admin/paredes">‹ Sitios y paredes</Link></p>
+      <div className="nav-top no-print"><BackLink to="/admin/paredes" label="Sitios y paredes" /></div>
       {state === undefined && <p className="muted" aria-busy="true">Cargando…</p>}
       {state === 'failed' && <p role="alert" className="error">No se pudo cargar el cartel</p>}
       {state === null && <p>Esta pared no tiene código.</p>}

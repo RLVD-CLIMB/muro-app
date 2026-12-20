@@ -10,7 +10,8 @@ const api = vi.hoisted(() => ({
 vi.mock('../data/community.ts', () => api)
 vi.mock('../data/gradePoints.ts', () => ({ listGradePoints: vi.fn(async () => ({ 12: 50 })) }))
 const walls = vi.hoisted(() => ({ list: [] as { id: string; site_id: string; is_active: boolean }[] }))
-vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: vi.fn(async () => walls.list), panelImageUrl: () => 'blob:x' }))
+vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: vi.fn(async () => walls.list), panelImageUrl: () => 'blob:x', loadVersion: vi.fn(async () => null) }))
+vi.mock('../data/problems.ts', () => ({ listProblems: vi.fn(async () => []) }))
 const auth = vi.hoisted(() => ({ profile: {} as Record<string, unknown>, refreshProfile: vi.fn(async () => {}) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
@@ -35,19 +36,19 @@ test('el ranking del mes por puntos, con lo de cada uno, y flechas para ver otro
   renderPage()
   await table()
   expect(api.listClimbs).toHaveBeenCalledWith({ from: '2026-03-01', to: '2026-03-31' })
-  expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50 pts', '2YOYo2 bloques · máx. 6A+22 pts'])
+  expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50pts', '2YOTú2 bloques · máx. 6A+22pts'])
   expect(screen.getByText(/^A 28 pts del 1\.º/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Mes anterior' }))
   expect(api.listClimbs).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-28' })
-  expect(screen.getByText('Febrero')).toBeInTheDocument()
+  expect(screen.getByText('Febrero 2026')).toBeInTheDocument()
 })
 
 test('quien no quiere salir no sale', async () => {
   auth.profile = { id: 'u1', display_name: 'Yo', hide_ranking: true, challenges: {} }
   renderPage()
   await table()
-  expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50 pts'])
+  expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50pts'])
 })
 
 test('solo cuentan los bloques del sitio actual', async () => {
@@ -55,7 +56,7 @@ test('solo cuentan los bloques del sitio actual', async () => {
   api.listClimbs.mockImplementation(async () => [{ ...climbs[0]!, versionId: 'w1' }, { ...climbs[2]!, versionId: 'otra' }])
   renderPage()
   await table()
-  expect(rows()).toEqual(['1YOYo1 bloque · máx. 6A10 pts'])
+  expect(rows()).toEqual(['1YOTú1 bloque · máx. 6A10pts'])
   walls.list = []
 })
 
@@ -64,10 +65,10 @@ test('los puntos se explican en una hoja y salen los reyes y lo último', async 
   renderPage()
   await table()
   await user.click(screen.getByRole('button', { name: /Cómo se cuentan los puntos/ }))
-  expect(screen.getByRole('dialog', { name: 'Cómo se cuentan los puntos' })).toHaveTextContent('7B: 50')
+  expect(screen.getByRole('dialog', { name: '¿Cómo se cuentan los puntos?' })).toHaveTextContent('7B50 pts')
   await user.keyboard('{Escape}')
-  expect(screen.getByRole('list', { name: 'Reyes del muro' })).toHaveTextContent('👑')
-  expect(screen.getByRole('list', { name: 'Actividad del grupo' })).toHaveTextContent('Pau hizo un bloque')
+  expect(screen.getByRole('list', { name: 'Reyes del muro' })).toHaveTextContent('1 bloque')
+  expect(screen.getByRole('list', { name: 'Actividad del grupo' })).toHaveTextContent('Pau · un bloque')
 })
 
 test('Mis retos: solo los activos, y el + deja añadir uno; para quitarlo se toca y se desactiva', async () => {
@@ -107,7 +108,7 @@ test('los retos activos miden lo mismo estén o no completados', async () => {
   renderPage()
   expect(await screen.findByRole('button', { name: /^Reto semanal/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Reto mensual/ })).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: /^Reto / }).every((b) => b.className === 'ring-box')).toBe(true)
+  expect(screen.getAllByRole('button', { name: /^Reto / }).every((b) => b.className === 'reto')).toBe(true)
 })
 
 test('si no se puede guardar, vuelve atrás y lo dice', async () => {

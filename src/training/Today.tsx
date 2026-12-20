@@ -20,7 +20,8 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
   const { details, logs, marks, exercises, error, reload, refresh, allDays, logOf, move } = useTrainingData(plans, clientId)
   const [running, setRunning] = useState<PlannedDay | null>(null)
   const [open, setOpen] = useState<Exercise | null>(null)
-  const [list, setList] = useState(false)
+  /** La fecha cuyos ejercicios se están mirando */
+  const [list, setList] = useState<string | null>(null)
   const ends = useMemo(() => new Map([...(details?.values() ?? [])].map((d) => [d.plan.id, planEnd(d.plan, d.blocks)])), [details])
 
   if (error && !details) return <p role="alert" className="error">{error}</p>
@@ -41,9 +42,9 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
   return (
     <section className="today" aria-label="Hoy">
       {error && <p role="alert" className="error">{error}</p>}
-      {list && todays.map((s) => (
+      {list && on(list).map((s) => (
         <SessionPreview key={s.session.id} day={s} detail={detailOf(s)} exercises={exercises} marks={marks} level={level}
-          go={s.done ? 'Repetir' : logOf(s)?.partial ? 'Continuar' : 'Empezar'} backText="Volver" onBack={() => setList(false)} onOpen={setOpen}
+          go={s.done ? 'Repetir' : logOf(s)?.partial ? 'Continuar' : 'Empezar'} backText="Hoy" onBack={() => setList(null)} onOpen={setOpen}
           onStart={() => setRunning(s)} weekDays={weekDays} onMove={(to) => move(detailOf(s).plan.id, s, to)} />
       ))}
       {!list && (
@@ -82,6 +83,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
               <span className="phase-badge">{`Semana ${s.blockWeek} de ${s.block.weeks} · ${s.block.name}`}</span>
               <h2>{s.session.title}</h2>
               {sum.minutes > 0 && <p className="today-time">{`${sum.minutes} min`}</p>}
+              {sum.exercises === 0 && !s.done && <p className="free-note">Hoy no hay ejercicios marcados: hazla a tu ritmo.</p>}
               {sum.exercises > 0 && <p className="muted">{count(sum.exercises, 'ejercicio') + (sum.sets ? ` · ${count(sum.sets, 'serie')}` : '')}</p>}
               {s.done && <p className="muted">{`Hecha ✓${log?.rpe != null ? ` · esfuerzo ${log.rpe}/10` : ''}`}</p>}
               {!s.done && log?.partial && <p className="muted">A medias</p>}
@@ -90,15 +92,15 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
               <p className="warn" role="status">Pide más nivel del que indicas ({heavy.join(', ')}): es una orientación, hazlo solo si tu entrenador lo ve bien.</p>
             )}
             <button type="button" className={s.done ? 'today-go secondary' : 'today-go'} onClick={() => setRunning(s)}>
-              {s.done ? 'Repetir' : log?.partial ? 'Continuar' : 'Empezar'}
+              {s.done ? 'Repetir' : log?.partial ? 'Continuar' : sum.exercises === 0 ? 'Marcar como hecha' : 'Empezar'}
             </button>
           </div>
         )
       })}
 
-      {!list && todays.length > 0 && (
-        <button type="button" className="link today-list" onClick={() => setList(true)}>Ver los ejercicios</button>
-      )}
+      {!list && (todays.some((s) => exercisesOf(s).length > 0)
+        ? <button type="button" className="link today-list" onClick={() => setList(today)}>Ver los ejercicios</button>
+        : next && <button type="button" className="link today-list" onClick={() => setList(next.date)}>{`Ver la sesión del ${new Date(`${next.date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long' })} ›`}</button>)}
 
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
       {running && <SessionRun day={running} detail={detailOf(running)} exercises={exercises} marks={marks} log={logOf(running)} today={today}

@@ -15,6 +15,8 @@ export type GroupClimb = {
   grade: number
   setterId: string
   noSharing: boolean
+  /** 1 = a la primera; sin dato en las antiguas */
+  attempts?: number | null
 }
 
 export type RankRow = { userId: string; name: string; count: number; best: number }

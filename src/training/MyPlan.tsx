@@ -93,7 +93,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
           {warning(mondayOf(day))}
           {on(day).length === 0 ? (
             <div className="preview">
-              <button type="button" className="back" onClick={() => setDay(undefined)}>‹ Tu plan</button>
+              <div className="nav-top"><button type="button" className="back-nav" onClick={() => setDay(undefined)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Tu plan</button></div>
               <h2 className="preview-title">Descanso</h2>
               <p className="muted page-sub">{longDate(day)}</p>
               <p>Ese día toca recuperar.</p>
@@ -115,18 +115,18 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
             <button type="button" aria-pressed={view === 'agenda'} onClick={() => setView('agenda')}>Agenda</button>
             <button type="button" aria-pressed={view === 'calendario'} onClick={() => setView('calendario')}>Calendario</button>
           </div>
-          <figure className="card hours" aria-label="Horas de entreno por semana">
-            <figcaption>Horas de entreno por semana</figcaption>
+          <figure className="card hours v2" aria-label="Horas de entreno por semana">
+            <figcaption>Horas por semana</figcaption>
             <ol>
               {weeks.map((w) => (
                 <li key={w.monday} data-fase={w.block ? phaseOf(w.block.goal) : 'gris'}>
-                  <b>{hours(w.total)}</b>
+                  <b>{w.monday === mondayOf(today) && w.done ? `${hours(w.done).replace(' h', '')} de ${hours(w.total)}` : hours(w.total)}</b>
                   <span aria-hidden="true"><i style={{ height: `${(w.total / top) * 100}%` }}><u style={{ height: `${w.total ? (w.done / w.total) * 100 : 0}%` }} /></i></span>
-                  <small>{range(w.monday).replace(/ \D+$/, '')}</small>
+                  <small>{w.monday === mondayOf(today) ? 'Esta' : range(w.monday).replace(/ \D+$/, '')}</small>
                 </li>
               ))}
             </ol>
-            <small className="muted">La parte oscura es lo que ya has hecho.</small>
+            <div className="leg"><span><i className="hecho" />Hecho</span><span><i className="previsto" />Previsto</span></div>
           </figure>
           {runs.length > 0 && (
             <div className="phase-line">
@@ -134,10 +134,10 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
             </div>
           )}
           {warning(mondayOf(today))}
-          {weeks.map((w) => (
+          {(view === 'agenda' ? weeks.slice(0, 1) : weeks).map((w) => (
             <section key={w.monday} className={`plan-week ${view === 'calendario' && w.monday === mondayOf(today) ? 'now' : ''}`}
               data-fase={w.block ? phaseOf(w.block.goal) : 'gris'} aria-label={w.name}>
-              <header><strong>{w.name}</strong>{w.block && <span className="phase-badge">{w.block.name}</span>}</header>
+              <header><strong>{w.name}</strong>{w.block && <span className="phase-badge">{view === 'agenda' && w.sessions.length ? `${w.block.name} · ${w.sessions.filter((s) => s.done).length} de ${w.sessions.length} hechas` : w.block.name}</span>}</header>
               {view === 'calendario' ? <WeekRow label={w.name} days={w.dates} on={on} today={today} onDay={setDay} />
                 : w.sessions.length === 0 ? <p className="muted">Sin sesiones</p> : (
                   <ol className="agenda">
@@ -149,7 +149,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
                           <button type="button" aria-current={d === today ? 'date' : undefined} aria-label={`${longDate(d)}: ${s.session.title}${done ? ', hecho' : ''}`}
                             onClick={() => setDay(d)}>
                             <span className={done ? 'node done' : 'node'} {...kindProps(s.session.kind)}><KindIcon kind={done ? 'hecho' : s.session.kind} size={16} /></span>
-                            <span><b>{s.session.title}</b><small>{`${DAYNAMES[i]} ${Number(d.slice(8))}${min ? ` · ${min} min` : ''}`}</small></span>
+                            <span><b>{s.session.title}</b><small>{`${DAYNAMES[i]} ${Number(d.slice(8))}${d === today ? ' · hoy' : min ? ` · ${min} min` : ''}`}</small></span>
                           </button>
                         </li>
                       )
@@ -158,10 +158,10 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
                 )}
             </section>
           ))}
-          <div className="plan-pages">
+          {view === 'calendario' && <div className="plan-pages">
             <button type="button" className="link" onClick={() => setPage(page - 1)}>4 semanas antes</button>
             <button type="button" className="link" onClick={() => setPage(page + 1)}>4 semanas después</button>
-          </div>
+          </div>}
         </>
       )}
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}

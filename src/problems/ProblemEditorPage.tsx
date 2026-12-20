@@ -243,16 +243,16 @@ export function ProblemEditorPage() {
             ? <MenuSelect label="Pared" chosen={[loaded.wall.version.id]} options={activeWalls.map((w) => ({ value: w.id, label: w.name }))}
                 onChange={([w]) => { if (w && w !== loaded.wall.version.id) { setRoles({}); setWantedWall(w) } }} />
             : <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>}
-          <button type="button" className="link strong" aria-label="Guardar Bloque" onClick={() => { setError(null); setSaving(true) }}>Guardar</button>
+          <button type="button" className={missing ? 'link strong pending' : 'link strong'} aria-label="Guardar Bloque" onClick={() => { setError(null); setSaving(true) }}>Guardar</button>
         </header>
 
         <div className="editor-stage">
           <div className="picker">
             <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={onHoldTap} />
           </div>
+          {missing && <div className="need" role="status">Para guardar falta: <b>{missing}</b></div>}
         </div>
 
-      {missing && <p className="muted need" role="status">Para publicar falta: <b>{missing}</b></p>}
         <div className="role-bar" role="group" aria-label="Tipo de presa">
           {HOLD_ROLES.map((r) => (
             <button

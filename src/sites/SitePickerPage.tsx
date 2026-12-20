@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
+import { listProblems } from '../data/problems.ts'
 import { setCurrentSite, siteWalls } from '../data/currentSite.ts'
 import { leaveWalls, listMyAccess, listSites, redeemWallCode, type Site } from '../data/sites.ts'
 import { listPublishedWalls, type PublishedWall } from '../data/wallsApi.ts'
+import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { TabBar } from '../ui/TabBar.tsx'
 
 const SiteMap = lazy(() => import('../admin/SiteMap.tsx'))
 const VIEWS = [['mine', 'Mis sitios'], ['all', 'Todos'], ['map', 'Mapa']] as const
@@ -19,6 +20,8 @@ export function SitePickerPage() {
   const navigate = useNavigate()
   const [data, setData] = useState<{ sites: Site[]; walls: PublishedWall[]; access: string[] } | null>(null)
   const [view, setView] = useState<View>('mine')
+  const [search, setSearch] = useState('')
+  const [counts, setCounts] = useState<Record<string, number> | null>(null)
   const [params] = useSearchParams()
   const scanned = params.get('codigo')?.replace(/\D/g, '').slice(0, 6) ?? ''
   const [asking, setAsking] = useState<string | null>(scanned ? '' : null)
@@ -30,6 +33,14 @@ export function SitePickerPage() {
     .then(([sites, walls, access]) => setData({ sites, walls, access }))
     .catch(() => setError('No se pudieron cargar los sitios')), [userId])
   useEffect(() => { void reload() }, [reload])
+  useEffect(() => {
+    if (!data) return
+    let alive = true
+    // Sin la cuenta de bloques la pantalla sirve igual
+    Promise.all(data.walls.filter((w) => w.is_active).map(async (w) => [w.id, (await listProblems(w.id)).length] as const))
+      .then((entries) => { if (alive) setCounts(Object.fromEntries(entries)) }, () => {})
+    return () => { alive = false }
+  }, [data])
 
   const sites = data?.sites.filter((s) => s.status === 'aprobado') ?? []
   const walls = data?.walls ?? []
@@ -38,8 +49,6 @@ export function SitePickerPage() {
   /** Se puede ver: tiene alguna pared a la vista (la base solo enseña las permitidas) */
   const open = (s: Site) => walls.some((w) => w.site_id === s.id)
   const mine = sites.filter((s) => entered(s).length > 0 || s.id === current)
-
-  const list = view === 'mine' ? mine : sites
 
   function choose(s: Site) {
     if (!open(s)) return setAsking(s.name)
@@ -76,35 +85,80 @@ export function SitePickerPage() {
 
   const closeSheet = () => { setAsking(null); setCode(''); setError(null) }
 
+  const activeWalls = (s: Site) => walls.filter((w) => w.site_id === s.id && w.is_active)
+  const here = sites.find((s) => s.id === current)
+  const kind = (s: Site) => (s.kind === 'calle' ? 'Muro callejero' : 'Rocódromo')
+  const icon = (s: Site) => <span className="ico" aria-hidden="true">{s.kind === 'calle' ? '🧱' : '🏢'}</span>
+  const blocks = (n: number) => `${n} ${n === 1 ? 'bloque' : 'bloques'}`
+  const found = sites.filter((s) => s.name.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')))
+
   return (
     <main className="narrow sitios">
-      <p><Link to="/">← Bloques</Link></p>
-      <h1>Tu rocódromo</h1>
-      <div className="seg" role="group" aria-label="Ver">
+      <div className="nav-top">
+        <BackLink to="/" label="Muro" />
+        <h1 className="titulo">Tu rocódromo</h1>
+        <span style={{ width: 44 }} />
+      </div>
+      {here && (
+        <div className="active-site">
+          <small>Ahora escalas en</small>
+          <strong>{here.name}</strong>
+          <span>{[activeWalls(here).map((w) => w.name).join(' y '), ...(counts ? [blocks(activeWalls(here).reduce((t, w) => t + (counts[w.id] ?? 0), 0))] : [])].filter(Boolean).join(' · ')}</span>
+        </div>
+      )}
+      <div className="seg tabs3" role="group" aria-label="Ver">
         {VIEWS.map(([v, label]) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>)}
       </div>
-      <button type="button" onClick={() => setAsking('')}>🔒 Tengo un código</button>
       {data === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {error && asking === null && <p role="alert" className="error">{error}</p>}
-      {view === 'map' ? (
+      {view === 'map' && (
         <Suspense fallback={<p className="muted" aria-busy="true">Cargando el mapa…</p>}>
           <SiteMap markers={sites.flatMap((s) => (s.lat === null || s.lng === null ? [] : [{ lat: s.lat, lng: s.lng, label: s.name, onTap: () => choose(s) }]))} />
         </Suspense>
-      ) : (
-        <ul className="grupo">
-          {list.map((s) => (
-            <li key={s.id} className="folder-row">
-              <button type="button" className="site-row" aria-current={s.id === current || undefined} onClick={() => choose(s)}>
-                <span aria-hidden="true">{s.kind === 'calle' ? '🧱' : '🏢'}</span>
-                <span className="txt">{s.name}<small>{s.id === current ? 'Estás aquí' : open(s) ? 'Disponible' : 'Hace falta su código'}</small></span>
-                <span className="vis-tag">{s.is_private ? '🔒' : 'Público'}</span>
-              </button>
-              {view === 'mine' && s.is_private && entered(s).length > 0 && (
-                <button type="button" className="link danger" aria-label={`Quitar ${s.name}`} onClick={() => void leave(s)}>Quitar</button>
-              )}
-            </li>
+      )}
+      {view === 'mine' && (
+        <>
+          {mine.map((s) => (
+            <section key={s.id} className="site-card" aria-label={s.name}>
+              <header>
+                {icon(s)}
+                <span className="txt"><strong>{s.name}</strong><small>{kind(s)}</small></span>
+                {s.id === current && <span className="ok-tag">Tu rocódromo</span>}
+                {s.is_private && entered(s).length > 0 && (
+                  <button type="button" className="link danger" aria-label={`Quitar ${s.name}`} onClick={() => void leave(s)}>Quitar</button>
+                )}
+              </header>
+              <ul className="muros">
+                {activeWalls(s).map((w) => (
+                  <li key={w.id}>
+                    <button type="button" className="muro-opt" aria-pressed={s.id === current} onClick={() => choose(s)}>
+                      <span className="txt"><strong>{w.name}</strong>{counts && <small>{blocks(counts[w.id] ?? 0)}</small>}</span>
+                      {s.id === current ? <span className="ok-tag">Montado</span> : <span className="ver">Ver bloques ›</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+          <button type="button" className="secondary code-btn" onClick={() => setAsking('')}>🔒 Tengo un código</button>
+          <p className="muted" style={{ textAlign: 'center' }}>Los muros callejeros se ven sin código. En un rocódromo, cada pared tiene un cartel con su código: escanéalo con la Básica (tuya o de tu rocódromo) para poder elegirla. La app recuerda tu rocódromo.</p>
+        </>
+      )}
+      {view === 'all' && (
+        <>
+          <input type="search" aria-label="Buscar sitio" placeholder="Buscar rocódromo o muro" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <ul className="grupo">
+            {found.map((s) => (
+              <li key={s.id}>
+                <button type="button" className="rowlink" aria-current={s.id === current || undefined} onClick={() => choose(s)}>
+                  {icon(s)}
+                  <span className="txt">{s.name}<small>{[kind(s), ...(open(s) ? [`${activeWalls(s).length} ${activeWalls(s).length === 1 ? 'muro' : 'muros'}`] : ['Hace falta su código'])].join(' · ')}</small></span>
+                  {mine.includes(s) && <span className="ok-tag">Tuyo</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {asking !== null && (
         <Sheet title={asking ? `Código de ${asking}` : 'Tengo un código'} onClose={closeSheet}>
@@ -126,7 +180,6 @@ export function SitePickerPage() {
           )}
         </Sheet>
       )}
-      <TabBar />
     </main>
   )
 }

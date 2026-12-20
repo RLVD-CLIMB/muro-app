@@ -1,15 +1,15 @@
-import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { INVALID_CODE_MESSAGE, joinGroup, JoinError } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { PasswordField } from './PasswordField.tsx'
-import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from './password.ts'
+import { PASSWORD_HINT, PASSWORD_RULES, passwordProblem, weakPasswordMessage } from './password.ts'
 
 type Mode = 'entrar' | 'crear' | 'olvido' | 'verificar'
 
 export const MIN_PASSWORD = 8
+const STEPS = ['Invitación', 'Tus datos', 'Contraseña']
 
 /** Solo se permite volver a rutas internas de la app (evita redirecciones a otras webs). */
 export function safeReturnPath(value: string | null): string {
@@ -31,7 +31,8 @@ export function LoginPage() {
   const [params] = useSearchParams()
   const volver = safeReturnPath(params.get('volver'))
 
-  const [mode, setMode] = useState<Mode>('entrar')
+  const [mode, setMode] = useState<Mode>(params.has('crear') ? 'crear' : 'entrar')
+  const [step, setStep] = useState(1)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -51,6 +52,7 @@ export function LoginPage() {
 
   function switchMode(m: Mode) {
     setMode(m)
+    setStep(1)
     setError(null)
     setNotice(null)
   }
@@ -160,6 +162,13 @@ export function LoginPage() {
 
   return (
     <main className="narrow">
+      {mode === 'crear' && (
+        <div className="nav-top">
+          <button type="button" className="back-nav" onClick={() => (step > 1 ? setStep(step - 1) : switchMode('entrar'))}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{step > 1 ? 'Atrás' : 'Entrar'}
+          </button>
+        </div>
+      )}
       <h1>{mode === 'crear' ? 'Crear cuenta' : mode === 'olvido' ? 'Recuperar contraseña' : mode === 'verificar' ? 'Confirma tu email' : 'Entrar'}</h1>
 
       {mode === 'entrar' && (
@@ -177,32 +186,49 @@ export function LoginPage() {
       )}
 
       {mode === 'crear' && (
-        <form onSubmit={signUp}>
-          <label>
-            Código de invitación
-            <input inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} required value={code}
-              onChange={(e) => setCode(e.target.value)} />
-          </label>
-          <label>
-            Tu nombre
-            <input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label>
-            Apellido
-            <input autoComplete="family-name" maxLength={40} value={lastName} onChange={(e) => setLastName(e.target.value)} />
-          </label>
-          <label>
-            Nombre de usuario
-            <input autoComplete="nickname" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} />
-          </label>
-          <EmailField value={email} onChange={setEmail} />
-          <PasswordField label="Contraseña" autoComplete="new-password" required minLength={MIN_PASSWORD} value={password} onChange={(e) => setPassword(e.target.value)} />
-          <p className="muted">{PASSWORD_HINT}</p>
-          <button type="submit" disabled={busy}>Crear mi cuenta</button>
-          <GoogleButton onClick={google} />
-          <p className="muted">El código te lo da quien administra el muro. Cada código sirve para una persona.</p>
-          <button type="button" className="link" onClick={() => switchMode('entrar')}>Ya tengo cuenta</button>
-        </form>
+        <>
+          <div className="steps" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}</div>
+          <p className="muted">Paso {step} de 3 · {STEPS[step - 1]}</p>
+          {step === 1 && (
+            <form className="pasos" onSubmit={(e) => { e.preventDefault(); setStep(2) }}>
+              <label>
+                Código de invitación
+                <input className="code-in" inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="000 000" required value={code}
+                  onChange={(e) => setCode(e.target.value)} />
+              </label>
+              <p className="muted">Te lo da quien administra el muro. Sirve para una persona.</p>
+              <button type="submit">Siguiente</button>
+              <GoogleButton onClick={google} />
+            </form>
+          )}
+          {step === 2 && (
+            <form className="pasos" onSubmit={(e) => { e.preventDefault(); setStep(3) }}>
+              <label>
+                Tu nombre
+                <input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label>
+                <span>Apellido <span className="opt">(opcional)</span></span>
+                <input autoComplete="family-name" maxLength={40} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+              </label>
+              <label>
+                <span>Nombre de usuario <span className="opt">(opcional)</span></span>
+                <input autoComplete="nickname" maxLength={40} placeholder="Así te verán en el ranking" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+              </label>
+              <EmailField value={email} onChange={setEmail} />
+              <button type="submit">Siguiente</button>
+            </form>
+          )}
+          {step === 3 && (
+            <form className="pasos" onSubmit={signUp}>
+              <PasswordField label="Contraseña" autoComplete="new-password" required minLength={MIN_PASSWORD} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <ul className="reqs" aria-live="polite">
+                {PASSWORD_RULES.map(([label, ok]) => <li key={label} className={ok(password) ? 'ok' : ''}>{label}</li>)}
+              </ul>
+              <button type="submit" disabled={busy || passwordProblem(password) !== null}>Crear mi cuenta</button>
+            </form>
+          )}
+        </>
       )}
 
       {mode === 'verificar' && (
@@ -233,7 +259,6 @@ export function LoginPage() {
 
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="error">{error}</p>}
-      <TabBar />
     </main>
   )
 }

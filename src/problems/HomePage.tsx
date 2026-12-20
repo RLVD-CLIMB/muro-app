@@ -1,3 +1,4 @@
+import { ProblemThumb } from './ProblemThumb.tsx'
 import type { GuestSample } from '../data/guest.ts'
 import { listSites } from '../data/sites.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -11,7 +12,8 @@ import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
 import { DiceIcon, DoneIcon, FilterIcon, InfoIcon, ListIcon } from '../ui/CardIcons.tsx'
 import { gradeLabel } from '../lib/grades.ts'
-import { RuleIcons } from '../ui/RuleIcons.tsx'
+import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
+import { AscentSheet } from './AscentSheet.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { FilterPanel } from './FilterPanel.tsx'
@@ -145,7 +147,7 @@ export function HomePage({ guest }: { guest?: GuestSample }) {
   const head = (
     <div className="card-row">
       <button type="button" className="secondary arrow" aria-label="Bloque anterior"
-        disabled={list.length < 2} onClick={() => step(-1)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+        disabled={list.length < 2} onClick={() => step(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
       <div className="problem-title" aria-live="polite">
         {current ? (
           <>
@@ -155,16 +157,29 @@ export function HomePage({ guest }: { guest?: GuestSample }) {
         ) : <p className="muted">{emptyText}</p>}
       </div>
       <button type="button" className="secondary arrow" aria-label="Bloque siguiente"
-        disabled={list.length < 2} onClick={() => step(1)}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+        disabled={list.length < 2} onClick={() => step(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
     </div>
   )
+  const [legend, setLegend] = useState<string | null>(null)
+  const [logging, setLogging] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
   const actions = current && (
     <div className="problem-actions">
-      <RuleIcons problem={current} />
+      {legend === current.id && (
+        <p className="globo" role="status">
+          🦶 {current.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'} · 🤲 {current.no_sharing ? 'Prohibido compartir presa' : 'Se puede compartir presa'}
+        </p>
+      )}
+      <button type="button" className="rule-icons" aria-label="Qué significan los iconos" aria-pressed={legend === current.id}
+        onClick={() => setLegend(legend === current.id ? null : current.id)}>
+        <FeetIcon free={current.feet_rule === 'free'} />
+        <HandsIcon noSharing={Boolean(current.no_sharing)} />
+      </button>
       <Link to={guest ? withReturn('/login', detailPath) : detailPath} aria-label="Información" title="Información"><InfoIcon /></Link>
       {/* Solo en la pared activa; en las demás todo es consulta */}
       {shown?.is_active && (
-        <Link to={donePath} className="done" state={profile ? { hecho: true } : undefined} aria-label="¡Hecho!" title="¡Hecho!"><DoneIcon /><span>¡Hecho!</span></Link>
+        <Link to={donePath} className={done === current.id ? 'done hecho' : 'done'} aria-label="¡Hecho!" title="¡Hecho!"
+          onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
       )}
       {/* La clave cierra la hoja si se cambia de bloque */}
       <SaveButton compact key={current.id} problem={current} folders={folders} returnPath={detailPath} />
@@ -212,6 +227,30 @@ export function HomePage({ guest }: { guest?: GuestSample }) {
         {/* Arrastrar hacia arriba abre; otra vez, ya abierta, saca los filtros */}
         <ProblemCard open={pane !== null} onStep={step} head={<>{head}{actions}</>}
           onOpen={(open) => setPane(!open ? null : pane === null ? 'menu' : pane === 'menu' ? 'filtros' : pane)}>
+          {guest ? (
+            <div className="card-list">
+              <p className="prev-t">📍 {guest.site} · {list.length} {list.length === 1 ? 'bloque' : 'bloques'} de muestra</p>
+              <div className="join">
+                <strong>Crea tu cuenta gratis</strong>
+                <p className="muted">Sin cuenta solo se ven estos {list.length}. Con cuenta, todos los bloques de los muros públicos.</p>
+                <Link className="button" to="/login?crear=1">Crear cuenta</Link>
+                <Link className="link" to="/login">Ya tengo cuenta</Link>
+              </div>
+              <ul className="problem-list vista-filas" aria-label="Bloques de muestra">
+                {list.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" className="problem-item" onClick={() => pick(p)}>
+                      <span className="thumb-box">
+                        {wall ? <ProblemThumb wall={wall} roles={p.roles} since={p.created_at} /> : <span className="thumb" />}
+                        <b className="g">{gradeLabel(problemGrade(p))}</b>
+                      </span>
+                      <span className="info"><strong>{p.name}</strong><span className="muted">★ {p.avg_stars == null ? '–' : p.avg_stars.toFixed(1).replace('.', ',')} · {p.repeats} rep. · {p.setterName}</span></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (<>
           <div className="card-buttons">
             <button type="button" aria-pressed={pane === 'filtros'} onClick={() => setPane(pane === 'filtros' ? 'menu' : 'filtros')}><FilterIcon />Filtros</button>
             <button type="button" aria-pressed={filter.random !== undefined} onClick={shuffle}><DiceIcon />Aleatorio</button>
@@ -219,7 +258,7 @@ export function HomePage({ guest }: { guest?: GuestSample }) {
           </div>
           {pane === 'filtros' && (
             <FilterPanel filter={filter} onChange={change} walls={walls ?? []} selected={selected} onWalls={setWalls}
-              problems={all} onClear={() => setParams(withFilter(params, { sort: 'newest' }), { replace: true })} />
+              problems={all} count={list.length} onClear={() => setParams(withFilter(params, { sort: 'newest' }), { replace: true })} />
           )}
           {pane === 'lista' && (
             <ProblemList problems={shownProblems} filtered={problems && !waitingFolder ? filtered : null} walls={walls ?? []}
@@ -233,8 +272,13 @@ export function HomePage({ guest }: { guest?: GuestSample }) {
               onDeleted={remove} onPick={pick} wallData={wallData}
               onSimilar={(p) => { const g = problemGrade(p); change({ gradeMin: g, gradeMax: g }) }} />
           )}
+          </>)}
         </ProblemCard>
       </div>
+      {logging && current?.id === logging && profile && (
+        <AscentSheet problemId={current.id} name={current.name} grade={problemGrade(current)}
+          onClose={() => setLogging(null)} onSaved={() => { setDone(current.id); setLogging(null) }} />
+      )}
       <TabBar />
     </main>
   )

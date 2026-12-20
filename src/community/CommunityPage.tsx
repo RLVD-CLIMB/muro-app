@@ -49,11 +49,12 @@ function MyPlace({ rows, userId, table }: { rows: LeagueRow[]; userId: string; t
   const gap = goal ? goal.points - mine.points : 0
   const grade = FONT_GRADES.findIndex((_, g) => pointsFor(g, table) > gap)
   const hint = !goal || grade < 0 ? ''
-    : `: ${grade === 0 ? 'un bloque más' : `un ${gradeLabel(grade)} más`} y ${at >= 3 ? 'subes al podio' : 'pasas delante'}`
+    : `un ${gradeLabel(grade)} más y ${at >= 3 ? 'subes al podio' : 'pasas delante'}`
   return (
     <div className="me-card">
-      <p className="top"><span className="pos">{at + 1}.º</span><span className="pts">{mine.points} pts</span><span className="muted">de {rows.length}</span></p>
-      <p className="muted">{goal ? `A ${gap} pts del ${Math.min(at, 3)}.º${hint}` : 'Vas en cabeza'}</p>
+      <div className="top"><span className="pos">{at + 1}.º</span><span className="pts">{mine.points} pts</span><span className="muted">de {rows.length}</span></div>
+      {goal && goal.points > 0 && <div className="bar" style={{ '--w': `${Math.round(mine.points / goal.points * 100)}%` } as React.CSSProperties}><i /></div>}
+      <p className="muted">{goal ? <>A {gap} pts del {Math.min(at, 3)}.º{hint && <>: <strong style={{ color: 'var(--text)' }}>{hint}</strong></>}</> : 'Vas en cabeza'}</p>
     </div>
   )
 }
@@ -114,9 +115,9 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       {error && <p role="alert" className="error">{error}</p>}
 
       <div className="month-nav">
-        <button type="button" className="secondary" aria-label="Mes anterior" disabled={month <= shiftMonth(current, -11)} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
-        <strong aria-live="polite">{monthLabel(month, current)}</strong>
-        <button type="button" className="secondary" aria-label="Mes siguiente" disabled={month >= current} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+        <button type="button" className="icon-btn" aria-label="Mes anterior" disabled={month <= shiftMonth(current, -11)} onClick={() => setMonth(shiftMonth(month, -1))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <strong aria-live="polite">{monthLabel(month, '')}</strong>
+        <button type="button" className="icon-btn" aria-label="Mes siguiente" disabled={month >= current} onClick={() => setMonth(shiftMonth(month, 1))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
       </div>
 
       {!rows && !error && <p className="muted" aria-busy="true">Cargando…</p>}
@@ -129,13 +130,13 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
             {rows.map((r, i) => (
               <li key={r.userId} className={r.userId === userId ? 'me' : ''}>
                 <span>{i + 1}</span>
-                <b className="avatar">{initials(r.name)}</b>
-                <span className="who"><strong>{r.name}</strong><small>{blocks(detail.get(r.userId)!.count)} · máx. {gradeLabel(detail.get(r.userId)!.best)}</small></span>
-                <em>{r.points}<small> pts</small></em>
+                <span className="av">{initials(r.name)}</span>
+                <span className="who"><strong>{r.userId === userId ? 'Tú' : r.name}</strong><small>{blocks(detail.get(r.userId)!.count)} · máx. {gradeLabel(detail.get(r.userId)!.best)}</small></span>
+                <b className="p">{r.points}<small>pts</small></b>
               </li>
             ))}
           </ol>
-          <button type="button" className="link" onClick={() => setExplain(true)}>ⓘ ¿Cómo se cuentan los puntos?</button>
+          <button type="button" className="info-link" onClick={() => setExplain(true)}>ⓘ ¿Cómo se cuentan los puntos?</button>
         </>
       )}
 
@@ -152,13 +153,13 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
           }} />
       </section>
 
-      <Kings climbs={here(recent)} today={today} />
-      {climbs && <Activity climbs={climbs} />}
+      <Kings climbs={here(recent)} today={today} userId={userId} />
+      {climbs && <Activity climbs={climbs} recent={here(recent)} today={today} />}
 
       {explain && (
-        <Sheet title="Cómo se cuentan los puntos" onClose={() => setExplain(false)}>
-          <p>Cada bloque distinto que hagas en el mes suma sus puntos una vez, según su grado. Solo cuenta este rocódromo.</p>
-          <p className="muted">{FONT_GRADES.map((g, i) => `${g}: ${pointsFor(i, table ?? {})}`).join(' · ')}</p>
+        <Sheet title="¿Cómo se cuentan los puntos?" onClose={() => setExplain(false)}>
+          <p className="muted">Cada bloque distinto que haces en el mes suma una vez, según su grado. Repetirlo no suma más. Solo cuenta este rocódromo.</p>
+          <ul className="grade-points">{FONT_GRADES.map((g, i) => <li key={g}><label>{g}</label><strong>{pointsFor(i, table ?? {})} pts</strong></li>)}</ul>
           <div className="sheet-actions"><button type="button" onClick={() => setExplain(false)}>Entendido</button></div>
         </Sheet>
       )}

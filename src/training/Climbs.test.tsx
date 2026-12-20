@@ -9,24 +9,26 @@ const api = vi.hoisted(() => ({
 vi.mock('../data/training.ts', () => api)
 const { ClimbList } = await import('./Climbs.tsx')
 
-test('apuntar un día de bloque con el sitio, los pegues y si salió', async () => {
+test('apuntar un día de bloque con los pegues y el grado más duro', async () => {
   const user = userEvent.setup()
   render(<ClimbList clientId="u1" today="2027-01-09" />)
-  await user.click(await screen.findByRole('button', { name: '+ Apuntar escalada' }))
-  await user.type(screen.getByLabelText('Dónde'), 'Urduliz')
-  await user.clear(screen.getByLabelText('Pegues 1'))
-  await user.type(screen.getByLabelText('Pegues 1'), '4')
-  await user.click(screen.getByRole('button', { name: '+ Añadir bloque' }))
-  await user.click(screen.getByRole('button', { name: 'Salió 2' }))
+  await user.click(await screen.findByRole('button', { name: '+ Apuntar' }))
+  await user.click(screen.getByRole('button', { name: 'Uno más' }))
+  await user.click(screen.getByRole('button', { name: 'Uno más' }))
+  await user.click(screen.getByRole('button', { name: 'Ayer' }))
   await user.click(screen.getByRole('button', { name: 'Guardar' }))
-  expect(api.saveClimbLog).toHaveBeenCalledWith({ date: '2027-01-09', kind: 'bloque', place: 'Urduliz', items: [{ g: 4, a: 4, s: true }, { g: 4, a: 4, s: false }] })
+  expect(api.saveClimbLog).toHaveBeenCalledWith({ date: '2027-01-08', kind: 'bloque', place: '', items: [{ g: 4, a: 3, s: true }] })
 })
 
-test('en largos solo se pide el grado de cada uno', async () => {
+test('en largos se cuentan largos, y la semana se resume en una línea', async () => {
   const user = userEvent.setup()
+  api.listClimbLogs.mockResolvedValue([{ id: '1', client_id: 'u1', date: '2027-01-05', kind: 'bloque', place: '', items: [{ g: 4, a: 12, s: true }] }])
   render(<ClimbList clientId="u1" today="2027-01-09" />)
-  await user.click(await screen.findByRole('button', { name: '+ Apuntar escalada' }))
+  expect(await screen.findByText('Esta semana: 1 día')).toBeInTheDocument()
+  expect(screen.getByText('mejor 6A · 12 pegues')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '+ Apuntar' }))
   await user.click(screen.getByRole('button', { name: 'Largos' }))
-  expect(screen.queryByLabelText('Pegues 1')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '+ Añadir largo' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Uno más' }))
+  await user.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(api.saveClimbLog).toHaveBeenCalledWith({ date: '2027-01-09', kind: 'largos', place: '', items: [{ g: 4, a: 1, s: true }, { g: 4, a: 1, s: true }] })
 })

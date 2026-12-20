@@ -1,15 +1,14 @@
 import { useState, type PointerEvent } from 'react'
 import type { Badge } from '../lib/badges.ts'
-import { Ring } from '../community/ChallengeCard.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 
-const state = (b: Badge) => (b.earned ? '¡Hecha!' : `${b.value}/${b.target}`)
+const state = (b: Badge) => (b.earned ? '¡Hecha!' : b.value ? `${b.value}/${b.target}` : 'Te queda lejos')
 
 function One({ badge, onOpen }: { badge: Badge; onOpen: () => void }) {
   return (
-    <li className={badge.earned ? 'got' : ''}>
+    <li className={badge.earned ? 'got' : badge.value ? '' : 'zero'}>
       <button type="button" onClick={onOpen} aria-label={`${badge.label}: ${state(badge)}`}>
-        <span className="ringc"><Ring done={badge.value} target={badge.target} bare /><span aria-hidden="true">{badge.icon}</span></span>
+        <span className="ringc" style={{ '--p': badge.earned ? 100 : Math.min(100, Math.round(badge.value / (badge.target || 1) * 100)) } as React.CSSProperties}><span aria-hidden="true">{badge.icon}</span></span>
         <small>{badge.label}</small>
         <em>{state(badge)}</em>
       </button>
@@ -23,11 +22,11 @@ export function Badges({ list }: { list: Badge[] }) {
   const [all, setAll] = useState(false)
   return (
     <section aria-label="Insignias">
-      <div className="title-row">
+      <div className="sec-head">
         <h2>Insignias</h2>
         <button type="button" className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Ver menos' : 'Ver todas ›'}</button>
       </div>
-      <ul className={all ? 'medals all' : 'medals'} onPointerDown={all ? undefined : dragScroll}>
+      <ul className={all ? 'medals rings all' : 'medals rings'} onPointerDown={all ? undefined : dragScroll}>
         {list.map((b) => <One key={b.id} badge={b} onOpen={() => setOpen(b)} />)}
       </ul>
       {open && (

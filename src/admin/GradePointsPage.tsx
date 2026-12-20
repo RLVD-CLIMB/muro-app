@@ -1,5 +1,5 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { listGradePoints, saveGradePoints } from '../data/gradePoints.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
 import { DEFAULT_POINTS, pointsFor } from '../lib/league.ts'
@@ -37,7 +37,7 @@ export function GradePointsPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/admin">‹ Administración</Link></p>
+      <div className="nav-top"><BackLink to="/admin" label="Administración" /></div>
       <h1>Puntos de la liga</h1>
       <p className="muted">Cada bloque distinto que alguien hace en el mes suma estos puntos, según su grado.</p>
       {!values && !error && <p className="muted" aria-busy="true">Cargando…</p>}

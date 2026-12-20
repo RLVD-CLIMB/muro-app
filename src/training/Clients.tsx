@@ -69,7 +69,7 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
 
   return (
     <>
-      <div className="title-row coach-title">
+      <div className="title-row coach-title clients-title">
         <h1>Clientes</h1>
         <button type="button" className="plus" aria-label="Invitar cliente" onClick={() => setSheet('invitar')}>+</button>
       </div>
@@ -115,10 +115,9 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
           <li key={id} className="cl-row pending"><span className="av" aria-hidden="true">{initials(name(id))}</span><span className="who"><strong>{name(id)}</strong><small>Invitación enviada. Falta que acepte.</small></span></li>
         ))}
       </ul>
-      <Link className="all-ok" to="/entreno?tab=clientes&ver=grupos">
-        <span aria-hidden="true">👥</span>
-        <span><strong>Gestionar grupos</strong><small>{groups.length === 1 ? '1 grupo' : `${groups.length} grupos`} · {loose} sin grupo</small></span>
-        <span className="chevron" aria-hidden="true">›</span>
+      <Link className="rowlink all-ok" to="/entreno?tab=clientes&ver=grupos">
+        <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M3 19c.8-3.4 3.2-5 6-5s5.2 1.6 6 5M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5c2 .6 3.2 2.1 3.7 4.5" /></svg></span>
+        <span className="txt">Gestionar grupos<small>{groups.length === 1 ? '1 grupo' : `${groups.length} grupos`} · {loose} sin grupo</small></span>
       </Link>
       {selected && selected.length > 0 && (
         <div className="bulk" role="toolbar" aria-label="Acciones con la selección">

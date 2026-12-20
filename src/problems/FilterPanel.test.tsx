@@ -20,7 +20,7 @@ test('Repeticiones, Autor y Hechos usan el mismo menú flotante que Pared; elegi
   expect(onChange).toHaveBeenCalledWith({ minRepeats: 5 })
   await vi.waitFor(() => expect(screen.queryByRole('button', { name: '5 o más' })).not.toBeInTheDocument())
   await user.click(within(screen.getByRole('group', { name: 'Hechos' })).getByRole('button', { name: 'Todos' }))
-  await user.click(screen.getByRole('button', { name: 'Sin hacer' }))
+  await user.click(screen.getAllByRole('button', { name: 'Sin hacer' }).at(-1)!)
   expect(onChange).toHaveBeenCalledWith({ done: 'notMine' })
 })
 
@@ -28,7 +28,7 @@ test('en Pared se marcan varias y el menú sigue abierto; la última no se desma
   const user = userEvent.setup()
   const onWalls = vi.fn()
   render(<FilterPanel {...props} onChange={() => {}} onWalls={onWalls} />)
-  const group = screen.getByRole('group', { name: 'Pared' })
+  const group = screen.getByRole('group', { name: 'Montaje' })
   await user.click(within(group).getByRole('button', { name: 'Actual' }))
   await user.click(screen.getByRole('button', { name: 'Marzo' }))
   expect(onWalls).toHaveBeenCalledWith(['v1', 'v0'])

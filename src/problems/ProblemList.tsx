@@ -78,14 +78,10 @@ export function ProblemList({ problems, filtered, walls, folders, folder, onFold
     <div className="card-list">
       <div className="list-head">
         {profile && <FolderBar folders={folders} chosen={folder} onChoose={onFolder} />}
-        <div className="view-switch" role="group" aria-label="Vista de la lista">
-          <button type="button" aria-pressed={view === 'filas'} aria-label="Filas" onClick={() => choose('filas')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" /></svg>
-          </button>
-          <button type="button" aria-pressed={view === 'cartas'} aria-label="Cartas" onClick={() => choose('cartas')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z" /></svg>
-          </button>
-        </div>
+        <button type="button" className="icon-btn view-toggle" aria-label="Ver como cartas" aria-pressed={view === 'cartas'}
+          onClick={() => choose(view === 'cartas' ? 'filas' : 'cartas')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z" /></svg>
+        </button>
       </div>
       {profile && folder === 'borradores' ? <DraftList userId={profile.id} onDeleted={onDeleted} /> : (
         <>
@@ -103,7 +99,7 @@ export function ProblemList({ problems, filtered, walls, folders, folder, onFold
               })}
             </ul>
           )}
-          <p className="muted list-hint">Mantén pulsado un bloque para ver sus acciones</p>
+          <p className="sr-only">Mantén pulsado un bloque para ver sus acciones</p>
         </>
       )}
       {menu && <ProblemActions problem={menu.p} wall={wallData.get(menu.p.version_id) ?? null} folders={folders} anchor={menu.r} onClose={() => setMenu(null)} onSimilar={onSimilar} />}

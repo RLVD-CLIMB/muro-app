@@ -151,15 +151,15 @@ test('con cuenta sin unirse, ¡Hecho! lleva a unirse', async () => {
     .toHaveAttribute('href', `/unirse?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
 })
 
-test('un miembro ve quién lo ha hecho, con fecha, estrellas y grado propuesto', async () => {
+test('un miembro ve quién lo ha hecho, con fecha e intentos', async () => {
   signIn()
   renderAt()
   const list = await screen.findByRole('list', { name: 'Quién lo ha hecho' })
   const [mine, other] = within(list).getAllByRole('listitem')
   expect(mine).toHaveTextContent('Yo')
-  expect(mine).toHaveTextContent('30/11/2026 · ★4 · 7A · Flash')
+  expect(mine).toHaveTextContent(/30 nov.*Flash/)
   expect(other).toHaveTextContent('Blas')
-  expect(other).toHaveTextContent(/02\/11\/2026 · ★3 · 7A\+$/)
+  expect(other).toHaveTextContent(/2 nov$/)
   expect(within(mine!).getByRole('button', { name: 'Borrar' })).toBeInTheDocument()
   expect(within(other!).queryByRole('button')).not.toBeInTheDocument()
 })
@@ -192,7 +192,7 @@ test('sin consenso, el grado empieza en el del autor; sin estrellas no se apunta
   await user.click(done()!)
   expect(menuValue('Grado propuesto')).toBe('6C')
   expect(screen.getByRole('button', { name: 'Apuntar' })).toBeDisabled()
-  expect(screen.getByRole('dialog')).toHaveTextContent('Te falta: los intentos y las estrellas')
+  expect(screen.getByRole('dialog')).toHaveTextContent('Te falta: intentos y estrellas')
   expect(m.logAscent).not.toHaveBeenCalled()
 })
 
@@ -207,7 +207,7 @@ test('los intentos son obligatorios: Flash, del 2 al 9 y 10+; uno solo elegido',
     .toEqual(['Flash', '2', '3', '4', '5', '6', '7', '8', '9', '10+'])
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
   expect(screen.getByRole('button', { name: 'Apuntar' })).toBeDisabled()
-  expect(screen.getByRole('dialog')).toHaveTextContent('Te falta: los intentos')
+  expect(screen.getByRole('dialog')).toHaveTextContent('Te falta: intentos')
   expect(m.logAscent).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: '2 intentos' }))
   await user.click(screen.getByRole('button', { name: '10 o más intentos' }))
@@ -236,7 +236,7 @@ test('al llegar desde ¡Hecho! de la principal, el formulario ya está abierto y
   signIn()
   renderAt({ pathname: '/bloques/a', state: { hecho: true } })
   expect(await screen.findByRole('dialog', { name: '¡Hecho!' })).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+  await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
@@ -367,7 +367,7 @@ test('si se sale mientras guarda, al terminar no vuelve al detalle', async () =>
   expect(screen.getByTestId('ruta').textContent).toBe('/')
 })
 
-test('mientras guarda, la hoja no se puede cerrar: ni Cancelar, ni Escape, ni tocando fuera', async () => {
+test('mientras guarda, la hoja no se puede cerrar: ni Escape, ni tocando fuera', async () => {
   const user = userEvent.setup()
   signIn()
   const saving = deferred()
@@ -376,7 +376,6 @@ test('mientras guarda, la hoja no se puede cerrar: ni Cancelar, ni Escape, ni to
   await ready()
   await user.click(done()!)
   await logWithStars(user)
-  expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Apuntar' })).toBeDisabled()
   await user.keyboard('{Escape}')
   await user.click(container.querySelector('.sheet-backdrop')!)
@@ -394,7 +393,8 @@ test('si falla al guardar, la hoja se puede volver a cerrar', async () => {
   await ready()
   await user.click(done()!)
   await logWithStars(user)
-  await user.click(await screen.findByRole('button', { name: 'Cancelar' }))
+  await screen.findByRole('alert')
+  await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
@@ -437,7 +437,7 @@ test('al volver de entrar con ?hecho=1 el formulario está abierto; al cerrarlo 
   renderAt('/bloques/a?hechos=notMine&hecho=1')
   expect(await screen.findByRole('dialog', { name: '¡Hecho!' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Volver al muro' })).toHaveAttribute('href', '/?hechos=notMine&bloque=a')
-  await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+  await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByTestId('ruta').textContent).toBe('/bloques/a?hechos=notMine')
 })
@@ -451,7 +451,7 @@ test('enseña el rey del bloque entre quienes no se ocultan', async () => {
   renderAt()
   const crown = await screen.findByRole('button', { name: 'Rey del bloque: Ana. Qué significa' })
   await userEvent.click(crown)
-  expect(screen.getByText(/repetido en los últimos 90 días \(2\)/)).toBeInTheDocument()
+  expect(screen.getByText(/90 días \(2\)/)).toBeInTheDocument()
 })
 
 test('un miembro no ve Borrar bloque en el de otro', async () => {

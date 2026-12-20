@@ -13,7 +13,7 @@ export function PushToggle() {
   }
   return (
     <details className="group">
-      <summary>Avisos en el móvil</summary>
+      <summary><span className="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4" /></svg></span><span className="txt">Avisos</span></summary>
       {state === 'no-disponible' && <p className="muted">En iPhone, añade antes Spraywall a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde ahí.</p>}
       {state === 'bloqueados' && <p className="muted">Los avisos están bloqueados. Actívalos en los ajustes del móvil para Spraywall.</p>}
       {(state === 'apagados' || state === 'encendidos') && (

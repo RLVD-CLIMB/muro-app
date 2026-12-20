@@ -91,12 +91,10 @@ describe('VersionsPage', () => {
     expect(within(borrador).getByText('Muro de mayo')).toBeInTheDocument()
     expect(within(borrador).getAllByRole('img')).toHaveLength(2)
     const publicadas = screen.getByRole('region', { name: 'Paredes publicadas' })
+    expect(within(publicadas).getByRole('heading', { name: 'Paredes activas 1' })).toBeInTheDocument()
     expect(within(publicadas).getByText('Muro de noviembre')).toBeInTheDocument()
     expect(within(publicadas).getByText('Activa')).toBeInTheDocument()
     expect(within(publicadas).queryByRole('button', { name: /^Borrar el borrador/ })).not.toBeInTheDocument()
-    // Crear va siempre primero, antes de los borradores
-    const nueva = screen.getByRole('region', { name: 'Pared nueva' })
-    expect(nueva.compareDocumentPosition(borrador) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   test('con un borrador en marcha se puede crear otro: hay varios a la vez y se publican de uno en uno', async () => {

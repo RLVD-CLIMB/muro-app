@@ -26,7 +26,8 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
   const [step, setStep] = useState<'start' | 'own' | 'coach' | number>(draft?.step ?? (onCancel ? 0 : 'start'))
   const [answers, setAnswers] = useState<Partial<Answers>>(draft?.answers ?? { material: [], dias: [], roca: [], otro: [] })
   const [marks, setMarks] = useState<TestMark[] | null>(null)
-  const onResult = step === GROUPS.length
+  const all = visible(answers)
+  const onResult = typeof step === 'number' && step >= all.length
   // Los tests que ya tiene hechos se usan como indicativo y no se repiten
   useEffect(() => {
     if (!onResult) return
@@ -35,7 +36,7 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
       setMarks(logs.flatMap((l) => (l.value != null && tests.has(l.exercise_id) ? [{ name: tests.get(l.exercise_id)!, value: l.value, date: l.date, edge_mm: l.edge_mm }] : [])))
     }).catch(() => setMarks([]))
   }, [onResult, me])
-  useEffect(() => { if (typeof step === 'number') saveDraft({ step: Math.min(step, GROUPS.length - 1), answers }) }, [step, answers])
+  useEffect(() => { if (typeof step === 'number') saveDraft({ step: Math.min(step, visible(answers).length - 1), answers }) }, [step, answers])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const back = (to: 'start' | number) => <button type="button" className="link plan-back" onClick={() => setStep(to)}>Atrás</button>
@@ -65,17 +66,16 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
     </section>
   )
 
-  if (step < GROUPS.length) {
-    const todo = visible(answers).filter((q) => q.group === step)
-    const ready = todo.every((q) => answered(q, answers))
+  if (step < all.length) {
+    // Una pregunta por pantalla
+    const q = all[step]!
     return (
-      <section className="onboarding" aria-label="Cuestionario">
+      <section className="onboarding one" aria-label="Cuestionario">
         {step === 0 && onCancel ? <button type="button" className="link plan-back" onClick={onCancel}>Cancelar</button> : back(step === 0 ? 'start' : step - 1)}
-        <progress max={GROUPS.length} value={step + 1} aria-label="Pantalla" />
-        <p className="muted">{`${step + 1} de ${GROUPS.length}`}</p>
-        <h2>{GROUPS[step]}</h2>
-        {todo.map((q) => <QuestionField key={q.key} q={q} a={answers} onChange={(v) => setAnswers({ ...answers, [q.key]: v })} />)}
-        <button type="button" className="today-go" disabled={!ready} onClick={() => setStep(step + 1)}>{step === GROUPS.length - 1 ? 'Ver mi plan' : 'Siguiente'}</button>
+        <progress max={all.length} value={step + 1} aria-label="Pantalla" />
+        <p className="muted">{`${step + 1} de ${all.length} · ${GROUPS[q.group]}`}</p>
+        <QuestionField key={q.key} q={q} a={answers} onChange={(v) => setAnswers({ ...answers, [q.key]: v })} />
+        <button type="button" className="today-go" disabled={!answered(q, answers)} onClick={() => setStep(step + 1)}>{step === all.length - 1 ? 'Ver mi plan' : 'Siguiente'}</button>
         <p className="muted">Se guarda lo que contestas: puedes salir y seguir otro día.</p>
       </section>
     )
@@ -106,7 +106,7 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
   }
   return (
     <section className="onboarding" aria-label="Tu plan">
-      {back(GROUPS.length - 1)}
+      {back(all.length - 1)}
       <h2>{`Nivel ${CLIMB_LEVELS[result.level].toLowerCase()} · ${first.length} días por semana`}</h2>
       <div className="phase-line">
         {result.plan.blocks.map((b) => <span key={b.name} data-fase={phaseOf(b.goal)} style={{ flex: b.weeks }}>{b.name}</span>)}

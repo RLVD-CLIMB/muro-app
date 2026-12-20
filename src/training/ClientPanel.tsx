@@ -1,3 +1,4 @@
+import { BackLink } from '../ui/BackLink.tsx'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -40,7 +41,7 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
       {!data && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {data && !active && (
         <>
-          <RouterLink to="/entreno?tab=clientes" className="back">‹ Clientes</RouterLink>
+          <div className="nav-top"><BackLink to="/entreno?tab=clientes" label="Clientes" /></div>
           <p className="muted">No entrenas a esta persona.</p>
         </>
       )}
@@ -79,14 +80,20 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   const week = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(today), i))
   const inWeek = training.allDays.filter((d) => week.includes(d.date))
   const plan = currentPlan(data, id, today)
+  const current = training.allDays.find((d) => week.includes(d.date))
+  const weekLabel = current && `${current.block.name}, semana ${current.blockWeek}`
   const group = plan?.group_id ? data.groups.find((g) => g.id === plan.group_id && g.coach_id === me) : undefined
-  const back = <button type="button" className="back" onClick={() => go()}>‹ {name}</button>
+  const back = <div className="nav-top"><BackLink to={`/entreno/clientes/${id}`} label={name} /></div>
 
   if (view === 'chat') {
     return (
       <>
-        {back}
-        <div className="chat-top"><span className="av" aria-hidden="true">{initials(name)}</span><h1>{name}</h1></div>
+        <div className="chat-top">
+          <BackLink to={`/entreno/clientes/${id}`} label="" name={`Volver a ${name}`} />
+          <span className="av" aria-hidden="true">{initials(name)}</span>
+          <div className="txt"><h1>{name}</h1><small>{[group?.name, weekLabel].filter(Boolean).join(' · ')}</small></div>
+          <RouterLink className="icon-btn" to={`/entreno/clientes/${id}`} aria-label={`Ficha de ${name}`}>{toolIcon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c1-4 4.5-6 8-6s7 2 8 6')}</RouterLink>
+        </div>
         <Chat coachId={me} clientId={id} me={me} title={`Chat con ${name}`} reply={reply} onReplied={() => setReply(null)} sessionLabel={label} onRead={onRead} />
       </>
     )
@@ -120,7 +127,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   }
 
   const last = done[0]
-  const thisWeek = training.allDays.find((d) => week.includes(d.date))
+  const thisWeek = current
   const doneCount = inWeek.filter((d) => d.done).length
   const personalize = () => {
     if (!plan || !group || !window.confirm(`¿Copiar el plan solo para ${name}? Saldrá del grupo ${group.name}.`)) return
@@ -137,9 +144,9 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   )
   return (
     <>
-      <div className="title-row">
-        <RouterLink to="/entreno?tab=clientes" className="back">‹ Clientes</RouterLink>
-        <button type="button" className="plus" aria-label={`Más opciones de ${name}`} onClick={() => setSheet('menu')}>⋯</button>
+      <div className="nav-top">
+        <BackLink to="/entreno?tab=clientes" label="Clientes" />
+        <button type="button" className="icon-btn" aria-label={`Más opciones de ${name}`} onClick={() => setSheet('menu')}>⋯</button>
       </div>
       <div className="coach-head" data-fase={thisWeek ? phaseOf(thisWeek.block.goal) : 'gris'}>
         <h1>{name}</h1>
@@ -147,9 +154,9 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
       </div>
       {(error || training.error) && <p role="alert" className="error">{error ?? training.error}</p>}
       <div className="card goal-card">
-        <span className="ring" style={{ '--p': inWeek.length ? (doneCount / inWeek.length) * 100 : 0 } as CSSProperties} aria-hidden="true"><b>{`${doneCount}/${inWeek.length}`}</b></span>
+        <span className="ringc" style={{ '--p': inWeek.length ? (doneCount / inWeek.length) * 100 : 0 } as CSSProperties} aria-hidden="true"><span>{`${doneCount}/${inWeek.length}`}</span></span>
         <span>
-          <strong>{goal ? `Quiere: ${goal}` : 'Sin objetivo apuntado'}</strong>
+          <strong>{goal || 'Sin objetivo apuntado'}</strong>
           <small>{`Esta semana ${doneCount} de ${inWeek.length} sesiones · nivel ${CLIMB_LEVELS[level as ClimbLevel]?.toLowerCase() ?? 'sin indicar'}`}</small>
         </span>
       </div>
@@ -161,6 +168,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
         <button type="button" onClick={() => go('marcas')}>{toolIcon('M4 4v16h16M7 15l4-5 3 3 5-6')}Marcas</button>
       </div>
       <div className="card strip">
+        <p className="grupo-titulo">Su semana</p>
         <WeekRow label="Su semana" days={week} on={(d) => training.allDays.filter((x) => x.date === d)} today={today} onDay={() => go('calendario')} />
       </div>
       {last ? (

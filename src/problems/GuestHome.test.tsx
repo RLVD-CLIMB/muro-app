@@ -43,10 +43,10 @@ test('sin sitio elegido, lo primero es el mapa con los sitios públicos; al toca
   m.guestWall.mockResolvedValue({ site: 'Sputnik', wall, problems: [problem('a', 'Uno', { h1: 'start' })] })
   open()
   expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
-  // Solo públicos y con ubicación
-  const list = await screen.findByRole('list', { name: 'Rocódromos públicos' })
-  expect(list.children).toHaveLength(1)
-  await user.click(await screen.findByRole('button', { name: 'Punto Sputnik' }))
+  // Solo públicos y con ubicación: un único punto en el mapa, elegido de entrada
+  expect(await screen.findAllByRole('button', { name: /^Punto / })).toHaveLength(1)
+  expect(screen.getByRole('region', { name: 'Sitio elegido' })).toHaveTextContent('Sputnik')
+  await user.click(await screen.findByRole('button', { name: 'Ver los bloques ›' }))
   expect(await screen.findByText(/Uno/)).toBeInTheDocument()
   expect(m.guestWall).toHaveBeenCalledWith('s1')
   expect(localStorage.getItem('sitio-actual')).toBe('s1')

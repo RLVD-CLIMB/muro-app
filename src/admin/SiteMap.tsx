@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css'
 import { useEffect, useRef, useState } from 'react'
 
 export type Point = { lat: number; lng: number }
-export type Marker = Point & { label: string; onTap?: () => void }
+export type Marker = Point & { label: string; onTap?: () => void; selected?: boolean }
 
 /** Sin puntos, la península entera */
 const SPAIN: L.LatLngTuple = [40.2, -3.7]
@@ -19,13 +19,14 @@ const WHY: Record<number, string> = {
 }
 
 /** Mapa de OpenStreetMap: enseña marcadores o, con `onPick`, deja colocar uno (tocando o arrastrando). Con `locate`, un botón lo centra en ti */
-export default function SiteMap({ markers = [], picked, onPick, locate }: { markers?: Marker[]; picked?: Point | null; onPick?: (p: Point) => void; locate?: boolean }) {
+export default function SiteMap({ markers = [], picked, onPick, locate, inset }: { markers?: Marker[]; picked?: Point | null; onPick?: (p: Point) => void; locate?: boolean; inset?: { top: number; bottom: number } }) {
   const me = useRef<L.Marker | null>(null)
   const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
   const pick = useRef(onPick)
+  const fitted = useRef('')
   useEffect(() => { pick.current = onPick }, [onPick])
 
   useEffect(() => {
@@ -34,16 +35,19 @@ export default function SiteMap({ markers = [], picked, onPick, locate }: { mark
     m.on('click', (e) => pick.current?.(e.latlng))
     layer.current = L.layerGroup().addTo(m)
     map.current = m
-    return () => { m.remove(); map.current = null }
+    // Si el contenedor cambia de tamaño (pantalla completa, teclado), el mapa se recalcula
+    const watch = new ResizeObserver(() => m.invalidateSize())
+    watch.observe(box.current!)
+    return () => { watch.disconnect(); m.remove(); map.current = null; fitted.current = '' }
   }, [])
 
-  const key = JSON.stringify([markers.map((m) => [m.lat, m.lng, m.label]), picked])
+  const key = JSON.stringify([markers.map((m) => [m.lat, m.lng, m.label, m.selected]), picked])
   useEffect(() => {
     const m = map.current
     if (!m || !layer.current) return
     layer.current.clearLayers()
     for (const x of markers) {
-      const marker = L.marker([x.lat, x.lng], { icon: icon(), title: x.label, alt: x.label }).addTo(layer.current)
+      const marker = L.marker([x.lat, x.lng], { icon: icon(x.selected ? 'map-pin sel' : 'map-pin'), title: x.label, alt: x.label }).addTo(layer.current)
       if (x.onTap) marker.on('click', x.onTap)
     }
     if (picked) {
@@ -51,7 +55,11 @@ export default function SiteMap({ markers = [], picked, onPick, locate }: { mark
       marker.on('dragend', () => pick.current?.(marker.getLatLng()))
       m.setView([picked.lat, picked.lng], Math.max(m.getZoom(), 16))
     } else if (markers.length) {
-      m.fitBounds(L.latLngBounds(markers.map((x) => [x.lat, x.lng])), { padding: [30, 30], maxZoom: 15 })
+      // Cambiar solo cuál está elegido no vuelve a encuadrar
+      const at = JSON.stringify(markers.map((x) => [x.lat, x.lng]))
+      if (fitted.current === at) return
+      fitted.current = at
+      m.fitBounds(L.latLngBounds(markers.map((x) => [x.lat, x.lng])), { paddingTopLeft: [30, inset?.top ?? 30], paddingBottomRight: [30, inset?.bottom ?? 30], maxZoom: 15 })
     }
     // `key` resume marcadores y punto elegido
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,7 +83,7 @@ export default function SiteMap({ markers = [], picked, onPick, locate }: { mark
   return (
     <>
       <div ref={box} className="map" />
-      {locate && <button type="button" className="secondary locate" onClick={center}>◎ Centrar en mi ubicación</button>}
+      {locate && <button type="button" className="secondary locate" onClick={center} aria-label="Centrar en mi ubicación" title="Centrar en mi ubicación">◎</button>}
       {error && <p role="alert" className="error">{error}</p>}
     </>
   )

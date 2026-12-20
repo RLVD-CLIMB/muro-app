@@ -59,7 +59,7 @@ test('el entrenador ve cómo va y responde a su último comentario por el chat',
   const user = userEvent.setup()
   renderAt('c')
   expect(await screen.findByRole('heading', { name: 'Clara' })).toBeInTheDocument()
-  expect(screen.getByText(/^Nivel intermedio/)).toBeInTheDocument()
+  expect(screen.getByText(/nivel intermedio/)).toBeInTheDocument()
   const last = await screen.findByRole('region', { name: 'Última sesión' })
   await waitFor(() => expect(last).toHaveTextContent('Lunes · Dedos máxEsfuerzo 8 de 10“Me dolió un dedo”'))
 
@@ -80,7 +80,7 @@ test('el entrenador ve cómo va y responde a su último comentario por el chat',
 test('su plan se ve sin poder hacer sus sesiones', async () => {
   const user = userEvent.setup()
   renderAt('c')
-  await user.click(await screen.findByRole('button', { name: 'Su calendario', hidden: true }))
+  await user.click(await screen.findByRole('button', { name: /Su calendario/ }))
   expect(await screen.findByRole('region', { name: 'Su plan' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Empezar sesión' })).not.toBeInTheDocument()
 })
@@ -95,7 +95,8 @@ test('a quien no entrena no se le ve', async () => {
 test('el entrenador apunta qué quiere conseguir su cliente', async () => {
   const user = userEvent.setup()
   renderAt('c')
-  await user.type(await screen.findByLabelText('Qué quiere conseguir'), 'Hacer 10 dominadas')
+  await user.click(await screen.findByRole('button', { name: /Cambiar objetivo/ }))
+  await user.type(screen.getByLabelText('Qué quiere conseguir'), 'Hacer 10 dominadas')
   await user.click(screen.getByRole('button', { name: 'Guardar objetivo' }))
   expect(api.setClientGoal).toHaveBeenCalledWith('k', 'c', 'Hacer 10 dominadas')
   expect(await screen.findByText('Guardado')).toBeInTheDocument()

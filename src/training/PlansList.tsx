@@ -16,15 +16,16 @@ export function PlansList({ data, me, coach }: { data: TrainingData; me: string;
   const mine = data.plans.filter((p) => p.owner_id === me)
   return (
     <section aria-label="Planes">
-      <Link className="button" to="/entreno/planes/nuevo">Nuevo plan</Link>
       {mine.length === 0 && (
         <p className="muted">{coach ? 'Crea un plan como plantilla y asígnalo a un cliente o a un grupo.' : 'Crea tu plan de entrenamiento.'}</p>
       )}
-      <ul className="plain-list plans" aria-label="Mis planes">
+      <ul className="rows" aria-label="Mis planes">
         {mine.map((p) => (
           <li key={p.id}>
-            <Link to={`/entreno/planes/${p.id}`}><strong>{p.name}</strong></Link>
-            <span className="muted">{planTarget(p, data, me)} · desde {shortDate(p.start_date, true)}</span>
+            <Link className="row" to={`/entreno/planes/${p.id}`}>
+              <span><b>{p.name}</b><small>{planTarget(p, data, me)} · desde {shortDate(p.start_date, true)}</small></span>
+              <span className="chevron" aria-hidden="true">›</span>
+            </Link>
           </li>
         ))}
       </ul>

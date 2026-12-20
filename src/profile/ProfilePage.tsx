@@ -16,9 +16,9 @@ import { listSites } from '../data/sites.ts'
 import { getPlans } from '../data/subscriptions.ts'
 import { listPublishedWalls } from '../data/wallsApi.ts'
 import { gradeLabel } from '../lib/grades.ts'
-import { league, type GradePoints } from '../lib/league.ts'
+import { type GradePoints } from '../lib/league.ts'
 import { planSummary, type Plan } from '../lib/plans.ts'
-import { level } from '../lib/progress.ts'
+import { gradeCounts, level } from '../lib/progress.ts'
 import { Badges } from './Badges.tsx'
 import { badges, DEFAULT_BADGES, type BadgeDef } from '../lib/badges.ts'
 import { kingCount, type GroupClimb } from '../lib/community.ts'
@@ -222,9 +222,8 @@ function useMyAscents(userId: string | undefined) {
   }, [userId])
 
   const today = new Date().toLocaleDateString('sv-SE')
-  const month = today.slice(0, 7)
   const here = extra ? extra.group.filter((c) => !extra.walls.size || !c.versionId || extra.walls.has(c.versionId)) : []
-  const place = extra ? league(here.filter((c) => c.climbedOn.startsWith(month)), extra.points).findIndex((r) => r.userId === userId) + 1 : 0
+  const grades = rows ? gradeCounts(rows) : []
   const kings = userId ? kingCount(here, userId, today) : 0
   const list = rows && extra
     ? badges(extra.defs.length ? extra.defs : DEFAULT_BADGES, { climbs: extra.mine, stars5: new Set(rows.filter((r) => r.stars === 5).map((r) => r.problemId)).size, kings, sets: extra.sets, points: extra.points })
@@ -238,8 +237,8 @@ function useMyAscents(userId: string | undefined) {
     site: extra?.site ?? null,
     since: first ? new Date(`${first}T12:00:00`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }) : null,
     level: now === null ? '–' : gradeLabel(Math.round(now)),
-    place,
-    kings,
+    top: grades[0] ? gradeLabel(grades[0].grade) : '–',
+    blocks: grades.reduce((t, g) => t + g.count, 0),
     badges: list,
   }
 }
@@ -284,6 +283,7 @@ export function ProfilePage() {
         {mine.since && <p className="muted">Escalando aquí desde {mine.since}</p>}
       </div>
       <Link className="menu-link mi-roco" to="/rocodromo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11Zm0-8.6a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z" /></svg>
         <span><small>Mi rocódromo</small><strong>{mine.site ?? 'Elegir'}</strong></span>
         <span className="cambiar">Cambiar</span>
       </Link>
@@ -301,8 +301,8 @@ export function ProfilePage() {
         <>
           <dl className="tiles stats">
             <div><dt>Tu nivel</dt><dd>{mine.level}</dd></div>
-            <div><Link to="/comunidad"><dt>Este mes</dt><dd>{mine.place ? `${mine.place}.º` : '–'}</dd></Link></div>
-            <div><dt>Reinados</dt><dd>👑 {mine.kings}</dd></div>
+            <div><dt>Grado máximo</dt><dd>{mine.top}</dd></div>
+            <div><dt>Bloques</dt><dd>{mine.blocks}</dd></div>
           </dl>
           <section aria-label="Mi progreso"><Progress ascents={mine.rows} part="main" /></section>
         </>

@@ -1,152 +1,210 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link as RouterLink } from 'react-router'
-import { addToGroup, createGroup, deleteGroup, getPlan, inviteClient, listClientsSessionLogs, removeFromGroup, sessionTitles, type SessionLog } from '../data/training.ts'
-import { clientSummary, phaseOf, planDays, shortDate, todayLocal } from '../lib/training.ts'
-import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { addToGroup, copyPlan, createGroup, endCoaching, inviteClient, removeFromGroup, sendMessage } from '../data/training.ts'
+import { todayLocal } from '../lib/training.ts'
+import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { plansFor, type TrainingData } from './TrainingPage.tsx'
+import type { TrainingData } from './TrainingPage.tsx'
+import { initials, useCoachBoard } from './useCoachBoard.ts'
 
-/** Clientes del entrenador (invitar, terminar) y sus grupos de entrenamiento. */
-export function Clients({ data, me, onChange, today = todayLocal(), unread = [] }: {
+const ORDERS = { atencion: 'Atención', nombre: 'Nombre', cumplimiento: 'Cumplimiento' } as const
+const TONE = { bad: 0, acc: 1, warn: 2 }
+const DOT = { ok: 'Hecha', skip: 'Saltada', pend: 'Pendiente' } as const
+
+/** Clientes del entrenador: buscar, filtrar por grupo y actuar sobre uno o varios. */
+export function Clients({ data, me, onChange, today = todayLocal(), unread = [], mode }: {
+  mode?: ReactNode
   data: TrainingData; me: string; onChange: () => Promise<unknown>; today?: string; unread?: string[]
 }) {
+  const board = useCoachBoard(data, me, unread, today)
+  const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  const [group, setGroup] = useState('')
+  const [order, setOrder] = useState<keyof typeof ORDERS>('atencion')
+  const [selected, setSelected] = useState<string[] | null>(null)
+  const [sheet, setSheet] = useState<'invitar' | 'orden' | 'opciones' | 'grupo' | 'plan' | 'mensaje' | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [groupName, setGroupName] = useState('')
-  const [adding, setAdding] = useState(false)
   const name = (id: string) => data.names.get(id) ?? 'Miembro'
   const mine = data.links.filter((l) => l.coach_id === me)
-  const active = mine.filter((l) => l.status === 'activo').map((l) => l.client_id)
   const invited = mine.filter((l) => l.status === 'invitado').map((l) => l.client_id)
-  const linked = new Set([...active, ...invited, me])
-  const candidates = [...data.names].filter(([id]) => !linked.has(id)).sort((a, b) => a[1].localeCompare(b[1], 'es'))
   const groups = data.groups.filter((g) => g.coach_id === me)
+  const groupOf = (id: string) => groups.find((g) => g.members.includes(id))
+  const total = board.clients.length
+  const loose = board.clients.filter((c) => !groupOf(c.id)).length
 
-  async function run(action: () => Promise<void>) {
+  const rank = (id: string) => { const t = board.rows.get(id)?.attention?.tone; return t ? TONE[t] : 9 }
+  const rate = (id: string) => { const r = board.rows.get(id); return r?.of ? r.done / r.of : 1 }
+  const shown = board.clients
+    .filter((c) => (!group || (group === 'sin' ? !groupOf(c.id) : groupOf(c.id)?.id === group)) && c.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => (order === 'atencion' ? rank(a.id) - rank(b.id) : order === 'cumplimiento' ? rate(a.id) - rate(b.id) : 0) || a.name.localeCompare(b.name, 'es'))
+
+  const close = () => { setSheet(null); setError(null) }
+  async function run(action: () => Promise<unknown>) {
     setBusy(true)
     setError(null)
     try {
       await action()
       await onChange()
+      setSheet(null)
+      setSelected(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Algo ha fallado')
     } finally {
       setBusy(false)
     }
   }
-  function addGroup(e: FormEvent) {
-    e.preventDefault()
-    if (groupName.trim()) run(async () => { await createGroup(groupName); setGroupName('') })
-  }
+  const forEach = (action: (id: string) => Promise<unknown>) => run(async () => { for (const id of selected ?? []) await action(id) })
+  const toGroup = (groupId: string) => forEach(async (id) => {
+    const old = groupOf(id)
+    if (old?.id === groupId) return
+    if (old) await removeFromGroup(old.id, id)
+    await addToGroup(groupId, id)
+  })
+  const toggle = (id: string) => setSelected((s) => {
+    const next = s!.includes(id) ? s!.filter((x) => x !== id) : [...s!, id]
+    return next.length ? next : null
+  })
+  const many = selected?.length === 1 ? '1 cliente' : `${selected?.length ?? 0} clientes`
 
   return (
     <>
-      {error && <p role="alert" className="error">{error}</p>}
-      <section className="clients" aria-label="Tus clientes">
-        {active.length === 0 && invited.length === 0 && <p className="muted">Aún no tienes clientes. Invita a un miembro: tendrá que aceptar.</p>}
-        <ul className="client-list" aria-label="Clientes">
-          {active.map((id) => (
-            <li key={id}>
-              <ClientCard id={id} data={data} name={name(id)} goal={mine.find((l) => l.client_id === id)?.goal} today={today} unread={unread.includes(id)} />
-            </li>
+      <div className="title-row coach-title">
+        <h1>Clientes</h1>
+        <button type="button" className="plus" aria-label="Invitar cliente" onClick={() => setSheet('invitar')}>+</button>
+      </div>
+      <ProfileButton />
+      {mode}
+      {(error && !sheet) && <p role="alert" className="error">{error}</p>}
+      <input type="search" className="coach-search" aria-label="Buscar cliente" placeholder={`Buscar entre tus ${total} clientes`} value={q} onChange={(e) => setQ(e.target.value)} />
+      {groups.length > 0 && (
+        <div className="scroll-chips" role="group" aria-label="Grupo">
+          {[{ id: '', name: 'Todos', n: total }, ...groups.map((g) => ({ id: g.id, name: g.name, n: g.members.length })), { id: 'sin', name: 'Sin grupo', n: loose }].map((g) => (
+            <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)}>{g.name} <small>{g.n}</small></button>
           ))}
-          {invited.map((id) => (
-            <li key={id} className="card pending"><strong>{name(id)}</strong><small>Invitación enviada. Falta que acepte.</small></li>
-          ))}
-        </ul>
-        <button type="button" className="big-button" onClick={() => setAdding(true)}>+ Añadir cliente</button>
-      </section>
-      {adding && <AddClient candidates={candidates} invited={invited.map((id) => [id, name(id)])} busy={busy} error={error}
-        onInvite={(id) => run(() => inviteClient(id))} onClose={() => setAdding(false)} />}
-
-      <details className="more">
-      <summary>Grupos y actividad</summary>
-      {active.length > 0 && <Activity clients={active} name={name} />}
-
-      <section className="card" aria-labelledby="grupos-titulo">
-        <h2 id="grupos-titulo">Grupos</h2>
-        {groups.map((g) => {
-          const outside = active.filter((id) => !g.members.includes(id))
+        </div>
+      )}
+      <div className="cl-bar">
+        <span>{shown.length === 1 ? '1 cliente' : `${shown.length} clientes`}</span>
+        <button type="button" className="link" onClick={() => setSheet('orden')}>Orden: {ORDERS[order]} ▾</button>
+        {total > 0 && <button type="button" className="link" onClick={() => setSelected(selected ? null : [])}>{selected ? 'Cancelar' : 'Seleccionar'}</button>}
+      </div>
+      <p className="wk-leg" aria-hidden="true"><span>Semana (L–D):</span>{Object.entries(DOT).map(([k, t]) => <span key={k}><i className={k} />{t}</span>)}</p>
+      {selected && <button type="button" className="link" onClick={() => setSelected(shown.map((c) => c.id))}>Seleccionar {shown.length === 1 ? 'a 1' : `los ${shown.length}`}</button>}
+      {total === 0 && invited.length === 0 && <p className="muted">Aún no tienes clientes. Invita a un miembro: tendrá que aceptar.</p>}
+      <ul className={selected ? 'cl-list selecting' : 'cl-list'} aria-label="Clientes">
+        {shown.map((c) => {
+          const row = board.rows.get(c.id)!
+          const on = selected?.includes(c.id)
           return (
-            <div key={g.id} className="group" role="group" aria-label={`Grupo ${g.name}`}>
-              <h3>{g.name}</h3>
-              <div className="chips">
-                {g.members.map((id) => (
-                  <button key={id} type="button" aria-label={`Sacar a ${name(id)} de ${g.name}`} disabled={busy}
-                    onClick={() => run(() => removeFromGroup(g.id, id))}>{name(id)} ×</button>
-                ))}
-                {g.members.length === 0 && <span className="muted">Sin miembros</span>}
-              </div>
-              <div className="row-buttons">
-                {outside.length > 0 && (
-                  <MenuSelect label={`Añadir a ${g.name}`} text="Añadir cliente" chosen={[]}
-                    options={outside.map((id) => ({ value: id, label: name(id) }))} onChange={([id]) => id && run(() => addToGroup(g.id, id))} />
-                )}
-                <button type="button" className="link danger" disabled={busy}
-                  onClick={() => window.confirm(`¿Borrar el grupo ${g.name}? Sus planes de grupo también se borran.`) && run(() => deleteGroup(g.id))}>Borrar grupo</button>
-              </div>
-            </div>
+            <li key={c.id}>
+              <button type="button" className="cl-row" aria-pressed={selected ? on : undefined}
+                onClick={() => (selected ? toggle(c.id) : navigate(`/entreno/clientes/${c.id}`))}>
+                <span className={row.attention?.tone === 'acc' ? 'av dot' : 'av'} aria-hidden="true">{on ? '✓' : initials(c.name)}</span>
+                <span className="who">
+                  <strong>{c.name}</strong>
+                  <small className={row.attention && `at-${row.attention.tone}`}>{row.attention?.text ?? groupOf(c.id)?.name ?? (c.plan ? 'Plan propio' : 'Sin plan')}</small>
+                </span>
+                <span className="wk" role="img" aria-label={`Esta semana: ${row.done} de ${row.of} hechas`}>{row.week.map((d, i) => <i key={i} className={d || 'no'} />)}</span>
+                <b className="cum">{row.done}/{row.of}</b>
+              </button>
+            </li>
           )
         })}
-        <form className="new-folder" onSubmit={addGroup}>
-          <input aria-label="Grupo nuevo" placeholder="Nombre del grupo" maxLength={40} value={groupName} onChange={(e) => setGroupName(e.target.value)} />
-          <button type="submit" disabled={busy}>Crear</button>
-        </form>
-      </section>
-      </details>
+        {!q && !group && invited.map((id) => (
+          <li key={id} className="cl-row pending"><span className="av" aria-hidden="true">{initials(name(id))}</span><span className="who"><strong>{name(id)}</strong><small>Invitación enviada. Falta que acepte.</small></span></li>
+        ))}
+      </ul>
+      <Link className="all-ok" to="/entreno?tab=clientes&ver=grupos">
+        <span aria-hidden="true">👥</span>
+        <span><strong>Gestionar grupos</strong><small>{groups.length === 1 ? '1 grupo' : `${groups.length} grupos`} · {loose} sin grupo</small></span>
+        <span className="chevron" aria-hidden="true">›</span>
+      </Link>
+      {selected && selected.length > 0 && (
+        <div className="bulk" role="toolbar" aria-label="Acciones con la selección">
+          <span>{selected.length === 1 ? '1 seleccionado' : `${selected.length} seleccionados`}</span>
+          <button type="button" className="secondary" onClick={() => setSelected(null)}>Deseleccionar</button>
+          <button type="button" onClick={() => setSheet('opciones')}>Opciones</button>
+        </div>
+      )}
+
+      {sheet === 'invitar' && <AddClient candidates={[...data.names].filter(([id]) => id !== me && !mine.some((l) => l.client_id === id && l.status !== 'terminado'))} invited={invited.map((id) => [id, name(id)])}
+        busy={busy} error={error} onInvite={(id) => { setBusy(true); setError(null); inviteClient(id).then(onChange).catch((e: Error) => setError(e.message)).finally(() => setBusy(false)) }} onClose={close} />}
+      {sheet === 'orden' && (
+        <Sheet title="Ordenar clientes" onClose={close}>
+          <div className="choices">
+            {(Object.keys(ORDERS) as (keyof typeof ORDERS)[]).map((k) => (
+              <button key={k} type="button" className="secondary" aria-pressed={order === k} onClick={() => { setOrder(k); close() }}>{ORDERS[k]}{order === k && ' ✓'}</button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'opciones' && (
+        <Sheet title="Opciones" onClose={close}>
+          {error && <p role="alert" className="error">{error}</p>}
+          <p className="muted">A {many}</p>
+          <div className="choices">
+            <button type="button" className="secondary" onClick={() => setSheet('grupo')}>Asignar a grupo</button>
+            <button type="button" className="secondary" onClick={() => setSheet('plan')}>Asignar plan</button>
+            <button type="button" className="secondary" onClick={() => setSheet('mensaje')}>Enviar mensaje</button>
+            <button type="button" className="secondary danger" disabled={busy}
+              onClick={() => window.confirm(`¿Dejar de entrenar a ${many}? Saldrán de tus grupos y conservan su historial.`) && forEach(endCoaching)}>Terminar relación…</button>
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'grupo' && <AssignGroup groups={groups} busy={busy} error={error} many={many} onClose={close} onPick={toGroup}
+        onCreate={(n) => run(async () => {
+          await createGroup(n)
+          const fresh = (await onChange()) as TrainingData | void
+          const made = fresh?.groups.find((g) => g.coach_id === me && g.name === n.trim())
+          if (made) for (const id of selected ?? []) { const old = groupOf(id); if (old) await removeFromGroup(old.id, id); await addToGroup(made.id, id) }
+        })} />}
+      {sheet === 'plan' && (
+        <Sheet title="Asignar plan" onClose={close}>
+          {error && <p role="alert" className="error">{error}</p>}
+          <p className="muted">Cada uno recibe su copia. A {many}.</p>
+          <div className="choices">
+            {data.plans.filter((p) => p.owner_id === me).map((p) => (
+              <button key={p.id} type="button" className="secondary" disabled={busy} onClick={() => forEach((id) => copyPlan(p.id, { client: id }))}>{p.name}</button>
+            ))}
+          </div>
+          {!data.plans.some((p) => p.owner_id === me) && <p>Aún no tienes planes. <Link to="/entreno?tab=planes">Crear uno</Link></p>}
+        </Sheet>
+      )}
+      {sheet === 'mensaje' && <Broadcast to={many} busy={busy} error={error} onClose={close} onSend={(text) => forEach((id) => sendMessage(me, id, text))} />}
     </>
   )
 }
 
-type Done = SessionLog & { client_id: string }
-
-/** Fase y semana, qué quiere, lo hecho esta semana, cómo le fue y su último comentario. */
-export function useClientSummary(id: string, data: TrainingData | undefined, today: string) {
-  const [sum, setSum] = useState<ReturnType<typeof clientSummary> & { comment: string }>()
-  const plans = data ? plansFor(data, id) : []
-  const plan = plans.filter((p) => p.start_date <= today).sort((a, b) => b.start_date.localeCompare(a.start_date))[0] ?? plans[0]
-  const planId = plan?.id
-  useEffect(() => {
-    if (!planId) return
-    let alive = true
-    Promise.all([getPlan(planId), listClientsSessionLogs([id])])
-      .then(([d, logs]) => {
-        if (!alive || !d) return
-        const last = logs.filter((l) => l.done).sort((a, b) => b.date.localeCompare(a.date))[0]
-        setSum({ ...clientSummary(planDays(d.plan, d.blocks, d.sessions, logs.filter((l) => l.plan_id === planId)), logs, today), comment: last?.comment ?? '' })
-      })
-      .catch(() => {}) // sin resumen la tarjeta sigue llevando a su ficha
-    return () => { alive = false }
-  }, [planId, id, today])
-  return { sum, plan }
-}
-
-type Summary = ReturnType<typeof useClientSummary>
-
-export function SummaryLines({ name, goal, sum, plan, unread }: Summary & { name: string; goal?: string; unread?: boolean }) {
+export function Broadcast({ to, busy, error, onSend, onClose }: { to: string; busy: boolean; error: string | null; onSend: (text: string) => void; onClose: () => void }) {
+  const [text, setText] = useState('')
   return (
-    <>
-      <span className="client-head">
-        <strong>{name}</strong>
-        {sum?.block && <span className="phase-badge">{`${sum.block.name} · semana ${sum.week} de ${sum.block.weeks}`}</span>}
-        {!plan && <span className="phase-badge">Sin plan</span>}
-      </span>
-      {goal && <span>{`Quiere: ${goal}`}</span>}
-      {sum && sum.of > 0 && <small>{`Esta semana ${sum.done} de ${sum.of}${sum.effort ? ` · último esfuerzo: ${sum.effort}` : ''}`}</small>}
-      {sum?.comment && <small>{`“${sum.comment}”`}</small>}
-      {unread && <small className="new">Mensaje nuevo</small>}
-    </>
+    <Sheet title="Enviar mensaje" onClose={onClose}>
+      {error && <p role="alert" className="error">{error}</p>}
+      <textarea rows={4} maxLength={2000} aria-label="Mensaje" placeholder="Ej. El jueves no hay muro: pasamos al viernes." value={text} onChange={(e) => setText(e.target.value)} />
+      <p className="muted">A {to}. Le llega a cada uno por separado, en su chat contigo.</p>
+      <div className="sheet-actions"><button type="button" disabled={busy || !text.trim()} onClick={() => onSend(text)}>Enviar</button></div>
+    </Sheet>
   )
 }
 
-export const phaseAttr = (sum: Summary['sum']) => (sum?.block ? phaseOf(sum.block.goal) : 'gris')
-
-function ClientCard({ id, data, name, goal, today, unread }: { id: string; data: TrainingData; name: string; goal?: string; today: string; unread: boolean }) {
-  const summary = useClientSummary(id, data, today)
+function AssignGroup({ groups, many, busy, error, onPick, onCreate, onClose }: {
+  groups: TrainingData['groups']; many: string; busy: boolean; error: string | null
+  onPick: (id: string) => void; onCreate: (name: string) => void; onClose: () => void
+}) {
+  const [text, setText] = useState('')
   return (
-    <RouterLink to={`/entreno/clientes/${id}${unread ? '?ver=chat' : ''}`} className="client-card" data-fase={phaseAttr(summary.sum)}>
-      <SummaryLines {...summary} name={name} goal={goal} unread={unread} />
-    </RouterLink>
+    <Sheet title="Asignar a grupo" onClose={onClose}>
+      {error && <p role="alert" className="error">{error}</p>}
+      <p className="muted">A {many}</p>
+      <div className="choices">
+        {groups.map((g) => <button key={g.id} type="button" className="secondary" disabled={busy} onClick={() => onPick(g.id)}>{g.name}</button>)}
+      </div>
+      <form className="new-folder" onSubmit={(e) => { e.preventDefault(); if (text.trim()) onCreate(text) }}>
+        <input aria-label="Grupo nuevo" placeholder="Grupo nuevo" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="submit" disabled={busy}>Crear</button>
+      </form>
+    </Sheet>
   )
 }
 
@@ -155,9 +213,10 @@ function AddClient({ candidates, invited, busy, error, onInvite, onClose }: {
   candidates: [string, string][]; invited: [string, string][]; busy: boolean; error: string | null; onInvite: (id: string) => void; onClose: () => void
 }) {
   const [q, setQ] = useState('')
-  const found = [...candidates, ...invited].filter(([, n]) => n.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a[1].localeCompare(b[1], 'es'))
+  const all = new Map([...candidates, ...invited])
+  const found = [...all].filter(([, n]) => n.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a[1].localeCompare(b[1], 'es'))
   return (
-    <Sheet title="Añadir cliente" onClose={onClose}>
+    <Sheet title="Invitar cliente" onClose={onClose}>
       {error && <p role="alert" className="error">{error}</p>}
       <input type="search" aria-label="Buscar por nombre" placeholder="Buscar por nombre" value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="rows" aria-label="Miembros">
@@ -172,40 +231,5 @@ function AddClient({ candidates, invited, busy, error, onInvite, onClose }: {
       </ul>
       <button type="button" onClick={onClose}>Listo</button>
     </Sheet>
-  )
-}
-
-/** Lo último que han hecho los clientes, con su esfuerzo y comentario. */
-function Activity({ clients, name }: { clients: string[]; name: (id: string) => string }) {
-  const [list, setList] = useState<{ logs: Done[]; titles: Map<string, string> }>()
-  const [failed, setFailed] = useState(false)
-  const key = clients.join(',')
-  useEffect(() => {
-    let alive = true
-    listClientsSessionLogs(key.split(','))
-      .then(async (all) => {
-        const logs = all.filter((l) => l.done).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10)
-        const titles = await sessionTitles(logs.flatMap((l) => (l.plan_session_id ? [l.plan_session_id] : [])))
-        if (alive) setList({ logs, titles })
-      })
-      .catch(() => { if (alive) setFailed(true) })
-    return () => { alive = false }
-  }, [key])
-
-  return (
-    <section className="card" aria-labelledby="actividad-titulo">
-      <h2 id="actividad-titulo">Actividad</h2>
-      {failed && <p role="alert" className="error">No se pudo cargar la actividad</p>}
-      {list?.logs.length === 0 && <p className="muted">Tus clientes aún no han apuntado sesiones.</p>}
-      <ul className="plain-list" aria-label="Actividad">
-        {list?.logs.map((l) => (
-          <li key={l.id}>
-            <RouterLink to={`/entreno/clientes/${l.client_id}`} className="strong-link">{name(l.client_id)}</RouterLink>
-            <span className="muted">{list.titles.get(l.plan_session_id ?? '') ?? 'Sesión'} · {shortDate(l.date)}{l.rpe != null && ` · esfuerzo ${l.rpe}/10`}</span>
-            {l.comment && <p className="muted">«{l.comment}»</p>}
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }

@@ -24,6 +24,11 @@ export function KindIcon({ kind, size = 18 }: { kind: string; size?: number }) {
 }
 
 /** El color de un tipo de sesión, para cualquier elemento que lo enseñe. */
+/** De qué color y con qué icono sale un ejercicio según su categoría. */
+export const KIND_OF: Record<string, string> = {
+  calentamiento: 'movilidad', dedos: 'dedos', tiron: 'gimnasio', empuje: 'gimnasio', core: 'gimnasio', piernas: 'gimnasio', escalada: 'resistencia', movilidad: 'movilidad',
+}
+
 export const kindProps = (kind?: string) => ({
   'data-tipo': kind,
   style: kind && hueOf(kind) != null ? ({ '--h': hueOf(kind) } as CSSProperties) : undefined,

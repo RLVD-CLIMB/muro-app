@@ -253,6 +253,12 @@ export async function sendMessage(coach: string, client: string, body: string, s
   check(error, 'No se pudo enviar el mensaje')
   return data as Message
 }
+/** Lo último hablado con mis clientes, lo más nuevo primero (para la lista de conversaciones). */
+export async function listRecentMessages(coach: string): Promise<Message[]> {
+  const { data, error } = await db().from('messages').select(MESSAGE_COLS).eq('coach_id', coach).order('created_at', { ascending: false }).limit(500)
+  if (error) throw error
+  return data as Message[]
+}
 /** Los mensajes que me han escrito y aún no he leído, del más nuevo al más viejo. */
 export async function listUnread(): Promise<Message[]> {
   const me = (await supabase.auth.getSession()).data.session?.user.id

@@ -122,7 +122,7 @@ test('el entrenador tiene clientes, planes y biblioteca', async () => {
   auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
   renderPage()
   const tabs = await screen.findAllByRole('tab')
-  expect(tabs.map((t) => t.textContent)).toEqual(['Clientes', 'Planes', 'Ejercicios'])
+  expect(tabs.map((t) => t.textContent)).toEqual(['Hoy', 'Clientes', 'Planes', 'Ejercicios'])
 })
 
 const press = { id: 'x', owner_id: null, name: 'Press banca', category: 'empuje', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false }
@@ -216,18 +216,22 @@ test('el cliente chatea con su entrenador', async () => {
   expect(api.watchMessages).toHaveBeenCalledWith('k', 'u1', expect.any(Function))
 })
 
-test('el entrenador ve la actividad de sus clientes', async () => {
+test('el «Hoy» del entrenador junta lo que pide atención y deja quitarlo', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
   auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
   api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
   api.listClientsSessionLogs.mockResolvedValue([
-    { id: 'L1', client_id: 'u1', plan_id: 'p', plan_session_id: 's1', week: 1, scheduled_date: '2027-01-04', date: '2027-01-04', done: true, rpe: 7, comment: 'Bien' },
-    { id: 'L2', client_id: 'u1', plan_id: 'p', plan_session_id: 's1', week: 2, scheduled_date: '2027-01-11', date: '2027-01-12', done: false, rpe: null, comment: '' },
+    { id: 'L1', client_id: 'u1', plan_id: 'p', plan_session_id: 's1', week: 1, scheduled_date: '2027-01-04', date: '2027-01-04', done: true, rpe: 9, comment: '' },
   ])
   renderPage()
-  const feed = await screen.findByRole('list', { name: 'Actividad' })
-  expect(await within(feed).findByText('Dedos máx · 4 ene · esfuerzo 7/10')).toBeInTheDocument()
-  expect(within(feed).getAllByRole('listitem')).toHaveLength(1)
-  expect(within(feed).getByRole('link', { name: 'Yo' })).toHaveAttribute('href', '/entreno/clientes/u1')
+  await user.click(await screen.findByRole('link', { name: /Esfuerzo alto y molestias/ }))
+  const list = screen.getByRole('list', { name: 'Esfuerzo alto y molestias' })
+  expect(await within(list).findByRole('link', { name: 'Ver sesión' })).toHaveAttribute('href', '/entreno/clientes/u1?ver=sesiones')
+  await user.click(within(list).getByRole('button', { name: 'Visto: quitar a Yo de la lista' }))
+  expect(screen.getByText('✓ Nada pendiente aquí.')).toBeInTheDocument()
 })
 
 const sinRespuesta = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: false, training_consent_at: null, training_consent_asked_at: null }
@@ -443,7 +447,7 @@ test('el entrenador que además entrena cambia entre su entreno y sus clientes',
   renderPage()
   expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Mis clientes' }))
-  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Clientes', 'Planes', 'Ejercicios'])
+  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Hoy', 'Clientes', 'Planes', 'Ejercicios'])
   await user.click(screen.getByRole('button', { name: 'Mi entreno' }))
   expect(screen.getByRole('tab', { name: 'Hoy' })).toBeInTheDocument()
 })
@@ -495,7 +499,7 @@ test('un mensaje sin leer sale en Hoy y como número en Chat, y se puede dar por
   await waitFor(() => expect(screen.queryByText(/Hoy no fuerces/)).not.toBeInTheDocument())
 })
 
-test('el entrenador ve dónde está cada cliente: fase, semana, objetivo, lo hecho y el último esfuerzo', async () => {
+test('el entrenador ve cada cliente con su semana y lo que pide atención', async () => {
   auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
   api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '', goal: 'Encadenar un 7A' }])
   api.listPlans.mockResolvedValue([plan])
@@ -503,11 +507,12 @@ test('el entrenador ve dónde está cada cliente: fase, semana, objetivo, lo hec
   api.listClientsSessionLogs.mockResolvedValue([
     { id: 'L1', client_id: 'u1', plan_id: 'p', plan_session_id: 's1', week: 1, scheduled_date: '2027-01-04', date: '2027-01-04', done: true, rpe: 9, comment: '' },
   ])
+  const user = userEvent.setup()
   renderPage()
-  const card = await screen.findByRole('link', { name: /Fuerza · semana 1 de 4/ })
-  expect(card).toHaveAttribute('href', '/entreno/clientes/u1')
-  expect(card).toHaveTextContent('Quiere: Encadenar un 7A')
-  expect(card).toHaveTextContent('Esta semana 1 de 2 · último esfuerzo: muy duro')
+  await user.click(await screen.findByRole('tab', { name: 'Clientes' }))
+  const row = (await screen.findByRole('list', { name: 'Clientes' }))
+  expect(await within(row).findByRole('img', { name: 'Esta semana: 1 de 2 hechas' })).toBeInTheDocument()
+  expect(within(row).getByRole('button', { name: /Yo/ })).toHaveTextContent('Muy duro')
 })
 
 const doneLog = { id: 'L1', plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06', date: '2027-01-05', done: true, partial: false, rpe: 7, comment: '' }

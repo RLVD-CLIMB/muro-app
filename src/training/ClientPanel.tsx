@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { copyPlan, endCoaching, listUnread, removeFromGroup, setClientGoal } from '../data/training.ts'
@@ -7,12 +7,15 @@ import { TrainingBar } from '../ui/TabBar.tsx'
 import { Calendar, longDate, useTrainingData } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
 import { ClimbList } from './Climbs.tsx'
-import { phaseAttr, SummaryLines, useClientSummary } from './Clients.tsx'
 import { WeekRow } from './kinds.tsx'
 import { Marks } from './Marks.tsx'
 import { COACH_TABS, loadTrainingData, plansFor, type TrainingData } from './TrainingPage.tsx'
+import { currentPlan, initials } from './useCoachBoard.ts'
+import { Sheet } from '../ui/Sheet.tsx'
+import { phaseOf } from '../lib/training.ts'
 
 const DAYNAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+const toolIcon = (d: string) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
 const weekday = (d: string) => DAYNAMES[new Date(`${d}T00:00:00Z`).getUTCDay()]
 
 /** La ficha de un cliente para su entrenador: cómo va, lo último que hizo y lo que puede hacer con él. */
@@ -42,7 +45,7 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
         </>
       )}
       {data && active && <Panel data={data} id={id} me={profile!.id} today={today} onRead={readUnread} onChange={load} />}
-      <TrainingBar items={COACH_TABS} current="clientes" badges={{ clientes: unread }} onChange={(t) => navigate(`/entreno?tab=${t}`)} />
+      <TrainingBar items={COACH_TABS} current="clientes" badges={{ resumen: unread }} onChange={(t) => navigate(`/entreno?tab=${t}`)} />
     </main>
   )
 }
@@ -58,7 +61,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   const [goal, setGoal] = useState(link?.goal ?? '')
   const plans = useMemo(() => plansFor(data, id), [data, id])
   const training = useTrainingData(plans, id)
-  const summary = useClientSummary(id, data, today)
+  const [sheet, setSheet] = useState<'menu' | 'objetivo' | null>(null)
   const [reply, setReply] = useState<{ id: string; label: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -75,7 +78,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(today), i))
   const inWeek = training.allDays.filter((d) => week.includes(d.date))
-  const plan = summary.plan
+  const plan = currentPlan(data, id, today)
   const group = plan?.group_id ? data.groups.find((g) => g.id === plan.group_id && g.coach_id === me) : undefined
   const back = <button type="button" className="back" onClick={() => go()}>‹ {name}</button>
 
@@ -83,8 +86,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
     return (
       <>
         {back}
-        <h1>{name}</h1>
-        <p className="muted page-sub">Tu cliente</p>
+        <div className="chat-top"><span className="av" aria-hidden="true">{initials(name)}</span><h1>{name}</h1></div>
         <Chat coachId={me} clientId={id} me={me} title={`Chat con ${name}`} reply={reply} onReplied={() => setReply(null)} sessionLabel={label} onRead={onRead} />
       </>
     )
@@ -118,17 +120,45 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   }
 
   const last = done[0]
+  const thisWeek = training.allDays.find((d) => week.includes(d.date))
+  const doneCount = inWeek.filter((d) => d.done).length
+  const personalize = () => {
+    if (!plan || !group || !window.confirm(`¿Copiar el plan solo para ${name}? Saldrá del grupo ${group.name}.`)) return
+    copyPlan(plan.id, { client: id })
+      .then(async (copy) => { await removeFromGroup(group.id, id); navigate(`/entreno/planes/${copy}`) })
+      .catch(() => setError('No se pudo personalizar el plan'))
+  }
+  const row = (icon: string, text: string, onClick: () => void, sub?: string) => (
+    <li>
+      <button type="button" className="row" onClick={onClick}>
+        <span className="ico" aria-hidden="true">{icon}</span><span className="row-txt"><b>{text}</b>{sub && <small>{sub}</small>}</span><span className="chevron" aria-hidden="true">›</span>
+      </button>
+    </li>
+  )
   return (
     <>
-      <RouterLink to="/entreno?tab=clientes" className="back">‹ Clientes</RouterLink>
-      <h1>{name}</h1>
-      <p className="muted page-sub">
-        {`Nivel ${CLIMB_LEVELS[level as ClimbLevel]?.toLowerCase() ?? 'sin indicar'}`}
-        {inWeek.length > 0 && ` · ${inWeek.filter((d) => d.done).length} de ${inWeek.length} sesiones`}
-      </p>
+      <div className="title-row">
+        <RouterLink to="/entreno?tab=clientes" className="back">‹ Clientes</RouterLink>
+        <button type="button" className="plus" aria-label={`Más opciones de ${name}`} onClick={() => setSheet('menu')}>⋯</button>
+      </div>
+      <div className="coach-head" data-fase={thisWeek ? phaseOf(thisWeek.block.goal) : 'gris'}>
+        <h1>{name}</h1>
+        <span className="phase-badge">{thisWeek ? `${thisWeek.block.name} · semana ${thisWeek.blockWeek} de ${thisWeek.block.weeks}` : plan ? 'Plan sin sesiones' : 'Sin plan'}</span>
+      </div>
       {(error || training.error) && <p role="alert" className="error">{error ?? training.error}</p>}
-      <div className="client-card" data-fase={phaseAttr(summary.sum)}>
-        <SummaryLines {...summary} name={name} goal={goal} />
+      <div className="card goal-card">
+        <span className="ring" style={{ '--p': inWeek.length ? (doneCount / inWeek.length) * 100 : 0 } as CSSProperties} aria-hidden="true"><b>{`${doneCount}/${inWeek.length}`}</b></span>
+        <span>
+          <strong>{goal ? `Quiere: ${goal}` : 'Sin objetivo apuntado'}</strong>
+          <small>{`Esta semana ${doneCount} de ${inWeek.length} sesiones · nivel ${CLIMB_LEVELS[level as ClimbLevel]?.toLowerCase() ?? 'sin indicar'}`}</small>
+        </span>
+      </div>
+      <div className="tools3">
+        <button type="button" className="main" onClick={() => go('chat')}>{toolIcon('M4 5h16v11H9l-5 4Z')}Escribir</button>
+        {plan?.owner_id === me
+          ? <RouterLink to={`/entreno/planes/${plan.id}`}>{toolIcon('M4 6h16v14H4ZM4 10h16M9 3v5M15 3v5')}Su plan</RouterLink>
+          : <button type="button" onClick={() => go('calendario')}>{toolIcon('M4 6h16v14H4ZM4 10h16M9 3v5M15 3v5')}Su plan</button>}
+        <button type="button" onClick={() => go('marcas')}>{toolIcon('M4 4v16h16M7 15l4-5 3 3 5-6')}Marcas</button>
       </div>
       <div className="card strip">
         <WeekRow label="Su semana" days={week} on={(d) => training.allDays.filter((x) => x.date === d)} today={today} onDay={() => go('calendario')} />
@@ -138,34 +168,31 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
           <strong>{`${weekday(last.date)} · ${title(last.plan_session_id)}`}</strong>
           <small>{[last.rpe != null && `Esfuerzo ${last.rpe} de 10`, ...detailsOf(last.id)].filter(Boolean).join(' · ') || longDate(last.date)}</small>
           {last.comment && <p>{`“${last.comment}”`}</p>}
+          <button type="button" className="link" onClick={() => answer(last.id)}>Responder</button>
         </section>
       ) : <p className="muted">Todavía no ha apuntado ninguna sesión.</p>}
-      <button type="button" className="big-button" onClick={() => (last ? answer(last.id) : go('chat'))}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4Z" /></svg>
-        {last ? 'Responder' : 'Escribirle'}
-      </button>
-      {plan?.owner_id === me
-        ? <RouterLink className="ghost" to={`/entreno/planes/${plan.id}`}>Ver y cambiar su plan</RouterLink>
-        : <button type="button" className="ghost" onClick={() => go('calendario')}>Ver su plan</button>}
-      {plan && group && (
-        <button type="button" className="ghost" onClick={() => {
-          if (!window.confirm(`¿Copiar el plan solo para ${name}? Saldrá del grupo ${group.name}.`)) return
-          copyPlan(plan.id, { client: id })
-            .then(async (copy) => { await removeFromGroup(group.id, id); navigate(`/entreno/planes/${copy}`) })
-            .catch(() => setError('No se pudo personalizar el plan'))
-        }}>{`Personalizar solo para ${name}`}</button>
+      <ul className="rows">
+        {row('📅', 'Su calendario', () => go('calendario'))}
+        {plan && group && row('✏️', 'Personalizar su plan', personalize, `Copia solo para ${name}`)}
+        {row('🎯', 'Cambiar objetivo', () => setSheet('objetivo'))}
+        {done.length > 0 && row('📋', 'Todas sus sesiones', () => go('sesiones'))}
+      </ul>
+      {sheet === 'menu' && (
+        <Sheet title={name} onClose={() => setSheet(null)}>
+          <div className="choices">
+            <button type="button" className="secondary" onClick={() => go('chat')}>Escribirle</button>
+            <button type="button" className="secondary danger" onClick={() => {
+              if (!window.confirm(`¿Dejar de entrenar a ${name}? Saldrá de tus grupos.`)) return
+              endCoaching(id).then(() => navigate('/entreno?tab=clientes')).catch(() => setError('No se pudo terminar'))
+            }}>{`Dejar de entrenar a ${name}…`}</button>
+          </div>
+        </Sheet>
       )}
-      <button type="button" className="ghost" onClick={() => go('marcas')}>Sus marcas</button>
-      <details className="more">
-        <summary>Más</summary>
-        <Goal coachId={me} clientId={id} saved={goal} onSaved={(g) => { setGoal(g); void onChange() }} />
-        {done.length > 0 && <button type="button" className="ghost" onClick={() => go('sesiones')}>Todas sus sesiones</button>}
-        <button type="button" className="ghost" onClick={() => go('calendario')}>Su calendario</button>
-        <button type="button" className="ghost danger" onClick={() => {
-          if (!window.confirm(`¿Dejar de entrenar a ${name}? Saldrá de tus grupos.`)) return
-          endCoaching(id).then(() => navigate('/entreno?tab=clientes')).catch(() => setError('No se pudo terminar'))
-        }}>Dejar de entrenar</button>
-      </details>
+      {sheet === 'objetivo' && (
+        <Sheet title="Cambiar objetivo" onClose={() => setSheet(null)}>
+          <Goal coachId={me} clientId={id} saved={goal} onSaved={(g) => { setGoal(g); void onChange() }} />
+        </Sheet>
+      )}
     </>
   )
 }

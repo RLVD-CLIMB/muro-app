@@ -50,6 +50,7 @@ const SECTION_ICONS: Record<string, string> = {
   entrenador: 'M4 5h16v11H9l-5 4Z',
   clientes: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 0 1 0 6M17 14c2.5.5 4 2.8 4 6',
   planes: 'M5 4h14v16H5ZM9 9h6M9 13h6M9 17h3',
+  resumen: 'M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3',
   biblioteca: ICONS.entreno,
 }
 

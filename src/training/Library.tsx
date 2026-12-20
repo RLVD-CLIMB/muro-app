@@ -4,6 +4,7 @@ import { EXERCISE_CATEGORIES, MEASURES, type ExerciseCategory } from '../lib/tra
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
+import { KIND_OF, KindIcon, kindProps } from './kinds.tsx'
 
 const MAX_PHOTO = 5 * 1024 * 1024
 const EMPTY: ExerciseInput = { name: '', category: 'dedos', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false }
@@ -27,7 +28,7 @@ export function Library({ me }: { me: string }) {
     <section className="library" aria-label="Biblioteca">
       {error && <p role="alert" className="error">{error}</p>}
       <input type="search" aria-label="Buscar ejercicios" placeholder="Buscar ejercicio" value={search} onChange={(e) => setSearch(e.target.value)} />
-      <div className="chips" role="group" aria-label="Categoría">
+      <div className="scroll-chips" role="group" aria-label="Categoría">
         <button type="button" aria-pressed={!category} onClick={() => setCategory(null)}>Todos</button>
         {Object.entries(EXERCISE_CATEGORIES).map(([k, label]) => (
           <button key={k} type="button" aria-pressed={category === k} onClick={() => setCategory(category === k ? null : k)}>{label}</button>
@@ -38,6 +39,7 @@ export function Library({ me }: { me: string }) {
         {shown.map((x) => (
           <li key={x.id}>
             <button type="button" className="row" onClick={() => setOpen(x)}>
+              <span className="ex-thumb" {...kindProps(KIND_OF[x.category])} aria-hidden="true"><KindIcon kind={KIND_OF[x.category] ?? 'otro'} size={24} /></span>
               <span><b>{x.name}</b><small>{EXERCISE_CATEGORIES[x.category as ExerciseCategory]}{x.is_test && ' · test'}{x.owner_id === me ? ' · tuyo' : ''}</small></span>
               <span className="chevron" aria-hidden="true">›</span>
             </button>

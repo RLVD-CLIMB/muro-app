@@ -95,3 +95,4 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Cada ficha dice «N paredes · M bloques», contando solo las paredes activas.
 - Fotos del muro en las fichas sin cuenta: migración `20270107100000` (`guest_site_photos`), también solo en pruebas.
 - Pendiente: aplicar `20270107` y `20270108` a `muro-dev` junto con las demás cuando se pase a la app real. CSS viejo de `.site-card`/`.active-site` ya sin uso.
+- Sin cuenta también se ven los sitios privados, bloqueados (RPC `guest_locked_sites`, migración `20270109100000`, solo en pruebas; solo nombre, tipo y lugar). Los favoritos (corazón y botón) son solo para la cuenta Básica.

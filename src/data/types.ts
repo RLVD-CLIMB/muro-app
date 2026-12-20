@@ -1299,6 +1299,7 @@ export type Database = {
         Args: never
         Returns: Json
       }
+      guest_locked_sites: { Args: never; Returns: { id: string; kind: string; lat: number; lng: number; name: string }[] }
       guest_site_photos: { Args: never; Returns: { image_path: string; site: string }[] }
       guest_site_wall: { Args: { site: string }; Returns: Json }
       guest_sample: { Args: { lat: number; lng: number }; Returns: Json }

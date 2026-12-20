@@ -97,3 +97,11 @@ test('cada sitio abierto cuenta sus paredes activas y sus bloques', async () => 
   open()
   expect(await screen.findByText('1 pared · 2 bloques')).toBeInTheDocument()
 })
+
+test('sin la Básica no hay favoritos: ni corazón ni botón', async () => {
+  basic.value = false
+  open()
+  await screen.findByRole('button', { name: /^Muro del grupo/ })
+  expect(screen.queryByRole('button', { name: /favorito/i })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '♥ Favoritos' })).not.toBeInTheDocument()
+})

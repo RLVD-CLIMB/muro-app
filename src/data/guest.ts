@@ -22,3 +22,12 @@ export async function guestPhotos(): Promise<Record<string, string>> {
   if (error) throw new Error('No se pudieron cargar las fotos')
   return Object.fromEntries((data ?? []).map((r) => [r.site, panelImageUrl({ image_path: r.image_path })]))
 }
+
+export type LockedSite = { id: string; name: string; kind: 'rocodromo' | 'calle'; lat: number | null; lng: number | null }
+
+/** Los sitios privados, solo para enseñarlos bloqueados en el mapa */
+export async function guestLockedSites(): Promise<LockedSite[]> {
+  const { data, error } = await supabase.rpc('guest_locked_sites')
+  if (error) throw new Error('No se pudieron cargar los sitios')
+  return (data ?? []) as LockedSite[]
+}

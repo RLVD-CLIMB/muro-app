@@ -123,9 +123,9 @@ export function SitePickerPage() {
 
   return (
     <>
-      <SitesMap places={places} initial={current} onPick={(p) => choose(byId(p.id))} onLocked={(p) => setLocked(byId(p.id))} onFavorite={(p) => void favorite(p)}
+      <SitesMap places={places} initial={current} onPick={(p) => choose(byId(p.id))} onLocked={(p) => setLocked(byId(p.id))} onFavorite={basic ? (p) => void favorite(p) : undefined}
         back={<BackLink to="/" label="Muro" />}
-        legend={<div className="quick gm-legend" role="group" aria-label="Ver"><button type="button" aria-pressed={onlyFavs} onClick={() => setOnlyFavs((v) => !v)}>♥ Favoritos</button></div>}
+        legend={basic ? <div className="quick gm-legend" role="group" aria-label="Ver"><button type="button" aria-pressed={onlyFavs} onClick={() => setOnlyFavs((v) => !v)}>♥ Favoritos</button></div> : undefined}
         extra={(p) => { const s = byId(p.id); return s.is_private && entered(s).length > 0 ? <button type="button" className="link danger gm-leave" aria-label={`Quitar ${s.name}`} onClick={() => void leave(s)}>Quitar</button> : null }}
         status={<>
           {data === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}

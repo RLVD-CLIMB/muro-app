@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-const m = vi.hoisted(() => ({ guestWall: vi.fn(), guestPhotos: vi.fn() }))
+const m = vi.hoisted(() => ({ guestWall: vi.fn(), guestPhotos: vi.fn(), guestLockedSites: vi.fn() }))
 const sites = vi.hoisted(() => ({ listSites: vi.fn() }))
 vi.mock('../data/guest.ts', () => m)
 vi.mock('../data/sites.ts', () => sites)
@@ -20,7 +20,7 @@ const problem = (id: string, name: string, roles: object) => ({
 const wall = { version: { id: 'v', name: 'P', site_id: 's' }, panels: [], holds: [] }
 const open = () => { render(<MemoryRouter><GuestHome /></MemoryRouter>) }
 const site = (id: string, name: string, extra: object = {}) => ({ id, name, kind: 'rocodromo', is_private: false, lat: 43, lng: -3, status: 'aprobado', group_id: null, ...extra })
-beforeEach(() => { localStorage.clear(); m.guestPhotos.mockResolvedValue({ s1: 'https://fotos.invalid/s1.jpg' }); sites.listSites.mockResolvedValue([site('s1', 'Sputnik'), site('s2', 'Del grupo', { is_private: true }), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
+beforeEach(() => { localStorage.clear(); m.guestLockedSites.mockResolvedValue([]); m.guestPhotos.mockResolvedValue({ s1: 'https://fotos.invalid/s1.jpg' }); sites.listSites.mockResolvedValue([site('s1', 'Sputnik'), site('s2', 'Del grupo', { is_private: true }), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
 
 test('sin cuenta es la misma pantalla, con su ficha, y se pasa de un bloque a otro', async () => {
   const user = userEvent.setup()
@@ -93,4 +93,13 @@ test('sin ningún sitio público lo dice', async () => {
   sites.listSites.mockResolvedValue([])
   open()
   expect(await screen.findByText('Todavía no hay ningún rocódromo público.')).toBeInTheDocument()
+})
+
+test('los sitios privados salen bloqueados: no dejan entrar y avisan de dónde sacar el código', async () => {
+  const user = userEvent.setup()
+  m.guestLockedSites.mockResolvedValue([{ id: 's9', name: 'Muro cerrado', kind: 'rocodromo', lat: 43.2, lng: -2.9 }])
+  open()
+  await user.click(await screen.findByRole('button', { name: /^Muro cerrado/ }))
+  expect(screen.getByRole('dialog', { name: /Muro cerrado te está esperando/ })).toHaveTextContent('cartel de su pared')
+  expect(m.guestWall).not.toHaveBeenCalled()
 })

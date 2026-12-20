@@ -23,3 +23,15 @@ begin
   perform tests.as_anon();
   return next is((select count(*) from public.guest_site_photos() where site = '50000000-0000-0000-0000-000000000001'), 0::bigint, 'uno privado, ninguna');
 end $$;
+
+-- Los privados salen bloqueados para quien no tiene cuenta: sin enseñar nada de sus paredes.
+create function tests.test_36_sitios_privados_sin_cuenta() returns setof text language plpgsql as $$
+begin
+  perform tests.as_anon();
+  return next is((select count(*) from public.guest_locked_sites() where id = '50000000-0000-0000-0000-000000000001'), 0::bigint, 'un sitio público no sale entre los bloqueados');
+  perform tests.as_owner();
+  update public.sites set is_private = true where id = '50000000-0000-0000-0000-000000000001';
+  perform tests.as_anon();
+  return next is((select count(*) from public.guest_locked_sites() where id = '50000000-0000-0000-0000-000000000001'), 1::bigint, 'uno privado sale bloqueado');
+  return next is(public.guest_site_wall('50000000-0000-0000-0000-000000000001'), null, 'y su muestra sigue cerrada');
+end $$;

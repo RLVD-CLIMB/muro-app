@@ -10,8 +10,8 @@ const WAIT_MS = 250
 /** Bloques y Crear: aquí arrastrar es para el muro, no para volver. */
 const NO_BACK = ['/', '/bloques/nuevo']
 
-/** Una hoja abierta: «atrás» la cierra, en vez de salir de la pantalla. */
-const OPEN_SHEET = '.sheet:not(.mudanza)'
+/** Una hoja abierta (o la sesión de entreno): «atrás» la cierra o pregunta, en vez de salir de la pantalla. */
+const OPEN_SHEET = '.sheet:not(.mudanza), .session-run'
 
 type Watcher = { onclose: (() => void) | null; destroy: () => void }
 

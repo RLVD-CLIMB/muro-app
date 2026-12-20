@@ -235,6 +235,17 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     onClose()
   }
   const timed = se ? timerSteps(se, !x?.is_test) : []
+  // «Atrás» (gesto, botón o Escape) no saca de la sesión sin preguntar; con una hoja encima, la cierra a ella
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    const back = () => { if (document.querySelector('.sheet')) return; if (touched) setAsking(true); else onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back() }
+    window.addEventListener('keydown', onKey)
+    const Ctor = (window as unknown as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher
+    const w = Ctor && !asking ? new Ctor() : null
+    if (w) w.onclose = back
+    return () => { window.removeEventListener('keydown', onKey); w?.destroy() }
+  }, [touched, asking, onClose])
 
   return (
     <div className="session-run" role="dialog" aria-modal="true" aria-label={day.session.title}>
@@ -247,6 +258,15 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
         </div>
       </header>
       {draft && i === draft.i && entries === draft.entries && <p className="muted">Retomas la sesión donde la dejaste.</p>}
+      {asking && (
+        <Sheet title="¿Salir de la sesión?" onClose={() => setAsking(false)}>
+          <p className="muted">Lo que llevas apuntado se guarda y puedes retomarla cuando quieras.</p>
+          <div className="sheet-actions">
+            <button type="button" disabled={busy} onClick={exit}>Guardar y salir</button>
+            <button type="button" className="link" onClick={() => setAsking(false)}>Seguir entrenando</button>
+          </div>
+        </Sheet>
+      )}
       {error && (
         <p role="alert" className="error">{error} <button type="button" className="link" onClick={onClose}>Salir sin guardar</button></p>
       )}

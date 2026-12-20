@@ -334,6 +334,29 @@ test('si falla al guardar, reintentar no duplica la sesión ni las marcas', asyn
   expect(api.deleteSessionMarks).toHaveBeenCalledWith('L1')
 })
 
+test('«atrás» en una sesión a medias pregunta antes de salir; sin tocar nada, sale', async () => {
+  const user = userEvent.setup()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([press])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Gimnasio' })).not.toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await endExercise(user, run)
+  await user.type(within(run).getByLabelText('Tu marca (kg)'), '20')
+  // Primero cierra la hoja del ejercicio; el siguiente «atrás» ya pregunta
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: '¿Salir de la sesión?' })).not.toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(await screen.findByRole('dialog', { name: '¿Salir de la sesión?' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Seguir entrenando' }))
+  expect(screen.queryByRole('dialog', { name: '¿Salir de la sesión?' })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Gimnasio' })).toBeInTheDocument()
+})
+
 test('salir guardando deja la sesión a medias y se retoma con lo apuntado', async () => {
   const user = userEvent.setup()
   api.listPlans.mockResolvedValue([plan])

@@ -1163,6 +1163,8 @@ section[aria-label='Biblioteca'] input[type='search'] { width: 100%; }
 .today-card .card-open::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
 .today-card .card-open:focus-visible::after { outline: 2px solid var(--accent); }
 .today-card:has(.card-open:active) { opacity: 0.6; }
+/* Sin el encogido general de los botones: al pulsar, la zona de toque se quedaba en el título y el toque se perdía */
+.today-card button.card-open:active { transform: none; opacity: 1; }
 .today-time { font-size: 1.75rem; font-weight: 800; color: var(--accent); }
 .phase-badge { background: var(--fill); color: var(--fzt, var(--text)); border-radius: 999px; padding: 4px 11px; font-size: 0.8125rem; font-weight: 700; }
 @media (prefers-color-scheme: light) { .today-card .phase-badge { background: var(--fz, var(--fill)); } }

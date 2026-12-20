@@ -374,7 +374,7 @@ test('la sesión sale por secciones, avisa del nivel y la ficha trae la evidenci
   renderPage()
   // El aviso de nivel se ve antes de empezar, sin abrir la lista
   expect(await screen.findByRole('status')).toHaveTextContent('Pide más nivel del que indicas (Campus board)')
-  await user.click(screen.getByRole('button', { name: 'Ver los ejercicios' }))
+  await user.click(screen.getByRole('button', { name: 'Gimnasio' }))
   const names = screen.getAllByRole('listitem').map((li) => li.textContent ?? '')
   expect(names[0]).toContain('Calentamiento')
   expect(names[0]).toContain('Press banca')
@@ -770,9 +770,9 @@ test('el gesto de atrás en los ejercicios de hoy vuelve a Hoy', async () => {
   const user = userEvent.setup()
   const Atras = () => { const navigate = useNavigate(); return <button type="button" onClick={() => navigate(-1)}>gesto</button> }
   render(<MemoryRouter initialEntries={['/comunidad', '/entreno']} initialIndex={1}><TrainingPage today="2027-01-06" /><Atras /></MemoryRouter>)
-  await user.click(await screen.findByRole('button', { name: 'Ver los ejercicios' }))
+  await user.click(await screen.findByRole('button', { name: 'Gimnasio' }))
   expect(screen.getByRole('list', { name: 'Ejercicios' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'gesto' }))
   expect(screen.queryByRole('list', { name: 'Ejercicios' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Ver los ejercicios' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Gimnasio' })).toBeInTheDocument()
 })

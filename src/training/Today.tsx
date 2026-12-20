@@ -82,10 +82,12 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
           <div key={s.session.id} className="today-session">
             <div className="today-card" data-fase={phaseOf(s.block.goal)}>
               <span className="phase-badge">{`Semana ${s.blockWeek} de ${s.block.weeks} · ${s.block.name}`}</span>
-              <h2>{s.session.title}</h2>
+              <h2>{sum.exercises > 0
+                ? <button type="button" className="card-open" onClick={() => setList(today)}>{s.session.title}</button>
+                : s.session.title}</h2>
               {sum.minutes > 0 && <p className="today-time">{`${sum.minutes} min`}</p>}
               {sum.exercises === 0 && !s.done && <p className="free-note">Hoy no hay ejercicios marcados: hazla a tu ritmo.</p>}
-              {sum.exercises > 0 && <p className="muted">{count(sum.exercises, 'ejercicio') + (sum.sets ? ` · ${count(sum.sets, 'serie')}` : '')}</p>}
+              {sum.exercises > 0 && <p className="muted">{count(sum.exercises, 'ejercicio') + (sum.sets ? ` · ${count(sum.sets, 'serie')}` : '')}<span aria-hidden="true"> ›</span></p>}
               {s.done && <p className="muted">{`Hecha ✓${log?.rpe != null ? ` · esfuerzo ${log.rpe}/10` : ''}`}</p>}
               {!s.done && log?.partial && <p className="muted">A medias</p>}
             </div>
@@ -99,9 +101,9 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
         )
       })}
 
-      {!list && (todays.some((s) => exercisesOf(s).length > 0)
-        ? <button type="button" className="link today-list" onClick={() => setList(today)}>Ver los ejercicios</button>
-        : next && <button type="button" className="link today-list" onClick={() => setList(next.date)}>{`Ver la sesión del ${new Date(`${next.date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long' })} ›`}</button>)}
+      {!list && !todays.some((s) => exercisesOf(s).length > 0) && next && (
+        <button type="button" className="link today-list" onClick={() => setList(next.date)}>{`Ver la sesión del ${new Date(`${next.date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long' })} ›`}</button>
+      )}
 
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
       {running && <SessionRun day={running} detail={detailOf(running)} exercises={exercises} marks={marks} log={logOf(running)} today={today}

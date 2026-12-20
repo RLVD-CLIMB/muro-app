@@ -23,6 +23,7 @@ const api = vi.hoisted(() => ({
   endCoaching: vi.fn(),
   listClimbLogs: vi.fn(async () => []),
 }))
+vi.mock('../data/questionnaires.ts', () => ({ listRequests: vi.fn(async () => []), listQuestionnaires: vi.fn(async () => []) }))
 vi.mock('../data/training.ts', () => api)
 vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'c', name: 'Clara', climbLevel: 'intermedio' }]) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'k', is_coach: true } }) }))

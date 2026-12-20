@@ -325,3 +325,7 @@ export function clientSummary(days: PlannedDay[], logs: { date: string; done: bo
   const last = logs.filter((l) => l.done && l.rpe != null).sort((a, b) => a.date.localeCompare(b.date)).at(-1)
   return { block: week[0]?.block, week: week[0]?.blockWeek, done: week.filter((d) => d.done).length, of: week.length, effort: last ? effortWord(last.rpe!) : null }
 }
+
+/** Lo que se enseña de un mensaje fuera del chat: su texto o qué adjunto es. */
+export const messageText = (m: { body: string; attachments?: { kind: string }[] }) =>
+  m.body || (m.attachments?.[0]?.kind === 'video' ? '🎥 Vídeo' : '📷 Foto')

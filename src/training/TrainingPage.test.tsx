@@ -37,6 +37,7 @@ const api = vi.hoisted(() => ({
   setTrainingConsent: vi.fn(async (..._a: unknown[]) => {}),
   listWallProblems: vi.fn(async () => [{ id: 'w1', name: 'Arista', grade: 6 }, { id: 'w2', name: 'Bola', grade: 9 }, { id: 'w3', name: 'Canto', grade: 7 }]),
 }))
+vi.mock('../data/questionnaires.ts', () => ({ listRequests: vi.fn(async () => []), listQuestionnaires: vi.fn(async () => []) }))
 vi.mock('../data/training.ts', () => api)
 vi.mock('../data/community.ts', () => ({ listClimbs: vi.fn(async () => []) }))
 vi.mock('../data/members.ts', () => ({

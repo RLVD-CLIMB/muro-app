@@ -15,6 +15,7 @@ export function cspPolicy(supabaseUrl: string): string {
     `script-src 'self' 'wasm-unsafe-eval' ${ORT_CDN}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${supabase} https://i.ytimg.com https://tile.openstreetmap.org`, // vídeos de ejercicios y mapa de sitios
+    `media-src 'self' blob: ${supabase}`, // vídeos del chat
     "font-src 'self'",
     `connect-src 'self' ${supabase} ${supabase.replace('https://', 'wss://')} https://huggingface.co https://*.huggingface.co https://*.hf.co ${ORT_CDN}`,
     "worker-src 'self' blob:",

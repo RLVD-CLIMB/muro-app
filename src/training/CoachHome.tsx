@@ -2,7 +2,7 @@ import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { listRecentMessages, type Message } from '../data/training.ts'
-import { shortDate } from '../lib/training.ts'
+import { messageText, shortDate } from '../lib/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 import { initials, useCoachBoard, type CoachBoard } from './useCoachBoard.ts'
@@ -127,7 +127,7 @@ function Conversations({ data, me, unread, board }: { data: TrainingData; me: st
               <span className="av" aria-hidden="true">{initials(c.name)}</span>
               <span className="conv-txt">
                 <span><strong>{c.name}</strong>{c.last && <time>{shortDate(c.last.created_at.slice(0, 10))}</time>}</span>
-                <span><small>{c.last ? `${c.last.sender_id === me ? 'Tú: ' : ''}${c.last.body}` : 'Sin mensajes'}</small>
+                <span><small>{c.last ? `${c.last.sender_id === me ? 'Tú: ' : ''}${messageText(c.last)}` : 'Sin mensajes'}</small>
                   {c.unread > 0 && <b className="nb" aria-label={`${c.unread} sin leer`}>{c.unread}</b>}</span>
               </span>
             </Link>

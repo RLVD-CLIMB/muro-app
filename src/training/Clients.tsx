@@ -119,6 +119,10 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
         <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M3 19c.8-3.4 3.2-5 6-5s5.2 1.6 6 5M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5c2 .6 3.2 2.1 3.7 4.5" /></svg></span>
         <span className="txt">Gestionar grupos<small>{groups.length === 1 ? '1 grupo' : `${groups.length} grupos`} · {loose} sin grupo</small></span>
       </Link>
+      <Link className="rowlink all-ok" to="/entreno?tab=clientes&ver=cuestionarios">
+        <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8v3H8ZM8 5H5v16h14V5h-3M9 12h6M9 16h6" /></svg></span>
+        <span className="txt">Cuestionarios<small>Crear y editar lo que preguntas</small></span>
+      </Link>
       {selected && selected.length > 0 && (
         <div className="bulk" role="toolbar" aria-label="Acciones con la selección">
           <span>{selected.length === 1 ? '1 seleccionado' : `${selected.length} seleccionados`}</span>

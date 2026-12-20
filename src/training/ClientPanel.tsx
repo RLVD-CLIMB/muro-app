@@ -8,6 +8,7 @@ import { TrainingBar } from '../ui/TabBar.tsx'
 import { Calendar, longDate, useTrainingData } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
 import { ClimbList } from './Climbs.tsx'
+import { ClientQuestionnaires } from './Questionnaires.tsx'
 import { WeekRow } from './kinds.tsx'
 import { Marks } from './Marks.tsx'
 import { COACH_TABS, loadTrainingData, plansFor, type TrainingData } from './TrainingPage.tsx'
@@ -101,6 +102,9 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   if (view === 'marcas') {
     return <>{back}<h1>Marcas</h1><p className="muted page-sub">{name}</p><Marks logs={training.marks} exercises={[...training.exercises.values()]} today={today} /></>
   }
+  if (view === 'cuestionarios') {
+    return <>{back}<h1>Cuestionarios</h1><p className="muted page-sub">{name}</p><ClientQuestionnaires clientId={id} name={name} /></>
+  }
   if (view === 'calendario') {
     return <>{back}<h1>Su plan</h1><p className="muted page-sub">{name}</p><Calendar plans={plans} data={training} today={today} readOnly level={level} /></>
   }
@@ -182,6 +186,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
       <ul className="rows">
         {row('📅', 'Su calendario', () => go('calendario'))}
         {plan && group && row('✏️', 'Personalizar su plan', personalize, `Copia solo para ${name}`)}
+        {row('📝', 'Cuestionarios', () => go('cuestionarios'))}
         {row('🎯', 'Cambiar objetivo', () => setSheet('objetivo'))}
         {done.length > 0 && row('📋', 'Todas sus sesiones', () => go('sesiones'))}
       </ul>

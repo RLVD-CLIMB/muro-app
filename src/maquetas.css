@@ -841,3 +841,15 @@ button.rowlink { width: 100%; text-align: left; background: none; border: 0; }
 .intro-user { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--fill); }
 .intro-user span { display: grid; }
 .intro-user .link { min-height: 44px; }
+
+/* Cuestionarios del entrenador */
+.q-editor { display: grid; gap: 12px; }
+.q-editor fieldset.card { display: grid; gap: 10px; border: 0; margin: 0; min-width: 0; }
+.q-editor label { display: grid; gap: 4px; }
+.q-item { display: grid; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--sep); }
+.q-request summary { display: grid; gap: 2px; min-height: 44px; }
+.q-request h3 { font-size: 0.9375rem; margin: 14px 0 4px; }
+.q-request dl { margin: 0; display: grid; gap: 8px; }
+.q-request dt { color: var(--muted); font-size: 0.8125rem; }
+.q-request dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.q-pending p { margin-top: 0; }

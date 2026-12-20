@@ -1,5 +1,6 @@
+import { CoachQuestionnaires, PendingQuestionnaires } from './Questionnaires.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { kindLabel, todayLocal } from '../lib/training.ts'
+import { messageText, kindLabel, todayLocal } from '../lib/training.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -178,6 +179,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
           ))}
         </section>
       )}
+      {data && !inClients && myCoaches.length > 0 && <PendingQuestionnaires me={me} names={data.names} />}
       {data && !current && <Intro name={profile!.display_name} />}
       {editing && (
         <div className="seg" role="group" aria-label="Qué editar">
@@ -189,7 +191,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
         <div className="coach-note">
           <button type="button" onClick={() => go('entrenador')}>
             <strong>{data.names.get(note.coach_id) ?? 'Tu entrenador'} <em>Nuevo</em></strong>
-            <span>«{note.body}»</span>
+            <span>«{messageText(note)}»</span>
           </button>
           <button type="button" aria-label="Marcar como leído"
             onClick={() => { markRead(note.coach_id, me, note.created_at).then(readUnread).catch(() => setError('No se pudo marcar como leído')) }}>×</button>
@@ -206,7 +208,8 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
         <Chat key={c} coachId={c} clientId={me} me={me} onRead={readUnread} heading={myCoaches.length > 1} title={`Chat con ${data.names.get(c) ?? 'tu entrenador'}`} />
       ))}
       {data && current === 'resumen' && <CoachHome data={data} me={me} unread={fromClients} today={today} view={view} mode={mode} />}
-      {data && current === 'clientes' && (view === 'grupos' ? <Groups data={data} me={me} onChange={load} />
+      {data && current === 'clientes' && (view === 'cuestionarios' ? <CoachQuestionnaires />
+        : view === 'grupos' ? <Groups data={data} me={me} onChange={load} />
         : <Clients mode={mode} data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />)}
       {data && current === 'planes' && asking && <Onboarding me={me} today={today} onCancel={() => setAsking(false)} onDone={() => { setAsking(false); void load(); go('plan') }} />}
       {data && current === 'planes' && !asking && (

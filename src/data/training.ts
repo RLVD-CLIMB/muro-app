@@ -6,6 +6,7 @@ import { unreadMessages, type Read } from '../lib/training.ts'
 import type { PlanBlock, PlanSession, Prescription, SessionLogRef, SetDone, WallProblem } from '../lib/training.ts'
 import { allRows } from './allRows.ts'
 import { cached } from './offlineCache.ts'
+import type { Attachment } from './chatMedia.ts'
 import { supabase } from './supabase.ts'
 
 // shortcut: tablas de entrenamiento sin tipos generados hasta aplicar la migración; tras `npm run db:types`, usar `supabase` tipado
@@ -236,9 +237,9 @@ export async function saveAthlete(data: Athlete) {
 // ───────── Chat entre entrenador y cliente
 
 export type Message = {
-  id: string; coach_id: string; client_id: string; sender_id: string; session_log_id: string | null; body: string; created_at: string
+  id: string; coach_id: string; client_id: string; sender_id: string; session_log_id: string | null; body: string; attachments?: Attachment[]; created_at: string
 }
-const MESSAGE_COLS = 'id,coach_id,client_id,sender_id,session_log_id,body,created_at'
+const MESSAGE_COLS = 'id,coach_id,client_id,sender_id,session_log_id,body,attachments,created_at'
 
 export const listMessages = (coach: string, client: string): Promise<Message[]> =>
   cached(`mensajes:${coach}:${client}`, () => fetchMessages(coach, client))
@@ -247,9 +248,9 @@ async function fetchMessages(coach: string, client: string): Promise<Message[]> 
     .eq('coach_id', coach).eq('client_id', client).order('created_at').order('id').range(from, to))
   return list as Message[]
 }
-export async function sendMessage(coach: string, client: string, body: string, sessionLog?: string | null): Promise<Message> {
+export async function sendMessage(coach: string, client: string, body: string, sessionLog?: string | null, attachments: Attachment[] = []): Promise<Message> {
   const { data, error } = await db().from('messages')
-    .insert({ coach_id: coach, client_id: client, body: body.trim(), session_log_id: sessionLog ?? null }).select(MESSAGE_COLS).single()
+    .insert({ coach_id: coach, client_id: client, body: body.trim(), session_log_id: sessionLog ?? null, ...(attachments.length && { attachments }) }).select(MESSAGE_COLS).single()
   check(error, 'No se pudo enviar el mensaje')
   return data as Message
 }

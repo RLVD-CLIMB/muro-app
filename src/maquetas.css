@@ -892,3 +892,8 @@ main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .profile .menu > * + * { border-top: 0.5px solid var(--sep); }
 .profile .menu a.menu-link { padding: 6px 0; }
 .info-btn { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--muted); font-size: 1.25rem; }
+/* Tu rocódromo: cada pared con su foto */
+.site-card .muro-opt { padding: 6px 14px; min-height: 68px; gap: 12px; }
+.muro-foto { width: 56px; height: 56px; flex: none; border-radius: 8px; object-fit: cover; background: var(--fill); }
+.muro-opt .ver { font-size: 1.4rem; }
+.map-me { border-radius: 50%; background: #0a84ff; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(10, 132, 255, 0.3); }

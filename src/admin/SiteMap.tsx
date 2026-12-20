@@ -1,6 +1,6 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export type Point = { lat: number; lng: number }
 export type Marker = Point & { label: string; onTap?: () => void }
@@ -9,10 +9,19 @@ export type Marker = Point & { label: string; onTap?: () => void }
 const SPAIN: L.LatLngTuple = [40.2, -3.7]
 
 /** Marcador dibujado con CSS: los iconos por defecto de Leaflet no sobreviven al empaquetado */
-const icon = () => L.divIcon({ className: 'map-pin', iconSize: [26, 26], iconAnchor: [13, 13] })
+const icon = (className = 'map-pin') => L.divIcon({ className, iconSize: [26, 26], iconAnchor: [13, 13] })
 
-/** Mapa de OpenStreetMap: enseña marcadores o, con `onPick`, deja colocar uno (tocando o arrastrando) */
-export default function SiteMap({ markers = [], picked, onPick }: { markers?: Marker[]; picked?: Point | null; onPick?: (p: Point) => void }) {
+/** El motivo, con lo que puede hacer quien lo lee. Los códigos son los de la API de ubicación */
+const WHY: Record<number, string> = {
+  1: 'El móvil no deja ver tu ubicación. Actívala en Ajustes › Privacidad › Localización para el navegador o la app, y vuelve a tocar.',
+  2: 'El móvil no sabe dónde estás ahora. Prueba al aire libre o con el wifi encendido.',
+  3: 'La ubicación tarda demasiado. Vuelve a tocar.',
+}
+
+/** Mapa de OpenStreetMap: enseña marcadores o, con `onPick`, deja colocar uno (tocando o arrastrando). Con `locate`, un botón lo centra en ti */
+export default function SiteMap({ markers = [], picked, onPick, locate }: { markers?: Marker[]; picked?: Point | null; onPick?: (p: Point) => void; locate?: boolean }) {
+  const me = useRef<L.Marker | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
@@ -48,5 +57,26 @@ export default function SiteMap({ markers = [], picked, onPick }: { markers?: Ma
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  return <div ref={box} className="map" />
+  function center() {
+    setError(null)
+    if (!navigator.geolocation) return setError('Este dispositivo no da la ubicación')
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const m = map.current
+        if (!m) return
+        const here: L.LatLngTuple = [coords.latitude, coords.longitude]
+        me.current?.remove()
+        me.current = L.marker(here, { icon: icon('map-me'), title: 'Estás aquí', alt: 'Estás aquí' }).addTo(m)
+        m.setView(here, Math.max(m.getZoom(), 15))
+      },
+      (e) => setError(WHY[e.code] ?? 'No se pudo obtener tu ubicación'), { enableHighAccuracy: true, timeout: 15000 })
+  }
+
+  return (
+    <>
+      <div ref={box} className="map" />
+      {locate && <button type="button" className="secondary locate" onClick={center}>◎ Centrar en mi ubicación</button>}
+      {error && <p role="alert" className="error">{error}</p>}
+    </>
+  )
 }

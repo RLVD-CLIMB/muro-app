@@ -59,6 +59,8 @@ button:disabled, button[aria-disabled='true'] { opacity: 0.45; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 22px 0 8px; }
 .sec-head h2 { margin: 0; font-size: 1.25rem; }
 .sec-head a, .sec-head .link { font-weight: 600; text-decoration: none; min-height: 44px; display: flex; align-items: center; color: var(--accent-text); }
+/* Perfil: el título queda a los 16 px del resto de secciones; el botón de 44 px le añade 8 por arriba */
+.profile .sec-head { margin: -8px 0 0; }
 .info-link { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent-text); font-weight: 600; background: none; padding: 0; }
 .hscroll { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scroll-snap-type: x proximity; scrollbar-width: none; }
 .hscroll::-webkit-scrollbar { display: none; }

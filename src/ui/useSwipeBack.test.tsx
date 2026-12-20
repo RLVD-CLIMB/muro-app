@@ -64,3 +64,18 @@ test('en Bloques y Crear no se vuelve, ni deslizando ni con el gesto del móvil'
   window.history.replaceState(null, '')
   vi.unstubAllGlobals()
 })
+
+test('con una hoja abierta, deslizar desde el borde la cierra y no sale de la pantalla', () => {
+  render(<MemoryRouter initialEntries={['/a', '/b']} initialIndex={1}><App /></MemoryRouter>)
+  const closed = vi.fn()
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closed() }
+  window.addEventListener('keydown', onKey)
+  const sheet = document.body.appendChild(document.createElement('div'))
+  sheet.className = 'sheet'
+  swipe(10, 120)
+  act(() => vi.runAllTimers())
+  expect(closed).toHaveBeenCalledOnce()
+  expect(at()).toBe('/b')
+  sheet.remove()
+  window.removeEventListener('keydown', onKey)
+})

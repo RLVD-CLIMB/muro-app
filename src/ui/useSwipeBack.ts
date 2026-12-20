@@ -10,6 +10,9 @@ const WAIT_MS = 250
 /** Bloques y Crear: aquí arrastrar es para el muro, no para volver. */
 const NO_BACK = ['/', '/bloques/nuevo']
 
+/** Una hoja abierta: «atrás» la cierra, en vez de salir de la pantalla. */
+const OPEN_SHEET = '.sheet:not(.mudanza)'
+
 type Watcher = { onclose: (() => void) | null; destroy: () => void }
 
 /** Anula el gesto del propio móvil, hasta donde deja la web. */
@@ -51,17 +54,26 @@ export function useSwipeBack() {
       const dy = Math.abs(t.clientY - start.y)
       start = null
       // Con cambios sin guardar no se sale deslizando
-      if (dx >= MIN_PX && dy < dx / 2 && !document.querySelector('[data-sin-guardar]')) pending = setTimeout(() => navigate(-1), WAIT_MS)
+      if (dx < MIN_PX || dy >= dx / 2) return
+      if (document.querySelector(OPEN_SHEET)) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return }
+      if (!document.querySelector('[data-sin-guardar]')) pending = setTimeout(() => navigate(-1), WAIT_MS)
     }
     // Safari y la app instalada ya traen su gesto: si ha actuado, no se repite
     const onPop = () => clearTimeout(pending)
     const onCancel = () => { start = null }
+    // Con una hoja abierta el iPhone no debe volver por su cuenta: el gesto solo cierra la hoja
+    const holdSheet = (e: TouchEvent) => {
+      const t = e.touches[0]
+      if (t && t.clientX <= EDGE_PX && document.querySelector(OPEN_SHEET) && !(e.target as Element).closest?.('a, button, input, select, textarea')) e.preventDefault()
+    }
+    window.addEventListener('touchstart', holdSheet, { passive: false })
     window.addEventListener('touchstart', onStart, { passive: true })
     window.addEventListener('touchend', onEnd)
     window.addEventListener('touchcancel', onCancel)
     window.addEventListener('popstate', onPop)
     return () => {
       clearTimeout(pending)
+      window.removeEventListener('touchstart', holdSheet)
       window.removeEventListener('touchstart', onStart)
       window.removeEventListener('touchend', onEnd)
       window.removeEventListener('touchcancel', onCancel)

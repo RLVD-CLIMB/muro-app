@@ -1492,6 +1492,7 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .climb-day { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border-radius: var(--radius); padding: 10px 14px; }
 .climb-day > span { display: grid; min-width: 0; }
 .climb-day small { color: var(--muted); }
+.climb-day button.link { min-width: 44px; padding: 0; margin-right: -14px; }
 .chips.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .weekend { display: grid; gap: 8px; margin-bottom: 12px; }
 .weekend p { margin: 0; }

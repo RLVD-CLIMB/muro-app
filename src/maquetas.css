@@ -62,7 +62,7 @@ button:disabled, button[aria-disabled='true'] { opacity: 0.45; }
 /* Perfil: el título queda a los 16 px del resto de secciones; el botón de 44 px le añade 8 por arriba */
 .profile .sec-head { margin: -8px 0 0; }
 .info-link { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent-text); font-weight: 600; background: none; padding: 0; }
-.hscroll { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.hscroll { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scroll-snap-type: x proximity; scroll-padding: 0 16px; scrollbar-width: none; }
 .hscroll::-webkit-scrollbar { display: none; }
 .hscroll > * { scroll-snap-align: start; flex: 0 0 auto; }
 .reto { width: 140px; display: grid; justify-items: center; gap: 2px; padding: 12px 8px; background: var(--surface); border-radius: var(--radius); color: var(--text); text-align: center; }
@@ -295,7 +295,7 @@ button:disabled, button[aria-disabled='true'] { opacity: 0.45; }
 .muro-row small { color: var(--muted); font-weight: 500; font-size: 0.8125rem; }
 .muro-row .ico { color: var(--accent-text); }
 .muro-row .cambiar { color: var(--accent-text); font-weight: 600; }
-.showcase { list-style: none; margin: 4px -16px 0; padding: 4px 16px 8px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.showcase { list-style: none; margin: 4px -16px 0; padding: 4px 16px 8px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .showcase::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 82%; scroll-snap-align: center; background: var(--surface); border-radius: 22px; padding: 14px 14px 16px; display: grid; gap: 4px; align-content: start; }
 .slide .vis { height: 214px; border-radius: 16px; background: var(--fill); display: grid; place-items: center; overflow: hidden; margin-bottom: 8px; padding: 14px; box-sizing: border-box; }

@@ -123,7 +123,12 @@ export function FilterPanel({ filter, onChange, onClear, walls, selected, onWall
           ))}
         </div>
       </div>
-      <details className="more-f">
+      <details className="more-f" onToggle={(e) => {
+        // Al abrir, sube lo nuevo a la vista: si no, parece que no ha pasado nada
+        const panel = e.currentTarget
+        const box = panel.closest('.card-more')
+        if (panel.open && box) box.scrollBy?.({ top: panel.getBoundingClientRect().top - box.getBoundingClientRect().top, behavior: 'smooth' })
+      }}>
         <summary>Más filtros <span className="muted">Montaje, autor, reglas…</span></summary>
         <div className="frow"><span>Montaje</span><MenuSelect label="Montaje" multiple options={walls.map((w) => ({ value: w.id, label: wallName(w, walls) }))} chosen={selected.map((w) => w.id)} onChange={onWalls} /></div>
       <div className="frow">

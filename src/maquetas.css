@@ -853,3 +853,22 @@ button.rowlink { width: 100%; text-align: left; background: none; border: 0; }
 .q-request dt { color: var(--muted); font-size: 0.8125rem; }
 .q-request dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .q-pending p { margin-top: 0; }
+
+/* Tarjeta: el grado y el nombre empiezan siempre en el mismo punto */
+.pcard .problem-title { justify-content: flex-start; gap: 8px; }
+.pcard .problem-title .grade { width: 3.9rem; font-size: 2.1rem; text-align: center; }
+.pcard .problem-title .meta { flex: 1 1 0; }
+.pcard .problem-title h2 { font-size: 1.0625rem; }
+.pcard .card-row > .arrow { flex: 0 0 44px; width: 44px; }
+/* Variantes como en la lista de bloques */
+.variants .problem-list a.problem-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.variants .problem-item .info { display: grid; min-width: 0; }
+/* Ranking plegado en tu puesto */
+.rank-fold > summary { list-style: none; display: block; cursor: pointer; }
+.rank-fold > summary::-webkit-details-marker { display: none; }
+.rank-open { display: block; text-align: center; min-height: 44px; padding: 10px; color: var(--accent-text); font-weight: 600; }
+.rank-open::after { content: ' ▾'; }
+.rank-fold[open] .rank-open::after { content: ' ▴'; }
+/* Lo que se desplaza no asoma por debajo de la barra flotante */
+.narrow:has(.tab-bar)::after { content: ''; position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; pointer-events: none;
+  height: calc(max(4px, env(safe-area-inset-bottom) - var(--bajar, 15px)) + 76px); background: linear-gradient(transparent, var(--bg) 14px); }

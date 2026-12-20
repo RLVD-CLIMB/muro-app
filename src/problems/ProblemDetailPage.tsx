@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
 import { deleteAscent, listAscents, type Ascent } from '../data/ascents.ts'
-import { deleteProblem, loadProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
+import { deleteProblem, listProblems, loadProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
 import { listVariants, problemName, type Variant } from '../data/variants.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
@@ -14,7 +14,8 @@ import { useFolders } from '../folders/useFolders.ts'
 import { king } from '../lib/community.ts'
 import { gradeLabel } from '../lib/grades.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
-import { problemGrade } from './filters.ts'
+import { problemGrade, problemMeta } from './filters.ts'
+import { ProblemThumb } from './ProblemThumb.tsx'
 import { AscentSheet } from './AscentSheet.tsx'
 import { MAX_ATTEMPTS } from '../lib/attempts.ts'
 import { DoneIcon } from '../ui/CardIcons.tsx'
@@ -107,6 +108,9 @@ export function ProblemDetailPage() {
   }, [problemId, parentId])
   const wallResult = useLoaded(problem?.version_id ?? null, () => loadVersion(problem!.version_id))
   const wall = wallResult && 'value' in wallResult ? wallResult.value : null
+  // Para pintar las variantes como en la lista: miniatura, estrellas, repeticiones y autor
+  const itemsResult = useLoaded(variants.length ? problem?.version_id ?? null : null, () => listProblems(problem!.version_id), version)
+  const items = itemsResult && 'value' in itemsResult ? itemsResult.value : []
   const withAscents = userId && problem && !problem.is_draft
   const ascentsResult = useLoaded(withAscents ? `${id} ${userId}` : null, () => listAscents(id), version)
 
@@ -319,8 +323,21 @@ export function ProblemDetailPage() {
             {profile && !problem.is_draft && !problem.parent_id && active
               && <Link to={`/bloques/nuevo?variante=${problem.id}`}>+ Crear variante</Link>}
           </div>
-          <ul>
-            {variants.map((v) => <li key={v.id}><Link to={`/bloques/${v.id}`}>{v.name}</Link> <span className="muted">{gradeLabel(v.setter_grade)}</span></li>)}
+          <ul className="problem-list vista-filas">
+            {variants.map((v) => {
+              const item = items.find((p) => p.id === v.id)
+              return (
+                <li key={v.id}>
+                  <Link className="problem-item" to={`/bloques/${v.id}`}>
+                    <span className="thumb-box">
+                      {item && wall ? <ProblemThumb wall={wall} roles={item.roles} since={item.created_at} /> : <span className="thumb" />}
+                      <b className="g">{gradeLabel(item ? problemGrade(item) : v.setter_grade)}</b>
+                    </span>
+                    <span className="info"><strong>{v.name}</strong>{item && <span className="muted">{problemMeta(item)}</span>}</span>
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}

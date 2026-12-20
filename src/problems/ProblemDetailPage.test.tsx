@@ -500,7 +500,7 @@ test('al borrar un bloque con variantes se elige: dejarlas sueltas o borrarlas t
   v.listVariants.mockResolvedValueOnce([{ id: 'v1', name: 'Sin pie', setter_grade: 5, setter_id: 'u9' }])
   renderAt()
   await ready()
-  await screen.findByRole('link', { name: 'Sin pie' })
+  await screen.findByRole('link', { name: /Sin pie/ })
   openMenu()
   await user.click(screen.getByRole('button', { name: 'Borrar bloque' }))
   const sheet = await screen.findByRole('dialog', { name: '¿Borrar «Travesía»?' })

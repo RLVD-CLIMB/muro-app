@@ -124,7 +124,11 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       {rows?.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
       {rows && rows.length > 0 && (
         <>
-          <MyPlace rows={rows} userId={userId} table={table ?? {}} />
+          <details className="rank-fold">
+            <summary>
+              <MyPlace rows={rows} userId={userId} table={table ?? {}} />
+              <span className="rank-open">Ver el ranking</span>
+            </summary>
           <Podium rows={rows} />
           <ol className="ranking pts" aria-label="Ranking por puntos">
             {rows.map((r, i) => (
@@ -137,6 +141,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
             ))}
           </ol>
           <button type="button" className="info-link" onClick={() => setExplain(true)}>ⓘ ¿Cómo se cuentan los puntos?</button>
+          </details>
         </>
       )}
 

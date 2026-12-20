@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { addToGroup, copyPlan, createGroup, endCoaching, inviteClient, removeFromGroup, sendMessage } from '../data/training.ts'
+import { sendRequest } from '../data/questionnaires.ts'
 import { todayLocal } from '../lib/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
+import { InviteForm } from './Questionnaires.tsx'
 import { initials, useCoachBoard } from './useCoachBoard.ts'
 
 const ORDERS = { atencion: 'Atención', nombre: 'Nombre', cumplimiento: 'Cumplimiento' } as const
@@ -22,8 +24,9 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
   const [group, setGroup] = useState('')
   const [order, setOrder] = useState<keyof typeof ORDERS>('atencion')
   const [selected, setSelected] = useState<string[] | null>(null)
-  const [sheet, setSheet] = useState<'invitar' | 'orden' | 'opciones' | 'grupo' | 'plan' | 'mensaje' | null>(null)
+  const [sheet, setSheet] = useState<'mas' | 'invitar' | 'orden' | 'opciones' | 'grupo' | 'plan' | 'mensaje' | null>(null)
   const [busy, setBusy] = useState(false)
+  const [inviting, setInviting] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const name = (id: string) => data.names.get(id) ?? 'Miembro'
   const mine = data.links.filter((l) => l.coach_id === me)
@@ -71,11 +74,11 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
     <>
       <div className="title-row coach-title clients-title">
         <h1>Clientes</h1>
-        <button type="button" className="plus" aria-label="Invitar cliente" onClick={() => setSheet('invitar')}>+</button>
+        <button type="button" className="plus" aria-label="Añadir" onClick={() => setSheet('mas')}>+</button>
       </div>
       <ProfileButton />
       {mode}
-      {(error && !sheet) && <p role="alert" className="error">{error}</p>}
+      {(error && !sheet && !inviting) && <p role="alert" className="error">{error}</p>}
       <input type="search" className="coach-search" aria-label="Buscar cliente" placeholder={`Buscar entre tus ${total} clientes`} value={q} onChange={(e) => setQ(e.target.value)} />
       {groups.length > 0 && (
         <div className="scroll-chips" role="group" aria-label="Grupo">
@@ -121,7 +124,7 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
       </Link>
       <Link className="rowlink all-ok" to="/entreno?tab=clientes&ver=cuestionarios">
         <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8v3H8ZM8 5H5v16h14V5h-3M9 12h6M9 16h6" /></svg></span>
-        <span className="txt">Cuestionarios<small>Crear y editar lo que preguntas</small></span>
+        <span className="txt">Formularios<small>Crear y editar lo que preguntas</small></span>
       </Link>
       {selected && selected.length > 0 && (
         <div className="bulk" role="toolbar" aria-label="Acciones con la selección">
@@ -131,8 +134,23 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
         </div>
       )}
 
+      {sheet === 'mas' && (
+        <Sheet title="Añadir" onClose={close}>
+          <div className="choices">
+            <button type="button" className="secondary" onClick={() => setSheet('invitar')}>Cliente</button>
+            <button type="button" className="secondary" onClick={() => navigate('/entreno?tab=clientes&ver=cuestionarios')}>Formulario</button>
+          </div>
+        </Sheet>
+      )}
+      {inviting && <InviteForm name={name(inviting)} busy={busy} error={error} onClose={() => { setInviting(null); setError(null) }}
+        onInvite={(form) => run(async () => {
+          await inviteClient(inviting)
+          // La invitación ya está hecha: si falla el formulario se dice, sin volver a invitar
+          if (form) await sendRequest(inviting, form).catch(async () => { await onChange(); throw new Error('Invitación enviada, pero el formulario no. Pídeselo desde su ficha cuando acepte.') })
+          setInviting(null)
+        })} />}
       {sheet === 'invitar' && <AddClient candidates={[...data.names].filter(([id]) => id !== me && !mine.some((l) => l.client_id === id && l.status !== 'terminado'))} invited={invited.map((id) => [id, name(id)])}
-        busy={busy} error={error} onInvite={(id) => { setBusy(true); setError(null); inviteClient(id).then(onChange).catch((e: Error) => setError(e.message)).finally(() => setBusy(false)) }} onClose={close} />}
+        busy={busy} error={error} onInvite={(id) => { close(); setInviting(id) }} onClose={close} />}
       {sheet === 'orden' && (
         <Sheet title="Ordenar clientes" onClose={close}>
           <div className="choices">

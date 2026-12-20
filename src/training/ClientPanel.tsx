@@ -103,7 +103,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
     return <>{back}<h1>Marcas</h1><p className="muted page-sub">{name}</p><Marks logs={training.marks} exercises={[...training.exercises.values()]} today={today} /></>
   }
   if (view === 'cuestionarios') {
-    return <>{back}<h1>Cuestionarios</h1><p className="muted page-sub">{name}</p><ClientQuestionnaires clientId={id} name={name} /></>
+    return <>{back}<h1>Formularios</h1><p className="muted page-sub">{name}</p><ClientQuestionnaires clientId={id} name={name} /></>
   }
   if (view === 'calendario') {
     return <>{back}<h1>Su plan</h1><p className="muted page-sub">{name}</p><Calendar plans={plans} data={training} today={today} readOnly level={level} /></>
@@ -186,7 +186,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
       <ul className="rows">
         {row('📅', 'Su calendario', () => go('calendario'))}
         {plan && group && row('✏️', 'Personalizar su plan', personalize, `Copia solo para ${name}`)}
-        {row('📝', 'Cuestionarios', () => go('cuestionarios'))}
+        {row('📝', 'Formularios', () => go('cuestionarios'))}
         {row('🎯', 'Cambiar objetivo', () => setSheet('objetivo'))}
         {done.length > 0 && row('📋', 'Todas sus sesiones', () => go('sesiones'))}
       </ul>

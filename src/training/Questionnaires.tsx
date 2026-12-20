@@ -14,59 +14,145 @@ const day = (at: string) => shortDate(new Date(at).toLocaleDateString('sv-SE'))
 const newQuestion = (): CoachQuestion => ({ id: crypto.randomUUID(), text: '', type: 'texto' })
 const count = (blocks: Block[]) => { const n = blocks.reduce((t, b) => t + b.questions.length, 0); return n === 1 ? '1 pregunta' : `${n} preguntas` }
 
-/** Los cuestionarios del entrenador: verlos, crear y editar. */
+type Draft = { id?: string; name: string; folder?: string; blocks: Block[] }
+const BASE_FOLDERS = ['Iniciación', 'Tecnificación']
+const folderNames = (list: Questionnaire[], extra: string[] = []) => [...new Set([...BASE_FOLDERS, ...list.map((q) => q.folder).filter(Boolean), ...extra])]
+const blank = (folder: string): Draft => ({ name: '', folder, blocks: [{ title: '', questions: [newQuestion()] }] })
+const template = (folder: string): Draft => ({ name: '', folder, blocks: ourTemplate() })
+
+function NewChoices({ folder, onStart }: { folder: string; onStart: (d: Draft) => void }) {
+  return (
+    <div className="choices">
+      <button type="button" onClick={() => onStart(template(folder))}>Usar el nuestro de plantilla</button>
+      <button type="button" className="secondary" onClick={() => onStart(blank(folder))}>En blanco</button>
+    </div>
+  )
+}
+
+/** Los formularios del entrenador, por bloques: verlos, crear y editar. */
 export function CoachQuestionnaires() {
   const [list, setList] = useState<Questionnaire[]>()
-  const [editing, setEditing] = useState<{ id?: string; name: string; blocks: Block[] } | null>(null)
+  const [editing, setEditing] = useState<Draft | null>(null)
+  // shortcut: un bloque sin formularios solo vive mientras la pantalla está abierta; guardarlo pediría otra tabla
+  const [extra, setExtra] = useState<string[]>([])
+  const [adding, setAdding] = useState<string | null>(null)
+  const [folder, setFolder] = useState('')
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(() => listQuestionnaires().then(setList).catch((e) => setError(message(e))), [])
   useEffect(() => { void load() }, [load])
+  const folders = folderNames(list ?? [], extra)
 
-  if (editing) return <Editor start={editing} onClose={() => { setEditing(null); void load() }} />
+  if (editing) return <Editor start={editing} folders={folders} onClose={() => { setEditing(null); void load() }} />
+  const loose = list?.some((q) => !q.folder)
   return (
     <>
       <div className="nav-top"><BackLink to="/entreno?tab=clientes" label="Clientes" /></div>
-      <h1>Cuestionarios</h1>
-      <p className="muted page-sub">Uno por cada tipo de persona que entrenes. Se piden desde la ficha del cliente.</p>
+      <h1>Formularios</h1>
+      <p className="muted page-sub">Ordénalos por tipo de persona. Se eligen al invitar a un cliente o desde su ficha.</p>
       {error && <p role="alert" className="error">{error}</p>}
       {!list && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      {list?.map((q) => (
-        <button key={q.id} type="button" className="rowlink" onClick={() => setEditing(structuredClone(q))}>
-          <span className="txt">{q.name}<small>{count(q.blocks)}</small></span>
-        </button>
+      {list && [...folders, ...(loose ? [''] : [])].map((name) => (
+        <section key={name} aria-label={name || 'Sin bloque'}>
+          <h2 className="planes-h">{name || 'Sin bloque'}</h2>
+          {list.filter((q) => (q.folder || '') === name).map((q) => (
+            <button key={q.id} type="button" className="rowlink" onClick={() => setEditing(structuredClone(q))}>
+              <span className="txt">{q.name}<small>{count(q.blocks)}</small></span>
+            </button>
+          ))}
+          <button type="button" className="secondary" onClick={() => setAdding(name)}>+ Crear nuevo formulario</button>
+        </section>
       ))}
-      <h2 className="planes-h">Crear uno nuevo</h2>
-      <div className="choices">
-        <button type="button" onClick={() => setEditing({ name: '', blocks: ourTemplate() })}>Usar el nuestro de plantilla</button>
-        <button type="button" className="secondary" onClick={() => setEditing({ name: '', blocks: [{ title: '', questions: [newQuestion()] }] })}>En blanco</button>
-      </div>
+      {list && (
+        <form className="new-folder" onSubmit={(e) => { e.preventDefault(); if (folder.trim()) { setExtra([...extra, folder.trim()]); setFolder('') } }}>
+          <input aria-label="Bloque nuevo" placeholder="Bloque nuevo" maxLength={40} value={folder} onChange={(e) => setFolder(e.target.value)} />
+          <button type="submit">Crear bloque</button>
+        </form>
+      )}
+      {adding !== null && (
+        <Sheet title="Nuevo formulario" onClose={() => setAdding(null)}>
+          <NewChoices folder={adding} onStart={(d) => { setAdding(null); setEditing(d) }} />
+        </Sheet>
+      )}
     </>
   )
 }
 
-function Editor({ start, onClose }: { start: { id?: string; name: string; blocks: Block[] }; onClose: () => void }) {
+/** Al invitar: qué formulario le llega. Elegir uno, crearle uno a medida o ninguno. */
+export function InviteForm({ name, busy, error, onInvite, onClose }: {
+  name: string; busy: boolean; error: string | null
+  onInvite: (form: Pick<Draft, 'name' | 'blocks'> | null) => void; onClose: () => void
+}) {
+  const [list, setList] = useState<Questionnaire[]>()
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  useEffect(() => { listQuestionnaires().then(setList).catch((e) => setFailed(message(e))) }, [])
+  const folders = folderNames(list ?? [])
+  return (
+    <Sheet title={`Invitar a ${name}`} onClose={onClose}>
+      {(error ?? failed) && <p role="alert" className="error">{error ?? failed}</p>}
+      {draft ? <Editor start={draft} folders={folders} saveLabel="Guardar e invitar" onClose={() => setDraft(null)} onSaved={onInvite} />
+        : creating ? (
+          <>
+            <NewChoices folder="" onStart={setDraft} />
+            <button type="button" className="link" onClick={() => setCreating(false)}>Atrás</button>
+          </>
+        ) : (
+          <>
+            <p className="muted">Elige el formulario que le llegará cuando acepte.</p>
+            {!list && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
+            {[...folders, ''].map((folder) => {
+              const forms = (list ?? []).filter((q) => (q.folder || '') === folder)
+              return forms.length > 0 && (
+                <div key={folder} className="choices">
+                  <h3>{folder || 'Sin bloque'}</h3>
+                  {forms.map((q) => <button key={q.id} type="button" className="secondary" disabled={busy} onClick={() => onInvite(q)}>{`${q.name} · ${count(q.blocks)}`}</button>)}
+                </div>
+              )
+            })}
+            <div className="choices">
+              <button type="button" onClick={() => setCreating(true)}>Crear uno nuevo</button>
+              <button type="button" className="link" disabled={busy} onClick={() => onInvite(null)}>Invitar sin formulario</button>
+            </div>
+          </>
+        )}
+    </Sheet>
+  )
+}
+
+function Editor({ start, folders, saveLabel, onClose, onSaved }: {
+  start: Draft; folders: string[]; saveLabel?: string; onClose: () => void
+  /** Si se pasa, tras guardar se llama a esto en vez de cerrar. */
+  onSaved?: (form: { name: string; blocks: Block[] }) => void
+}) {
   const [name, setName] = useState(start.name)
+  const [folder, setFolder] = useState(start.folder ?? '')
   const [blocks, setBlocks] = useState(start.blocks)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const setBlock = (i: number, b: Partial<Block>) => setBlocks((all) => all.map((x, n) => (n === i ? { ...x, ...b } : x)))
   const setQuestion = (i: number, id: string, patch: Partial<CoachQuestion>) =>
     setBlock(i, { questions: blocks[i]!.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) })
-  const run = (action: () => Promise<unknown>) => {
+  const run = (action: () => Promise<unknown>, done = onClose) => {
     setBusy(true)
     setError(null)
-    action().then(onClose).catch((e) => { setError(message(e)); setBusy(false) })
+    action().then(done).catch((e) => { setError(message(e)); setBusy(false) })
   }
   const save = () => {
     const missing = problemWith(name, blocks)
-    if (missing) setError(missing)
-    else run(() => saveQuestionnaire({ name: name.trim(), blocks: tidy(blocks) }, start.id))
+    if (missing) return setError(missing)
+    const form = { name: name.trim(), folder, blocks: tidy(blocks) }
+    run(() => saveQuestionnaire(form, start.id), onSaved ? () => onSaved(form) : onClose)
   }
   return (
     <form className="q-editor" onSubmit={(e) => { e.preventDefault(); save() }}>
-      <div className="nav-top"><button type="button" className="link" onClick={onClose}>‹ Cuestionarios</button></div>
-      <h1>{start.id ? 'Editar cuestionario' : 'Cuestionario nuevo'}</h1>
-      <label>Nombre del cuestionario<input maxLength={60} placeholder="Ej. Iniciación" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <div className="nav-top"><button type="button" className="link" onClick={onClose}>{onSaved ? '‹ Atrás' : '‹ Formularios'}</button></div>
+      {!onSaved && <h1>{start.id ? 'Editar formulario' : 'Formulario nuevo'}</h1>}
+      <label>Nombre del formulario<input maxLength={60} placeholder="Ej. Iniciación" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label>Guardar en el bloque
+        <MenuSelect label="Guardar en el bloque" chosen={[folder]} onChange={([v]) => setFolder(v!)}
+          options={[...folders.map((f) => ({ value: f, label: f })), { value: '', label: 'Sin bloque' }]} />
+      </label>
       {blocks.map((b, i) => (
         <fieldset key={b.questions[0]?.id ?? i} className="card">
           <legend className="sr-only">{`Bloque ${i + 1}`}</legend>
@@ -92,9 +178,9 @@ function Editor({ start, onClose }: { start: { id?: string; name: string; blocks
       ))}
       <button type="button" className="secondary" onClick={() => setBlocks([...blocks, { title: '', questions: [newQuestion()] }])}>+ Añadir bloque</button>
       {error && <p role="alert" className="error">{error}</p>}
-      <button type="submit" disabled={busy}>Guardar</button>
+      <button type="submit" disabled={busy}>{saveLabel ?? 'Guardar'}</button>
       {start.id && <button type="button" className="link danger" disabled={busy}
-        onClick={() => window.confirm(`¿Borrar «${name}»? Lo ya pedido a tus clientes se conserva.`) && run(() => deleteQuestionnaire(start.id!))}>Borrar cuestionario</button>}
+        onClick={() => window.confirm(`¿Borrar «${name}»? Lo ya pedido a tus clientes se conserva.`) && run(() => deleteQuestionnaire(start.id!))}>Borrar formulario</button>}
     </form>
   )
 }
@@ -131,9 +217,9 @@ export function ClientQuestionnaires({ clientId, name }: { clientId: string; nam
           <button type="button" className="link danger" disabled={busy} onClick={() => window.confirm(`¿Borrar «${r.name}» y sus respuestas?`) && run(() => deleteRequest(r.id))}>Borrar</button>
         </details>
       ))}
-      <button type="button" className="today-go" onClick={() => setAsking(true)}>Pedir un cuestionario</button>
+      <button type="button" className="today-go" onClick={() => setAsking(true)}>Pedir un formulario</button>
       {asking && (
-        <Sheet title="Pedir un cuestionario" onClose={() => setAsking(false)}>
+        <Sheet title="Pedir un formulario" onClose={() => setAsking(false)}>
           {mine.length === 0 && <p>Aún no tienes ninguno. <Link to="/entreno?tab=clientes&ver=cuestionarios">Crear uno</Link></p>}
           <div className="choices">
             {mine.map((q) => <button key={q.id} type="button" className="secondary" disabled={busy} onClick={() => run(() => sendRequest(clientId, q))}>{`${q.name} · ${count(q.blocks)}`}</button>)}
@@ -154,7 +240,7 @@ export function PendingQuestionnaires({ me, names }: { me: string; names: Map<st
   return (
     <>
       {list.map((r) => (
-        <section key={r.id} className="card q-pending" aria-label={`Cuestionario ${r.name}`}>
+        <section key={r.id} className="card q-pending" aria-label={`Formulario ${r.name}`}>
           <p><strong>{coach(r)}</strong> te pide que contestes «{r.name}».</p>
           <button type="button" onClick={() => setOpen(r)}>Contestar</button>
         </section>

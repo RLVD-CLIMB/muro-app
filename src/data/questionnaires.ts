@@ -7,7 +7,9 @@ import { supabase } from './supabase.ts'
 const db = () => supabase as unknown as SupabaseClient
 const check = (error: unknown, message = 'No se pudo guardar') => { if (error) throw new TrainingError(message) }
 
-export type Questionnaire = { id: string; name: string; blocks: Block[] }
+/** `folder`: el bloque donde lo guarda el entrenador (Iniciación…); '' si ninguno. */
+export type Questionnaire = { id: string; name: string; folder: string; blocks: Block[] }
+type Draft = Omit<Questionnaire, 'id'>
 export type QRequest = {
   id: string; coach_id: string; client_id: string; name: string; blocks: Block[]
   answers: CoachAnswers | null; sent_at: string; answered_at: string | null
@@ -15,11 +17,11 @@ export type QRequest = {
 const REQUEST_COLS = 'id,coach_id,client_id,name,blocks,answers,sent_at,answered_at'
 
 export async function listQuestionnaires(): Promise<Questionnaire[]> {
-  const { data, error } = await db().from('questionnaires').select('id,name,blocks').order('name')
-  check(error, 'No se pudieron cargar los cuestionarios')
+  const { data, error } = await db().from('questionnaires').select('id,name,folder,blocks').order('name')
+  check(error, 'No se pudieron cargar los formularios')
   return (data ?? []) as Questionnaire[]
 }
-export async function saveQuestionnaire(q: { name: string; blocks: Block[] }, id?: string) {
+export async function saveQuestionnaire(q: Draft, id?: string) {
   const table = db().from('questionnaires')
   const { error } = id ? await table.update({ ...q, updated_at: new Date().toISOString() }).eq('id', id) : await table.insert(q)
   check(error)
@@ -30,10 +32,10 @@ export async function deleteQuestionnaire(id: string) {
 /** Las peticiones de un cliente, la más nueva primero. */
 export async function listRequests(client: string): Promise<QRequest[]> {
   const { data, error } = await db().from('questionnaire_requests').select(REQUEST_COLS).eq('client_id', client).order('sent_at', { ascending: false })
-  check(error, 'No se pudieron cargar los cuestionarios')
+  check(error, 'No se pudieron cargar los formularios')
   return (data ?? []) as QRequest[]
 }
-export async function sendRequest(client: string, q: Questionnaire) {
+export async function sendRequest(client: string, q: Pick<Draft, 'name' | 'blocks'>) {
   check((await db().from('questionnaire_requests').insert({ client_id: client, name: q.name, blocks: q.blocks })).error, 'No se pudo enviar')
 }
 export async function answerRequest(id: string, answers: CoachAnswers) {

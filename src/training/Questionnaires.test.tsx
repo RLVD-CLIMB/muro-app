@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   answerRequest: vi.fn(async (..._a: unknown[]) => {}), deleteRequest: vi.fn(),
 }))
 vi.mock('../data/questionnaires.ts', () => api)
-const { CoachQuestionnaires, ClientQuestionnaires, PendingQuestionnaires } = await import('./Questionnaires.tsx')
+const { CoachQuestionnaires, ClientQuestionnaires, InviteForm, PendingQuestionnaires } = await import('./Questionnaires.tsx')
 
 const blocks = [{ title: 'Salud', questions: [
   { id: 'q1', text: '¿Algo te duele?', type: 'una', options: ['No', 'Sí'] },
@@ -29,11 +29,13 @@ test('nuestra plantilla trae todas las preguntas, por bloques', () => {
   expect(problemWith('A', [{ title: '', questions: [{ id: 'x', text: 'P', type: 'una', options: ['solo'] }] }])).toMatch(/dos opciones/)
 })
 
-test('crear uno en blanco con un bloque y una pregunta de opciones', async () => {
+test('crear en un bloque, en blanco, con un bloque y una pregunta de opciones', async () => {
   const user = userEvent.setup()
   render(<MemoryRouter><CoachQuestionnaires /></MemoryRouter>)
-  await user.click(await screen.findByRole('button', { name: 'En blanco' }))
-  await user.type(screen.getByLabelText('Nombre del cuestionario'), 'Iniciación')
+  const starter = await screen.findByRole('region', { name: 'Iniciación' })
+  await user.click(within(starter).getByRole('button', { name: '+ Crear nuevo formulario' }))
+  await user.click(screen.getByRole('button', { name: 'En blanco' }))
+  await user.type(screen.getByLabelText('Nombre del formulario'), 'Iniciación')
   await user.type(screen.getByLabelText('Nombre del bloque 1'), 'Salud')
   await user.type(screen.getByLabelText('Pregunta'), '¿Te duele algo?')
   await choose(user, 'Tipo de respuesta', 'Elegir una')
@@ -42,7 +44,7 @@ test('crear uno en blanco con un bloque y una pregunta de opciones', async () =>
   expect(screen.getAllByLabelText('Pregunta')).toHaveLength(2)
   await user.click(screen.getAllByRole('button', { name: 'Quitar pregunta' })[1]!)
   await user.click(screen.getByRole('button', { name: 'Guardar' }))
-  expect(api.saveQuestionnaire).toHaveBeenCalledWith({ name: 'Iniciación', blocks: [{ title: 'Salud', questions: [
+  expect(api.saveQuestionnaire).toHaveBeenCalledWith({ name: 'Iniciación', folder: 'Iniciación', blocks: [{ title: 'Salud', questions: [
     expect.objectContaining({ text: '¿Te duele algo?', type: 'una', options: ['No', 'Sí'] })] }] }, undefined)
 })
 
@@ -55,7 +57,7 @@ test('desde la ficha: pedir uno y ver las respuestas', async () => {
   const card = screen.getByRole('group', { name: 'Entrada' })
   expect(within(card).getByText('Sí')).toBeInTheDocument()
   expect(within(card).getByText('El codo')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Pedir un cuestionario' }))
+  await user.click(screen.getByRole('button', { name: 'Pedir un formulario' }))
   await user.click(screen.getByRole('button', { name: /Alto nivel/ }))
   expect(api.sendRequest).toHaveBeenCalledWith('c', expect.objectContaining({ id: 'n' }))
 })
@@ -74,4 +76,30 @@ test('el cliente lo contesta, una pregunta por pantalla, sabiendo que su entrena
   await user.type(within(sheet).getByRole('textbox', { name: 'Cuéntalo' }), 'Nada')
   await user.click(within(sheet).getByRole('button', { name: 'Enviar respuestas' }))
   expect(api.answerRequest).toHaveBeenCalledWith('r', { q1: 0, q2: 'Nada' })
+})
+
+test('bloques propios: se crean y salen con su botón', async () => {
+  const user = userEvent.setup()
+  api.listQuestionnaires.mockResolvedValue([])
+  render(<MemoryRouter><CoachQuestionnaires /></MemoryRouter>)
+  await user.type(await screen.findByLabelText('Bloque nuevo'), ' Competición ')
+  await user.click(screen.getByRole('button', { name: 'Crear bloque' }))
+  expect(within(screen.getByRole('region', { name: 'Competición' })).getByRole('button', { name: '+ Crear nuevo formulario' })).toBeInTheDocument()
+})
+
+test('al invitar: elegir uno, crear uno a medida o ninguno', async () => {
+  const user = userEvent.setup()
+  api.listQuestionnaires.mockResolvedValue([{ id: 'n', name: 'Entrada', folder: 'Tecnificación', blocks }])
+  const onInvite = vi.fn()
+  render(<InviteForm name="Irene" busy={false} error={null} onInvite={onInvite} onClose={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: /Entrada/ }))
+  expect(onInvite).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Entrada' }))
+  await user.click(screen.getByRole('button', { name: 'Invitar sin formulario' }))
+  expect(onInvite).toHaveBeenLastCalledWith(null)
+  await user.click(screen.getByRole('button', { name: 'Crear uno nuevo' }))
+  await user.click(screen.getByRole('button', { name: 'Usar el nuestro de plantilla' }))
+  await user.type(screen.getByLabelText('Nombre del formulario'), 'Para Irene')
+  await user.click(screen.getByRole('button', { name: 'Guardar e invitar' }))
+  expect(api.saveQuestionnaire).toHaveBeenCalledWith(expect.objectContaining({ name: 'Para Irene', folder: '' }), undefined)
+  expect(onInvite).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Para Irene' }))
 })

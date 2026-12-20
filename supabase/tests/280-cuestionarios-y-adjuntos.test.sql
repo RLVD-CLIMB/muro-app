@@ -9,7 +9,18 @@ begin
   perform tests.as_user('B');
   return next lives_ok($q$ insert into public.questionnaires (name, blocks) values ('Nivel alto', '[]') $q$, 'el entrenador crea un cuestionario');
   return next lives_ok($q$ insert into public.questionnaire_requests (client_id, name, blocks) values (tests.uid('C'), 'Nivel alto', '[]') $q$, 'y se lo pide a su cliente');
-  return next throws_ok($q$ insert into public.questionnaire_requests (client_id, name, blocks) values (tests.uid('A'), 'x', '[]') $q$, '42501', null, 'no a quien no entrena');
+  return next throws_ok($q$ insert into public.questionnaire_requests (client_id, name, blocks) values (tests.uid('O'), 'x', '[]') $q$, '42501', null, 'no a quien no entrena');
+
+  perform tests.as_owner();
+  insert into public.coach_clients (coach_id, client_id, status) values (tests.uid('B'), tests.uid('A'), 'invitado');
+  perform tests.as_user('B');
+  return next lives_ok($q$ insert into public.questionnaires (name, folder, blocks) values ('Entrada', 'Iniciación', '[]') $q$, 'con su bloque');
+  return next lives_ok($q$ insert into public.questionnaire_requests (client_id, name, blocks) values (tests.uid('A'), 'x', '[]') $q$, 'se puede dejar pedido a un invitado');
+  return next ok((select count(*) from public.questionnaire_requests where client_id = tests.uid('A')) = 1, 'y lo ve como pendiente');
+  perform tests.as_owner();
+  update public.questionnaire_requests set answers = '{"a":1}', answered_at = now() where client_id = tests.uid('A');
+  perform tests.as_user('B');
+  return next ok((select count(*) from public.questionnaire_requests where client_id = tests.uid('A')) = 0, 'sin aceptar no ve respuestas');
 
   perform tests.as_user('C');
   return next ok((select count(*) from public.questionnaires where coach_id = tests.uid('B')) = 0, 'el cliente no ve las plantillas');

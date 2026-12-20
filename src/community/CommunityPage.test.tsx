@@ -23,7 +23,10 @@ const c = (userId: string, name: string, problemId: string, climbedOn: string, g
 const climbs = [c('u1', 'Yo', 'a', '2026-03-02', 4), c('u1', 'Yo', 'b', '2026-03-03', 5), c('u2', 'Pau', 'c', '2026-03-04', 12)]
 const renderPage = () => render(<MemoryRouter><CommunityPage today="2026-03-10" /></MemoryRouter>)
 const rows = () => within(screen.getByRole('list', { name: 'Ranking por puntos' })).getAllByRole('listitem').map((li) => li.textContent)
-const table = () => screen.findByRole('list', { name: 'Ranking por puntos' })
+const table = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: /el ranking/i }))
+  return screen.findByRole('list', { name: 'Ranking por puntos' })
+}
 
 beforeEach(() => {
   vi.clearAllMocks()

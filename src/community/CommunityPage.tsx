@@ -40,9 +40,10 @@ function Podium({ rows }: { rows: LeagueRow[] }) {
 }
 
 /** Tu puesto y lo que te falta para subir */
-function MyPlace({ rows, userId, table }: { rows: LeagueRow[]; userId: string; table: GradePoints }) {
+function MyPlace({ rows, userId, table, open, onToggle }: { rows: LeagueRow[]; userId: string; table: GradePoints; open: boolean; onToggle: () => void }) {
   const at = rows.findIndex((r) => r.userId === userId)
-  if (at < 0) return null
+  // Sin puesto (oculto o sin ascensiones) la tarjeta sigue sirviendo para abrir el ranking
+  if (at < 0) return <button type="button" className="me-card" aria-expanded={open} onClick={onToggle}>{open ? 'Ocultar el ranking ▴' : 'Ver el ranking ▾'}</button>
   const mine = rows[at]!
   const goal = at === 0 ? null : rows[Math.min(at - 1, 2)]!
   // El bloque más fácil que basta para pasar a quien va delante
@@ -51,11 +52,12 @@ function MyPlace({ rows, userId, table }: { rows: LeagueRow[]; userId: string; t
   const hint = !goal || grade < 0 ? ''
     : `un ${gradeLabel(grade)} más y ${at >= 3 ? 'subes al podio' : 'pasas delante'}`
   return (
-    <div className="me-card">
+    <button type="button" className="me-card" aria-expanded={open} onClick={onToggle}>
       <div className="top"><span className="pos">{at + 1}.º</span><span className="pts">{mine.points} pts</span><span className="muted">de {rows.length}</span></div>
       {goal && goal.points > 0 && <div className="bar" style={{ '--w': `${Math.round(mine.points / goal.points * 100)}%` } as React.CSSProperties}><i /></div>}
       <p className="muted">{goal ? <>A {gap} pts del {Math.min(at, 3)}.º{hint && <>: <strong style={{ color: 'var(--text)' }}>{hint}</strong></>}</> : 'Vas en cabeza'}</p>
-    </div>
+      <span className="rank-open">{open ? 'Ocultar el ranking ▴' : 'Ver el ranking ▾'}</span>
+    </button>
   )
 }
 
@@ -72,6 +74,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
   const [mine, setMine] = useState<{ climbs: GroupClimb[]; sets: string[] }>()
   const [challenges, setChallenges] = useState<Challenges>((profile!.challenges ?? {}) as Challenges)
   const [explain, setExplain] = useState(false)
+  const [showRank, setShowRank] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -124,12 +127,9 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       {rows?.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
       {rows && rows.length > 0 && (
         <>
-          <details className="rank-fold">
-            <summary>
-              <MyPlace rows={rows} userId={userId} table={table ?? {}} />
-              <span className="rank-open">Ver el ranking</span>
-            </summary>
+          <MyPlace rows={rows} userId={userId} table={table ?? {}} open={showRank} onToggle={() => setShowRank(!showRank)} />
           <Podium rows={rows} />
+          {showRank && (<>
           <ol className="ranking pts" aria-label="Ranking por puntos">
             {rows.map((r, i) => (
               <li key={r.userId} className={r.userId === userId ? 'me' : ''}>
@@ -141,7 +141,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
             ))}
           </ol>
           <button type="button" className="info-link" onClick={() => setExplain(true)}>ⓘ ¿Cómo se cuentan los puntos?</button>
-          </details>
+          </>)}
         </>
       )}
 

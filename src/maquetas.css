@@ -863,12 +863,9 @@ button.rowlink { width: 100%; text-align: left; background: none; border: 0; }
 /* Variantes como en la lista de bloques */
 .variants .problem-list a.problem-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .variants .problem-item .info { display: grid; min-width: 0; }
-/* Ranking plegado en tu puesto */
-.rank-fold > summary { list-style: none; display: block; cursor: pointer; }
-.rank-fold > summary::-webkit-details-marker { display: none; }
-.rank-open { display: block; text-align: center; min-height: 44px; padding: 10px; color: var(--accent-text); font-weight: 600; }
-.rank-open::after { content: ' ▾'; }
-.rank-fold[open] .rank-open::after { content: ' ▴'; }
+/* Tu puesto: al tocarlo se abre el ranking */
+button.me-card { width: 100%; text-align: left; font: inherit; font-weight: 400; color: var(--text); cursor: pointer; }
+.rank-open { color: var(--accent-text); font-weight: 600; font-size: 0.875rem; }
 /* Lo que se desplaza no asoma por debajo de la barra flotante */
 .narrow:has(.tab-bar)::after { content: ''; position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; pointer-events: none;
   height: calc(max(4px, env(safe-area-inset-bottom) - var(--bajar, 15px)) + 76px); background: linear-gradient(transparent, var(--bg) 14px); }

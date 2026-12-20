@@ -107,7 +107,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
         </>
       ) : (
         <>
-          <p className="muted plan-range">{`4 semanas · ${short(first)} – ${short(addDays(first, 27))}`}</p>
+          <p className="muted plan-range">{`4 semanas · ${short(first)} – ${short(addDays(first, 27))}${runs.length > 1 ? ` · ${runs.map((r) => r.name).join(' → ')}` : ''}`}</p>
           {plans.length > 1 && (
             <MenuSelect label="Plan" chosen={[plan.id]} options={plans.map((p) => ({ value: p.id, label: p.name }))} onChange={([v]) => setChosen(v)} />
           )}

@@ -37,7 +37,7 @@ export function GradePointsPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/admin">← Administración</Link></p>
+      <p><Link to="/admin">‹ Administración</Link></p>
       <h1>Puntos de la liga</h1>
       <p className="muted">Cada bloque distinto que alguien hace en el mes suma estos puntos, según su grado.</p>
       {!values && !error && <p className="muted" aria-busy="true">Cargando…</p>}

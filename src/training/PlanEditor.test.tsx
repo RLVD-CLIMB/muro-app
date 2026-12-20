@@ -60,7 +60,7 @@ test('la línea de tiempo, la semana tipo y retocar una semana', async () => {
   expect(screen.getByText(/4 semanas · del 11 ene 2027 al 7 feb 2027/)).toBeInTheDocument()
 
   const days = screen.getByRole('list', { name: 'Días' })
-  expect(within(days).getAllByRole('listitem')[0]).toHaveTextContent('LunesDedos máxDedos')
+  expect(within(days).getAllByRole('listitem')[0]).toHaveTextContent('LDedos máx')
 
   await user.click(screen.getByRole('button', { name: 'Añadir bloque de entrenamiento' }))
   expect(api.saveBlock).toHaveBeenCalledWith({ plan_id: 'p', position: 1, name: 'Bloque 2', goal: 'base', weeks: 4 })
@@ -106,7 +106,7 @@ test('personalizar para alguien copia el plan y lo saca del grupo, para que no v
   api.listGroups.mockResolvedValue([{ id: 'g', coach_id: 'k', name: 'Martes', members: ['c'] }])
   api.copyPlan.mockResolvedValue('p2')
   renderAt('/entreno/planes/p')
-  await screen.findByRole('heading', { name: 'Asignar y copiar' })
+  await screen.findByRole('heading', { name: 'Temporada' })
   await choose(user, 'Personalizar para', 'Clara')
   expect(api.copyPlan).toHaveBeenCalledWith('p', { client: 'c' })
   expect(api.removeFromGroup).toHaveBeenCalledWith('g', 'c')

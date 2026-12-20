@@ -66,7 +66,7 @@ export function SitesPage() {
 
   return (
     <main className="narrow sitios">
-      <p><Link to={group ? '/admin/paredes' : '/admin'}>← {group ? 'Sitios y paredes' : 'Administración'}</Link></p>
+      <p><Link to={group ? '/admin/paredes' : '/admin'}>‹ {group ? 'Sitios y paredes' : 'Administración'}</Link></p>
       <div className="title-row">
         <h1>{group ? group.name : 'Sitios y paredes'}</h1>
         {group

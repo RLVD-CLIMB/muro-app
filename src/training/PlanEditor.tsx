@@ -9,10 +9,9 @@ import {
 import { addDays, BLOCK_GOALS, mondayOf, type PlanBlock, kindLabel, phaseOf, planEnd, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { retouchWeek } from './editWeek.ts'
-import { kindProps } from './kinds.tsx'
+import { Sheet } from '../ui/Sheet.tsx'
+import { KindIcon, kindProps } from './kinds.tsx'
 import { SessionSheet } from './SessionSheet.tsx'
-
-const SPANS = { mes: 5, semestre: 26, año: 52 } as const
 
 type Targets = { clients: { id: string; name: string }[]; groups: Group[] }
 /** Destino en el menú: '' plantilla, 'c:<id>' cliente (o uno mismo), 'g:<id>' grupo */
@@ -30,7 +29,8 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [targets, setTargets] = useState<Targets>({ clients: [], groups: [] })
   const [form, setForm] = useState({ name: '', start_date: addDays(mondayOf(today), 7), target: coach ? '' : `c:${me}` })
-  const [span, setSpan] = useState<keyof typeof SPANS>('semestre')
+  const [panel, setPanel] = useState<'menu' | 'fase' | null>(null)
+  const [saved, setSaved] = useState(false)
   const [blockId, setBlockId] = useState<string>()
   const [week, setWeek] = useState<number | null>(null)
   const [sheet, setSheet] = useState<{ id?: string; weekday: number } | null>(null)
@@ -134,87 +134,99 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
     await saveBlock({ custom_weeks: b.custom_weeks.filter((w) => w !== n) }, b.id)
   })
 
+  /** Cambiar un dato del plan lo guarda al momento. */
+  const change = (patch: Partial<typeof form>) => {
+    const next = { ...form, ...patch }
+    setForm(next)
+    setSaved(false)
+    if (!next.name.trim()) return
+    run(async () => {
+      await savePlan({ name: next.name.trim(), start_date: next.start_date, ...fromTarget(next.target) }, plan.id)
+      setSaved(true)
+    })
+  }
+
   return (
-    <main className="narrow plan-editor">
-      <p><Link to="/entreno">← Entreno</Link></p>
+    <main className="narrow training plan-editor">
+      <div className="title-row">
+        <Link to="/entreno?tab=planes" className="back">‹ Planes</Link>
+        <button type="button" className="plus" aria-label="Más opciones del plan" onClick={() => setPanel('menu')}>⋯</button>
+      </div>
       <h1>{plan.name}</h1>
+      <p className="saved" role="status">{busy ? 'Guardando…' : saved ? '✓ Guardado' : 'Los cambios se guardan solos'}</p>
       {error && <p role="alert" className="error">{error}</p>}
-      {planForm}
+      <div className="for-row">
+        <span>Para</span>
+        <MenuSelect label="Para" chosen={[form.target]} options={targetOptions} onChange={([t]) => change({ target: t ?? '' })} />
+        <span>desde</span>
+        <input type="date" aria-label="Empieza la semana del" value={form.start_date} onChange={(e) => e.target.value && change({ start_date: mondayOf(e.target.value) })} />
+      </div>
 
       <section className="card" aria-labelledby="linea-titulo">
-        <h2 id="linea-titulo">Bloques de entrenamiento</h2>
-        <div className="seg" role="group" aria-label="Escala">
-          {(Object.keys(SPANS) as (keyof typeof SPANS)[]).map((k) => (
-            <button key={k} type="button" aria-pressed={span === k} onClick={() => setSpan(k)}>{k[0]!.toUpperCase() + k.slice(1)}</button>
-          ))}
-        </div>
-        <div className="timeline" role="list" aria-label="Línea de tiempo">
-          {blocks.map((b) => (
-            <button key={b.id} type="button" role="listitem" aria-pressed={b.id === block?.id} data-fase={phaseOf(b.goal)}
-              style={{ flex: `0 0 ${(b.weeks / SPANS[span]) * 100}%` }} onClick={() => { setBlockId(b.id); setWeek(null) }}>
-              {b.name}<small>{b.weeks} sem</small>
-            </button>
-          ))}
-        </div>
+        <h2 id="linea-titulo">Fases</h2>
         <p className="muted">
           {totalWeeks} {totalWeeks === 1 ? 'semana' : 'semanas'}{totalWeeks > 0 && ` · del ${shortDate(mondayOf(plan.start_date), true)} al ${shortDate(planEnd(plan, blocks), true)}`}
         </p>
-        <button type="button" className="secondary" disabled={busy} onClick={addBlock}>Añadir bloque de entrenamiento</button>
-      </section>
-
-      {block && (
-        <section className="card" aria-label={`Bloque ${block.name}`}>
-          <BlockForm key={block.id} block={block} busy={busy} onSave={(v) => run(async () => {
-            await saveBlock(v, block.id)
-            if (v.weeks! < block.weeks) {
-              for (const s of sessions.filter((x) => x.block_id === block.id && x.week !== null && x.week > v.weeks!)) await deleteSession(s.id)
-            }
-          })} />
-          <div className="row-buttons">
-            <button type="button" className="link" disabled={busy || blocks[0] === block} onClick={() => moveBlock(block, -1)}>← Antes</button>
-            <button type="button" className="link" disabled={busy || blocks.at(-1) === block} onClick={() => moveBlock(block, 1)}>Después →</button>
-            <button type="button" className="link danger" disabled={busy}
-              onClick={() => window.confirm(`¿Borrar el bloque de entrenamiento «${block.name}» y sus sesiones?`) && run(() => deleteBlock(block.id))}>Borrar</button>
-          </div>
-
-          <div className="chips" role="group" aria-label="Semana">
-            <button type="button" aria-pressed={week === null} onClick={() => setWeek(null)}>Semana tipo</button>
-            {Array.from({ length: block.weeks }, (_, i) => i + 1).map((n) => (
-              <button key={n} type="button" aria-pressed={week === n} onClick={() => setWeek(n)}
-                aria-label={`Semana ${n}${block.custom_weeks.includes(n) ? ', retocada' : ''}`}>{n}{block.custom_weeks.includes(n) && ' •'}</button>
+        <div className="phasebar">
+          <div role="list" aria-label="Línea de tiempo">
+            {blocks.map((b) => (
+              <button key={b.id} type="button" role="listitem" aria-pressed={b.id === block?.id} data-fase={phaseOf(b.goal)}
+                style={{ flexGrow: b.weeks }} onClick={() => { setBlockId(b.id); setWeek(null) }}>
+                {b.name}<small>{b.weeks} sem</small>
+              </button>
             ))}
           </div>
-          {week !== null && !custom && (
-            <p className="muted">La semana {week} sigue la semana tipo.{' '}
-              <button type="button" className="link" disabled={busy} onClick={() => retouch(block, week)}>Retocar esta semana</button></p>
-          )}
-          {custom && (
-            <p className="muted">Semana {week} retocada.{' '}
-              <button type="button" className="link" disabled={busy} onClick={() => unretouch(block, week!)}>Volver a la semana tipo</button></p>
-          )}
-          {(week === null || custom) && (
-            <ul className="plan-week" aria-label="Días">
-              {WEEKDAYS.map((day, wd) => (
-                <li key={day}>
-                  <span>{day}</span>
-                  <div>
-                    {shownSessions.filter((s) => s.weekday === wd).map((s) => (
-                      <button key={s.id} type="button" className={`session-chip kind-${s.kind}`} {...kindProps(s.kind)} onClick={() => setSheet({ id: s.id, weekday: wd })}>
-                        {s.title}<small>{kindLabel(s.kind)}</small>
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" className="link" aria-label={`Añadir sesión el ${day.toLowerCase()}`} disabled={busy}
-                    onClick={() => setSheet({ weekday: wd })}>+</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+          <button type="button" className="add" aria-label="Añadir bloque de entrenamiento" disabled={busy} onClick={addBlock}>+</button>
+        </div>
 
-      <section className="card" aria-labelledby="copiar-titulo">
-        <h2 id="copiar-titulo">Asignar y copiar</h2>
+        {block && (
+          <div role="group" aria-label={`Bloque ${block.name}`}>
+            <div className="title-row">
+              <h3>{`${block.name} · ${block.weeks} ${block.weeks === 1 ? 'semana' : 'semanas'}`}</h3>
+              <button type="button" className="link" onClick={() => setPanel('fase')}>Editar fase</button>
+            </div>
+            <div className="scroll-chips" role="group" aria-label="Semana">
+              <button type="button" aria-pressed={week === null} onClick={() => setWeek(null)}>Semana tipo</button>
+              {Array.from({ length: block.weeks }, (_, i) => i + 1).map((n) => (
+                <button key={n} type="button" aria-pressed={week === n} onClick={() => setWeek(n)}
+                  aria-label={`Semana ${n}${block.custom_weeks.includes(n) ? ', retocada' : ''}`}>Semana {n}{block.custom_weeks.includes(n) && ' •'}</button>
+              ))}
+            </div>
+            {week !== null && !custom && (
+              <p className="muted">La semana {week} sigue la semana tipo.{' '}
+                <button type="button" className="link" disabled={busy} onClick={() => retouch(block, week)}>Retocar esta semana</button></p>
+            )}
+            {custom && (
+              <p className="muted">Semana {week} retocada.{' '}
+                <button type="button" className="link" disabled={busy} onClick={() => unretouch(block, week!)}>Volver a la semana tipo</button></p>
+            )}
+            {(week === null || custom) && (
+              <ul className="daylist" aria-label="Días">
+                {WEEKDAYS.map((day, wd) => {
+                  const on = shownSessions.filter((s) => s.weekday === wd)
+                  return (
+                    <li key={day}>
+                      <span aria-label={day}>{day === 'Miércoles' ? 'X' : day[0]}</span>
+                      <div>
+                        {on.map((s) => (
+                          <button key={s.id} type="button" title={kindLabel(s.kind)} onClick={() => setSheet({ id: s.id, weekday: wd })}>
+                            <span className="ex-thumb" {...kindProps(s.kind)} aria-hidden="true"><KindIcon kind={s.kind} /></span>{s.title}
+                          </button>
+                        ))}
+                        {on.length === 0 && <small className="muted">Descanso</small>}
+                      </div>
+                      <button type="button" className="add" aria-label={`Añadir sesión el ${day.toLowerCase()}`} disabled={busy}
+                        onClick={() => setSheet({ weekday: wd })}>+</button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      <div className="choices">
         {group && group.members.length > 0 && (
           <MenuSelect label="Personalizar para" text="Personalizar para…" chosen={[]}
             options={group.members.map((c) => ({ value: c, label: targets.clients.find((x) => x.id === c)?.name ?? 'Cliente' }))}
@@ -231,12 +243,46 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
               navigate(`/entreno/planes/${await copyPlan(plan.id, { client: to.client_id ?? undefined, group: to.group_id ?? undefined })}`)
             })} />
         )}
-        <p className="muted">Un plan de grupo es el mismo para todos: lo que cambies llega a todos. «Personalizar» hace una copia solo para esa persona y la saca del grupo.</p>
-        <button type="button" className="secondary danger" disabled={busy}
-          onClick={() => window.confirm(`¿Borrar el plan «${plan.name}»?`) && run(async () => { await deletePlan(plan.id); navigate('/entreno', { replace: true }) })}>
-          Borrar plan
-        </button>
-      </section>
+      </div>
+      {group && <p className="muted">Un plan de grupo es el mismo para todos: lo que cambies llega a todos. «Personalizar» hace una copia solo para esa persona y la saca del grupo.</p>}
+
+      {panel === 'menu' && (
+        <Sheet title={plan.name} onClose={() => setPanel(null)}>
+          <form className="new-folder" onSubmit={(e) => { e.preventDefault(); change({}); setPanel(null) }}>
+            <input aria-label="Nombre del plan" maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <button type="submit" disabled={busy}>Cambiar nombre</button>
+          </form>
+          <div className="choices">
+            <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => {
+              setPanel(null)
+              navigate(`/entreno/planes/${await copyPlan(plan.id, coach ? {} : { client: me })}`)
+            })}>Duplicar plan</button>
+            <button type="button" className="secondary danger" disabled={busy}
+              onClick={() => window.confirm(`¿Borrar el plan «${plan.name}»?`) && run(async () => { await deletePlan(plan.id); navigate('/entreno?tab=planes', { replace: true }) })}>
+              Borrar plan…
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {panel === 'fase' && block && (
+        <Sheet title={`Fase «${block.name}»`} onClose={() => setPanel(null)}>
+          <BlockForm key={block.id} block={block} busy={busy} onSave={(v) => run(async () => {
+            await saveBlock(v, block.id)
+            if (v.weeks! < block.weeks) {
+              for (const s of sessions.filter((x) => x.block_id === block.id && x.week !== null && x.week > v.weeks!)) await deleteSession(s.id)
+            }
+          })} />
+          <div className="row-buttons">
+            <button type="button" className="link" disabled={busy || blocks[0] === block} onClick={() => moveBlock(block, -1)}>← Mover antes</button>
+            <button type="button" className="link" disabled={busy || blocks.at(-1) === block} onClick={() => moveBlock(block, 1)}>Mover después →</button>
+          </div>
+          <div className="sheet-actions">
+            <button type="button" onClick={() => setPanel(null)}>Listo</button>
+            <button type="button" className="link danger" disabled={busy}
+              onClick={() => { if (window.confirm(`¿Borrar el bloque de entrenamiento «${block.name}» y sus sesiones?`)) { setPanel(null); run(() => deleteBlock(block.id)) } }}>Quitar esta fase</button>
+          </div>
+        </Sheet>
+      )}
 
       {sheet && block && (
         <SessionSheet key={sheet.id ?? 'nueva'} detail={detail} blockId={block.id} week={custom ? week : null} weekday={sheet.weekday}

@@ -33,7 +33,7 @@ export default function PosterPage() {
 
   return (
     <main className="narrow poster-page">
-      <p className="no-print"><Link to="/admin/paredes">← Sitios y paredes</Link></p>
+      <p className="no-print"><Link to="/admin/paredes">‹ Sitios y paredes</Link></p>
       {state === undefined && <p className="muted" aria-busy="true">Cargando…</p>}
       {state === 'failed' && <p role="alert" className="error">No se pudo cargar el cartel</p>}
       {state === null && <p>Esta pared no tiene código.</p>}

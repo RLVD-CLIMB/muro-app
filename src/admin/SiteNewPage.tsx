@@ -48,7 +48,7 @@ export function SiteNewPage() {
 
   return (
     <main className="narrow sitios">
-      <p><Link to="/admin/paredes">← Sitios y paredes</Link></p>
+      <p><Link to="/admin/paredes">‹ Sitios y paredes</Link></p>
       <h1>Sitio nuevo</h1>
       <form onSubmit={submit}>
         <label>Nombre<input required maxLength={60} placeholder="Ej. Muro del parque" value={name} onChange={(e) => setName(e.target.value)} /></label>

@@ -1806,3 +1806,33 @@ button.admin-code { min-width: 44px; }
 .chat-top .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font-weight: 700; font-size: 0.875rem; }
 .tools3 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rows .row .ico { flex: none; width: 28px; text-align: center; } .rows .row .row-txt { flex: 1; display: grid; text-align: left; }
+
+/* Editor de plan */
+.plan-editor .saved { margin: 0 0 8px; color: var(--muted); font-size: 0.875rem; }
+.for-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; } .for-row input[type='date'] { width: auto; margin: 0; }
+.phasebar { display: flex; gap: 3px; margin: 6px 0 12px; }
+.phasebar > [role='list'] { display: flex; gap: 3px; flex: 1; min-width: 0; overflow-x: auto; }
+.training .phasebar button { flex: 1 1 0; min-width: 64px; min-height: 52px; margin: 0; padding: 4px 8px; border-radius: 10px; background: var(--fz, var(--fill)); color: var(--fzt, var(--text)); border: 2px solid transparent; display: grid; align-content: center; text-align: left; font-size: 0.875rem; white-space: nowrap; overflow: hidden; }
+.training .phasebar button[aria-pressed='true'] { border-color: var(--accent); }
+.training .phasebar .add { flex: 0 0 48px; min-width: 48px; place-items: center; background: var(--fill); color: var(--accent); font-size: 1.4rem; }
+.daylist { list-style: none; margin: 0; padding: 0; }
+.daylist li { display: flex; align-items: center; gap: 10px; min-height: 52px; margin: 0; border-bottom: 1px solid var(--sep); } .daylist li:last-child { border-bottom: 0; }
+.daylist li > span { flex: 0 0 18px; font-weight: 700; color: var(--muted); }
+.daylist li > div { flex: 1; min-width: 0; display: grid; gap: 4px; padding: 4px 0; }
+.training .daylist div button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 0; background: none; color: var(--text); text-align: left; }
+.daylist .ex-thumb { width: 36px; height: 36px; }
+.training .daylist .add { width: 44px; min-height: 44px; margin: 0; padding: 0; background: none; color: var(--accent); font-size: 1.4rem; }
+.preview .rows .num { flex: none; }
+.rows .row > .ex-thumb { flex: 0 0 44px; }
+.search-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; } .search-filter input { flex: 1; min-width: 0; margin: 0; } .search-filter button { width: auto; min-height: 44px; margin: 0; }
+.showcase { list-style: none; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 0 12px; padding: 0; scrollbar-width: none; }
+.showcase li { flex: 0 0 78%; scroll-snap-align: start; background: var(--surface); border-radius: var(--radius); padding: 12px; margin: 0; }
+.showcase li > span { display: grid; place-items: center; height: 150px; margin-bottom: 8px; border-radius: 10px; background: var(--ty); color: var(--tyt); }
+.showcase p { margin: 4px 0 0; }
+.invite-who { display: flex; gap: 12px; align-items: center; }
+.invite-who .av { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+section.card[aria-label='Invitaciones'] { box-shadow: inset 0 0 0 2px var(--accent); }
+ul.grupo { list-style: none; margin: 0 0 12px; padding: 0 0 0 12px; background: var(--surface); border-radius: var(--radius); }
+ul.grupo li { margin: 0; padding-right: 12px; } ul.grupo li + li { box-shadow: inset 0 0.5px 0 var(--sep); }
+.training h2.grupo-titulo { margin: 16px 0 8px; }
+.rows .row > .ico { flex: 0 0 28px; } .rows .row > .row-txt { flex: 1 1 auto; }

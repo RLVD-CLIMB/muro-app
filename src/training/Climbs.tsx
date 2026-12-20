@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { deleteClimbLog, listClimbLogs, saveClimbLog } from '../data/training.ts'
 import { CLIMB_KINDS, CLIMB_UNIT, climbGrade, climbSummary, type ClimbItem, type ClimbKind, type ClimbLog } from '../lib/climbing.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
-import { shortDate } from '../lib/training.ts'
+import { addDays, shortDate } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 
@@ -30,6 +30,9 @@ export function ClimbSheet({ today, onClose, onSaved }: { today: string; onClose
         {Object.entries(CLIMB_KINDS).map(([k, label]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k as ClimbKind)}>{label}</button>)}
       </div>
       <div className="sheet-form">
+        <div className="chips" role="group" aria-label="Cuándo">
+          {[['Hoy', today], ['Ayer', addDays(today, -1)]].map(([label, d]) => <button key={label} type="button" aria-pressed={date === d} onClick={() => setDate(d!)}>{label}</button>)}
+        </div>
         <label>Día<input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} /></label>
         <label>Dónde<input maxLength={80} placeholder="Albarracín, Ogoño, Urduliz…" value={place} onChange={(e) => setPlace(e.target.value)} /></label>
       </div>

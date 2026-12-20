@@ -27,6 +27,7 @@ export function UsersPage() {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
+  const [filtering, setFiltering] = useState(false)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [resetting, setResetting] = useState<Member | null>(null)
@@ -145,11 +146,14 @@ export function UsersPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/admin">← Administración</Link></p>
+      <p><Link to="/admin">‹ Administración</Link></p>
       <h1>Usuarios</h1>
-      <input type="search" className="user-search" aria-label="Buscar usuarios" placeholder="Nombre, apellido o usuario"
-        value={search} onChange={(e) => setSearch(e.target.value)} />
-      <div className="ascent-filters user-dates" role="group" aria-label="Fecha de alta">
+      <div className="search-filter">
+        <input type="search" className="user-search" aria-label="Buscar usuarios" placeholder="Nombre, apellido o usuario"
+          value={search} onChange={(e) => setSearch(e.target.value)} />
+        <button type="button" className="secondary" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>Filtrar{(from || to) && ' •'}</button>
+      </div>
+      {filtering && <div className="ascent-filters user-dates" role="group" aria-label="Fecha de alta">
         <label>Alta desde
           <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
         </label>
@@ -157,7 +161,7 @@ export function UsersPage() {
           <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
         </label>
         {(from || to) && <button type="button" className="link" onClick={() => { setFrom(''); setTo('') }}>Quitar fechas</button>}
-      </div>
+      </div>}
       {notice && <p role="status">{notice}</p>}
       {!members && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {error && !open && !resetting && !planning && <p role="alert" className="error">{error}</p>}
@@ -191,7 +195,7 @@ export function UsersPage() {
                   {!m.isGeneric && <span className="muted">{planSummary(plans.get(m.id) ?? [])}</span>}
                 </div>
                 <button type="button" className="secondary acciones" disabled={busy} aria-label={`Acciones de ${m.name}`}
-                  onClick={() => { setError(null); setNotice(null); setActing(m) }}>Acciones</button>
+                  onClick={() => { setError(null); setNotice(null); setActing(m) }}>⋯</button>
               </li>
             ))}
           </ul>

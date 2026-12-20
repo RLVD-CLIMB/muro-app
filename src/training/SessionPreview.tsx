@@ -2,6 +2,7 @@ import type { Exercise, ExerciseLog, PlanDetail } from '../data/training.ts'
 import { latestMark, levelWarnings, loadFromTest, orderWarnings, prescriptionText, sessionSummary, SESSION_SECTIONS, sortBySection, type PlannedDay } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { longDate } from './Calendar.tsx'
+import { KIND_OF, KindIcon, kindProps } from './kinds.tsx'
 
 /** Una sesión por dentro, antes de hacerla: sus ejercicios en orden y el botón de empezar. */
 export function SessionPreview({ day, detail, exercises, marks, level, subtitle, go, backText, onBack, onOpen, onStart, weekDays, onMove }: {
@@ -38,14 +39,14 @@ export function SessionPreview({ day, detail, exercises, marks, level, subtitle,
           return (
             <li key={e.id}>
               <button type="button" className="row" disabled={!x} onClick={() => x && onOpen(x)}>
-                <span className="num" aria-hidden="true">{i + 1}</span>
-                <span>
+                <span className="ex-thumb" {...kindProps(KIND_OF[x?.category ?? ''])} aria-hidden="true"><KindIcon kind={KIND_OF[x?.category ?? ''] ?? 'otro'} size={24} /></span>
+                <span className="row-txt">
                   {heading && <small className="section-title">{SESSION_SECTIONS[sec as keyof typeof SESSION_SECTIONS] ?? sec}</small>}
                   <b>{x?.name ?? 'Ejercicio'}</b>
                   <small>{text(e)}</small>
                   {e.notes && <small>{e.notes}</small>}
                 </span>
-                <span className="chevron" aria-hidden="true">›</span>
+                <span className="num" aria-hidden="true">{i + 1}</span>
               </button>
             </li>
           )

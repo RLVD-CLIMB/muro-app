@@ -83,7 +83,7 @@ export function BadgesPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/admin">← Administración</Link></p>
+      <p><Link to="/admin">‹ Administración</Link></p>
       <h1>Insignias</h1>
       {error && <p role="alert" className="error">{error}</p>}
       <section aria-labelledby="insignias-todas">

@@ -8,6 +8,7 @@ import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { longDate } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
+import { initials } from '../lib/initials.ts'
 import { Clients } from './Clients.tsx'
 import { CoachHome } from './CoachHome.tsx'
 import { Groups } from './Groups.tsx'
@@ -17,7 +18,7 @@ import { Library } from './Library.tsx'
 import { MyMarks } from './Marks.tsx'
 import { MyPlan } from './MyPlan.tsx'
 import { Onboarding } from './Onboarding.tsx'
-import { kindProps } from './kinds.tsx'
+import { KindIcon, kindProps } from './kinds.tsx'
 import { Templates } from './Templates.tsx'
 import { PlansList } from './PlansList.tsx'
 import { Today } from './Today.tsx'
@@ -36,15 +37,25 @@ export function plansFor(data: TrainingData, id: string): Plan[] {
   return data.plans.filter((p) => p.client_id === id || (p.group_id && groups.has(p.group_id)))
 }
 
+const SHOWCASE = [
+  ['dedos', 'Lo que te toca hoy', 'Abres la app y ves tu sesión, con la semana entera debajo.'],
+  ['test', 'Temporizador', 'Cuenta series y descansos: tú solo cuelgas.'],
+  ['gimnasio', 'Cada ejercicio, explicado', 'Con foto o vídeo, series, tiempos y cargas.'],
+  ['resistencia', 'Tus marcas', 'Apunta lo que haces y mira cómo mejora.'],
+  ['movilidad', 'Con entrenador o por tu cuenta', 'Tu entrenador prepara el plan y lo sigue contigo.'],
+] as const
+
 function Intro() {
   return (
-    <section className="card training-intro" aria-labelledby="intro-titulo">
+    <section className="training-intro" aria-labelledby="intro-titulo">
       <h2 id="intro-titulo">Entrena con un plan</h2>
-      <ul>
-        <li><strong>Tu plan en el muro.</strong> Mira qué te toca hoy, esta semana o este mes: dedos, gimnasio, resistencia, máximos o descanso.</li>
-        <li><strong>Cada ejercicio, explicado.</strong> Con foto o vídeo de demostración, series, tiempos y cargas.</li>
-        <li><strong>Tus marcas y tu progreso.</strong> Apunta lo que haces y mira cómo mejora cada ejercicio.</li>
-        <li><strong>Con tu entrenador o por tu cuenta.</strong> Tu entrenador te prepara el plan y lo sigue contigo.</li>
+      <ul className="showcase">
+        {SHOWCASE.map(([kind, title, text]) => (
+          <li key={title}>
+            <span {...kindProps(kind)} aria-hidden="true"><KindIcon kind={kind} size={56} /></span>
+            <strong>{title}</strong><p className="muted">{text}</p>
+          </li>
+        ))}
       </ul>
       <p className="muted">Para empezar, pide a tu entrenador que te invite, o al administrador el autoentrenamiento.</p>
     </section>
@@ -141,7 +152,10 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
         <section className="card" aria-label="Invitaciones">
           {invites.map((l) => (
             <div key={l.coach_id} className="invite">
-              <p><strong>{data!.names.get(l.coach_id) ?? 'Un entrenador'}</strong> quiere entrenarte. Verá tus marcas y comentarios.</p>
+              <p className="invite-who">
+                <span className="av" aria-hidden="true">{initials(data!.names.get(l.coach_id) ?? 'E')}</span>
+                <span><strong>{data!.names.get(l.coach_id) ?? 'Un entrenador'}</strong> quiere entrenarte. Verá tus marcas y comentarios.</span>
+              </p>
               <div className="row-buttons">
                 <button type="button" onClick={() => answer(l.coach_id, true)}>Aceptar</button>
                 <button type="button" className="secondary" onClick={() => answer(l.coach_id, false)}>Rechazar</button>

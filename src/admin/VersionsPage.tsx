@@ -230,7 +230,7 @@ export function VersionsPage() {
 
   return (
     <main className="narrow">
-      <p><Link to="/admin/paredes">← Sitios y paredes</Link></p>
+      <p><Link to="/admin/paredes">‹ Sitios y paredes</Link></p>
       <div className="title-row">
         <h1>{site?.name ?? 'Paredes'}</h1>
         {site && <button type="button" className="link" onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => updateSite(site.id, { name }) })}>Renombrar</button>}

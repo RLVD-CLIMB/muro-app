@@ -72,3 +72,8 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Datos inventados en pruebas: `python3 dev-demo/sembrar_pruebas.py` genera el SQL (repetible; comprueba que la carpeta esté enlazada a `spraywall-pruebas`).
 - 2026-12-20: sin cuenta, `/` es la misma pantalla de bloque (`HomePage guest`), con su ficha; `guest_wall` devuelve el bloque entero (`20270101110000`, solo en pruebas). Se ha quitado la geolocalización (botones y permiso): los sitios se eligen de la lista o el mapa; las coordenadas solo se ponen al crear el sitio.
 - 2026-12-20: hechos los pendientes menores: aviso de podio en Comunidad, votos en «Grado de la gente», cartel imprimible con QR (`/admin/paredes/cartel/:id`, dependencia `qrcode-generator`; el QR abre `/rocodromo?codigo=`), zonas táctiles de 44 px y contraste en claro. Sin hacer: fase 8 (administrador de sitio y socios) y la animación de hojas que nacen de su botón.
+
+## Repaso pestaña a pestaña contra las maquetas (2026-12-20, rama `rediseno`)
+- Entrenador: pestaña «Hoy» nueva (`CoachHome.tsx`, cálculo en `lib/coachBoard.ts`), Clientes con filtros y selección, Grupos, ficha, Planes, editor de plan y Ejercicios. Los avisos quitados con ✓ se guardan solo en el móvil.
+- Perfil: «Grado máximo» y «Bloques»; el lápiz de «Plan» sale también a quien además entrena.
+- Quedan distintos a propósito: interruptor «Mi entreno / Mis clientes», sin precios ni cobro, y el cuestionario sigue por apartados (son unas 40 preguntas).

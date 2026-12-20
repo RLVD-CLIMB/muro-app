@@ -120,6 +120,7 @@ test('el rango de fechas de alta se pone aparte, debajo del buscador, y se puede
   renderPage()
   const names = async () => within(await screen.findByRole('list', { name: 'Usuarios' })).getAllByRole('listitem').map((li) => li.querySelector('strong')!.textContent)
   expect(await names()).toEqual(['Zoe', 'José', 'Kai'])
+  await user.click(screen.getByRole('button', { name: 'Filtrar' }))
   const dates = screen.getByRole('group', { name: 'Fecha de alta' })
   await user.type(within(dates).getByLabelText('Alta desde'), '2026-05-01')
   expect(await names()).toEqual(['José', 'Kai'])

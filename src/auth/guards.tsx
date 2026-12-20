@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from './AuthProvider.tsx'
+import { GuestPreview, type PreviewKind } from './GuestPreview.tsx'
 import { safeReturnPath, withReturn } from './LoginPage.tsx'
 
 export function Loading() {
@@ -25,11 +26,12 @@ export function useLoginPath(): string {
 }
 
 /** Solo para quien tiene sesión y se ha unido al grupo. */
-export function RequireMember({ children }: { children: ReactNode }) {
+export function RequireMember({ children, preview }: { children: ReactNode; preview?: PreviewKind }) {
   const { session, profile, loading, profileFailed } = useAuth()
   const loginPath = useLoginPath()
   if (loading) return <Loading />
-  if (!session) return <Navigate to={loginPath} replace />
+  // Sin cuenta, las pestañas enseñan una muestra y piden crear cuenta; el resto manda a entrar
+  if (!session) return preview ? <GuestPreview kind={preview} /> : <Navigate to={loginPath} replace />
   if (!profile && profileFailed) return <ProfileFailed />
   if (!profile) return <Navigate to="/unirse" replace />
   return children

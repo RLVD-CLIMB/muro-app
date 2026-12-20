@@ -27,12 +27,20 @@ export function resetRedirectUrl(): string {
 }
 
 export function LoginPage() {
+  const [params] = useSearchParams()
+  return (
+    <main className="narrow">
+      <AuthFlow volver={safeReturnPath(params.get('volver'))} initial={params.has('crear') ? 'crear' : 'entrar'} />
+    </main>
+  )
+}
+
+/** Entrar, crear cuenta, confirmar y recuperar: en su pantalla o, con `embedded`, dentro de una ventana (que ya tiene título) */
+export function AuthFlow({ volver, initial, embedded = false, onHeading }: { volver: string; initial: 'entrar' | 'crear'; embedded?: boolean; onHeading?: (h: string) => void }) {
   const { session, profile, loading, refreshProfile } = useAuth()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const volver = safeReturnPath(params.get('volver'))
 
-  const [mode, setMode] = useState<Mode>(params.has('crear') ? 'crear' : 'entrar')
+  const [mode, setMode] = useState<Mode>(initial)
   const [step, setStep] = useState(1)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -169,8 +177,10 @@ export function LoginPage() {
 
   const resetEnabled = import.meta.env.VITE_PASSWORD_RESET_ENABLED === 'true'
 
+  const heading = mode === 'crear' ? 'Crear cuenta' : mode === 'olvido' ? 'Recuperar contraseña' : mode === 'verificar' ? 'Confirma tu email' : 'Entrar'
+  useEffect(() => { onHeading?.(heading) }, [heading, onHeading])
   return (
-    <main className="narrow">
+    <>
       {mode === 'crear' && (
         <div className="nav-top">
           <button type="button" className="back-nav" onClick={() => (step > 1 ? setStep(step - 1) : switchMode('entrar'))}>
@@ -178,7 +188,7 @@ export function LoginPage() {
           </button>
         </div>
       )}
-      <h1>{mode === 'crear' ? 'Crear cuenta' : mode === 'olvido' ? 'Recuperar contraseña' : mode === 'verificar' ? 'Confirma tu email' : 'Entrar'}</h1>
+      {!embedded && <h1>{heading}</h1>}
 
       {mode === 'entrar' && (
         <form onSubmit={signIn}>
@@ -268,7 +278,7 @@ export function LoginPage() {
 
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="error">{error}</p>}
-    </main>
+    </>
   )
 }
 

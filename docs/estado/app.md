@@ -82,3 +82,8 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Quien entra sin cuenta y sin sitio elegido ve «¿Dónde escalamos hoy?» con el mapa y la lista de sitios públicos aprobados (`GuestMap.tsx`); al elegir uno ve su muestra de 6 bloques (`guest_site_wall`, migración `20270106100000`, aplicada solo a `spraywall-pruebas`). El sitio se recuerda en el móvil y el nombre arriba vuelve al mapa.
 - Ya no se enseña el sitio del grupo sin cuenta, salvo que se marque público. `guest_wall` y `guest_sample` quedan sin uso en la app.
 - «Atrás» cierra las hojas abiertas, y en una sesión de entreno a medias pregunta antes de salir.
+
+## Sin cuenta: vistas previas y ventana de crear cuenta (2026-12-20)
+- En Crear, Comunidad, Entreno y Perfil, quien no tiene cuenta ve una muestra de la pantalla (`src/auth/GuestPreview.tsx`, sin fotos ni datos reales) y el botón «Crear cuenta». Se activa con `<RequireMember preview="...">` en `routes.tsx`; el resto de rutas de miembros siguen mandando a `/login?volver=…`.
+- «Crear cuenta» y «Ya tengo cuenta» abren una `Sheet` con X (`x`) encima de la misma pantalla, con el mismo flujo que `/login` (`AuthFlow` en `LoginPage.tsx`, con `embedded`). Al entrar se queda en esa pantalla.
+- Pendiente: cerrar la ficha del bloque arrastrando desde cualquier punto (con la lista arriba del todo).

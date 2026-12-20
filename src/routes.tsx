@@ -65,13 +65,13 @@ export function AppRoutes() {
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
       <Route path="/rocodromo" element={<RequireMember><Suspense fallback={<Loading />}><SitePickerPage /></Suspense></RequireMember>} />
-      <Route path="/perfil" element={<RequireMember><ProfilePage /></RequireMember>} />
+      <Route path="/perfil" element={<RequireMember preview="perfil"><ProfilePage /></RequireMember>} />
       <Route path="/perfil/cuenta" element={<RequireMember><AccountPage /></RequireMember>} />
-      <Route path="/comunidad" element={<RequireMember><CommunityPage /></RequireMember>} />
-      <Route path="/entreno" element={<RequireMember><TrainingPage /></RequireMember>} />
+      <Route path="/comunidad" element={<RequireMember preview="comunidad"><CommunityPage /></RequireMember>} />
+      <Route path="/entreno" element={<RequireMember preview="entreno"><TrainingPage /></RequireMember>} />
       <Route path="/entreno/planes/:id" element={<RequireMember><PlanEditor /></RequireMember>} />
       <Route path="/entreno/clientes/:id" element={<RequireMember><ClientPanel /></RequireMember>} />
-      <Route path="/bloques/nuevo" element={<RequireMember><Suspense fallback={<Loading />}><ProblemEditorPage /></Suspense></RequireMember>} />
+      <Route path="/bloques/nuevo" element={<RequireMember preview="crear"><Suspense fallback={<Loading />}><ProblemEditorPage /></Suspense></RequireMember>} />
       <Route path="/bloques/:id/editar" element={<RequireMember><Suspense fallback={<Loading />}><ProblemEditorPage /></Suspense></RequireMember>} />
       {/* Solo admin */}
       <Route path="/admin" element={<Admin><AdminPage /></Admin>} />

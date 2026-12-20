@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { createFakeSupabase, fakeProfile, fakeSession } from '../test/fakeSupabase.ts'
@@ -56,14 +56,21 @@ describe('qué pantalla ve cada uno', () => {
     await atHomeAs('Yo')
   })
 
-  test('Nuevo Bloque sin sesión lleva a entrar y recuerda volver a crear el bloque', async () => {
+  test('Crear sin sesión enseña una muestra y abre la ventana de crear cuenta encima, con X para cerrarla', async () => {
     const user = userEvent.setup()
     localStorage.setItem('sitio-actual', 'x')
     fake.current!.client.rpc.mockResolvedValue({ data: null, error: { message: 'x' } })
     renderAt('/')
     await user.click(await screen.findByRole('link', { name: 'Crear' }))
-    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
-    expect(ruta()).toBe('/login?volver=%2Fbloques%2Fnuevo')
+    expect(await screen.findByRole('heading', { name: 'Crear' })).toBeInTheDocument()
+    expect(ruta()).toBe('/bloques/nuevo')
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    const ventana = await screen.findByRole('dialog', { name: 'Crear cuenta' })
+    expect(screen.getByRole('link', { name: 'Bloques' })).toBeInTheDocument()
+    await user.click(within(ventana).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ya tengo cuenta' }))
+    expect(await screen.findByRole('dialog', { name: 'Entrar' })).toBeInTheDocument()
   })
 
   test('una pantalla de miembros sin sesión lleva a entrar y recuerda adónde volver', async () => {

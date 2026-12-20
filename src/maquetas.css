@@ -921,3 +921,23 @@ main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .gm-name { font-weight: 700; font-size: 1.0625rem; }
 .gm-card small { color: var(--muted); font-weight: 400; }
 .map-pin.sel { z-index: 9999 !important; box-shadow: 0 0 0 8px rgb(255 122 61 / 0.4), 0 1px 4px rgb(0 0 0 / 0.5); }
+
+/* ── Sin cuenta: vista previa de cada pestaña y X de la ventana ── */
+.sheet { position: relative; }
+.sheet-x { position: absolute; top: 10px; right: 12px; z-index: 2; }
+.guest-preview > * + * { margin-top: 16px; }
+.guest-preview h1 { margin-bottom: 0; }
+.guest-preview h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; margin: 16px 0 8px; }
+.guest-preview > button { width: 100%; }
+.gp-frame { position: relative; max-height: 232px; overflow: hidden; padding: 12px; border-radius: 16px; background: var(--surface); pointer-events: none; }
+.gp-list { margin: 0; }
+.gp-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; }
+.gp-list li + li { border-top: 0.5px solid var(--sep); }
+.gp-list svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.gp-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.gp-roles span { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; border-radius: var(--radius); background: var(--fill); font-size: 0.9375rem; font-weight: 600; }
+.gp-roles i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid; }
+.gp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; text-align: center; }
+.gp-stats div { background: var(--fill); border-radius: var(--radius); padding: 16px 4px; }
+.gp-stats dt { font-size: 1.75rem; font-weight: 800; color: var(--accent); }
+.gp-stats dd { margin: 0; color: var(--muted); font-size: 0.8125rem; }

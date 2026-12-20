@@ -1157,6 +1157,12 @@ section[aria-label='Biblioteca'] input[type='search'] { width: 100%; }
 .today-session { display: grid; gap: 12px; }
 .today-card { display: grid; justify-items: center; align-content: center; gap: 8px; text-align: center; padding: 1.5rem 1rem; min-height: 13rem; background: var(--surface); border-radius: var(--radius); box-shadow: inset 4px 0 0 var(--fzc, var(--sep)); }
 .today-card h2 { margin: 0; font-size: 2rem; line-height: 1.1; }
+/* El título es el botón, y su zona de toque es la tarjeta entera */
+.today-card { position: relative; }
+.today-card .card-open { all: unset; cursor: pointer; }
+.today-card .card-open::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
+.today-card .card-open:focus-visible::after { outline: 2px solid var(--accent); }
+.today-card:has(.card-open:active) { opacity: 0.6; }
 .today-time { font-size: 1.75rem; font-weight: 800; color: var(--accent); }
 .phase-badge { background: var(--fill); color: var(--fzt, var(--text)); border-radius: 999px; padding: 4px 11px; font-size: 0.8125rem; font-weight: 700; }
 @media (prefers-color-scheme: light) { .today-card .phase-badge { background: var(--fz, var(--fill)); } }
@@ -1425,8 +1431,10 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .mini7 i[data-tipo='gimnasio'] { background: #8574e0; }
 .mini7 i[data-tipo='resistencia'] { background: #34a87c; }
 .mini7 i[data-tipo='movilidad'] { background: #6c93bd; }
-.goal-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
-.goal-pills span { border-radius: 999px; padding: 7px 13px; font-size: 0.8125rem; font-weight: 600; }
+/* Planes: leyenda de los colores de los días; son puntos, no botones */
+.goal-pills { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; font-size: 0.8125rem; color: var(--muted); }
+.goal-pills span { display: flex; align-items: center; gap: 6px; }
+.goal-pills span::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--dot); }
 
 /* ───── Biblioteca */
 .library { display: flex; flex-direction: column; gap: 12px; }
@@ -1443,10 +1451,10 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .duo button { background: var(--surface); color: var(--text); min-height: 46px; }
 .plan-edit button.phase-badge { border: 0; min-height: 32px; }
 .rows .row[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
-.goal-pills span[data-tipo='dedos'] { background: color-mix(in srgb, #e4773f 22%, var(--surface)); }
-.goal-pills span[data-tipo='gimnasio'] { background: color-mix(in srgb, #8574e0 22%, var(--surface)); }
-.goal-pills span[data-tipo='resistencia'] { background: color-mix(in srgb, #34a87c 22%, var(--surface)); }
-.goal-pills span[data-tipo='movilidad'] { background: color-mix(in srgb, #6c93bd 22%, var(--surface)); }
+.goal-pills span[data-tipo='dedos'] { --dot: #e4773f; }
+.goal-pills span[data-tipo='gimnasio'] { --dot: #8574e0; }
+.goal-pills span[data-tipo='resistencia'] { --dot: #34a87c; }
+.goal-pills span[data-tipo='movilidad'] { --dot: #6c93bd; }
 .plan-edit .warn { background: color-mix(in srgb, #f5c542 28%, var(--surface)); color: var(--text); }
 
 /* ───── Tamaños de la maqueta (en rem, para que el deslizador de Perfil siga valiendo; 1rem = 16px) */

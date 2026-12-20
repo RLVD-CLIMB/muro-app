@@ -863,3 +863,4 @@ main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .ulist .sel small { font-size: 0.8125rem; }
 .ulist .sel strong { overflow-wrap: anywhere; }
 .sheet .grupo .switch-row { flex: 1; }
+.qr-video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: #000; }

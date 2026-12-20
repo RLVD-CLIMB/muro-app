@@ -37,7 +37,7 @@ export function securityHeaders(supabaseUrl: string): string {
     '  X-Frame-Options: DENY',
     '  X-Content-Type-Options: nosniff',
     '  Referrer-Policy: strict-origin-when-cross-origin',
-    '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
+    '  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()',
     // Los ficheros de assets llevan un hash en el nombre: no cambian nunca
     '/assets/*',
     '  Cache-Control: public, max-age=31536000, immutable',

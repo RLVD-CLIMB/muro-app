@@ -8,6 +8,7 @@ import { leaveWalls, listMyAccess, listSites, redeemWallCode, type Site } from '
 import { listPublishedWalls, type PublishedWall } from '../data/wallsApi.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { QrScanner } from './QrScanner.tsx'
 
 const SiteMap = lazy(() => import('../admin/SiteMap.tsx'))
 const VIEWS = [['mine', 'Mis sitios'], ['all', 'Todos'], ['map', 'Mapa']] as const
@@ -27,6 +28,7 @@ export function SitePickerPage() {
   const [asking, setAsking] = useState<string | null>(scanned ? '' : null)
   const [code, setCode] = useState(scanned)
   const [busy, setBusy] = useState(false)
+  const [scanning, setScanning] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(() => Promise.all([listSites(), listPublishedWalls(), listMyAccess(userId)])
@@ -56,13 +58,12 @@ export function SitePickerPage() {
     void navigate('/')
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
+  async function redeem(value: string) {
     if (busy) return
     setBusy(true)
     setError(null)
     try {
-      const found = await redeemWallCode(code)
+      const found = await redeemWallCode(value)
       if (!found) return setError('Ese código no es de ninguna pared')
       setCurrentSite(found.site_id)
       void navigate('/')
@@ -71,6 +72,11 @@ export function SitePickerPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    void redeem(code)
   }
 
   async function leave(s: Site) {
@@ -83,7 +89,7 @@ export function SitePickerPage() {
     }
   }
 
-  const closeSheet = () => { setAsking(null); setCode(''); setError(null) }
+  const closeSheet = () => { setAsking(null); setScanning(false); setCode(''); setError(null) }
 
   const activeWalls = (s: Site) => walls.filter((w) => w.site_id === s.id && w.is_active)
   const here = sites.find((s) => s.id === current)
@@ -162,13 +168,22 @@ export function SitePickerPage() {
       )}
       {asking !== null && (
         <Sheet title={asking ? `Código de ${asking}` : 'Tengo un código'} onClose={closeSheet}>
-          {basic ? (
+          {basic && scanning ? (
+            <>
+              <QrScanner onFound={(c) => { setScanning(false); setCode(c); void redeem(c) }} />
+              <div className="sheet-actions"><button type="button" className="secondary" onClick={() => setScanning(false)}>Escribir el código</button></div>
+            </>
+          ) : basic ? (
             <form onSubmit={submit}>
-              <label>Código de la pared
-                <input inputMode="numeric" autoComplete="off" required maxLength={6} pattern="[0-9]{6}" placeholder="6 cifras"
+              <label htmlFor="wall-code">Código de la pared</label>
+              <div className="pw">
+                <input id="wall-code" inputMode="numeric" autoComplete="off" required maxLength={6} pattern="[0-9]{6}" placeholder="6 cifras"
                   value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-              </label>
-              <p className="muted">Está en el cartel de la pared.</p>
+                <button type="button" className="pw-eye" aria-label="Escanear con la cámara" onClick={() => { setError(null); setScanning(true) }}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4ZM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" /></svg>
+                </button>
+              </div>
+              <p className="muted">Está en el cartel de la pared. Toca la cámara para escanear su QR.</p>
               {error && <p role="alert" className="error">{error}</p>}
               <div className="sheet-actions"><button type="submit" disabled={busy || code.length < 6}>Entrar</button></div>
             </form>

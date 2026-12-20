@@ -331,7 +331,7 @@ button.switch:active:not(:disabled) { transform: none; }
 .pcard .rule-icon { width: 22px; height: 22px; }
 .card-more { max-height: 0; }
 .pcard.open { position: absolute; left: 0; right: 0; bottom: 0; max-height: 100%; z-index: 6; box-shadow: 0 -8px 32px rgba(0,0,0,0.3); }
-.pcard.open .card-more { max-height: none; min-height: 0; overflow-y: auto; padding: 8px 12px 12px; border-top: 0.5px solid var(--sep); }
+.pcard.open .card-more { overscroll-behavior: contain; max-height: none; min-height: 0; overflow-y: auto; padding: 8px 12px 12px; border-top: 0.5px solid var(--sep); }
 /* Abierta deja de ocupar sitio en el flujo: este hueco evita que el muro dé un salto */
 .stage:has(> .pcard.open) { padding-bottom: var(--card-closed, 108px); }
 .card-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }

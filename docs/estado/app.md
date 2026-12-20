@@ -86,4 +86,4 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 ## Sin cuenta: vistas previas y ventana de crear cuenta (2026-12-20)
 - En Crear, Comunidad, Entreno y Perfil, quien no tiene cuenta ve una muestra de la pantalla (`src/auth/GuestPreview.tsx`, sin fotos ni datos reales) y el botón «Crear cuenta». Se activa con `<RequireMember preview="...">` en `routes.tsx`; el resto de rutas de miembros siguen mandando a `/login?volver=…`.
 - «Crear cuenta» y «Ya tengo cuenta» abren una `Sheet` con X (`x`) encima de la misma pantalla, con el mismo flujo que `/login` (`AuthFlow` en `LoginPage.tsx`, con `embedded`). Al entrar se queda en esa pantalla.
-- Pendiente: cerrar la ficha del bloque arrastrando desde cualquier punto (con la lista arriba del todo).
+- La ficha del bloque (`ProblemCard`) se abre arrastrando su cabecera y, abierta, se cierra arrastrando hacia abajo desde cualquier punto, siempre que lo que se desplaza por dentro (filtros, lista) esté arriba del todo al empezar; si no, ese arrastre solo sube la lista.

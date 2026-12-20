@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 /** Deslizamiento mínimo (px): en horizontal cambia de bloque, en vertical abre o cierra. */
 const SWIPE_PX = 50
@@ -71,6 +71,47 @@ export function ProblemCard({ open, onOpen, onStep, head, children }: Props) {
     }
     return () => slide.cancel()
   }, [closing])
+
+  // Abierta, un arrastre hacia abajo desde cualquier punto la cierra, pero solo si lo que se desplaza por dentro
+  // (filtros, lista) estaba arriba del todo al empezar: si no, ese arrastre sube la lista y hace falta otro para cerrar
+  const onOpenRef = useRef(onOpen)
+  useEffect(() => { onOpenRef.current = onOpen })
+  useEffect(() => {
+    const el = card.current!
+    let t: { x: number; y: number; atTop: boolean; closing: boolean } | null = null
+    const scroller = (from: Element) => {
+      for (let n: Element | null = from; n && n !== el.parentElement; n = n.parentElement) {
+        if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n
+        if (n === el) break
+      }
+      return null
+    }
+    const start = (e: TouchEvent) => {
+      const target = e.target as Element
+      // La cabecera y los botones de abajo ya los atiende el gesto de arriba
+      if (!el.classList.contains('open') || !target.closest('.card-more') || target.closest('.card-buttons')) { t = null; return }
+      const s = scroller(target)
+      t = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY, atTop: !s || s.scrollTop <= 0, closing: false }
+    }
+    const move = (e: TouchEvent) => {
+      if (!t || !t.atTop) return
+      const dy = e.touches[0]!.clientY - t.y
+      const dx = e.touches[0]!.clientX - t.x
+      if (dy > 0 && dy > Math.abs(dx)) {
+        t.closing = dy >= DRAG_PX
+        if (e.cancelable) e.preventDefault()
+      }
+    }
+    const end = () => {
+      if (t?.closing) { dragged.current = true; onOpenRef.current(false) }
+      t = null
+    }
+    el.addEventListener('touchstart', start, { passive: true })
+    el.addEventListener('touchmove', move, { passive: false })
+    el.addEventListener('touchend', end)
+    el.addEventListener('touchcancel', () => { t = null })
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end) }
+  }, [])
 
   function onPointerUp(e: React.PointerEvent) {
     const start = from.current

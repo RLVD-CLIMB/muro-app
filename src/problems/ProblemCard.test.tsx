@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { ProblemCard } from './ProblemCard.tsx'
 
 const card = (open: boolean) => (
@@ -82,4 +82,43 @@ test('la ficha se mueve entera (transform), sin cambiar de alto en cada fotogram
   expect(keyframes.length).toBeGreaterThan(2)
   for (const frame of keyframes) expect(Object.keys(frame)).toEqual(['transform'])
   restore()
+})
+
+const touch = (y: number) => ({ touches: [{ clientX: 100, clientY: y }] })
+
+describe('cerrar arrastrando hacia abajo desde cualquier punto', () => {
+  const setup = () => {
+    const onOpen = vi.fn()
+    render(<ProblemCard open onOpen={onOpen} onStep={() => {}} head={<h2>Bloque</h2>}><p>Contenido</p></ProblemCard>)
+    return { onOpen, body: screen.getByText('Contenido') }
+  }
+  const drag = (el: Element, from: number, to: number) => {
+    fireEvent.touchStart(el, touch(from)); fireEvent.touchMove(el, touch(to)); fireEvent.touchEnd(el)
+  }
+
+  test('con la lista arriba del todo, cierra', () => {
+    const { onOpen, body } = setup()
+    drag(body, 100, 160)
+    expect(onOpen).toHaveBeenCalledWith(false)
+  })
+
+  test('con la lista desplazada, ese arrastre solo la sube y no cierra', () => {
+    const { onOpen, body } = setup()
+    const more = body.closest('.card-more')! as HTMLElement
+    Object.defineProperties(more, { scrollHeight: { value: 500 }, clientHeight: { value: 200 }, scrollTop: { value: 120, writable: true } })
+    more.style.overflowY = 'auto'
+    drag(body, 100, 160)
+    expect(onOpen).not.toHaveBeenCalled()
+    // Ya arriba del todo, un arrastre nuevo sí cierra
+    more.scrollTop = 0
+    drag(body, 100, 160)
+    expect(onOpen).toHaveBeenCalledWith(false)
+  })
+
+  test('un arrastre corto o hacia arriba no cierra', () => {
+    const { onOpen, body } = setup()
+    drag(body, 100, 110)
+    drag(body, 100, 40)
+    expect(onOpen).not.toHaveBeenCalled()
+  })
 })

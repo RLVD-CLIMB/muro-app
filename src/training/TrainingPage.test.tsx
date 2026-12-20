@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useNavigate } from 'react-router'
 import { choose, menuValue } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
@@ -764,4 +764,15 @@ test('sin elegir el canto no se guarda la marca de un test de dedos', async () =
   await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
   expect(await within(run).findByRole('alert')).toHaveTextContent('Elige el canto')
   expect(api.saveSessionLog).not.toHaveBeenCalled()
+})
+
+test('el gesto de atrás en los ejercicios de hoy vuelve a Hoy', async () => {
+  const user = userEvent.setup()
+  const Atras = () => { const navigate = useNavigate(); return <button type="button" onClick={() => navigate(-1)}>gesto</button> }
+  render(<MemoryRouter initialEntries={['/comunidad', '/entreno']} initialIndex={1}><TrainingPage today="2027-01-06" /><Atras /></MemoryRouter>)
+  await user.click(await screen.findByRole('button', { name: 'Ver los ejercicios' }))
+  expect(screen.getByRole('list', { name: 'Ejercicios' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'gesto' }))
+  expect(screen.queryByRole('list', { name: 'Ejercicios' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Ver los ejercicios' })).toBeInTheDocument()
 })

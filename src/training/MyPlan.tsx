@@ -1,3 +1,4 @@
+import { useBackable } from '../ui/useBackable.ts'
 import { useMemo, useState } from 'react'
 import type { Exercise, Plan } from '../data/training.ts'
 import { addDays, fingersBackToBack, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
@@ -27,7 +28,11 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
   const [editing, setEditing] = useState(false)
   const [chosen, setChosen] = useState<string>()
   const [view, setView] = useState<'agenda' | 'calendario'>('agenda')
-  const [day, setDay] = useState(start)
+  // El día abierto desde «Plan» va al historial; el que llega de «Hoy» ya tiene detrás su pantalla
+  const [picked, setPicked] = useBackable('dia')
+  const [fromToday, setFromToday] = useState(start)
+  const day = picked ?? fromToday
+  const closeDay = () => { if (picked) setPicked(null); else setFromToday(undefined) }
   const [page, setPage] = useState(0)
   const [running, setRunning] = useState<PlannedDay | null>(null)
   const [open, setOpen] = useState<Exercise | null>(null)
@@ -93,7 +98,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
           {warning(mondayOf(day))}
           {on(day).length === 0 ? (
             <div className="preview">
-              <div className="nav-top"><button type="button" className="back-nav" onClick={() => setDay(undefined)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Tu plan</button></div>
+              <div className="nav-top"><button type="button" className="back-nav" onClick={closeDay}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Tu plan</button></div>
               <h2 className="preview-title">Descanso</h2>
               <p className="muted page-sub">{longDate(day)}</p>
               <p>Ese día toca recuperar.</p>
@@ -101,7 +106,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
           ) : on(day).map((s) => (
             <SessionPreview key={s.session.id} day={s} detail={detail} exercises={exercises} marks={marks} level={level}
               subtitle={longDate(day)} go={s.done ? 'Repetir' : day === today ? (logOf(s)?.partial ? 'Continuar' : 'Empezar') : 'Hacerla ahora'}
-              backText="Tu plan" onBack={() => setDay(undefined)} onOpen={setOpen} onStart={() => setRunning(s)}
+              backText="Tu plan" onBack={closeDay} onOpen={setOpen} onStart={() => setRunning(s)}
               weekDays={Array.from({ length: 7 }, (_, i) => addDays(mondayOf(day), i))} onMove={(to) => move(detail.plan.id, s, to)} />
           ))}
         </>
@@ -138,7 +143,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
             <section key={w.monday} className={`plan-week ${view === 'calendario' && w.monday === mondayOf(today) ? 'now' : ''}`}
               data-fase={w.block ? phaseOf(w.block.goal) : 'gris'} aria-label={w.name}>
               <header><strong>{w.name}</strong>{w.block && <span className="phase-badge">{view === 'agenda' && w.sessions.length ? `${w.block.name} · ${w.sessions.filter((s) => s.done).length} de ${w.sessions.length} hechas` : w.block.name}</span>}</header>
-              {view === 'calendario' ? <WeekRow label={w.name} days={w.dates} on={on} today={today} onDay={setDay} />
+              {view === 'calendario' ? <WeekRow label={w.name} days={w.dates} on={on} today={today} onDay={setPicked} />
                 : w.sessions.length === 0 ? <p className="muted">Sin sesiones</p> : (
                   <ol className="agenda">
                     {w.dates.flatMap((d, i) => on(d).map((s) => {
@@ -147,7 +152,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
                       return (
                         <li key={s.session.id}>
                           <button type="button" aria-current={d === today ? 'date' : undefined} aria-label={`${longDate(d)}: ${s.session.title}${done ? ', hecho' : ''}`}
-                            onClick={() => setDay(d)}>
+                            onClick={() => setPicked(d)}>
                             <span className={done ? 'node done' : 'node'} {...kindProps(s.session.kind)}><KindIcon kind={done ? 'hecho' : s.session.kind} size={16} /></span>
                             <span><b>{s.session.title}</b><small>{`${DAYNAMES[i]} ${Number(d.slice(8))}${d === today ? ' · hoy' : min ? ` · ${min} min` : ''}`}</small></span>
                           </button>

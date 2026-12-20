@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { Exercise, Plan, PlanDetail } from '../data/training.ts'
 import { addDays, levelWarnings, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
+import { useBackable } from '../ui/useBackable.ts'
 import { currentPlan, longDate, useTrainingData } from './Calendar.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { WeekRow } from './kinds.tsx'
@@ -21,7 +22,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
   const [running, setRunning] = useState<PlannedDay | null>(null)
   const [open, setOpen] = useState<Exercise | null>(null)
   /** La fecha cuyos ejercicios se están mirando */
-  const [list, setList] = useState<string | null>(null)
+  const [list, setList] = useBackable('ejercicios')
   const ends = useMemo(() => new Map([...(details?.values() ?? [])].map((d) => [d.plan.id, planEnd(d.plan, d.blocks)])), [details])
 
   if (error && !details) return <p role="alert" className="error">{error}</p>
@@ -45,7 +46,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
       {list && on(list).map((s) => (
         <SessionPreview key={s.session.id} day={s} detail={detailOf(s)} exercises={exercises} marks={marks} level={level}
           go={s.done ? 'Repetir' : logOf(s)?.partial ? 'Continuar' : 'Empezar'} backText="Hoy" onBack={() => setList(null)} onOpen={setOpen}
-          onStart={() => setRunning(s)} weekDays={weekDays} onMove={(to) => move(detailOf(s).plan.id, s, to)} />
+          onStart={() => setRunning(s)} weekDays={weekDays} onMove={(to) => { void move(detailOf(s).plan.id, s, to); if (on(list).length === 1) setList(null) }} />
       ))}
       {!list && (
         <div className="week-card" data-fase={week && phaseOf(week.block.goal)}>

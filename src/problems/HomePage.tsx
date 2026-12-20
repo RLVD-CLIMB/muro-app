@@ -32,7 +32,7 @@ type Pane = null | 'menu' | 'filtros' | 'lista'
 const NONE: ProblemListItem[] = []
 
 /** La principal: el muro con un bloque pintado, y la tarjeta para elegirlo. `guest` es lo que se ve sin cuenta. */
-export function HomePage({ guest }: { guest?: GuestSample }) {
+export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChangeSite?: () => void }) {
   const { session, profile } = useAuth()
   const [params, setParams] = useSearchParams()
   const { walls, selected, problems, failed, remove } = useBrowse(params.get('paredes'), guest)
@@ -203,7 +203,7 @@ export function HomePage({ guest }: { guest?: GuestSample }) {
       {!header && <h1 className="sr-only">Spraywall</h1>}
       <div className="stage">
         <div className="browser-wall" ref={measure} style={{ '--wall-gap': `${gap}px` } as React.CSSProperties}>
-          {header && <HomeHeader site={siteName} />}
+          {header && <HomeHeader site={guest ? guest.site : siteName} onChangeSite={onChangeSite} />}
           {wall ? <WallViewer key={wall.version.id} data={wall} roles={current?.roles ?? {}} focus={Boolean(current)}
             imageUrl={panelImageUrl} onZoomChange={setZoomed} alignBottom />
             : (

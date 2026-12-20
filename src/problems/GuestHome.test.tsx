@@ -2,7 +2,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const m = vi.hoisted(() => ({ guestWall: vi.fn() }))
+const sites = vi.hoisted(() => ({ listSites: vi.fn() }))
 vi.mock('../data/guest.ts', () => m)
+vi.mock('../data/sites.ts', () => sites)
+vi.mock('../admin/SiteMap.tsx', () => ({ default: ({ markers }: { markers: { label: string; onTap: () => void }[] }) => <div>{markers.map((x) => <button key={x.label} type="button" onClick={x.onTap}>Punto {x.label}</button>)}</div> }))
 vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: () => 'blob:x', listPublishedWalls: vi.fn(), loadVersion: vi.fn() }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: null, session: null, loading: false }) }))
 vi.mock('../wall/WallViewer.tsx', () => ({ WallViewer: (p: { roles: Record<string, string> }) => <div>Muro con {Object.keys(p.roles).length} presas marcadas</div> }))
@@ -16,9 +19,12 @@ const problem = (id: string, name: string, roles: object) => ({
 })
 const wall = { version: { id: 'v', name: 'P', site_id: 's' }, panels: [], holds: [] }
 const open = () => { render(<MemoryRouter><GuestHome /></MemoryRouter>) }
+const site = (id: string, name: string, extra: object = {}) => ({ id, name, kind: 'rocodromo', is_private: false, lat: 43, lng: -3, status: 'aprobado', group_id: null, ...extra })
+beforeEach(() => { localStorage.clear(); sites.listSites.mockResolvedValue([site('s1', 'Sputnik'), site('s2', 'Del grupo', { is_private: true }), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
 
 test('sin cuenta es la misma pantalla, con su ficha, y se pasa de un bloque a otro', async () => {
   const user = userEvent.setup()
+  localStorage.setItem('sitio-actual', 's1')
   m.guestWall.mockResolvedValue({ site: 'Sputnik', wall, problems: [problem('a', 'Uno', { h1: 'start' }), problem('b', 'Dos', { h1: 'start', h2: 'top' })] })
   open()
   expect(await screen.findByText(/Uno/)).toBeInTheDocument()
@@ -32,8 +38,33 @@ test('sin cuenta es la misma pantalla, con su ficha, y se pasa de un bloque a ot
   expect(screen.getByRole('link', { name: 'Información' })).toHaveAttribute('href', expect.stringMatching(/^\/login/))
 })
 
-test('sin pared publicada lo dice', async () => {
+test('sin sitio elegido, lo primero es el mapa con los sitios públicos; al tocar uno se ve su muestra', async () => {
+  const user = userEvent.setup()
+  m.guestWall.mockResolvedValue({ site: 'Sputnik', wall, problems: [problem('a', 'Uno', { h1: 'start' })] })
+  open()
+  expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
+  // Solo públicos y con ubicación
+  const list = await screen.findByRole('list', { name: 'Rocódromos públicos' })
+  expect(list.children).toHaveLength(1)
+  await user.click(await screen.findByRole('button', { name: 'Punto Sputnik' }))
+  expect(await screen.findByText(/Uno/)).toBeInTheDocument()
+  expect(m.guestWall).toHaveBeenCalledWith('s1')
+  expect(localStorage.getItem('sitio-actual')).toBe('s1')
+  // El nombre del sitio devuelve al mapa
+  await user.click(screen.getByRole('button', { name: 'Rocódromo: Sputnik. Cambiar' }))
+  expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
+})
+
+test('un sitio que ya no tiene pared pública devuelve al mapa con un aviso', async () => {
+  localStorage.setItem('sitio-actual', 'viejo')
   m.guestWall.mockResolvedValue(null)
   open()
-  expect(await screen.findByText('Todavía no hay ninguna pared publicada.')).toBeInTheDocument()
+  expect(await screen.findByText('Ese sitio ya no tiene una pared pública. Elige otro.')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
+})
+
+test('sin ningún sitio público lo dice', async () => {
+  sites.listSites.mockResolvedValue([])
+  open()
+  expect(await screen.findByText('Todavía no hay ningún rocódromo público.')).toBeInTheDocument()
 })

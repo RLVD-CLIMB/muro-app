@@ -77,3 +77,8 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Entrenador: pestaña «Hoy» nueva (`CoachHome.tsx`, cálculo en `lib/coachBoard.ts`), Clientes con filtros y selección, Grupos, ficha, Planes, editor de plan y Ejercicios. Los avisos quitados con ✓ se guardan solo en el móvil.
 - Perfil: «Grado máximo» y «Bloques»; el lápiz de «Plan» sale también a quien además entrena.
 - Quedan distintos a propósito: interruptor «Mi entreno / Mis clientes», sin precios ni cobro, y el cuestionario sigue por apartados (son unas 40 preguntas).
+
+## Sin cuenta: elegir sitio en el mapa (2026-12-20, rama `rediseno`, en la vista previa)
+- Quien entra sin cuenta y sin sitio elegido ve «¿Dónde escalamos hoy?» con el mapa y la lista de sitios públicos aprobados (`GuestMap.tsx`); al elegir uno ve su muestra de 6 bloques (`guest_site_wall`, migración `20270106100000`, aplicada solo a `spraywall-pruebas`). El sitio se recuerda en el móvil y el nombre arriba vuelve al mapa.
+- Ya no se enseña el sitio del grupo sin cuenta, salvo que se marque público. `guest_wall` y `guest_sample` quedan sin uso en la app.
+- «Atrás» cierra las hojas abiertas, y en una sesión de entreno a medias pregunta antes de salir.

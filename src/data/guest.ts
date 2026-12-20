@@ -6,9 +6,9 @@ import type { ProblemListItem } from './problems.ts'
 
 export type GuestSample = { site: string; wall: WallData; problems: ProblemListItem[] }
 
-/** Unos pocos bloques de la pared del grupo; null si no hay ninguna publicada */
-export async function guestWall(): Promise<GuestSample | null> {
-  const { data, error } = await supabase.rpc('guest_wall')
+/** Unos pocos bloques de un sitio público; null si ya no es público o no tiene pared publicada */
+export async function guestWall(site: string): Promise<GuestSample | null> {
+  const { data, error } = await supabase.rpc('guest_site_wall', { site })
   if (error) throw new Error('No se pudo cargar el muro')
   const sample = data as unknown as (Omit<GuestSample, 'wall'> & { wall: Omit<WallData, 'holds'> & { holds: HoldRow[] } }) | null
   // La base devuelve las presas como filas: se convierten igual que en loadVersion

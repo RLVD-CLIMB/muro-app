@@ -1268,6 +1268,7 @@ export type Database = {
         Args: never
         Returns: Json
       }
+      guest_site_wall: { Args: { site: string }; Returns: Json }
       guest_sample: { Args: { lat: number; lng: number }; Returns: Json }
       open_account: {
         Args: { name: string }

@@ -536,6 +536,7 @@ input::placeholder, textarea::placeholder { color: #a6a7ae; }
 .tab-bar [role='tab'] { color: #d1d1d6; }
 .efforts.color button[data-lvl='9'] { --ec: #ff8a80; }
 .site-line { position: absolute; z-index: 5; left: 70px; top: calc(var(--alto-nombre, 36px) + 18px); display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 6px 0 0; color: #d1d1d6; text-decoration: none; font-size: 0.9375rem; font-weight: 600; }
+button.site-line { background: none; border: 0; cursor: pointer; }
 .site-line svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .enter-link { pointer-events: auto; min-height: 44px; display: flex; align-items: center; padding: 0 16px; border-radius: 999px; background: #ff7a3d; color: #1a0800 !important; font-weight: 700; text-decoration: none; }
 .mi-roco { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; margin: 0 0 14px; background: var(--surface); border-radius: var(--radius); color: var(--text); text-decoration: none; box-shadow: inset 0 0 0 2px var(--accent); }

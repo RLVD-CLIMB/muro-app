@@ -33,6 +33,7 @@ function renderAt(path: string) {
 const ruta = () => screen.getByTestId('ruta').textContent
 
 beforeEach(() => {
+  localStorage.clear()
   fake.current = createFakeSupabase()
   vi.unstubAllEnvs()
 })
@@ -42,9 +43,9 @@ const atHomeAs = (name: string) =>
   waitFor(() => expect(document.querySelector('main.home')).toHaveAttribute('data-miembro', name))
 
 describe('qué pantalla ve cada uno', () => {
-  test('sin sesión se ve la pantalla principal, sin pedir cuenta', async () => {
+  test('sin sesión se ve la pantalla de elegir sitio, sin pedir cuenta', async () => {
     renderAt('/')
-    expect(await screen.findByRole('heading', { name: 'Spraywall' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
     expect(document.querySelector('main')).not.toHaveAttribute('data-miembro')
   })
 
@@ -57,6 +58,8 @@ describe('qué pantalla ve cada uno', () => {
 
   test('Nuevo Bloque sin sesión lleva a entrar y recuerda volver a crear el bloque', async () => {
     const user = userEvent.setup()
+    localStorage.setItem('sitio-actual', 'x')
+    fake.current!.client.rpc.mockResolvedValue({ data: null, error: { message: 'x' } })
     renderAt('/')
     await user.click(await screen.findByRole('link', { name: 'Crear' }))
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()

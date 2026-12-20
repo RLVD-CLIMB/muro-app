@@ -11,11 +11,22 @@ vi.mock('./data/supabase.ts', () => ({
 
 const { default: App } = await import('./App.tsx')
 
-test('sin sesión, la app arranca en el muro público con las pestañas', async () => {
+test('sin sesión y sin sitio elegido, la app arranca preguntando dónde se escala', async () => {
+  localStorage.clear()
   fake.current = createFakeSupabase()
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
+})
+
+test('sin sesión y con sitio elegido, la app arranca en su muro con las pestañas', async () => {
+  localStorage.setItem('sitio-actual', 'x')
+  fake.current = createFakeSupabase()
+  // Sin muestra que cargar sale la pantalla de fallo, que también lleva las pestañas
+  fake.current.client.rpc.mockResolvedValue({ data: null, error: { message: 'x' } })
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'Spraywall' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Comunidad' })).toBeInTheDocument()
+  localStorage.clear()
 })
 
 test('el aviso de mudanza solo sale en GitHub Pages, da la fecha, lleva a la dirección nueva y hay que aceptarlo', async () => {

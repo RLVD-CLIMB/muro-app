@@ -1298,6 +1298,7 @@ export type Database = {
       }
       set_problem_parent: { Args: { new_parent: string; p: string }; Returns: undefined }
       set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
+      nickname_free: { Args: { nick: string }; Returns: boolean }
       set_charge: { Args: { u: string; value: boolean }; Returns: undefined }
       set_subscription: {
         Args: { new_plans: string[]; u: string }

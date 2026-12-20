@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { INVALID_CODE_MESSAGE, joinGroup, JoinError } from '../data/profiles.ts'
+import { INVALID_CODE_MESSAGE, joinGroup, JoinError, NICKNAME_TAKEN, nicknameTaken } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { PasswordField } from './PasswordField.tsx'
@@ -93,6 +93,7 @@ export function LoginPage() {
     if (weak) return setError(`${weak} ${PASSWORD_HINT}`)
     setBusy(true)
     try {
+      if (await nicknameTaken(nickname)) return setError(NICKNAME_TAKEN)
       // 1) Crear la cuenta (el código se comprueba al unirse: sin cuenta no se puede probar); Supabase manda un código al email y no da sesión hasta confirmarlo
       const { data, error } = await supabase.auth.signUp({ email: email.trim(), password })
       if (error) {

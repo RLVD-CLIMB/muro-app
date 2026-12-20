@@ -41,8 +41,8 @@ function NamesForm({ only, userId, profile, onSaved, onDone }: { only: 'name' | 
       await updateNames(userId, clean)
       await onSaved()
       onDone()
-    } catch {
-      setError('No se pudieron guardar los nombres')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudieron guardar los nombres')
     } finally {
       setBusy(false)
     }

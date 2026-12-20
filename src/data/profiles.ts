@@ -24,8 +24,18 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
   return data
 }
 
+export const NICKNAME_TAKEN = 'Ese nombre de usuario ya está cogido. Prueba con otro.'
+
+/** Si no se puede preguntar, pasa: la base tampoco deja repetirlo */
+export async function nicknameTaken(nickname: string): Promise<boolean> {
+  if (!nickname.trim()) return false
+  const { data } = await supabase.rpc('nickname_free', { nick: nickname })
+  return data === false
+}
+
 /** Se une al grupo con el código (que queda gastado). Lanza JoinError si el código no vale. */
 export async function joinGroup(code: string, name: string, extra?: { last_name: string; nickname: string }): Promise<Profile> {
+  if (await nicknameTaken(extra?.nickname ?? '')) throw new JoinError(NICKNAME_TAKEN)
   const { data, error } = await supabase.rpc('join_group', { code, name })
   if (error) throw toJoinError(error.message)
   // Con un código erróneo la base devuelve null (así cuenta el intento fallido)
@@ -40,6 +50,7 @@ export async function joinGroup(code: string, name: string, extra?: { last_name:
 
 /** Cuenta Gratis, sin código del grupo */
 export async function openAccount(name: string, extra?: { last_name: string; nickname: string }): Promise<Profile> {
+  if (await nicknameTaken(extra?.nickname ?? '')) throw new JoinError(NICKNAME_TAKEN)
   const { data, error } = await supabase.rpc('open_account', { name })
   if (error || !data) throw toJoinError(error?.message ?? '')
   const profile = data as Profile
@@ -57,6 +68,7 @@ export async function updateNames(userId: string, names: Names): Promise<void> {
   const { data, error } = await supabase.from('profiles')
     .update({ first_name: clean(names.first_name), last_name: clean(names.last_name), nickname: clean(names.nickname) })
     .eq('id', userId).select('id')
+  if (error?.code === '23505') throw new Error(NICKNAME_TAKEN)
   if (error || !data || data.length === 0) throw new Error('No se pudieron guardar los nombres')
 }
 

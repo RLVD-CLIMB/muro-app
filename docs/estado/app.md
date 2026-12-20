@@ -39,7 +39,7 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 6. Para probar en la copia local desde esta carpeta hace falta `dev-demo/` (vive en `../muro-app`, ignorada por git). Falta decidir cómo compartirla (copia o enlace); aún no se hizo.
 
 ## Auditoría del 2026-12-04: hallazgos medios (revisado 2026-12-13)
-1. Límite global de códigos falsos: **cerrado** (2026-12-20). Se queda en 5 fallos por persona y 100 en total por hora (`20261218100000`). El usuario acepta que agotar el tope común bloquee las altas durante una hora.
+1. Límite global de códigos falsos: **cerrado** (2026-12-20). Se queda en 5 fallos por persona y 100 en total por hora (`20261218100000`). El usuario acepta que agotar el tope común bloquee las altas durante una hora. Desde `20270105100000` se avisa desde el tercer fallo y la hora cuenta desde el quinto; al entrar con contraseña, mismo aviso y bloqueo solo en el navegador (`src/auth/tries.ts`; en servidor pide el plan Teams).
 2. `reset_password` solo para el principal: **resuelto** (`20261218110000`).
 3. Mala conexión y «Unirse»: **resuelto** (`AuthProvider` conserva el perfil y marca `profileFailed`).
 4. Miniaturas pesadas: **resuelto** (`thumbImage.ts`, copia de 1024 px). Falta medir en Android (punto 1).

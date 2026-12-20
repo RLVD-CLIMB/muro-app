@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
 import { listProblems } from '../data/problems.ts'
 import { setCurrentSite, siteWalls } from '../data/currentSite.ts'
-import { leaveWalls, listMyAccess, listSites, redeemWallCode, type Site } from '../data/sites.ts'
+import { leaveWalls, listMyAccess, listSites, redeemWallCode, wrongCode, type Site } from '../data/sites.ts'
 import { listPublishedWalls, panelImageUrl, type PublishedWall } from '../data/wallsApi.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -64,7 +64,7 @@ export function SitePickerPage() {
     setError(null)
     try {
       const found = await redeemWallCode(value)
-      if (!found) return setError('Ese código no es de ninguna pared')
+      if (!found) return setError(await wrongCode('Ese código no es de ninguna pared'))
       setCurrentSite(found.site_id)
       void navigate('/')
     } catch (err) {

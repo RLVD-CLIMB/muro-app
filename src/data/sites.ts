@@ -1,3 +1,4 @@
+import { BLOCKED_MESSAGE, triesMessage } from '../auth/tries.ts'
 import { supabase } from './supabase.ts'
 
 export type SiteKind = 'rocodromo' | 'calle'
@@ -82,8 +83,15 @@ export type Redeemed = { wall_id: string; wall: string; site_id: string; site: s
 /** null: el código no es de ninguna pared */
 export async function redeemWallCode(code: string): Promise<Redeemed | null> {
   const { data, error } = await supabase.rpc('redeem_wall_code', { code })
-  fail(error, error?.message || 'No se pudo comprobar el código')
+  fail(error, error?.message.includes('Demasiados intentos') ? BLOCKED_MESSAGE : error?.message || 'No se pudo comprobar el código')
   return data as Redeemed | null
+}
+
+/** El error de un código que no vale, con el aviso de los intentos que quedan si ya van tres fallos */
+export async function wrongCode(message: string): Promise<string> {
+  const { data } = await supabase.rpc('code_tries_left')
+  const warning = typeof data === 'number' ? triesMessage(data) : null
+  return warning ? `${message}. ${warning}` : message
 }
 
 export async function leaveWalls(userId: string, versionIds: string[]): Promise<void> {

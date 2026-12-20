@@ -1223,6 +1223,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      code_tries_left: { Args: never; Returns: number }
       check_published_problem: { Args: { pid: string }; Returns: undefined }
       copy_plan: {
         Args: { p: string; start: string; to_client: string; to_group: string }

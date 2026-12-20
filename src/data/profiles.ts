@@ -1,5 +1,7 @@
 import { cached } from './offlineCache.ts'
+import { wrongCode } from './sites.ts'
 import { supabase, type Profile } from './supabase.ts'
+import { BLOCKED_MESSAGE } from '../auth/tries.ts'
 
 export class JoinError extends Error {
   constructor(message: string) {
@@ -9,11 +11,10 @@ export class JoinError extends Error {
 }
 
 export const INVALID_CODE_MESSAGE = 'Código de invitación no válido'
-export const TOO_MANY_ATTEMPTS_MESSAGE = 'Demasiados intentos, prueba más tarde'
 
 function toJoinError(message: string): JoinError {
   if (message.includes('Confirma tu email')) return new JoinError('Confirma tu email antes de unirte')
-  return new JoinError(message.includes('Demasiados intentos') ? TOO_MANY_ATTEMPTS_MESSAGE : 'No se pudo comprobar el código')
+  return new JoinError(message.includes('Demasiados intentos') ? BLOCKED_MESSAGE : 'No se pudo comprobar el código')
 }
 
 export const getProfile = (userId: string): Promise<Profile | null> => cached(`perfil:${userId}`, () => fetchProfile(userId))
@@ -39,7 +40,7 @@ export async function joinGroup(code: string, name: string, extra?: { last_name:
   const { data, error } = await supabase.rpc('join_group', { code, name })
   if (error) throw toJoinError(error.message)
   // Con un código erróneo la base devuelve null (así cuenta el intento fallido)
-  if (!data || !(data as Profile).id) throw new JoinError(INVALID_CODE_MESSAGE)
+  if (!data || !(data as Profile).id) throw new JoinError(await wrongCode(INVALID_CODE_MESSAGE))
   const profile = data as Profile
   // Ya está dentro: si el apellido o el usuario no se guardan, se pueden poner luego en el perfil
   if (extra && (extra.last_name || extra.nickname)) {

@@ -10,6 +10,7 @@ const sites = vi.hoisted(() => ({
   listMyAccess: vi.fn(async () => ['v1']),
   redeemWallCode: vi.fn(async () => null as null | { site_id: string }),
   leaveWalls: vi.fn(async () => {}),
+  wrongCode: vi.fn(async (message: string) => message),
 }))
 vi.mock('./qr.ts', async (original) => ({ ...await original<typeof import('./qr.ts')>(), codeFromPhoto: vi.fn(async () => '654321') }))
 vi.mock('../data/sites.ts', () => sites)

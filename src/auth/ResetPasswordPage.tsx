@@ -5,6 +5,7 @@ import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { MIN_PASSWORD } from './LoginPage.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from './password.ts'
+import { clearTries } from './tries.ts'
 
 /**
  * Página del enlace de "¿Olvidaste tu contraseña?". Usa token_hash, así funciona
@@ -21,7 +22,7 @@ export function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null)
   // El enlace solo vale una vez: no repetir la verificación (React la lanzaría dos veces en desarrollo)
   const verified = useRef(false)
-  const { profile, loading, refreshProfile, signOut } = useAuth()
+  const { session, profile, loading, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
   // Se recuerda: al guardar, el perfil deja de pedir el cambio antes de que salgamos de la pantalla
   const [forced, setForced] = useState(false)
@@ -56,7 +57,11 @@ export function ResetPasswordPage() {
       setError(weakPasswordMessage(error) ?? (forced
         ? 'No se pudo guardar. Usa una distinta de la provisional; si sigue fallando, cierra sesión y vuelve a entrar.'
         : 'No se pudo guardar la contraseña. Prueba con otra o pide un enlace nuevo.'))
-    } else if (forced) {
+      return
+    }
+    // Contraseña nueva: el bloqueo al entrar ya no tiene sentido
+    if (session?.user.email) clearTries(session.user.email)
+    if (forced) {
       await refreshProfile()
       navigate('/', { replace: true })
     } else {

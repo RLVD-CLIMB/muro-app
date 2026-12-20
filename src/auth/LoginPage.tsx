@@ -5,6 +5,7 @@ import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { PasswordField } from './PasswordField.tsx'
 import { PASSWORD_HINT, PASSWORD_RULES, passwordProblem, weakPasswordMessage } from './password.ts'
+import { BLOCKED_MESSAGE, clearTries, loginBlocked, loginFailed, triesMessage } from './tries.ts'
 
 type Mode = 'entrar' | 'crear' | 'olvido' | 'verificar'
 
@@ -59,6 +60,7 @@ export function LoginPage() {
 
   async function signIn(e: FormEvent) {
     e.preventDefault()
+    if (loginBlocked(email)) return setError(BLOCKED_MESSAGE)
     setBusy(true)
     setError(null)
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
@@ -67,8 +69,14 @@ export function LoginPage() {
       await supabase.auth.resend({ type: 'signup', email: email.trim() })
       switchMode('verificar')
       setNotice(`Tu email aún no está confirmado. Te hemos enviado un código a ${email.trim()}.`)
-    } else if (error) setError('Email o contraseña incorrectos')
-    else await refreshProfile()
+    } else if (error && (error.code === 'invalid_credentials' || /invalid login/i.test(error.message))) {
+      const warning = triesMessage(loginFailed(email))
+      setError(warning === BLOCKED_MESSAGE ? warning : ['Email o contraseña incorrectos', warning].filter(Boolean).join('. '))
+    } else if (error) setError('No se pudo entrar. Inténtalo de nuevo.')
+    else {
+      clearTries(email)
+      await refreshProfile()
+    }
     setBusy(false)
   }
 
@@ -79,7 +87,7 @@ export function LoginPage() {
       await refreshProfile()
     } catch (err) {
       // Con un código que no vale la cuenta ya existe: el efecto de arriba la lleva a /unirse para meter otro
-      if (!(err instanceof JoinError) || err.message !== INVALID_CODE_MESSAGE) {
+      if (!(err instanceof JoinError) || !err.message.startsWith(INVALID_CODE_MESSAGE)) {
         setError(err instanceof JoinError ? err.message : 'No se pudo crear la cuenta')
       }
       await refreshProfile()

@@ -179,6 +179,26 @@ describe('entrar con email y contraseña', () => {
   })
 })
 
+test('al tercer fallo avisa, y al quinto bloquea sin volver a preguntar', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
+  const signIn = fake.current!.client.auth.signInWithPassword
+  signIn.mockResolvedValue({ data: {}, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } })
+  renderAt('/login')
+  await user.type(await screen.findByLabelText('Email'), 'ana@test.invalid')
+  await user.type(screen.getByLabelText('Contraseña'), 'mala1234')
+  const enter = () => user.click(screen.getByRole('button', { name: 'Entrar' }))
+  await enter(); await enter()
+  expect(screen.getByRole('alert')).toHaveTextContent(/^Email o contraseña incorrectos$/)
+  await enter()
+  expect(screen.getByRole('alert')).toHaveTextContent('Te quedan 2 intentos')
+  await enter(); await enter()
+  expect(screen.getByRole('alert')).toHaveTextContent('Demasiados intentos. Vuelve a probar dentro de una hora.')
+  await enter()
+  expect(signIn).toHaveBeenCalledTimes(5)
+  localStorage.clear()
+})
+
 describe('crear cuenta', () => {
   async function steps(user: ReturnType<typeof userEvent.setup>, code: string, name: string) {
     await user.type(screen.getByLabelText('Código de invitación'), code)

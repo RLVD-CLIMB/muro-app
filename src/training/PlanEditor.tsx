@@ -272,6 +272,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
       {panel === 'fase' && block && (
         <Sheet title={`Fase «${block.name}»`} onClose={() => setPanel(null)}>
           <BlockForm key={block.id} block={block} busy={busy} onSave={(v) => run(async () => {
+            setPanel(null)
             await saveBlock(v, block.id)
             if (v.weeks! < block.weeks) {
               for (const s of sessions.filter((x) => x.block_id === block.id && x.week !== null && x.week > v.weeks!)) await deleteSession(s.id)
@@ -282,7 +283,6 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
             <button type="button" className="link" disabled={busy || blocks.at(-1) === block} onClick={() => moveBlock(block, 1)}>Mover después →</button>
           </div>
           <div className="sheet-actions">
-            <button type="button" onClick={() => setPanel(null)}>Listo</button>
             <button type="button" className="link danger" disabled={busy}
               onClick={() => { if (window.confirm(`¿Borrar el bloque de entrenamiento «${block.name}» y sus sesiones?`)) { setPanel(null); run(() => deleteBlock(block.id)) } }}>Quitar esta fase</button>
           </div>
@@ -300,23 +300,24 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
 }
 
 function BlockForm({ block, busy, onSave }: { block: PlanBlock; busy: boolean; onSave: (v: Partial<PlanBlock>) => void }) {
-  const [v, setV] = useState({ name: block.name, goal: block.goal, weeks: block.weeks })
-  const changed = v.name !== block.name || v.goal !== block.goal || v.weeks !== block.weeks
+  const [v, setV] = useState({ name: block.name, goal: block.goal, weeks: String(block.weeks) })
+  // El nombre sigue al objetivo mientras no lo haya puesto el entrenador
+  const auto = (name: string) => /^Bloque \d+$/.test(name) || Object.values<string>(BLOCK_GOALS).includes(name)
   return (
     <form className="sheet-form" onSubmit={(e) => {
       e.preventDefault()
-      if (v.name.trim()) onSave({ ...v, name: v.name.trim(), custom_weeks: block.custom_weeks.filter((w) => w <= v.weeks) })
+      const weeks = Number(v.weeks)
+      if (v.name.trim()) onSave({ name: v.name.trim(), goal: v.goal, weeks, custom_weeks: block.custom_weeks.filter((w) => w <= weeks) })
     }}>
-      <label>Nombre<input maxLength={40} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
+      <label>Nombre<input required maxLength={40} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
       <label>Objetivo
         <MenuSelect label="Objetivo" chosen={[v.goal]} options={Object.entries(BLOCK_GOALS).map(([value, label]) => ({ value, label }))}
-          onChange={([g]) => setV({ ...v, goal: g! })} />
+          onChange={([g]) => setV({ ...v, goal: g!, name: auto(v.name) ? BLOCK_GOALS[g as keyof typeof BLOCK_GOALS] : v.name })} />
       </label>
       <label>Semanas
-        <input type="number" min={1} max={52} value={v.weeks} onChange={(e) => setV({ ...v, weeks: Math.min(52, Math.max(1, Number(e.target.value) || 1)) })} />
+        <input type="number" inputMode="numeric" required min={1} max={52} step={1} value={v.weeks} onChange={(e) => setV({ ...v, weeks: e.target.value })} />
       </label>
-      {changed && <button type="submit" disabled={busy}>Guardar bloque</button>}
+      <button type="submit" disabled={busy}>Guardar</button>
     </form>
   )
 }
-

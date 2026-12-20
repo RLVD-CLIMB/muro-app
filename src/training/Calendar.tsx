@@ -232,12 +232,10 @@ function Month({ month, today, on, blockAt, onMonth, onDay }: {
       <table className="cal-month" role="grid" aria-label={title}>
         <thead><tr>{SHORT.map((d) => <th key={d} scope="col">{d[0]}</th>)}</tr></thead>
         <tbody>
-          {weeks.flatMap((week, i) => {
+          {weeks.map((week, i) => {
             const block = blocks[i]
-            const band = block && block.id !== blocks[i - 1]?.id
-            return [
-              band && <tr key={`b${week[0]}`} className="band" data-fase={phaseOf(block.goal)}><td colSpan={7}>{block.name}</td></tr>,
-              <tr key={week[0]}>
+            return (
+              <tr key={week[0]} data-fase={block && phaseOf(block.goal)} title={block?.name}>
                 {week.map((d) => {
                   const s = on(d)
                   return (
@@ -250,11 +248,15 @@ function Month({ month, today, on, blockAt, onMonth, onDay }: {
                     </td>
                   )
                 })}
-              </tr>,
-            ]
+              </tr>
+            )
           })}
         </tbody>
       </table>
+      <ul className="cal-legend" aria-label="Fases del mes">
+        {[...new Map(blocks.flatMap((b) => (b ? [[b.id, b] as const] : []))).values()]
+          .map((b) => <li key={b.id} data-fase={phaseOf(b.goal)}>{b.name}</li>)}
+      </ul>
     </>
   )
 }

@@ -1043,7 +1043,10 @@ button.google svg { width: 20px; height: 20px; flex: none; }
 .cal-month td button { width: 100%; min-height: 44px; padding: 4px 0; background: none; color: var(--text); display: grid; justify-items: center; gap: 3px; border-radius: 10px; }
 .cal-month td.out button { color: var(--muted); opacity: 0.5; }
 .cal-month td.today button { color: var(--accent); font-weight: 700; background: var(--fill); }
-.cal-month .band td { text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--accent); padding: 6px 8px 0; }
+.cal-month tr[data-fase] td { background: color-mix(in srgb, var(--fzc) 24%, transparent); }
+.cal-month tr[data-fase] td:first-child { box-shadow: inset 4px 0 0 var(--fzc); }
+.cal-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; margin: 10px 0 14px; font-size: 0.8125rem; font-weight: 600; }
+.cal-legend li::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; background: var(--fzc); }
 .dots { display: flex; gap: 3px; min-height: 6px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .dots i.done { background: var(--muted); }
@@ -1118,9 +1121,8 @@ section[aria-label='Biblioteca'] input[type='search'] { width: 100%; }
   [data-fase='gris'] { --fz: var(--surface); --fzt: #cbccd2; --fzc: #85868e; }
 }
 .cal-week[data-fase], .session[data-fase] { background: var(--fz); box-shadow: inset 4px 0 0 var(--fzc); }
-.cal-month .band[data-fase] td { color: var(--fzt); background: var(--fz); box-shadow: inset 4px 0 0 var(--fzc); padding-bottom: 4px; }
 .timeline button[data-fase] { background: var(--fz); box-shadow: inset 0 -4px 0 var(--fzc); }
-@media (prefers-color-scheme: dark) { .timeline button[data-fase], .cal-month .band[data-fase] td { background: var(--fill); } }
+@media (prefers-color-scheme: dark) { .timeline button[data-fase] { background: var(--fill); } }
 
 /* ═════════ Tamaño de la maqueta de Entreno: tarjetas y botones más recogidos; los títulos, igual.
    El @supports (siempre cierto) deja quitarlo entero en dev-demo/tamano.html para comparar. */

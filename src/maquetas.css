@@ -946,3 +946,19 @@ main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .gp-stats div { background: var(--fill); border-radius: var(--radius); padding: 16px 4px; }
 .gp-stats dt { font-size: 1.75rem; font-weight: 800; color: var(--accent); }
 .gp-stats dd { margin: 0; color: var(--muted); font-size: 0.8125rem; }
+
+/* Sitios para quien tiene cuenta: favoritos, bloqueados y código */
+.guest .gm-bottom > .code-btn { width: calc(100% - 32px); margin: 0 16px; }
+.gm-title .back-nav { margin: 0 0 2px -6px; }
+.gm-bottom .gm-legend { margin: 0; padding: 0 16px; border: 0; }
+.gm-strip li { position: relative; }
+.guest .gm-heart { position: absolute; top: 6px; right: 6px; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, 0.35); color: #fff; }
+.gm-heart svg { width: 22px; height: 22px; }
+.gm-heart[aria-pressed='true'] { color: var(--accent); }
+.gm-strip li:has(.gm-heart) .gm-top { padding-right: 40px; }
+.guest .gm-leave { position: absolute; bottom: 4px; right: 8px; width: auto; min-height: 44px; padding: 0 8px; background: none; }
+.gm-card.locked { opacity: 0.6; filter: grayscale(1); border-style: dashed; border-color: var(--muted); }
+.map-pin.locked { background: #8e8e93; }
+.guest .gm-legend button { width: auto; flex: none; }
+.guest-map.with-legend .map { bottom: 282px; }
+.guest-map.with-legend .locate { bottom: 298px; }

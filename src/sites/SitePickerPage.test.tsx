@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const basic = vi.hoisted(() => ({ value: true }))
@@ -8,6 +8,8 @@ const sites = vi.hoisted(() => ({
     { id: 's2', name: 'Otro rocódromo', kind: 'rocodromo', is_private: true, lat: 43.001, lng: -3, status: 'aprobado', group_id: null },
   ]),
   listMyAccess: vi.fn(async () => ['v1']),
+  listFavoriteSites: vi.fn(async () => [] as string[]),
+  setFavoriteSite: vi.fn(async () => {}),
   redeemWallCode: vi.fn(async () => null as null | { site_id: string }),
   leaveWalls: vi.fn(async () => {}),
   wrongCode: vi.fn(async (message: string) => message),
@@ -27,13 +29,15 @@ const open = () => render(
   </MemoryRouter>,
 )
 
-beforeEach(() => { vi.clearAllMocks(); basic.value = true; localStorage.clear() })
+beforeEach(() => { vi.clearAllMocks(); Element.prototype.scrollTo = vi.fn(); Element.prototype.scrollIntoView = vi.fn(); basic.value = true; localStorage.clear() })
 
-test('un sitio sin acceso pide su código; si no vale, lo dice', async () => {
+test('un sitio privado sin abrir sale bloqueado y no deja entrar: avisa de dónde sacar el código', async () => {
   const user = userEvent.setup()
   open()
-  await user.click(await screen.findByRole('button', { name: 'Todos' }))
-  await user.click(screen.getByRole('button', { name: /Otro rocódromo/ }))
+  await user.click(await screen.findByRole('button', { name: /^Otro rocódromo/ }))
+  expect(screen.getByRole('dialog', { name: /Otro rocódromo te está esperando/ })).toHaveTextContent('cartel de su pared')
+  expect(localStorage.getItem('sitio-actual')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Ya tengo el código' }))
   await user.type(screen.getByLabelText('Código de la pared'), '123456')
   await user.click(screen.getByRole('button', { name: 'Entrar' }))
   expect(sites.redeemWallCode).toHaveBeenCalledWith('123456')
@@ -44,7 +48,7 @@ test('con un código bueno va al inicio en ese sitio', async () => {
   const user = userEvent.setup()
   sites.redeemWallCode.mockResolvedValueOnce({ site_id: 's2' })
   open()
-  await user.click(await screen.findByRole('button', { name: '🔒 Tengo un código' }))
+  await user.click(await screen.findByRole('button', { name: /Tengo un código/ }))
   await user.type(screen.getByLabelText('Código de la pared'), '654321')
   await user.click(screen.getByRole('button', { name: 'Entrar' }))
   expect(await screen.findByText('Inicio')).toBeInTheDocument()
@@ -55,7 +59,7 @@ test('una foto del QR del cartel entra sin escribir', async () => {
   const user = userEvent.setup()
   sites.redeemWallCode.mockResolvedValueOnce({ site_id: 's2' })
   open()
-  await user.click(await screen.findByRole('button', { name: '🔒 Tengo un código' }))
+  await user.click(await screen.findByRole('button', { name: /Tengo un código/ }))
   await user.upload(screen.getByLabelText('Foto del QR'), new File(['x'], 'qr.jpg', { type: 'image/jpeg' }))
   expect(sites.redeemWallCode).toHaveBeenCalledWith('654321')
   expect(await screen.findByText('Inicio')).toBeInTheDocument()
@@ -73,7 +77,23 @@ test('sin Básica no se puede meter un código', async () => {
   const user = userEvent.setup()
   basic.value = false
   open()
-  await user.click(await screen.findByRole('button', { name: '🔒 Tengo un código' }))
+  await user.click(await screen.findByRole('button', { name: /Tengo un código/ }))
   expect(screen.queryByLabelText('Código de la pared')).not.toBeInTheDocument()
   expect(screen.getByText(/hace falta la Básica/)).toBeInTheDocument()
+})
+
+test('el corazón guarda un sitio como favorito y «Favoritos» enseña solo esos', async () => {
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('button', { name: /Marcar como favorito: Muro del grupo/ }))
+  expect(sites.setFavoriteSite).toHaveBeenCalledWith('s1', true)
+  await user.click(screen.getByRole('button', { name: '♥ Favoritos' }))
+  const fichas = within(screen.getByRole('region', { name: 'Rocódromos' }))
+  expect(fichas.getByRole('button', { name: /^Muro del grupo/ })).toBeInTheDocument()
+  expect(fichas.queryByRole('button', { name: /^Otro rocódromo/ })).not.toBeInTheDocument()
+})
+
+test('cada sitio abierto cuenta sus paredes activas y sus bloques', async () => {
+  open()
+  expect(await screen.findByText('1 pared · 2 bloques')).toBeInTheDocument()
 })

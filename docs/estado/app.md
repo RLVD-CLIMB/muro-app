@@ -87,3 +87,11 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - En Crear, Comunidad, Entreno y Perfil, quien no tiene cuenta ve una muestra de la pantalla (`src/auth/GuestPreview.tsx`, sin fotos ni datos reales) y el botón «Crear cuenta». Se activa con `<RequireMember preview="...">` en `routes.tsx`; el resto de rutas de miembros siguen mandando a `/login?volver=…`.
 - «Crear cuenta» y «Ya tengo cuenta» abren una `Sheet` con X (`x`) encima de la misma pantalla, con el mismo flujo que `/login` (`AuthFlow` en `LoginPage.tsx`, con `embedded`). Al entrar se queda en esa pantalla.
 - La ficha del bloque (`ProblemCard`) se abre arrastrando su cabecera y, abierta, se cierra arrastrando hacia abajo desde cualquier punto, siempre que lo que se desplaza por dentro (filtros, lista) esté arriba del todo al empezar; si no, ese arrastre solo sube la lista.
+
+## Elegir sitio con cuenta: el mismo mapa que sin cuenta (2026-12-21)
+- `/rocodromo` usa `src/problems/SitesMap.tsx`, el mismo «¿Dónde escalamos hoy?» que ve quien no tiene cuenta (`GuestMap`). Cambia el bloque naranja de abajo: «Tengo un código».
+- Botón «♥ Favoritos» encima de las fichas (sin nada marcado salen todos los sitios); corazón arriba a la derecha de cada ficha. Tabla `favorite_sites` (migración `20270108100000`, aplicada solo a la base de pruebas; test en `supabase/tests/330-sitios-favoritos.test.sql`).
+- Privados sin abrir: ficha y pin en gris; al tocarlos no entra, sale la hoja «te está esperando» con «Ya tengo el código».
+- Cada ficha dice «N paredes · M bloques», contando solo las paredes activas.
+- Fotos del muro en las fichas sin cuenta: migración `20270107100000` (`guest_site_photos`), también solo en pruebas.
+- Pendiente: aplicar `20270107` y `20270108` a `muro-dev` junto con las demás cuando se pase a la app real. CSS viejo de `.site-card`/`.active-site` ya sin uso.

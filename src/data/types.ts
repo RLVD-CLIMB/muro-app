@@ -294,6 +294,37 @@ export type Database = {
           },
         ]
       }
+      favorite_sites: {
+        Row: {
+          site_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          site_id: string
+          user_id?: string
+        }
+        Update: {
+          site_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favorite_sites_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favorite_sites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       folder_problems: {
         Row: {
           added_at: string

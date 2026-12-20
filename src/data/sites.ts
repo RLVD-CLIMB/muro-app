@@ -98,3 +98,15 @@ export async function leaveWalls(userId: string, versionIds: string[]): Promise<
   const { error } = await supabase.from('wall_access').delete().eq('user_id', userId).in('version_id', versionIds)
   fail(error, 'No se pudo quitar')
 }
+
+/** Los sitios que esta persona marcó con el corazón */
+export async function listFavoriteSites(): Promise<string[]> {
+  const { data, error } = await supabase.from('favorite_sites').select('site_id')
+  fail(error, 'No se pudieron cargar tus favoritos')
+  return (data ?? []).map((f) => f.site_id)
+}
+
+export async function setFavoriteSite(siteId: string, on: boolean): Promise<void> {
+  const { error } = on ? await supabase.from('favorite_sites').insert({ site_id: siteId }) : await supabase.from('favorite_sites').delete().eq('site_id', siteId)
+  fail(error, 'No se pudo guardar el favorito')
+}

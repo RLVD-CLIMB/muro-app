@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css'
 import { useEffect, useRef, useState } from 'react'
 
 export type Point = { lat: number; lng: number }
-export type Marker = Point & { label: string; onTap?: () => void; selected?: boolean }
+export type Marker = Point & { label: string; onTap?: () => void; selected?: boolean; locked?: boolean }
 
 /** Sin puntos, la península entera */
 const SPAIN: L.LatLngTuple = [40.2, -3.7]
@@ -47,7 +47,7 @@ export default function SiteMap({ markers = [], picked, onPick, locate, inset, f
     if (!m || !layer.current) return
     layer.current.clearLayers()
     for (const x of markers) {
-      const marker = L.marker([x.lat, x.lng], { icon: icon(x.selected ? 'map-pin sel' : 'map-pin'), title: x.label, alt: x.label }).addTo(layer.current)
+      const marker = L.marker([x.lat, x.lng], { icon: icon(['map-pin', x.selected ? 'sel' : '', x.locked ? 'locked' : ''].filter(Boolean).join(' ')), title: x.label, alt: x.label }).addTo(layer.current)
       if (x.onTap) marker.on('click', x.onTap)
     }
     if (picked) {

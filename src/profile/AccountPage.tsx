@@ -1,0 +1,225 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { PasswordField } from '../auth/PasswordField.tsx'
+import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '../auth/password.ts'
+import { updateNames } from '../data/profiles.ts'
+import { supabase } from '../data/supabase.ts'
+import { getPlans } from '../data/subscriptions.ts'
+import { PLANS, planSummary, type Plan } from '../lib/plans.ts'
+import { BackLink } from '../ui/BackLink.tsx'
+import { Sheet } from '../ui/Sheet.tsx'
+import { TabBar } from '../ui/TabBar.tsx'
+
+const MAX_NAME = 40
+
+type NamesProfile = { display_name: string; first_name?: string | null; last_name?: string | null; nickname?: string | null }
+
+function NamesForm({ only, userId, profile, onSaved, onDone }: { only: 'name' | 'nick'; userId: string; profile: NamesProfile; onSaved: () => Promise<void>; onDone: () => void }) {
+  const [names, setNames] = useState({
+    first_name: profile.first_name ?? (profile.nickname ? '' : profile.display_name),
+    last_name: profile.last_name ?? '',
+    nickname: profile.nickname ?? '',
+  })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const set = (key: keyof typeof names) => (e: React.ChangeEvent<HTMLInputElement>) => setNames({ ...names, [key]: e.target.value })
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    const clean = { first_name: names.first_name.trim(), last_name: names.last_name.trim(), nickname: names.nickname.trim() }
+    if (!clean.first_name && !clean.nickname) {
+      setError('Pon el nombre o el nombre de usuario')
+      return
+    }
+    if (Object.values(clean).some((v) => v.length > MAX_NAME)) {
+      setError(`Cada campo tiene como mucho ${MAX_NAME} letras`)
+      return
+    }
+    setBusy(true)
+    try {
+      await updateNames(userId, clean)
+      await onSaved()
+      onDone()
+    } catch {
+      setError('No se pudieron guardar los nombres')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="profile-form">
+      {only === 'name' ? (
+        <>
+          <label>
+            Nombre
+            <input type="text" autoComplete="given-name" value={names.first_name} onChange={set('first_name')} />
+          </label>
+          <label>
+            Apellido
+            <input type="text" autoComplete="family-name" value={names.last_name} onChange={set('last_name')} />
+          </label>
+        </>
+      ) : (
+        <label>
+          Nombre de usuario
+          <input type="text" autoComplete="nickname" value={names.nickname} onChange={set('nickname')} />
+        </label>
+      )}
+      <p className="muted">Se enseña el nombre de usuario y, si no hay, el nombre. Uno de los dos tiene que estar siempre.</p>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="sheet-actions"><button type="submit" disabled={busy}>Guardar</button></div>
+    </form>
+  )
+}
+
+function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { session } = useAuth()
+  const email = session?.user.email
+  // Quien entra solo con Google no tiene contraseña que confirmar
+  const providers = session?.user.app_metadata?.providers as string[] | undefined
+  const hasPassword = !providers || providers.includes('email')
+  const [current, setCurrent] = useState('')
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setNotice(null)
+    if (password !== repeat) {
+      setError('Las contraseñas no coinciden')
+      return
+    }
+    const weak = passwordProblem(password)
+    if (weak) {
+      setError(`${weak} ${PASSWORD_HINT}`)
+      return
+    }
+    if (hasPassword && email) {
+      if (!current) {
+        setError('Escribe tu contraseña actual')
+        return
+      }
+      setBusy(true)
+      const { error: wrong } = await supabase.auth.signInWithPassword({ email, password: current })
+      if (wrong) {
+        setBusy(false)
+        setError('La contraseña actual no es correcta')
+        return
+      }
+    }
+    setBusy(true)
+    const { error } = await supabase.auth.updateUser({ password })
+    setBusy(false)
+    if (error) {
+      setError(weakPasswordMessage(error) ?? 'No se pudo cambiar la contraseña. Prueba con otra.')
+      return
+    }
+    setCurrent('')
+    setPassword('')
+    setRepeat('')
+    setNotice('Contraseña cambiada')
+    // El perfil se relee por si el cambio quitó algo pendiente
+    await onChanged()
+  }
+
+  return (
+    <section aria-label="Contraseña">
+      <form onSubmit={save} className="profile-form">
+        {hasPassword
+          ? <PasswordField label="Contraseña actual" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          : <p className="muted">Tu cuenta no tiene contraseña. Si quieres, pon una para entrar también con tu email.</p>}
+        <PasswordField label="Contraseña nueva" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Repite la contraseña" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+        <p className="muted">{PASSWORD_HINT}</p>
+        <button type="submit" disabled={busy}>Cambiar contraseña</button>
+        {error && <p role="alert" className="error">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+      </form>
+    </section>
+  )
+}
+
+function Row({ label, value, onClick }: { label: string; value?: string; onClick?: () => void }) {
+  return (
+    <li>
+      {onClick
+        ? <button type="button" className="rowlink" onClick={onClick}><span className="txt">{label}</span><span className="val">{value}</span></button>
+        : <span className="rowlink noarrow"><span className="txt">{label}</span><span className="val">{value}</span></span>}
+    </li>
+  )
+}
+
+const TITLES = { name: 'Nombre', nick: 'Nombre de usuario', password: 'Cambiar contraseña', plan: 'Tu suscripción' }
+
+/** `/perfil/cuenta`: el plan arriba y cada dato en su fila; al tocarla sale solo ese campo. */
+export function AccountPage() {
+  const { profile, session, refreshProfile } = useAuth()
+  const [sheet, setSheet] = useState<keyof typeof TITLES | null>(null)
+  const [plans, setPlans] = useState<Plan[] | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const userId = profile?.id
+  useEffect(() => {
+    if (userId) getPlans(userId).then(setPlans, () => {})
+  }, [userId])
+
+  if (!profile) return null
+  const providers = (session?.user.app_metadata?.providers as string[] | undefined) ?? ['email']
+  const ways = providers.map((p) => (p === 'google' ? 'Google' : 'email y contraseña')).join(' y ')
+  const p: NamesProfile = profile
+  const fullName = [p.first_name ?? (p.nickname ? '' : p.display_name), p.last_name].filter(Boolean).join(' ')
+  const open = (s: keyof typeof TITLES) => { setNotice(null); setSheet(s) }
+  const names = (only: 'name' | 'nick') => (
+    <NamesForm only={only} userId={profile.id} profile={profile} onSaved={refreshProfile} onDone={() => { setSheet(null); setNotice('Guardado') }} />
+  )
+
+  return (
+    <main className="narrow">
+      <div className="nav-top"><BackLink to="/perfil" label="Perfil" /></div>
+      <h1>Mi cuenta</h1>
+      <button type="button" className="plan-card" onClick={() => open('plan')}>
+        <small>Tu suscripción</small>
+        <strong>{plans ? planSummary(plans) : '…'}</strong>
+        <small>Ahora no se cobra nada · Ver qué incluye ›</small>
+      </button>
+      {notice && <p role="status">{notice}</p>}
+      <h2 className="grupo-titulo">Tus datos</h2>
+      <ul className="grupo">
+        <Row label="Nombre" value={fullName} onClick={() => open('name')} />
+        <Row label="Usuario" value={p.nickname ?? ''} onClick={() => open('nick')} />
+      </ul>
+      <h2 className="grupo-titulo">Acceso</h2>
+      <ul className="grupo">
+        <Row label="Email" value={session?.user.email} />
+        <Row label="Contraseña" value={providers.includes('email') ? '••••••••' : 'Sin poner'} onClick={() => open('password')} />
+      </ul>
+      <p className="muted">Entras con {ways}.</p>
+
+      {sheet && (
+        <Sheet title={TITLES[sheet]} onClose={() => setSheet(null)}>
+          {sheet === 'name' && names('name')}
+          {sheet === 'nick' && names('nick')}
+          {sheet === 'password' && <PasswordForm onChanged={refreshProfile} />}
+          {sheet === 'plan' && (
+            <>
+              <p className="sub">De momento no se cobra nada. La gestiona quien administra la app.</p>
+              <ul className="incluye">
+                {PLANS.map((x) => {
+                  const on = plans?.includes(x.id) ?? false
+                  return <li key={x.id} className={on ? undefined : 'no'}><strong>{x.name}</strong>{!on && <span className="sr-only"> (no incluida)</span>}<small>{x.hint}</small></li>
+                })}
+              </ul>
+              <div className="sheet-actions"><button type="button" onClick={() => setSheet(null)}>Listo</button></div>
+            </>
+          )}
+        </Sheet>
+      )}
+      <TabBar />
+    </main>
+  )
+}

@@ -1,41 +1,40 @@
-import { BackLink } from '../ui/BackLink.tsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listVersions, wallDeletionSummary } from '../data/adminApi.ts'
+import { listVersions, type VersionWithPanels } from '../data/adminApi.ts'
 import { listBadgeDefs } from '../data/badges.ts'
 import { listMembers } from '../data/members.ts'
-import { panelImageUrl } from '../data/wallsApi.ts'
 import { loadInviteCode, rotateInviteCode } from '../data/profiles.ts'
+import { listSites, type Site } from '../data/sites.ts'
+import { BackLink } from '../ui/BackLink.tsx'
+import { Sheet } from '../ui/Sheet.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-type Status = {
-  wall?: { name: string; panels: number; problems: number | null; images: string[] } | null
-  drafts?: number
-  walls?: number
-  members?: number
-  badges?: number
-  code?: string
+const ICONS = {
+  sitios: 'M4 21V5l8-2 8 4v14M4 21h16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4',
+  usuarios: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 7M18 15c3 .5 4 3 4 6',
+  insignias: 'M12 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM8.5 13 7 22l5-3 5 3-1.5-9',
+  puntos: 'M8 4h8v6a4 4 0 0 1-8 0ZM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 14v4M8 21h8',
+  codigo: 'M14 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM9.8 14.2 4 20v1h4v-3h3v-3',
 }
+const Icon = ({ name }: { name: keyof typeof ICONS }) => (
+  <span className="ico2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg></span>
+)
 
-/** La portada de Administración: el estado de un vistazo (pared actual, código) y una fila por cada cosa que se gestiona. */
+type Status = { versions?: VersionWithPanels[]; sites?: Site[]; members?: number; badges?: number; code?: string }
+
+/** La portada de Administración: primero lo que espera algo del administrador y debajo lo que se gestiona. */
 export function AdminPage() {
   const [s, setS] = useState<Status>({})
+  const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     // Cada dato se pide aparte: si uno falla, el resto se ve igual
     const patch = (p: Status) => setS((old) => ({ ...old, ...p }))
-    listVersions().then(async (versions) => {
-      const active = versions.find((v) => v.is_active)
-      const problems = active ? await wallDeletionSummary(active.id).then((x) => x.problems, () => null) : null
-      patch({
-        wall: active ? { name: active.name, panels: active.panels.length, problems, images: active.panels.map(panelImageUrl) } : null,
-        drafts: versions.filter((v) => !v.published_at).length,
-        walls: versions.length,
-      })
-    }).catch(() => {})
+    listVersions().then((versions) => patch({ versions })).catch(() => {})
+    listSites().then((sites) => patch({ sites })).catch(() => {})
     listMembers().then((m) => patch({ members: m.length })).catch(() => {})
     listBadgeDefs().then((b) => patch({ badges: b.length })).catch(() => {})
     loadInviteCode().then((code) => patch({ code })).catch(() => {})
@@ -61,58 +60,62 @@ export function AdminPage() {
     }
   }
 
-  const rows = [
-    { to: '/admin/paredes', name: 'Paredes', value: s.drafts ? count(s.drafts, 'borrador', 'borradores') : s.walls !== undefined ? count(s.walls, 'pared', 'paredes') : '' },
-    { to: '/admin/usuarios', name: 'Usuarios', value: s.members !== undefined ? count(s.members, 'miembro', 'miembros') : '' },
-    { to: '/admin/insignias', name: 'Insignias', value: s.badges !== undefined ? String(s.badges) : '' },
-    { to: '/admin/puntos', name: 'Puntos de la liga', value: '' },
+  const pending = [
+    ...(s.sites ?? []).filter((x) => x.status !== 'aprobado').map((x) => ({ key: x.id, site: x.id, name: x.name, why: 'Espera aprobación' })),
+    ...(s.versions ?? []).filter((v) => !v.published_at).map((v) => ({ key: v.id, site: v.site_id, name: v.name, why: 'Pared sin publicar' })),
   ]
+  const tiles = [
+    { to: '/admin/paredes', icon: 'sitios', name: 'Sitios y paredes', value: [s.sites && count(s.sites.length, 'sitio', 'sitios'), s.versions && count(s.versions.length, 'pared', 'paredes')].filter(Boolean).join(' · ') },
+    { to: '/admin/usuarios', icon: 'usuarios', name: 'Usuarios', value: s.members !== undefined ? count(s.members, 'persona', 'personas') : '' },
+    { to: '/admin/insignias', icon: 'insignias', name: 'Insignias', value: s.badges !== undefined ? count(s.badges, 'creada', 'creadas') : '' },
+    { to: '/admin/puntos', icon: 'puntos', name: 'Puntos de la liga', value: 'Por grado' },
+  ] as const
 
   return (
-    <main className="narrow">
+    <main className="narrow admin-home">
       <BackLink to="/perfil" label="Perfil" name="Volver al perfil" />
       <h1>Administración</h1>
 
-      <section className={`card admin-status${s.wall?.images.length ? ' has-thumb' : ''}`} aria-labelledby="actual-titulo">
-        <h2 id="actual-titulo" className="muted">Pared actual</h2>
-        {s.wall === undefined ? null : s.wall ? (
-          <>
-            <p className="admin-big">{s.wall.name}</p>
-            <p className="muted">
-              {count(s.wall.panels, 'panel', 'paneles')}{s.wall.problems !== null && ` · ${count(s.wall.problems, 'bloque', 'bloques')}`}
-            </p>
-          </>
-        ) : <p className="muted">No hay ninguna pared activa.</p>}
-        <Link to="/admin/paredes">Cambiar pared</Link>
-        {!!s.wall?.images.length && (
-          <div className="admin-thumb" aria-hidden="true">
-            {s.wall.images.map((src) => <img key={src} src={src} alt="" />)}
-          </div>
-        )}
-      </section>
+      {pending.length > 0 && (
+        <section aria-label="Por hacer">
+          <h2 className="grupo-titulo">Por hacer</h2>
+          {pending.map((p) => (
+            <div key={p.key} className="pend">
+              <span><strong>{p.name}</strong><small>{p.why}</small></span>
+              <Link className="button" to={`/admin/paredes/${p.site}`} aria-label={`Revisar ${p.name}`}>Revisar</Link>
+            </div>
+          ))}
+        </section>
+      )}
 
-      <section className="card admin-status" aria-labelledby="codigo-titulo">
-        <h2 id="codigo-titulo" className="muted">Código de invitación</h2>
-        <div className="admin-code-row">
-          {/* Tocar el código lo copia */}
-          <button type="button" className="admin-big admin-code" aria-label="Copiar código" title="Toca para copiar" disabled={!s.code} onClick={copy}>
-            {s.code ?? '—'}
-          </button>
-          <button type="button" className="link" aria-label="Renovar código" disabled={!s.code} onClick={renew}>Renovar</button>
-        </div>
-        {notice && <p role="status" className="muted">{notice}</p>}
-      </section>
-
-      <ul className="problem-list admin-rows" aria-label="Secciones de administración">
-        {rows.map((r) => (
-          <li key={r.to}>
-            <Link className="problem-item admin-row" to={r.to}>
-              <strong>{r.name}</strong>
-              <span className="muted">{r.value}</span>
-            </Link>
-          </li>
+      <h2 className="grupo-titulo">Gestionar</h2>
+      <nav className="admin-tiles" aria-label="Secciones de administración">
+        {tiles.map((t) => (
+          <Link key={t.to} to={t.to}><Icon name={t.icon} /><span>{t.name}</span><small>{t.value}</small></Link>
         ))}
+      </nav>
+      <ul className="grupo">
+        <li>
+          <button type="button" className="rowlink" onClick={() => { setNotice(null); setOpen(true) }}>
+            <Icon name="codigo" /><span className="txt">Código de invitación<small>Para entrar en el grupo</small></span><span className="val">{s.code}</span>
+          </button>
+        </li>
       </ul>
+
+      {open && (
+        <Sheet title="Código de invitación" onClose={() => setOpen(false)}>
+          <p className="sub">Quien se registra con él entra con la Básica y ve las paredes del rocódromo.</p>
+          <div className="code-card">
+            <b className="code wall-code">{s.code ?? '—'}</b>
+            <div className="dual-actions">
+              <button type="button" aria-label="Copiar código" disabled={!s.code} onClick={copy}>Copiar</button>
+              <button type="button" className="secondary" disabled={!s.code} onClick={renew}>Cambiar código</button>
+            </div>
+          </div>
+          {notice && <p role="status" className="muted">{notice}</p>}
+          <div className="sheet-actions"><button type="button" className="secondary" onClick={() => setOpen(false)}>Cerrar</button></div>
+        </Sheet>
+      )}
       <TabBar />
     </main>
   )

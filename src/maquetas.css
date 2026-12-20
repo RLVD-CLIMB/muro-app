@@ -754,7 +754,8 @@ ul.grupo.feed { padding-left: 0; }
 button.back-nav { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; font-weight: 600; width: auto; }
 .pasos button { width: 100%; }
 .profile .menu details.group > summary, .profile .menu a.menu-link, .profile .menu button.menu-link, .profile .menu .ranking-row { font-size: 1.0625rem; font-weight: 600; }
-.profile .menu a.menu-link span.ico { color: var(--on-accent); font-size: 1rem; }
+.profile .menu a.menu-link span.ico { font-size: 1rem; }
+.profile .menu a.menu-link span.ico.acc { color: var(--on-accent); }
 .profile .menu a.menu-link span.txt { color: var(--text); font-size: inherit; }
 .profile .menu .chev { font-size: 1.4rem; font-weight: 600; color: var(--muted); }
 .profile .card { margin: 0; }
@@ -865,3 +866,29 @@ main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .sheet .grupo .switch-row { flex: 1; }
 .qr-video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: #000; }
 .generic-new { margin-top: 12px; }
+
+/* Mi cuenta: el plan arriba y cada dato en su fila */
+.plan-card { display: grid; justify-items: start; gap: 2px; width: 100%; text-align: left; background: var(--surface); color: var(--text); border: 0; border-radius: var(--radius); box-shadow: inset 0 0 0 2px var(--accent); padding: 14px; margin: 0 0 12px; font-weight: 400; }
+.plan-card strong { font-size: 1.25rem; }
+.plan-card small { color: var(--muted); }
+.incluye { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.incluye li { display: grid; grid-template-columns: 1.5em 1fr; }
+.incluye li::before { content: '✓'; color: var(--accent); font-weight: 800; grid-row: span 2; }
+.incluye li.no::before { content: '–'; color: var(--muted); }
+.incluye li.no strong { color: var(--muted); }
+.incluye small { color: var(--muted); }
+.grupo .rowlink .val { overflow-wrap: anywhere; text-align: right; min-width: 0; }
+.profile .menu .menu-link .txt small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--muted); }
+/* Administración: lo pendiente arriba y accesos grandes */
+.pend { box-shadow: inset 0 0 0 2px var(--accent); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.pend > span { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.pend small { color: var(--muted); }
+.pend .button { display: grid; place-items: center; min-height: 44px; padding: 0 16px; width: auto; margin: 0; text-decoration: none; }
+.admin-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.admin-tiles a { display: grid; justify-items: start; align-content: start; gap: 6px; background: var(--surface); color: var(--text); border-radius: var(--radius); padding: 14px; min-height: 118px; font-weight: 700; text-decoration: none; }
+.admin-tiles small { color: var(--muted); font-weight: 400; }
+.ico2 { width: 36px; height: 36px; border-radius: 10px; background: var(--fill); display: grid; place-content: center; color: var(--accent); flex: none; }
+.ico2 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.profile .menu > * + * { border-top: 0.5px solid var(--sep); }
+.profile .menu a.menu-link { padding: 6px 0; }
+.info-btn { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--muted); font-size: 1.25rem; }

@@ -10,6 +10,7 @@ import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
 import { ProblemDetailPage } from './problems/ProblemDetailPage.tsx'
 import { ProfilePage } from './profile/ProfilePage.tsx'
+import { AccountPage } from './profile/AccountPage.tsx'
 import { ClientPanel } from './training/ClientPanel.tsx'
 import { PlanEditor } from './training/PlanEditor.tsx'
 import { TrainingPage } from './training/TrainingPage.tsx'
@@ -65,6 +66,7 @@ export function AppRoutes() {
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
       <Route path="/rocodromo" element={<RequireMember><Suspense fallback={<Loading />}><SitePickerPage /></Suspense></RequireMember>} />
       <Route path="/perfil" element={<RequireMember><ProfilePage /></RequireMember>} />
+      <Route path="/perfil/cuenta" element={<RequireMember><AccountPage /></RequireMember>} />
       <Route path="/comunidad" element={<RequireMember><CommunityPage /></RequireMember>} />
       <Route path="/entreno" element={<RequireMember><TrainingPage /></RequireMember>} />
       <Route path="/entreno/planes/:id" element={<RequireMember><PlanEditor /></RequireMember>} />

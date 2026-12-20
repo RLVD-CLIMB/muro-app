@@ -11,7 +11,6 @@ const m = vi.hoisted(() => ({
     refreshProfile: vi.fn(async () => {}),
     signOut: vi.fn(async () => {}),
   },
-  updateNames: vi.fn(async (_id: string, _names: unknown) => {}),
   loadInviteCode: vi.fn(async () => 'ABC123'),
   rotateInviteCode: vi.fn(async () => 'NUEVO1'),
   listMyAscents: vi.fn(),
@@ -29,7 +28,7 @@ vi.mock('../data/supabase.ts', () => ({
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => m.auth }))
 vi.mock('../data/profiles.ts', () => ({
-  updateNames: m.updateNames, loadInviteCode: m.loadInviteCode, rotateInviteCode: m.rotateInviteCode,
+  loadInviteCode: m.loadInviteCode, rotateInviteCode: m.rotateInviteCode,
 }))
 vi.mock('../data/ascents.ts', () => ({ listMyAscents: m.listMyAscents }))
 vi.mock('../data/badges.ts', () => ({ listBadgeDefs: m.listBadgeDefs }))
@@ -62,7 +61,6 @@ beforeEach(() => {
   fake.current = createFakeSupabase()
   m.auth.profile = null
   m.auth.refreshProfile.mockResolvedValue(undefined)
-  m.updateNames.mockResolvedValue(undefined)
   m.loadInviteCode.mockResolvedValue('ABC123')
   m.rotateInviteCode.mockResolvedValue('NUEVO1')
   m.listMyAscents.mockResolvedValue([])
@@ -77,173 +75,6 @@ describe('código de invitación', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.queryByText(/código de invitación/i)).not.toBeInTheDocument()
     expect(m.loadInviteCode).not.toHaveBeenCalled()
-  })
-})
-
-describe('nombre', () => {
-  test('guarda nombre, apellido y apodo sin espacios y refresca el perfil', async () => {
-    const user = userEvent.setup()
-    asMember()
-    renderPage()
-    const first = await screen.findByRole('textbox', { name: 'Nombre' })
-    await user.clear(first)
-    await user.type(first, '  Ana  ')
-    await user.type(screen.getByRole('textbox', { name: 'Apellido' }), ' Lope ')
-    await user.type(screen.getByRole('textbox', { name: 'Nombre de usuario' }), 'Nube')
-    await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
-    expect(m.updateNames).toHaveBeenCalledWith('u1', { first_name: 'Ana', last_name: 'Lope', nickname: 'Nube' })
-    expect(m.auth.refreshProfile).toHaveBeenCalled()
-  })
-
-  test('con solo el apodo vale; sin nombre ni apodo no se guarda', async () => {
-    const user = userEvent.setup()
-    asMember()
-    renderPage()
-    const first = await screen.findByRole('textbox', { name: 'Nombre' })
-    await user.clear(first)
-    await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Pon el nombre o el nombre de usuario')
-    expect(m.updateNames).not.toHaveBeenCalled()
-    await user.type(screen.getByRole('textbox', { name: 'Nombre de usuario' }), 'Nube')
-    await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
-    expect(m.updateNames).toHaveBeenCalledWith('u1', { first_name: '', last_name: '', nickname: 'Nube' })
-  })
-
-  test('más de 40 letras en un campo no se guarda', async () => {
-    const user = userEvent.setup()
-    asMember()
-    renderPage()
-    const first = await screen.findByRole('textbox', { name: 'Nombre' })
-    await user.clear(first)
-    await user.type(first, 'a'.repeat(41))
-    await user.click(screen.getByRole('button', { name: 'Guardar nombres' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('como mucho 40 letras')
-    expect(m.updateNames).not.toHaveBeenCalled()
-  })
-
-  test('arranca con lo que tiene el perfil: apodo y nombre separados', async () => {
-    m.auth.profile = { id: 'u1', display_name: 'Nube', is_admin: false, first_name: 'Ana', last_name: 'Gil', nickname: 'Nube' } as never
-    renderPage()
-    expect(await screen.findByRole('textbox', { name: 'Nombre' })).toHaveValue('Ana')
-    expect(screen.getByRole('textbox', { name: 'Apellido' })).toHaveValue('Gil')
-    expect(screen.getByRole('textbox', { name: 'Nombre de usuario' })).toHaveValue('Nube')
-  })
-})
-
-describe('contraseña', () => {
-  test('si las dos no coinciden, no llama a updateUser', async () => {
-    const user = userEvent.setup()
-    asMember()
-    renderPage()
-    await user.type(await screen.findByLabelText('Contraseña nueva'), 'Nueva12345!')
-    await user.type(screen.getByLabelText('Repite la contraseña'), 'nueva12346')
-    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Las contraseñas no coinciden')
-    expect(fake.current!.client.auth.updateUser).not.toHaveBeenCalled()
-  })
-
-  test('menos de 8 caracteres no se guarda', async () => {
-    const user = userEvent.setup()
-    asMember()
-    renderPage()
-    await user.type(await screen.findByLabelText('Contraseña nueva'), 'corta')
-    await user.type(screen.getByLabelText('Repite la contraseña'), 'corta')
-    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('8 caracteres como mínimo')
-    expect(fake.current!.client.auth.updateUser).not.toHaveBeenCalled()
-  })
-
-  test('iguales y válidas: llama a updateUser y lo confirma', async () => {
-    const user = userEvent.setup()
-    asMember()
-    renderPage()
-    await user.type(await screen.findByLabelText('Contraseña nueva'), 'Nueva12345!')
-    await user.type(screen.getByLabelText('Repite la contraseña'), 'Nueva12345!')
-    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
-    expect(fake.current!.client.auth.updateUser).toHaveBeenCalledWith({ password: 'Nueva12345!' })
-    expect(await screen.findByText('Contraseña cambiada')).toBeInTheDocument()
-  })
-})
-
-describe('contraseña actual y datos de acceso', () => {
-  const withSession = (providers: string[]) => {
-    m.auth.session = { user: { email: 'ana@test.invalid', app_metadata: { providers } } }
-  }
-  afterEach(() => { m.auth.session = null })
-
-  test('enseña con qué email entra y de qué manera', async () => {
-    asMember()
-    withSession(['email', 'google'])
-    renderPage()
-    expect(await screen.findByText('ana@test.invalid')).toBeInTheDocument()
-    expect(screen.getByText(/Entras con email y contraseña y Google/)).toBeInTheDocument()
-  })
-
-  test('hay que escribir la contraseña actual', async () => {
-    const user = userEvent.setup()
-    asMember()
-    withSession(['email'])
-    renderPage()
-    await user.type(await screen.findByLabelText('Contraseña nueva'), 'Nueva12345!')
-    await user.type(screen.getByLabelText('Repite la contraseña'), 'Nueva12345!')
-    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Escribe tu contraseña actual')
-    expect(fake.current!.client.auth.updateUser).not.toHaveBeenCalled()
-  })
-
-  test('con la actual equivocada no cambia nada', async () => {
-    const user = userEvent.setup()
-    asMember()
-    withSession(['email'])
-    fake.current!.client.auth.signInWithPassword.mockResolvedValue({ data: {}, error: { message: 'Invalid login credentials' } })
-    renderPage()
-    await user.type(await screen.findByLabelText('Contraseña actual'), 'Mala1234!')
-    await user.type(screen.getByLabelText('Contraseña nueva'), 'Nueva12345!')
-    await user.type(screen.getByLabelText('Repite la contraseña'), 'Nueva12345!')
-    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña actual no es correcta')
-    expect(fake.current!.client.auth.updateUser).not.toHaveBeenCalled()
-  })
-
-  test('con la actual correcta, cambia la contraseña', async () => {
-    const user = userEvent.setup()
-    asMember()
-    withSession(['email'])
-    renderPage()
-    await user.type(await screen.findByLabelText('Contraseña actual'), 'Vieja1234!')
-    await user.type(screen.getByLabelText('Contraseña nueva'), 'Nueva12345!')
-    await user.type(screen.getByLabelText('Repite la contraseña'), 'Nueva12345!')
-    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
-    expect(fake.current!.client.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ana@test.invalid', password: 'Vieja1234!' })
-    expect(fake.current!.client.auth.updateUser).toHaveBeenCalledWith({ password: 'Nueva12345!' })
-  })
-
-  test('la contraseña está oculta y un botón la enseña', async () => {
-    const user = userEvent.setup()
-    asMember()
-    withSession(['email'])
-    renderPage()
-    const field = await screen.findByLabelText('Contraseña actual')
-    expect(field).toHaveAttribute('type', 'password')
-    await user.click(screen.getByRole('button', { name: 'Ver contraseña actual' }))
-    expect(field).toHaveAttribute('type', 'text')
-    await user.click(screen.getByRole('button', { name: 'Ocultar contraseña actual' }))
-    expect(field).toHaveAttribute('type', 'password')
-  })
-
-  test('quien entra solo con Google no tiene contraseña actual', async () => {
-    asMember()
-    withSession(['google'])
-    renderPage()
-    await screen.findByLabelText('Contraseña nueva')
-    expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument()
-    expect(screen.getByText(/no tiene contraseña/)).toBeInTheDocument()
-  })
-
-  test('nombre y contraseña están en un solo apartado', async () => {
-    asMember()
-    renderPage()
-    expect(await screen.findByText('Cuenta y contraseña')).toBeInTheDocument()
   })
 })
 
@@ -358,4 +189,21 @@ test('«Salir en el ranking» se apaga y se guarda', async () => {
   renderPage()
   await user.click(await screen.findByRole('switch', { name: 'Salir en el ranking' }))
   expect(m.savePreferences).toHaveBeenCalledWith('u1', { hide_ranking: true })
+})
+
+test('la cuenta, la contraseña y la suscripción van juntas en «Mi cuenta»', async () => {
+  asMember()
+  renderPage()
+  expect(await screen.findByRole('link', { name: /Mi cuenta/ })).toHaveAttribute('href', '/perfil/cuenta')
+  expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument()
+})
+
+test('la explicación del ranking sale al tocar la ⓘ', async () => {
+  const user = userEvent.setup()
+  asMember()
+  renderPage()
+  const info = await screen.findByRole('button', { name: 'Qué es salir en el ranking' })
+  expect(screen.queryByText(/no cuentan en Comunidad/)).not.toBeInTheDocument()
+  await user.click(info)
+  expect(screen.getByText(/no cuentan en Comunidad/)).toBeInTheDocument()
 })

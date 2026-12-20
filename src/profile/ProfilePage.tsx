@@ -1,23 +1,17 @@
 import { BackLink } from '../ui/BackLink.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { PasswordField } from '../auth/PasswordField.tsx'
-import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '../auth/password.ts'
 import { listMyAscents, type MyAscent } from '../data/ascents.ts'
-import { updateNames } from '../data/profiles.ts'
-import { supabase } from '../data/supabase.ts'
 import { listBadgeDefs } from '../data/badges.ts'
 import { listClimbs, listMySets, savePreferences } from '../data/community.ts'
 import { siteWalls } from '../data/currentSite.ts'
 import { listGradePoints } from '../data/gradePoints.ts'
 import { listSites } from '../data/sites.ts'
-import { getPlans } from '../data/subscriptions.ts'
 import { listPublishedWalls } from '../data/wallsApi.ts'
 import { gradeLabel } from '../lib/grades.ts'
 import { type GradePoints } from '../lib/league.ts'
-import { planSummary, type Plan } from '../lib/plans.ts'
 import { gradeCounts, level } from '../lib/progress.ts'
 import { Badges } from './Badges.tsx'
 import { badges, DEFAULT_BADGES, type BadgeDef } from '../lib/badges.ts'
@@ -30,160 +24,10 @@ import { setAppMuted, setVibration, useAppMuted, useVibration } from '../lib/sou
 import { PushToggle } from './PushToggle.tsx'
 import { SizeSlider } from './SizeSlider.tsx'
 
-const MAX_NAME = 40
-
-type NamesProfile = { display_name: string; first_name?: string | null; last_name?: string | null; nickname?: string | null }
-
-function NamesForm({ userId, profile, onSaved }: { userId: string; profile: NamesProfile; onSaved: () => Promise<void> }) {
-  const [names, setNames] = useState({
-    first_name: profile.first_name ?? (profile.nickname ? '' : profile.display_name),
-    last_name: profile.last_name ?? '',
-    nickname: profile.nickname ?? '',
-  })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const set = (key: keyof typeof names) => (e: React.ChangeEvent<HTMLInputElement>) => setNames({ ...names, [key]: e.target.value })
-
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setNotice(null)
-    const clean = { first_name: names.first_name.trim(), last_name: names.last_name.trim(), nickname: names.nickname.trim() }
-    if (!clean.first_name && !clean.nickname) {
-      setError('Pon el nombre o el nombre de usuario')
-      return
-    }
-    if (Object.values(clean).some((v) => v.length > MAX_NAME)) {
-      setError(`Cada campo tiene como mucho ${MAX_NAME} letras`)
-      return
-    }
-    setBusy(true)
-    try {
-      await updateNames(userId, clean)
-      await onSaved()
-      setNames(clean)
-      setNotice('Nombres guardados')
-    } catch {
-      setError('No se pudieron guardar los nombres')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <section aria-label="Nombre">
-      <form onSubmit={save} className="profile-form">
-        <label>
-          Nombre
-          <input type="text" autoComplete="given-name" value={names.first_name} onChange={set('first_name')} />
-        </label>
-        <label>
-          Apellido
-          <input type="text" autoComplete="family-name" value={names.last_name} onChange={set('last_name')} />
-        </label>
-        <label>
-          Nombre de usuario
-          <input type="text" autoComplete="nickname" value={names.nickname} onChange={set('nickname')} />
-        </label>
-        <p className="muted">Se enseña el nombre de usuario y, si no hay, el nombre. Uno de los dos tiene que estar siempre.</p>
-        <button type="submit" disabled={busy}>Guardar nombres</button>
-        {error && <p role="alert" className="error">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-      </form>
-    </section>
-  )
-}
-
-function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
-  const { session } = useAuth()
-  const email = session?.user.email
-  // Quien entra solo con Google no tiene contraseña que confirmar
-  const providers = session?.user.app_metadata?.providers as string[] | undefined
-  const hasPassword = !providers || providers.includes('email')
-  const [current, setCurrent] = useState('')
-  const [password, setPassword] = useState('')
-  const [repeat, setRepeat] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setNotice(null)
-    if (password !== repeat) {
-      setError('Las contraseñas no coinciden')
-      return
-    }
-    const weak = passwordProblem(password)
-    if (weak) {
-      setError(`${weak} ${PASSWORD_HINT}`)
-      return
-    }
-    if (hasPassword && email) {
-      if (!current) {
-        setError('Escribe tu contraseña actual')
-        return
-      }
-      setBusy(true)
-      const { error: wrong } = await supabase.auth.signInWithPassword({ email, password: current })
-      if (wrong) {
-        setBusy(false)
-        setError('La contraseña actual no es correcta')
-        return
-      }
-    }
-    setBusy(true)
-    const { error } = await supabase.auth.updateUser({ password })
-    setBusy(false)
-    if (error) {
-      setError(weakPasswordMessage(error) ?? 'No se pudo cambiar la contraseña. Prueba con otra.')
-      return
-    }
-    setCurrent('')
-    setPassword('')
-    setRepeat('')
-    setNotice('Contraseña cambiada')
-    // El perfil se relee por si el cambio quitó algo pendiente
-    await onChanged()
-  }
-
-  return (
-    <section aria-label="Contraseña">
-      <form onSubmit={save} className="profile-form">
-        {hasPassword
-          ? <PasswordField label="Contraseña actual" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-          : <p className="muted">Tu cuenta no tiene contraseña. Si quieres, pon una para entrar también con tu email.</p>}
-        <PasswordField label="Contraseña nueva" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <PasswordField label="Repite la contraseña" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
-        <p className="muted">{PASSWORD_HINT}</p>
-        <button type="submit" disabled={busy}>Cambiar contraseña</button>
-        {error && <p role="alert" className="error">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-      </form>
-    </section>
-  )
-}
-
-/** Con qué email y de qué manera entra esta persona */
-function AccessInfo() {
-  const { session } = useAuth()
-  const providers = (session?.user.app_metadata?.providers as string[] | undefined) ?? ['email']
-  const ways = providers.map((p) => (p === 'google' ? 'Google' : 'email y contraseña')).join(' y ')
-  return (
-    <section aria-label="Acceso">
-      <p>Email: <strong>{session?.user.email}</strong></p>
-      <p className="muted">Entras con {ways}.</p>
-    </section>
-  )
-}
-
 const ICONS = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6" /></>,
   type: <><path d="M3 18l5-12 5 12M4.8 14h6.4M14 18l3.5-8 3.5 8M15.2 15.5h4.6" /></>,
   sound: <><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6" /></>,
-  card: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></>,
   shield: <><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>,
   exit: <><path d="M14 4H6v16h8M10 12h11M17.5 8.5 21 12l-3.5 3.5" /></>,
@@ -259,7 +103,7 @@ function useMyAscents(userId: string | undefined) {
   }
 }
 
-/** Perfil: información (email, nombre y contraseña), mis ascensiones y cerrar sesión. */
+/** Perfil: mis ascensiones, ajustes y cerrar sesión. La cuenta va en `/perfil/cuenta`. */
 export function ProfilePage() {
   const { profile, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
@@ -268,12 +112,8 @@ export function ProfilePage() {
   const vibration = useVibration()
   const back = (useLocation().state as { from?: string } | null)?.from ?? '/'
   const [hidden, setHidden] = useState(Boolean(profile?.hide_ranking))
-  const [plans, setPlans] = useState<Plan[] | null>(null)
+  const [rankInfo, setRankInfo] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const userId = profile?.id
-  useEffect(() => {
-    if (userId) getPlans(userId).then(setPlans, () => {})
-  }, [userId])
 
   if (!profile) return null
 
@@ -337,11 +177,7 @@ export function ProfilePage() {
 
       <h2 className="grupo-titulo">Ajustes</h2>
       <div className="menu">
-        <Group icon="user" title="Cuenta y contraseña" sub="Nombre, email, contraseña">
-          <AccessInfo />
-          <NamesForm key={profile.id} userId={profile.id} profile={profile} onSaved={refreshProfile} />
-          <PasswordForm onChanged={refreshProfile} />
-        </Group>
+        <Link className="menu-link" to="/perfil/cuenta"><Ico name="user" /><span className="txt">Mi cuenta<small>Datos, contraseña y suscripción</small></span><b className="chev" aria-hidden="true">›</b></Link>
         <Group icon="type" title="Tamaño de la letra">
           <SizeSlider />
         </Group>
@@ -356,13 +192,10 @@ export function ProfilePage() {
           </div>
         </Group>
         <PushToggle />
-        <Group icon="card" title="Tu suscripción" sub={plans ? planSummary(plans) : undefined}>
-          <p><strong>{plans ? planSummary(plans) : '…'}</strong></p>
-          <p className="muted">De momento no se cobra nada. La gestiona quien administra la app.</p>
-        </Group>
         <div className="hide-row ranking-row">
           <span className="ico" aria-hidden="true">🏆</span>
-          <span>Salir en el ranking<small className="muted">Si lo apagas, tus bloques no cuentan en Comunidad</small></span>
+          <span>Salir en el ranking{rankInfo && <small className="muted" id="ranking-info">Si lo apagas, tus bloques no cuentan en Comunidad</small>}</span>
+          <button type="button" className="info-btn" aria-label="Qué es salir en el ranking" aria-expanded={rankInfo} aria-controls={rankInfo ? 'ranking-info' : undefined} onClick={() => setRankInfo(!rankInfo)}>ⓘ</button>
           <button type="button" role="switch" className="switch" aria-checked={!hidden} aria-label="Salir en el ranking" onClick={toggleRanking} />
         </div>
         <Group icon="lock" title="Privacidad del entreno">

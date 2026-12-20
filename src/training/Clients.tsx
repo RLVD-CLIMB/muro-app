@@ -124,7 +124,7 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
       </Link>
       <Link className="rowlink all-ok" to="/entreno?tab=clientes&ver=cuestionarios">
         <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8v3H8ZM8 5H5v16h14V5h-3M9 12h6M9 16h6" /></svg></span>
-        <span className="txt">Formularios<small>Crear y editar lo que preguntas</small></span>
+        <span className="txt">Cuestionarios<small>Crear y editar lo que preguntas</small></span>
       </Link>
       {selected && selected.length > 0 && (
         <div className="bulk" role="toolbar" aria-label="Acciones con la selección">
@@ -138,15 +138,15 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
         <Sheet title="Añadir" onClose={close}>
           <div className="choices">
             <button type="button" className="secondary" onClick={() => setSheet('invitar')}>Cliente</button>
-            <button type="button" className="secondary" onClick={() => navigate('/entreno?tab=clientes&ver=cuestionarios')}>Formulario</button>
+            <button type="button" className="secondary" onClick={() => navigate('/entreno?tab=clientes&ver=cuestionarios')}>Cuestionario</button>
           </div>
         </Sheet>
       )}
       {inviting && <InviteForm name={name(inviting)} busy={busy} error={error} onClose={() => { setInviting(null); setError(null) }}
         onInvite={(form) => run(async () => {
           await inviteClient(inviting)
-          // La invitación ya está hecha: si falla el formulario se dice, sin volver a invitar
-          if (form) await sendRequest(inviting, form).catch(async () => { await onChange(); throw new Error('Invitación enviada, pero el formulario no. Pídeselo desde su ficha cuando acepte.') })
+          // La invitación ya está hecha: si falla el cuestionario se dice, sin volver a invitar
+          if (form) await sendRequest(inviting, form).catch(async () => { await onChange(); throw new Error('Invitación enviada, pero el cuestionario no. Pídeselo desde su ficha cuando acepte.') })
           setInviting(null)
         })} />}
       {sheet === 'invitar' && <AddClient candidates={[...data.names].filter(([id]) => id !== me && !mine.some((l) => l.client_id === id && l.status !== 'terminado'))} invited={invited.map((id) => [id, name(id)])}

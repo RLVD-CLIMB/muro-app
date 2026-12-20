@@ -18,7 +18,7 @@ const REQUEST_COLS = 'id,coach_id,client_id,name,blocks,answers,sent_at,answered
 
 export async function listQuestionnaires(): Promise<Questionnaire[]> {
   const { data, error } = await db().from('questionnaires').select('id,name,folder,blocks').order('name')
-  check(error, 'No se pudieron cargar los formularios')
+  check(error, 'No se pudieron cargar los cuestionarios')
   return (data ?? []) as Questionnaire[]
 }
 export async function saveQuestionnaire(q: Draft, id?: string) {
@@ -32,7 +32,7 @@ export async function deleteQuestionnaire(id: string) {
 /** Las peticiones de un cliente, la más nueva primero. */
 export async function listRequests(client: string): Promise<QRequest[]> {
   const { data, error } = await db().from('questionnaire_requests').select(REQUEST_COLS).eq('client_id', client).order('sent_at', { ascending: false })
-  check(error, 'No se pudieron cargar los formularios')
+  check(error, 'No se pudieron cargar los cuestionarios')
   return (data ?? []) as QRequest[]
 }
 export async function sendRequest(client: string, q: Pick<Draft, 'name' | 'blocks'>) {
@@ -43,4 +43,17 @@ export async function answerRequest(id: string, answers: CoachAnswers) {
 }
 export async function deleteRequest(id: string) {
   check((await db().from('questionnaire_requests').delete().eq('id', id)).error, 'No se pudo borrar')
+}
+
+/** Bloques creados por el entrenador, tengan o no cuestionarios. */
+export async function listFolders(): Promise<string[]> {
+  const { data, error } = await db().from('questionnaire_folders').select('name').order('name')
+  check(error, 'No se pudieron cargar los cuestionarios')
+  return ((data ?? []) as { name: string }[]).map((f) => f.name)
+}
+export async function addFolder(name: string) {
+  check((await db().from('questionnaire_folders').insert({ name })).error, 'No se pudo crear el bloque')
+}
+export async function removeFolder(name: string) {
+  check((await db().from('questionnaire_folders').delete().eq('name', name)).error, 'No se pudo quitar el bloque')
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 type Props = {
   title: string
@@ -12,11 +12,32 @@ const CLOSE_PX = 80
 const SLIDE: KeyframeAnimationOptions = { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
 const down = (px: number) => ({ transform: `translate3d(0, ${px}px, 0)` })
 
+// El último toque en un botón: de ahí nace la hoja que abra. Safari no le da el foco, así que hay que apuntarlo
+let tapped: { x: number; y: number; at: number } | null = null
+document.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest?.('button, a, [role="button"]')
+  if (!b) return
+  const r = b.getBoundingClientRect()
+  tapped = { x: r.left + r.width / 2, y: r.top + r.height / 2, at: Date.now() }
+}, true)
+
 /** Ventana flotante que sube desde abajo (estilo hoja de iOS). Se cierra con Escape, tocando fuera o arrastrándola. */
 export function Sheet({ title, onClose, children }: Props) {
   const titleId = useId()
   const sheet = useRef<HTMLDivElement>(null)
   const from = useRef<number | null>(null)
+  // Crece desde el botón que la ha abierto; si no ha habido botón (o no quiere movimiento), sube desde abajo
+  useLayoutEffect(() => {
+    const el = sheet.current!
+    if (!tapped || Date.now() - tapped.at > 1000 || typeof el.animate !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    el.style.animation = 'none'
+    const r = el.getBoundingClientRect()
+    el.style.transformOrigin = `${tapped.x - r.left}px ${tapped.y - r.top}px`
+    const born = el.animate([{ transform: 'scale(0.15)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: SLIDE.duration, easing: SLIDE.easing })
+    // En desarrollo React lo ejecuta dos veces: sin cancelar, la segunda mediría la hoja ya encogida
+    return () => born?.cancel?.()
+  }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)

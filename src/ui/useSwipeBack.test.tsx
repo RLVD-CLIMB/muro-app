@@ -23,7 +23,7 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 test('desde el borde izquierdo hacia la derecha vuelve; desde el centro, corto o en vertical, no', () => {
-  render(<MemoryRouter><App /></MemoryRouter>)
+  render(<MemoryRouter initialEntries={['/a']}><App /></MemoryRouter>)
   fireEvent.click(screen.getByText('ir'))
   for (const [x0, x1, y1] of [[100, 250], [10, 50], [10, 200, 400]] as const) {
     swipe(x0, x1, y1)
@@ -32,12 +32,35 @@ test('desde el borde izquierdo hacia la derecha vuelve; desde el centro, corto o
   }
   swipe(10, 120)
   act(() => vi.runAllTimers())
-  expect(at()).toBe('/')
+  expect(at()).toBe('/a')
 })
 
 test('si el iPhone ya ha vuelto por su cuenta, no vuelve dos veces', () => {
-  render(<MemoryRouter initialEntries={['/', '/a', '/b']} initialIndex={2}><App /></MemoryRouter>)
+  render(<MemoryRouter initialEntries={['/x', '/a', '/b']} initialIndex={2}><App /></MemoryRouter>)
   swipe(10, 120)
   act(() => { window.dispatchEvent(new PopStateEvent('popstate')); vi.runAllTimers() })
   expect(at()).toBe('/b')
+})
+
+test('en Bloques y Crear no se vuelve, ni deslizando ni con el gesto del móvil', () => {
+  const made: { onclose: (() => void) | null; destroy: () => void }[] = []
+  vi.stubGlobal('CloseWatcher', class { onclose: (() => void) | null = null; destroy = vi.fn(); constructor() { made.push(this) } })
+  window.history.replaceState({ idx: 1 }, '')
+  for (const path of ['/', '/bloques/nuevo']) {
+    const { unmount } = render(<MemoryRouter initialEntries={['/x', path]} initialIndex={1}><App /></MemoryRouter>)
+    swipe(10, 120)
+    act(() => vi.runAllTimers())
+    expect(at()).toBe(path)
+    // El toque en el borde se cancela (iPhone), salvo sobre un botón
+    expect(fireEvent.touchStart(document.body, { touches: [{ clientX: 10, clientY: 200 }] })).toBe(false)
+    expect(fireEvent.touchStart(screen.getByText('ir'), { touches: [{ clientX: 10, clientY: 200 }] })).toBe(true)
+    // En Android el «atrás» cierra el vigilante, y se pone otro
+    const before = made.length
+    made.at(-1)!.onclose!()
+    expect(made).toHaveLength(before + 1)
+    unmount()
+    expect(made.at(-1)!.destroy).toHaveBeenCalled()
+  }
+  window.history.replaceState(null, '')
+  vi.unstubAllGlobals()
 })

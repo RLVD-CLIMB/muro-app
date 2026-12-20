@@ -1,5 +1,6 @@
 import { supabase } from './supabase.ts'
 import { toHold, visibleHolds, type WallData } from './walls.ts'
+import { panelImageUrl } from './wallsApi.ts'
 
 type HoldRow = Parameters<typeof toHold>[0]
 import type { ProblemListItem } from './problems.ts'
@@ -13,4 +14,11 @@ export async function guestWall(site: string): Promise<GuestSample | null> {
   const sample = data as unknown as (Omit<GuestSample, 'wall'> & { wall: Omit<WallData, 'holds'> & { holds: HoldRow[] } }) | null
   // La base devuelve las presas como filas: se convierten igual que en loadVersion
   return sample && { ...sample, problems: sample.problems.map((p) => ({ ...p, roles: p.roles ?? {} })), wall: { ...sample.wall, holds: visibleHolds(sample.wall.panels, sample.wall.holds.map(toHold)) } }
+}
+
+/** Una foto de la pared de cada sitio público, por id del sitio (para el mapa) */
+export async function guestPhotos(): Promise<Record<string, string>> {
+  const { data, error } = await supabase.rpc('guest_site_photos')
+  if (error) throw new Error('No se pudieron cargar las fotos')
+  return Object.fromEntries((data ?? []).map((r) => [r.site, panelImageUrl({ image_path: r.image_path })]))
 }

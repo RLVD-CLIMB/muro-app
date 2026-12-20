@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { guestPhotos } from '../data/guest.ts'
 import { listSites, type Site } from '../data/sites.ts'
 
 const SiteMap = lazy(() => import('../admin/SiteMap.tsx'))
@@ -22,11 +23,14 @@ export function GuestMap({ onPick, note }: { onPick: (siteId: string) => void; n
   const [sites, setSites] = useState<Site[] | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [me, setMe] = useState<Where | null>(null)
+  const [photos, setPhotos] = useState<Record<string, string>>({})
   const [failed, setFailed] = useState(false)
   const strip = useRef<HTMLUListElement>(null)
   useEffect(() => {
     let alive = true
     listSites().then((all) => { if (alive) setSites(all.filter(isPublic)) }, () => { if (alive) setFailed(true) })
+    // Las fotos son un adorno: si fallan, las fichas salen sin ellas
+    guestPhotos().then((p) => { if (alive) setPhotos(p) }, () => {})
     return () => { alive = false }
   }, [])
 
@@ -72,7 +76,8 @@ export function GuestMap({ onPick, note }: { onPick: (siteId: string) => void; n
           <ul className="gm-strip" ref={strip}>
             {list.map((s) => (
               <li key={s.id} data-site={s.id}>
-                <button type="button" className="gm-card" aria-current={s.id === site?.id} onClick={() => onPick(s.id)}>
+                <button type="button" className={photos[s.id] ? 'gm-card photo' : 'gm-card'} aria-current={s.id === site?.id} onClick={() => onPick(s.id)}
+                  style={photos[s.id] ? { backgroundImage: `url("${photos[s.id]}")` } : undefined}>
                   <span className="gm-top">
                     <span aria-hidden="true">{s.kind === 'calle' ? '🧱' : '🏢'}</span>
                     {me && <span className="gm-km">{kmLabel(km(me, { lat: s.lat!, lng: s.lng! }))}</span>}

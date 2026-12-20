@@ -916,6 +916,11 @@ main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .gm-strip li { flex: 0 0 auto; scroll-snap-align: start; }
 .guest .gm-card { width: 236px; min-height: 112px; padding: 12px 14px; display: grid; align-content: space-between; gap: 4px; text-align: left; background: var(--surface); color: var(--text); border: 2px solid transparent; }
 .gm-card[aria-current='true'] { border-color: var(--accent); }
+.guest .gm-card.photo { position: relative; overflow: hidden; color: #fff; background-size: cover; background-position: center; }
+.gm-card.photo::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.82), rgba(0,0,0,0.15) 70%); }
+.gm-card.photo > * { position: relative; }
+.gm-card.photo small { color: rgba(255,255,255,0.85); }
+.gm-card.photo .gm-km { background: rgba(0,0,0,0.55); color: #fff; }
 .gm-top { display: flex; justify-content: space-between; align-items: center; font-size: 1.25rem; }
 .gm-km { font-size: 0.8125rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--fill); }
 .gm-name { font-weight: 700; font-size: 1.0625rem; }
@@ -929,7 +934,7 @@ main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .guest-preview h1 { margin-bottom: 0; }
 .guest-preview h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; margin: 16px 0 8px; }
 .guest-preview > button { width: 100%; }
-.gp-frame { position: relative; max-height: 232px; overflow: hidden; padding: 12px; border-radius: 16px; background: var(--surface); pointer-events: none; }
+.gp-frame { position: relative; padding: 12px; border-radius: 16px; background: var(--surface); pointer-events: none; }
 .gp-list { margin: 0; }
 .gp-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; }
 .gp-list li + li { border-top: 0.5px solid var(--sep); }

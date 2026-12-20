@@ -12,3 +12,14 @@ begin
   perform tests.as_anon();
   return next is(public.guest_site_wall('50000000-0000-0000-0000-000000000001'), null, 'uno privado, tampoco');
 end $$;
+
+-- Las fotos del mapa: solo de sitios públicos con pared activa.
+create function tests.test_34_fotos_por_sitio() returns setof text language plpgsql as $$
+begin
+  perform tests.as_anon();
+  return next is((select count(*) from public.guest_site_photos() where site = '50000000-0000-0000-0000-000000000001'), 1::bigint, 'un sitio público da una foto');
+  perform tests.as_owner();
+  update public.sites set is_private = true where id = '50000000-0000-0000-0000-000000000001';
+  perform tests.as_anon();
+  return next is((select count(*) from public.guest_site_photos() where site = '50000000-0000-0000-0000-000000000001'), 0::bigint, 'uno privado, ninguna');
+end $$;

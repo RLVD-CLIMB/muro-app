@@ -13,10 +13,6 @@ const PODIUM = (
       <div className="p0"><b className="avatar">AN</b><strong>Ana</strong><small>18 pts</small><i>1</i></div>
       <div className="p2"><b className="avatar">CA</b><strong>Carlos</strong><small>12 pts</small><i>3</i></div>
     </div>
-    <ol className="ranking pts">
-      <li><span>1</span><span className="av">AN</span><span className="who"><strong>Ana</strong><small>4 bloques · máx. 6C</small></span><b className="p">18<small>pts</small></b></li>
-      <li><span>2</span><span className="av">BE</span><span className="who"><strong>Bea</strong><small>3 bloques · máx. 6B</small></span><b className="p">14<small>pts</small></b></li>
-    </ol>
   </>
 )
 

@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-const m = vi.hoisted(() => ({ guestWall: vi.fn() }))
+const m = vi.hoisted(() => ({ guestWall: vi.fn(), guestPhotos: vi.fn() }))
 const sites = vi.hoisted(() => ({ listSites: vi.fn() }))
 vi.mock('../data/guest.ts', () => m)
 vi.mock('../data/sites.ts', () => sites)
@@ -20,7 +20,7 @@ const problem = (id: string, name: string, roles: object) => ({
 const wall = { version: { id: 'v', name: 'P', site_id: 's' }, panels: [], holds: [] }
 const open = () => { render(<MemoryRouter><GuestHome /></MemoryRouter>) }
 const site = (id: string, name: string, extra: object = {}) => ({ id, name, kind: 'rocodromo', is_private: false, lat: 43, lng: -3, status: 'aprobado', group_id: null, ...extra })
-beforeEach(() => { localStorage.clear(); sites.listSites.mockResolvedValue([site('s1', 'Sputnik'), site('s2', 'Del grupo', { is_private: true }), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
+beforeEach(() => { localStorage.clear(); m.guestPhotos.mockResolvedValue({ s1: 'https://fotos.invalid/s1.jpg' }); sites.listSites.mockResolvedValue([site('s1', 'Sputnik'), site('s2', 'Del grupo', { is_private: true }), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
 
 test('sin cuenta es la misma pantalla, con su ficha, y se pasa de un bloque a otro', async () => {
   const user = userEvent.setup()
@@ -45,7 +45,10 @@ test('sin sitio elegido, lo primero es el mapa con los sitios públicos; al toca
   expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
   // Solo públicos y con ubicación: un único punto en el mapa, elegido de entrada
   expect(await screen.findAllByRole('button', { name: /^Punto / })).toHaveLength(1)
-  await user.click(await screen.findByRole('button', { name: /Sputnik.*Ver bloques/ }))
+  const ficha = await screen.findByRole('button', { name: /Sputnik.*Ver bloques/ })
+  // La foto de su pared de fondo
+  await waitFor(() => expect(ficha.style.backgroundImage).toContain('s1.jpg'))
+  await user.click(ficha)
   expect(await screen.findByText(/Uno/)).toBeInTheDocument()
   expect(m.guestWall).toHaveBeenCalledWith('s1')
   expect(localStorage.getItem('sitio-actual')).toBe('s1')

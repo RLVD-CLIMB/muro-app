@@ -45,14 +45,37 @@ test('sin sitio elegido, lo primero es el mapa con los sitios públicos; al toca
   expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
   // Solo públicos y con ubicación: un único punto en el mapa, elegido de entrada
   expect(await screen.findAllByRole('button', { name: /^Punto / })).toHaveLength(1)
-  expect(screen.getByRole('region', { name: 'Sitio elegido' })).toHaveTextContent('Sputnik')
-  await user.click(await screen.findByRole('button', { name: 'Ver los bloques ›' }))
+  await user.click(await screen.findByRole('button', { name: /Sputnik.*Ver bloques/ }))
   expect(await screen.findByText(/Uno/)).toBeInTheDocument()
   expect(m.guestWall).toHaveBeenCalledWith('s1')
   expect(localStorage.getItem('sitio-actual')).toBe('s1')
   // El nombre del sitio devuelve al mapa
   await user.click(screen.getByRole('button', { name: 'Rocódromo: Sputnik. Cambiar' }))
   expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
+})
+
+test('con varios sitios públicos hay tira para deslizar, con el más cercano elegido; con uno solo, sin aviso', async () => {
+  const scrollTo = vi.fn()
+  Element.prototype.scrollTo = scrollTo as never
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  sites.listSites.mockResolvedValue([site('s1', 'Uno'), site('s2', 'Dos')])
+  open()
+  await screen.findAllByRole('button', { name: /Ver bloques/ })
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 72 }))
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 0 }))
+  vi.useRealTimers()
+})
+
+test('con un solo sitio público la tira no se mueve', async () => {
+  const scrollTo = vi.fn()
+  Element.prototype.scrollTo = scrollTo as never
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  open()
+  await screen.findAllByRole('button', { name: /Ver bloques/ })
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(scrollTo).not.toHaveBeenCalled()
+  vi.useRealTimers()
 })
 
 test('un sitio que ya no tiene pared pública devuelve al mapa con un aviso', async () => {

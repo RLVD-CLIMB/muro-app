@@ -19,7 +19,7 @@ const WHY: Record<number, string> = {
 }
 
 /** Mapa de OpenStreetMap: enseña marcadores o, con `onPick`, deja colocar uno (tocando o arrastrando). Con `locate`, un botón lo centra en ti */
-export default function SiteMap({ markers = [], picked, onPick, locate, inset }: { markers?: Marker[]; picked?: Point | null; onPick?: (p: Point) => void; locate?: boolean; inset?: { top: number; bottom: number } }) {
+export default function SiteMap({ markers = [], picked, onPick, locate, inset, focus, onLocate, autoLocate }: { markers?: Marker[]; picked?: Point | null; onPick?: (p: Point) => void; locate?: boolean; inset?: { top: number; bottom: number }; focus?: Point | null; onLocate?: (p: Point) => void; autoLocate?: boolean }) {
   const me = useRef<L.Marker | null>(null)
   const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -65,9 +65,9 @@ export default function SiteMap({ markers = [], picked, onPick, locate, inset }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  function center() {
+  function center(zoom = 15, quiet = false) {
     setError(null)
-    if (!navigator.geolocation) return setError('Este dispositivo no da la ubicación')
+    if (!navigator.geolocation) return quiet ? undefined : setError('Este dispositivo no da la ubicación')
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const m = map.current
@@ -75,15 +75,27 @@ export default function SiteMap({ markers = [], picked, onPick, locate, inset }:
         const here: L.LatLngTuple = [coords.latitude, coords.longitude]
         me.current?.remove()
         me.current = L.marker(here, { icon: icon('map-me'), title: 'Estás aquí', alt: 'Estás aquí' }).addTo(m)
-        m.setView(here, Math.max(m.getZoom(), 15))
+        m.setView(here, zoom)
+        onLocate?.({ lat: coords.latitude, lng: coords.longitude })
       },
-      (e) => setError(WHY[e.code] ?? 'No se pudo obtener tu ubicación'), { enableHighAccuracy: true, timeout: 15000 })
+      (e) => { if (!quiet) setError(WHY[e.code] ?? 'No se pudo obtener tu ubicación') }, { enableHighAccuracy: true, timeout: 15000 })
   }
+
+  // `autoLocate`: al entrar se centra en ti, a un nivel donde se vean los sitios cercanos
+  const first = useRef(true)
+  useEffect(() => {
+    if (!first.current) return
+    first.current = false
+    if (autoLocate) setTimeout(() => center(13, true))
+    // solo al montar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => { if (focus) map.current?.panTo([focus.lat, focus.lng]) }, [focus])
 
   return (
     <>
       <div ref={box} className="map" />
-      {locate && <button type="button" className="secondary locate" onClick={center} aria-label="Centrar en mi ubicación" title="Centrar en mi ubicación">◎</button>}
+      {locate && <button type="button" className="secondary locate" onClick={() => center()} aria-label="Centrar en mi ubicación" title="Centrar en mi ubicación">◎</button>}
       {error && <p role="alert" className="error">{error}</p>}
     </>
   )

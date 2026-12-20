@@ -26,7 +26,7 @@ export function TrainingConsent() {
   return (
     <section aria-label="Datos del entreno" className="consent">
       <div className="hide-row">
-        <span>{consentText(profile!.is_coach)}</span>
+        <a href={`${import.meta.env.BASE_URL}privacidad.html#entreno`} target="_blank" rel="noreferrer">Política de privacidad</a>
         <button type="button" role="switch" className="switch" aria-checked={on} aria-label="Usar mis entrenamientos de forma anónima"
           disabled={busy} onClick={toggle} />
       </div>

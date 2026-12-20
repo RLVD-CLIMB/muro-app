@@ -1400,7 +1400,7 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .training .preview-title { font-size: 2.1rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
 .rows > li:has(> .row) { padding: 0; }
 .rows .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 11px 14px; background: none; color: var(--text); text-align: left; font-weight: 400; border-radius: 0; }
-.rows .row > span:not(.num, .chevron) { flex: 1; display: grid; }
+.rows .row > span:not(.num, .chevron, .ico, .ex-thumb) { flex: 1; display: grid; }
 .rows .row small { color: var(--muted); }
 .rows .row .section-title { text-transform: uppercase; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; }
 .rows .chevron { color: var(--muted); font-size: 1.25rem; }

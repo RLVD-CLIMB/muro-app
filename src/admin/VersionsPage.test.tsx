@@ -181,6 +181,8 @@ describe('VersionsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Público' }))
     expect(screen.getByText('Muro abierto')).toBeInTheDocument()
     expect(screen.queryByText('Muro de noviembre')).not.toBeInTheDocument()
+    // Las públicas no piden código: sin pestañas de Paredes y Acceso
+    expect(screen.queryByRole('group', { name: 'Apartados' })).not.toBeInTheDocument()
   })
 
   test('desde las opciones de una pared se cambia a pública', async () => {

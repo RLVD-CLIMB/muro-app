@@ -254,7 +254,8 @@ export function VersionsPage() {
     setChanged(null)
     if (await run(() => setWallPrivacy(v.id, next))) setChanged(`«${v.name}» ahora es ${next ? 'privada' : 'pública'}. La ves en «${next ? 'Privado' : 'Público'}».`)
   }
-  const access = tab === 'acceso' && coded.length > 0
+  // Los códigos solo tienen sentido en las privadas: las públicas no piden nada
+  const access = priv && tab === 'acceso' && coded.length > 0
   const menu = versions?.find((v) => v.id === menuId)
   const publishing = drafts.find((v) => v.id === confirmPublish)
   const rename = (v: VersionWithPanels) => setRenaming({ title: 'Nombre de la pared', name: v.name, save: (name) => renameWall(v.id, name) })
@@ -290,7 +291,7 @@ export function VersionsPage() {
           </div>
         </>
       )}
-      {coded.length > 0 && (
+      {priv && coded.length > 0 && (
         <div className="seg" role="group" aria-label="Apartados">
           <button type="button" aria-pressed={!access} onClick={() => setTab('paredes')}>Paredes</button>
           <button type="button" aria-pressed={access} onClick={() => setTab('acceso')}>Acceso</button>

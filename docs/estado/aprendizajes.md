@@ -47,3 +47,12 @@ Lo que costó descubrir y no debe repetirse. Cada línea es un hecho comprobado,
 ## Privacidad
 - El permiso de uso anónimo se guarda con dos fechas (`training_consent_at`, `training_consent_asked_at`); cualquier análisis futuro debe filtrar por la primera y excluir dolores, lesiones, peso, altura, edad, comentarios y mensajes (es lo que promete `public/privacidad.html`). Los planes de un entrenador sin permiso quedan fuera.
 - Un archivo de pruebas existente no se sobrescribe: mirar si existe antes de crear `X.test.tsx` (pasó con `Timer.test.tsx`; se vio porque bajó el recuento).
+
+## Rediseño (2026-12-19 a 2026-12-21)
+- Maqueta primero y app idéntica a ella: las reglas están en `docs/identidad-visual.md`. Entregar pantallas distintas a lo pactado obligó a rehacer y redesplegar varias veces.
+- Una función que solo aparece «cuando haya datos» parece rota: la gráfica de progreso exigía tres meses y nadie los tenía. Con pocos datos se enseña igual o se explica.
+- Ensayo antes de tocar la base real: todas las migraciones pendientes y el SQL de datos dentro de `begin; … rollback;`, y comprobar que no quedó nada. Antes, buscar datos que rompan un índice único (apodos repetidos).
+- Para aplicar a `muro-dev` desde una rama que no está enlazada a ella: copiar `supabase/` (con `config.jsonc` y `templates/`) y el `.temp` de la carpeta enlazada a una carpeta temporal, y usar la CLI ya instalada en `node_modules/.bin` (`db push --linked --dry-run` primero). `npx` sin instalar falla por falta de sesión.
+- `scripts/test-db.mjs` corre cada fichero por separado; juntarlos en una consulta choca por funciones auxiliares repetidas.
+- Lo publicado se comprueba en el código que sirve la web, no solo con el estado del workflow (puede quedarse en cola varios minutos).
+

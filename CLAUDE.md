@@ -22,6 +22,8 @@ Lecciones que aplican a todos: `docs/estado/aprendizajes.md`. El estado anterior
 La carpeta `muro-app` queda limpia en `main` y guarda los datos locales ignorados por git (`dev-demo/`, `referencias/`, `.env.local`).
 
 ## Rules
+- **Visual identity first:** before drawing a mockup or a new screen, follow `docs/identidad-visual.md` and reuse the existing components.
+- **App = approved mockup:** after building, compare every screen and state side by side with the mockup, fix and compare again; do not show it to the user until they match, or say which difference cannot be avoided and why.
 - **Ask before each step.** The user approves plans before code is written. Work test-first, and verify in the built-in browser with the real photos in `referencias/` before claiming something works.
 - **Public identity:** the repo is public at `RLVD-CLIMB/muro-app`. Commits use the repo-local identity `RLVD <rlvd@muro-app.invalid>`. Never commit personal names, emails, keys or SMTP settings.
 - **Never commit** these folders, all gitignored:
@@ -92,3 +94,4 @@ Before pushing a new migration, test it in a rolled-back transaction: concatenat
   - **Admin → Paredes → «Buscar fotos sueltas»:** `findOrphanPhotos` / `orphanPhotos` in `adminApi.ts` look for Storage photos older than one day that no `panels.image_path` uses, then delete them after a confirm. The demo fake needs `storage.list`.
   - **CSP:** jsDelivr is narrowed to `onnxruntime-web@<ORT_VERSION>/`.
 - **Cloudflare Pages (prepared, not set up):** workflow `deploy-cloudflare.yml` (manual) and a generated `dist/_headers` (frame-ancestors, nosniff, asset cache). Steps are in `docs/despliegue.md` §6. The owner must create the account, project and token and add the `CLOUDFLARE_*` secrets first; until then the app stays on GitHub Pages. Both deploy workflows are `workflow_dispatch` only: a push to `main` does not deploy.
+- **Redesign (published 2026-12-21):** sites and rooms of access (`sites`, `wall_codes`, `wall_access`, plans without billing), guest map (`src/problems/SitesMap.tsx`), favourites, per-wall public/private (`wall_versions.is_private`, gate `private.can_see_wall`), progress chart weekly/monthly/yearly. Migrations up to `20270110100000` are applied to `muro-dev`. Cloudflare Pages is the main address; deploy with `gh workflow run deploy-cloudflare.yml --ref main` (pushing alone does not deploy). Not built: site administrator and members (phase 8).

@@ -8,7 +8,7 @@ Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-19.
 - En la base de pruebas, `test_04` falla mientras no haya ninguna persona real registrada.
 
 ## Estado
-Todo el código está en `main` y desplegado en Cloudflare (dirección principal) y GitHub Pages (2026-12-19). Migraciones aplicadas en `muro-dev` hasta `20261227100000_permiso_preguntado.sql`.
+Todo el código está en `main` y desplegado en Cloudflare (dirección principal) y GitHub Pages (2026-12-19). Migraciones aplicadas en `muro-dev` hasta `20270110100000_paredes_publicas_y_privadas.sql` (2026-12-21).
 
 ## Publicado (2026-12-19)
 - Contraseña provisional del admin: sale `/restablecer` (dos campos) y al guardar se va al muro.
@@ -103,3 +103,8 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Sin cuenta: un sitio sale bloqueado solo si tiene paredes privadas activas y ninguna pública; con alguna pública, enseña esa.
 - Para la base real: tras las migraciones, `dev-demo/sitio-real.sql` (ignorado por git) pone al sitio del grupo su nombre real, lo deja privado y lo coloca en el mapa.
 - `test_200_registro_y_chat` (adjuntos) falla en pruebas desde antes de esto: no es de esta tarea.
+
+## Rediseño publicado en la app principal (2026-12-21)
+- Las 17 migraciones de `20261228100000` a `20270110100000` se aplicaron a `muro-dev` (ensayo deshecho antes, sin apodos repetidos; 10 personas con Básica y acceso; bloques y ascensos intactos). El sitio del grupo quedó con su nombre real, privado y en el mapa. `main` es ahora el rediseño y está desplegado en Cloudflare.
+- En `muro-dev` solo falla `test_200_registro_y_chat` (los adjuntos ya se pueden mandar y el test sigue diciendo que no): pendiente de actualizar.
+- Siguen: apagar GitHub Pages y quitar `MudanzaAviso` el 2026-12-26; fase 8 (administrador de sitio y socios); probar en iPhone gestos, hojas, mapa y registro con código real.

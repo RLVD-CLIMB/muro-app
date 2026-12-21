@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   updatePanelOffsets: vi.fn(async () => {}),
   saveHolds: vi.fn(async () => {}),
   setVersionActive: vi.fn(async () => {}),
+  setWallPrivacy: vi.fn(async () => {}),
   wallDeletionSummary: vi.fn(async () => ({ problems: 5, drafts: 2, ascents: 7 })),
   deleteWall: vi.fn(async () => ({ photosLeft: 0 })),
 }))
@@ -74,9 +75,9 @@ const panel = (id: string, position: number) => ({
   id, position, name: `Panel ${position}`, image_path: `v/${id}.jpg`, version_id: 'v', angle_deg: 0,
   width_px: 100, height_px: 100, grid_cols: 1, grid_rows: 1, px_per_step: 100, outline: [], offset_x: 0, offset_y: 0,
 })
-const draft = { id: 'v3', site_id: 's1', name: 'Muro de mayo', created_at: '2026-11-29', published_at: null, is_active: false, panels: [panel('a', 1), panel('b', 2)] }
-const active = { id: 'v2', site_id: 's1', name: 'Muro de noviembre', created_at: '2026-11-01', published_at: '2026-11-02', is_active: true, panels: [panel('c', 1)] }
-const old = { id: 'v1', site_id: 's1', name: 'Muro de mayo pasado', created_at: '2026-05-01', published_at: '2026-05-02', is_active: false, panels: [] }
+const draft = { is_private: true, id: 'v3', site_id: 's1', name: 'Muro de mayo', created_at: '2026-11-29', published_at: null, is_active: false, panels: [panel('a', 1), panel('b', 2)] }
+const active = { is_private: true, id: 'v2', site_id: 's1', name: 'Muro de noviembre', created_at: '2026-11-01', published_at: '2026-11-02', is_active: true, panels: [panel('c', 1)] }
+const old = { is_private: true, id: 'v1', site_id: 's1', name: 'Muro de mayo pasado', created_at: '2026-05-01', published_at: '2026-05-02', is_active: false, panels: [] }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -116,7 +117,7 @@ describe('VersionsPage', () => {
     await user.click(await screen.findByRole('button', { name: '+ Pared nueva' }))
     await user.type(screen.getByLabelText('Nombre de la pared nueva'), 'Muro de enero')
     await user.click(screen.getByRole('button', { name: 'Crear pared nueva' }))
-    expect(api.createVersion).toHaveBeenCalledWith('Muro de enero', 's1')
+    expect(api.createVersion).toHaveBeenCalledWith('Muro de enero', 's1', true)
     expect(api.listVersions).toHaveBeenCalledTimes(2)
   })
 
@@ -169,6 +170,25 @@ describe('VersionsPage', () => {
     expect(api.saveHolds).toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Cerrar editor de presas' }))
     expect(await screen.findByText('Muro de mayo')).toBeInTheDocument()
+  })
+
+  test('arriba se elige si se ven las paredes públicas o las privadas del sitio', async () => {
+    const user = userEvent.setup()
+    api.listVersions.mockResolvedValue([active, { ...old, id: 'v9', name: 'Muro abierto', is_private: false, is_active: true }])
+    render(<VersionsPage />)
+    await screen.findByText('Muro de noviembre')
+    expect(screen.queryByText('Muro abierto')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Público' }))
+    expect(screen.getByText('Muro abierto')).toBeInTheDocument()
+    expect(screen.queryByText('Muro de noviembre')).not.toBeInTheDocument()
+  })
+
+  test('desde las opciones de una pared se cambia a pública', async () => {
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    const publicadas = await screen.findByRole('region', { name: 'Paredes publicadas' })
+    await action(user, 'Hacer pública', 'Muro de noviembre', within(publicadas))
+    expect(api.setWallPrivacy).toHaveBeenCalledWith('v2', false)
   })
 
   test('la pared actual permite corregir presas; las antiguas no', async () => {

@@ -3,7 +3,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import {
-  createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive,
+  createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive, setWallPrivacy,
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
 import { listSites, listWallCodes, renameWall, rotateWallCode, updateSite, type Site } from '../data/sites.ts'
@@ -38,6 +38,7 @@ const ICONS = {
   presas: 'M3 20 10 6l4 7 2-3 5 10Z',
   colocar: 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z',
   publicar: 'M12 19V5M6 11l6-6 6 6',
+  ojo: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   borrar: 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
 }
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -74,6 +75,8 @@ export function VersionsPage() {
   /** La pared cuyo «⋯» está abierto */
   const [menuId, setMenuId] = useState<string | null>(null)
   const [tab, setTab] = useState<'paredes' | 'acceso'>('paredes')
+  // Qué paredes se enseñan: las públicas o las privadas del sitio (empieza por cómo nacen sus paredes)
+  const [seeing, setSeeing] = useState<boolean | null>(null)
   const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
   const [arranging, setArranging] = useState<VersionWithPanels | null>(null)
   /** Presas del borrador que se coloca, para unir paneles por presas comunes; llegan después */
@@ -100,6 +103,7 @@ export function VersionsPage() {
   const [confirmPublish, setConfirmPublish] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<WallToDelete | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [changed, setChanged] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     try {
@@ -229,18 +233,27 @@ export function VersionsPage() {
   function wallActions(v: VersionWithPanels): WallAction[] {
     const n = v.panels.length
     const draft = !v.published_at
-    if (!draft && !v.is_active) return []
+    const privacy: WallAction = { key: 'visibilidad', label: v.is_private ? 'Hacer pública' : 'Hacer privada', icon: ICONS.ojo, run: () => void changePrivacy(v) }
+    // Una antigua solo cambia quién la ve
+    if (!draft && !v.is_active) return [privacy]
     const all: (WallAction | false)[] = [
       { key: 'caras', label: 'Añadir caras', icon: ICONS.caras, run: () => setAddingTo(v) },
       (n > 0 || !draft) && { key: 'presas', label: draft ? 'Marcar presas' : 'Corregir presas', icon: ICONS.presas, run: () => openHoldEditor(v.id) },
       n > 1 && { key: 'colocar', label: 'Colocar paneles', icon: ICONS.colocar, run: () => openLayout(v) },
       draft && n > 0 && { key: 'publicar', label: 'Publicar', icon: ICONS.publicar, run: () => setConfirmPublish(v.id) },
     ]
-    return all.filter((x): x is WallAction => x !== false)
+    return [...all.filter((x): x is WallAction => x !== false), privacy]
   }
-  const drafts = versions?.filter((v) => !v.published_at) ?? []
-  const published = versions?.filter((v) => v.published_at) ?? []
-  const coded = site?.is_private ? published.filter((v) => v.is_active && codes.has(v.id)) : []
+  const priv = seeing ?? site?.is_private ?? true
+  const drafts = versions?.filter((v) => !v.published_at && v.is_private === priv) ?? []
+  const allPublished = versions?.filter((v) => v.published_at) ?? []
+  const published = allPublished.filter((v) => v.is_private === priv)
+  const coded = allPublished.filter((v) => v.is_private && v.is_active && codes.has(v.id))
+  async function changePrivacy(v: VersionWithPanels) {
+    const next = !v.is_private
+    setChanged(null)
+    if (await run(() => setWallPrivacy(v.id, next))) setChanged(`«${v.name}» ahora es ${next ? 'privada' : 'pública'}. La ves en «${next ? 'Privado' : 'Público'}».`)
+  }
   const access = tab === 'acceso' && coded.length > 0
   const menu = versions?.find((v) => v.id === menuId)
   const publishing = drafts.find((v) => v.id === confirmPublish)
@@ -264,10 +277,10 @@ export function VersionsPage() {
           <div className="vis-card">
             <p className="fieldlbl">Quién puede verlo</p>
             <div className="seg" role="group" aria-label="Quién puede verlo">
-              <button type="button" disabled={busy} aria-pressed={!site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: false }))}>Público</button>
-              <button type="button" disabled={busy} aria-pressed={site.is_private} onClick={() => run(() => updateSite(site.id, { is_private: true }))}>🔒 Privado</button>
+              <button type="button" aria-pressed={!priv} onClick={() => setSeeing(false)}>Público</button>
+              <button type="button" aria-pressed={priv} onClick={() => setSeeing(true)}>🔒 Privado</button>
             </div>
-            <p className="muted vis-exp">{site.is_private ? 'Privado: hace falta la Básica y el código de cada pared.' : 'Público: cualquiera con cuenta lo ve sin código.'}</p>
+            <p className="muted vis-exp">{priv ? 'Paredes privadas: hace falta la Básica y el código de cada pared.' : 'Paredes públicas: cualquiera con cuenta las ve sin código.'} Cambia una desde sus opciones (⋯).</p>
             {site.status !== 'aprobado' && (
               <div className="review">
                 <p><strong>En revisión</strong><small className="muted">Todavía no lo ve nadie más.</small></p>
@@ -303,6 +316,7 @@ export function VersionsPage() {
       ) : (
         <>
           {versions?.length === 0 && <p className="muted no-walls">Aún no hay ninguna pared. Crea la primera y sube una foto de cada cara.</p>}
+          {versions !== null && versions.length > 0 && published.length + drafts.length === 0 && <p className="muted no-walls">No hay paredes {priv ? 'privadas' : 'públicas'} en este sitio.</p>}
           {published.length > 0 && (
             <section aria-label="Paredes publicadas">
               {[['Paredes activas', published.filter((v) => v.is_active)] as const, ['Antiguas', published.filter((v) => !v.is_active)] as const].map(([title, list]) => list.length > 0 && (
@@ -377,7 +391,7 @@ export function VersionsPage() {
       {creating && (
         <Sheet title="Pared nueva" onClose={() => setCreating(false)}>
           <p className="muted">Cuando cambien las presas, crea una pared nueva, sube sus fotos y publícala.</p>
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName, siteId); setNewName(''); setCreating(false) }) }}>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (newName.trim()) run(async () => { await createVersion(newName, siteId, priv); setNewName(''); setCreating(false) }) }}>
             <label>
               Nombre de la pared nueva
               <input required maxLength={60} placeholder="Ej. Muro de enero" value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -389,6 +403,7 @@ export function VersionsPage() {
       )}
 
       {notice && <p role="alert" className="error">{notice}</p>}
+      {changed && <p role="status" className="muted">{changed}</p>}
       {error && !deleting && !creating && <p role="alert" className="error">{error}</p>}
 
       {renaming && (

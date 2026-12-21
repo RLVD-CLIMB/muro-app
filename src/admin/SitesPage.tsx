@@ -12,6 +12,14 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const KIND = { rocodromo: 'Rocódromo', calle: 'Muro callejero' }
 
+/** Lo que ve la gente del sitio: según sus paredes; si aún no tiene, como nacerán las nuevas */
+function visibility(walls: VersionWithPanels[], fallbackPrivate: boolean): string {
+  const priv = walls.filter((w) => w.published_at && w.is_private).length
+  const pub = walls.filter((w) => w.published_at && !w.is_private).length
+  if (priv && pub) return 'Público y privado'
+  return priv || (!pub && fallbackPrivate) ? '🔒 Privado' : 'Público'
+}
+
 function wallsLine(walls: VersionWithPanels[]): string {
   const active = walls.filter((w) => w.is_active).length
   if (active) return count(active, 'pared activa', 'paredes activas')
@@ -107,7 +115,7 @@ export function SitesPage() {
                   <Link className="rowlink folder-row" to={`/admin/paredes/${s.id}`}>
                     <span className="fold-ico" aria-hidden="true">{s.kind === 'calle' ? '🧱' : '🏢'}</span>
                     <span className="txt">{s.name}<small>{KIND[s.kind]} · {wallsLine(wallsOf(s.id))}</small></span>
-                    <span className="vis-tag">{s.status !== 'aprobado' ? 'En revisión' : s.is_private ? '🔒 Privado' : 'Público'}</span>
+                    <span className="vis-tag">{s.status !== 'aprobado' ? 'En revisión' : visibility(wallsOf(s.id), s.is_private)}</span>
                   </Link>
                 </li>
               ))}

@@ -99,7 +99,7 @@ describe('deletePanel', () => {
 describe('createVersion y publishVersion', () => {
   test('crea un borrador con el nombre limpio', async () => {
     await createVersion('  Muro de mayo ', 's1')
-    expect(mock.insertSingle).toHaveBeenCalledWith('wall_versions', { name: 'Muro de mayo', site_id: 's1' })
+    expect(mock.insertSingle).toHaveBeenCalledWith('wall_versions', { name: 'Muro de mayo', site_id: 's1', is_private: true })
   })
 
   test('publicar llama a publish_version', async () => {

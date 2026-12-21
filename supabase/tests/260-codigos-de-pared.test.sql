@@ -6,7 +6,7 @@ declare
 begin
   perform tests.as_owner();
   insert into public.sites (name, kind, is_private, status) values ('Privado', 'rocodromo', true, 'aprobado') returning id into secret;
-  update public.wall_versions set site_id = secret where id = tests.id('V1');
+  update public.wall_versions set site_id = secret, is_private = true where id = tests.id('V1');
   delete from public.wall_access where version_id = tests.id('V1');
   select c.code into wall_code from public.wall_codes c where c.version_id = tests.id('V1');
   return next ok(wall_code ~ '^[0-9]{6}$', 'una pared publicada tiene código');

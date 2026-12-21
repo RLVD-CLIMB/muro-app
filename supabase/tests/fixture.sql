@@ -73,10 +73,10 @@ begin
   -- Las paredes de prueba, en un muro público: así las demás pruebas no dependen de códigos (eso es la 260)
   insert into public.sites (id, name, kind, is_private, status)
     values ('50000000-0000-0000-0000-000000000001', 'Muro de pruebas', 'calle', false, 'aprobado');
-  insert into public.wall_versions (id, name, is_active, published_at, site_id)
-    values (tests.id('V1'), 'Muro noviembre', true, now(), '50000000-0000-0000-0000-000000000001');
+  insert into public.wall_versions (id, name, is_active, published_at, site_id, is_private)
+    values (tests.id('V1'), 'Muro noviembre', true, now(), '50000000-0000-0000-0000-000000000001', false);
   perform set_config('muro.publishing', '', true);
-  insert into public.wall_versions (id, name, site_id) values (tests.id('V2'), 'Muro mayo', '50000000-0000-0000-0000-000000000001');
+  insert into public.wall_versions (id, name, site_id, is_private) values (tests.id('V2'), 'Muro mayo', '50000000-0000-0000-0000-000000000001', false);
 
   insert into public.panels (id, version_id, position, name, angle_deg, image_path, width_px, height_px,
                              grid_cols, grid_rows, px_per_step, outline)

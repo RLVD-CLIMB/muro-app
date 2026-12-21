@@ -6,7 +6,7 @@ begin
   update public.profiles set is_owner = true where id = tests.uid('A');
   update public.profiles set is_admin = true where id = tests.uid('C');
   -- V1 en el sitio privado del grupo, con B ya dentro
-  update public.wall_versions set site_id = private.home_site() where id = tests.id('V1');
+  update public.wall_versions set site_id = private.home_site(), is_private = true where id = tests.id('V1');
   insert into public.wall_access (user_id, version_id) values (tests.uid('B'), tests.id('V1')) on conflict do nothing;
   insert into public.wall_versions (name) values ('Sin sitio');
   return next ok((select site_id from public.wall_versions where name = 'Sin sitio') = private.home_site(), 'la app antigua sigue creando paredes');
@@ -30,7 +30,7 @@ begin
   return next throws_ok(format($q$ insert into public.ascents (problem_id, user_id, stars, grade) values (%L, %L, 3, 10) $q$, tests.id('PR1'), tests.uid('B')), '42501', 'Hace falta la Básica para apuntar en esta pared', 'ni apunta en un sitio privado');
 
   perform tests.as_owner();
-  update public.sites set is_private = false where id = private.home_site();
+  update public.wall_versions set is_private = false where id = tests.id('V1');
   perform tests.as_user('B');
   return next lives_ok(format($q$ insert into public.ascents (problem_id, user_id, stars, grade) values (%L, %L, 3, 10) $q$, tests.id('PR1'), tests.uid('B')), 'en un muro público basta la cuenta');
 

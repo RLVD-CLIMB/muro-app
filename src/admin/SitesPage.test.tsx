@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
-  listVersions: vi.fn(async () => [{ id: 'v1', site_id: 's1', is_active: true, published_at: '2026-11-01', panels: [] }]),
+  listVersions: vi.fn(async () => [{ id: 'v1', site_id: 's1', is_private: true, is_active: true, published_at: '2026-11-01', panels: [] }]),
   findOrphanPhotos: vi.fn(async () => [] as string[]),
   removeAllPhotos: vi.fn(async () => 0),
 }))

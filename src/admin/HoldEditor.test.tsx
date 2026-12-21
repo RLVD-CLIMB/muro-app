@@ -39,7 +39,7 @@ const panel = (over: Partial<Panel>): Panel => ({
 })
 const hold: Hold = { id: 'h1', panelId: 'p1', kind: 'hold', shape: { type: 'ellipse', cx: 200, cy: 200, rx: 20, ry: 20, rot: 0 } }
 const data: WallData = {
-  version: { id: 'v', site_id: 's1', name: 'Mayo', created_at: '', published_at: null, is_active: false },
+  version: { id: 'v', site_id: 's1', name: 'Mayo', created_at: '', published_at: null, is_active: false, is_private: false },
   panels: [panel({}), panel({ id: 'p2', name: 'Derecha', offset_x: 1000, px_per_step: 50, width_px: 500, height_px: 500,
     // Contorno triangular: la esquina inferior derecha de su foto queda fuera del panel
     outline: [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 0, y: 500 }] })],

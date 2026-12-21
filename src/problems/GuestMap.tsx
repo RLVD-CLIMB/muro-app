@@ -5,8 +5,8 @@ import { listSites, type Site } from '../data/sites.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { SitesMap, type Place } from './SitesMap.tsx'
 
-/** Lo que ve quien no tiene cuenta: solo los sitios públicos, que no piden código */
-const isPublic = (s: Site) => !s.is_private && s.status === 'aprobado' && s.lat !== null && s.lng !== null
+/** Con ubicación y aprobado; los bloqueados (solo paredes privadas) los dice la base aparte */
+const onMap = (s: Site) => s.status === 'aprobado' && s.lat !== null && s.lng !== null
 const kindLabel = (s: Site) => (s.kind === 'calle' ? 'Muro callejero' : 'Rocódromo')
 
 /** La primera pantalla sin cuenta: elegir en el mapa dónde se escala */
@@ -18,10 +18,14 @@ export function GuestMap({ onPick, note }: { onPick: (siteId: string) => void; n
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let alive = true
-    listSites().then((all) => { if (alive) setSites(all.filter(isPublic)) }, () => { if (alive) setFailed(true) })
+    Promise.all([listSites(), guestLockedSites()]).then(([all, locked]) => {
+      if (!alive) return
+      const closed = new Set(locked.map((l) => l.id))
+      setSites(all.filter((s) => onMap(s) && !closed.has(s.id)))
+      setLockedSites(locked)
+    }, () => { if (alive) setFailed(true) })
     // Las fotos son un adorno: si fallan, las fichas salen sin ellas
     guestPhotos().then((p) => { if (alive) setPhotos(p) }, () => {})
-    guestLockedSites().then((l) => { if (alive) setLockedSites(l) }, () => {})
     return () => { alive = false }
   }, [])
 

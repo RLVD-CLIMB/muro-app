@@ -1218,6 +1218,7 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          is_private: boolean
           name: string
           published_at: string | null
           site_id: string
@@ -1227,6 +1228,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          is_private?: boolean
           name: string
           published_at?: string | null
           site_id?: string
@@ -1235,6 +1237,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          is_private?: boolean
           name?: string
           published_at?: string | null
           site_id?: string

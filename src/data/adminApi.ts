@@ -24,10 +24,16 @@ export async function listVersions(): Promise<VersionWithPanels[]> {
   }))
 }
 
-export async function createVersion(name: string, siteId: string): Promise<WallVersion> {
-  const { data, error } = await supabase.from('wall_versions').insert({ name: name.trim(), site_id: siteId }).select().single()
+export async function createVersion(name: string, siteId: string, isPrivate = true): Promise<WallVersion> {
+  const { data, error } = await supabase.from('wall_versions').insert({ name: name.trim(), site_id: siteId, is_private: isPrivate }).select().single()
   if (error || !data) throw new Error('No se pudo crear la pared')
   return data
+}
+
+/** Pública (cualquiera con cuenta la ve) o privada (hace falta su código). Solo el admin. */
+export async function setWallPrivacy(id: string, isPrivate: boolean): Promise<void> {
+  const { data, error } = await supabase.from('wall_versions').update({ is_private: isPrivate }).eq('id', id).select('id')
+  if (error || !data?.length) throw new Error('No se pudo cambiar quién ve la pared')
 }
 
 /**

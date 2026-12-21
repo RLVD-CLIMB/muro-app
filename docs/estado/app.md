@@ -96,3 +96,10 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Fotos del muro en las fichas sin cuenta: migración `20270107100000` (`guest_site_photos`), también solo en pruebas.
 - Pendiente: aplicar `20270107` y `20270108` a `muro-dev` junto con las demás cuando se pase a la app real. CSS viejo de `.site-card`/`.active-site` ya sin uso.
 - Sin cuenta también se ven los sitios privados, bloqueados (RPC `guest_locked_sites`, migración `20270109100000`, solo en pruebas; solo nombre, tipo y lugar). Los favoritos (corazón y botón) son solo para la cuenta Básica.
+
+## Paredes públicas y privadas dentro de un sitio (2026-12-21)
+- La privacidad pasa de sitio a **pared**: `wall_versions.is_private` (migración `20270110100000`, aplicada solo en pruebas; las paredes heredan lo que era su sitio, las nuevas nacen privadas). Un sitio puede tener de las dos.
+- Admin → sitio: el selector «Público / Privado» de arriba filtra qué paredes se ven; la privacidad de una pared se cambia en sus opciones (⋯ → «Hacer pública/privada»). Una pared nueva nace con lo que esté elegido arriba. `sites.is_private` queda solo como valor inicial al crear el sitio y para la etiqueta de un sitio sin paredes.
+- Sin cuenta: un sitio sale bloqueado solo si tiene paredes privadas activas y ninguna pública; con alguna pública, enseña esa.
+- Para la base real: tras las migraciones, `dev-demo/sputnik-real.sql` (ignorado por git) renombra el sitio del grupo a Sputnik Berango, privado, con su ubicación en el mapa.
+- `test_200_registro_y_chat` (adjuntos) falla en pruebas desde antes de esto: no es de esta tarea.

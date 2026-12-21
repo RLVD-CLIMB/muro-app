@@ -20,7 +20,7 @@ const problem = (id: string, name: string, roles: object) => ({
 const wall = { version: { id: 'v', name: 'P', site_id: 's' }, panels: [], holds: [] }
 const open = () => { render(<MemoryRouter><GuestHome /></MemoryRouter>) }
 const site = (id: string, name: string, extra: object = {}) => ({ id, name, kind: 'rocodromo', is_private: false, lat: 43, lng: -3, status: 'aprobado', group_id: null, ...extra })
-beforeEach(() => { localStorage.clear(); m.guestLockedSites.mockResolvedValue([]); m.guestPhotos.mockResolvedValue({ s1: 'https://fotos.invalid/s1.jpg' }); sites.listSites.mockResolvedValue([site('s1', 'Sputnik'), site('s2', 'Del grupo', { is_private: true }), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
+beforeEach(() => { localStorage.clear(); m.guestLockedSites.mockResolvedValue([]); m.guestPhotos.mockResolvedValue({ s1: 'https://fotos.invalid/s1.jpg' }); sites.listSites.mockResolvedValue([site('s1', 'Sputnik'), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
 
 test('sin cuenta es la misma pantalla, con su ficha, y se pasa de un bloque a otro', async () => {
   const user = userEvent.setup()

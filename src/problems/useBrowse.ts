@@ -57,7 +57,7 @@ export function useBrowse(wanted: string | null, guest?: GuestSample): Browse {
 
   if (guest) {
     const { id, name, site_id } = guest.wall.version
-    const only = [{ id, name, site_id, is_active: true }]
+    const only = [{ id, name, site_id, is_active: true, is_private: false }]
     return { walls: only, selected: only, problems: guest.problems, failed: false, remove }
   }
   return { walls, selected, problems: loaded?.key === key ? loaded.problems : null, failed, remove }

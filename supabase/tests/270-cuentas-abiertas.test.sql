@@ -29,7 +29,7 @@ begin
   return next throws_ok($q$ select public.open_account('X') $q$, '42501', null, 'sin sesión no hay cuenta');
 
   perform tests.as_owner();
-  update public.sites set is_private = true where id = '50000000-0000-0000-0000-000000000001';
+  update public.wall_versions set is_private = true where site_id = '50000000-0000-0000-0000-000000000001';
   perform tests.as_anon();
   return next is(public.guest_sample(43.001, -3.0), null, 'si es privado, nada');
 

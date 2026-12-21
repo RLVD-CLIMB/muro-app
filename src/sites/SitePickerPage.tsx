@@ -46,6 +46,7 @@ export function SitePickerPage() {
   const walls = data?.walls ?? []
   const current = siteWalls(walls)[0]?.site_id
   const entered = (s: Site) => walls.filter((w) => w.site_id === s.id && data?.access.includes(w.id)).map((w) => w.id)
+  const enteredPrivate = (s: Site) => walls.some((w) => w.site_id === s.id && w.is_private && data?.access.includes(w.id))
   /** Se puede ver: tiene alguna pared a la vista (la base solo enseña las permitidas) */
   const open = (s: Site) => walls.some((w) => w.site_id === s.id)
 
@@ -126,7 +127,7 @@ export function SitePickerPage() {
       <SitesMap places={places} initial={current} onPick={(p) => choose(byId(p.id))} onLocked={(p) => setLocked(byId(p.id))} onFavorite={basic ? (p) => void favorite(p) : undefined}
         back={<BackLink to="/" label="Muro" />}
         legend={basic ? <div className="quick gm-legend" role="group" aria-label="Ver"><button type="button" aria-pressed={onlyFavs} onClick={() => setOnlyFavs((v) => !v)}>♥ Favoritos</button></div> : undefined}
-        extra={(p) => { const s = byId(p.id); return s.is_private && entered(s).length > 0 ? <button type="button" className="link danger gm-leave" aria-label={`Quitar ${s.name}`} onClick={() => void leave(s)}>Quitar</button> : null }}
+        extra={(p) => { const s = byId(p.id); return enteredPrivate(s) ? <button type="button" className="link danger gm-leave" aria-label={`Quitar ${s.name}`} onClick={() => void leave(s)}>Quitar</button> : null }}
         status={<>
           {data === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
           {error && asking === null && <p role="alert" className="error">{error}</p>}

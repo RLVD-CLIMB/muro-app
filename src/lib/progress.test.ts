@@ -1,4 +1,4 @@
-import { gradeCounts, level, monthlyProgress } from './progress.ts'
+import { gradeCounts, level, monthlyProgress, periodProgress } from './progress.ts'
 
 const a = (problemId: string, climbedOn: string, problemGrade: number) => ({ problemId, climbedOn, problemGrade })
 
@@ -32,4 +32,10 @@ test('el nivel actual es la media top 5 de los últimos 90 días; el máximo es 
 test('cuántos bloques distintos de cada grado, el más duro primero', () => {
   expect(gradeCounts([a('p1', '2026-01-01', 4), a('p1', '2026-02-01', 4), a('p2', '2026-01-01', 4), a('p3', '2026-01-01', 9)]))
     .toEqual([{ grade: 9, count: 1 }, { grade: 4, count: 2 }])
+})
+
+test('por semana (empieza en lunes) y por año', () => {
+  const rows = [a('p1', '2026-12-06', 4), a('p2', '2026-12-07', 8), a('p3', '2026-12-13', 6)]
+  expect(periodProgress(rows, '2026-12-14', 'week').map((w) => [w.month, w.count])).toEqual([['2026-11-30', 1], ['2026-12-07', 2], ['2026-12-14', 0]])
+  expect(periodProgress([a('p', '2024-05-01', 3)], '2026-02-01', 'year').map((y) => y.month)).toEqual(['2024', '2025', '2026'])
 })

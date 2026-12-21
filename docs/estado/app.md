@@ -108,3 +108,4 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Las 17 migraciones de `20261228100000` a `20270110100000` se aplicaron a `muro-dev` (ensayo deshecho antes, sin apodos repetidos; 10 personas con Básica y acceso; bloques y ascensos intactos). El sitio del grupo quedó con su nombre real, privado y en el mapa. `main` es ahora el rediseño y está desplegado en Cloudflare.
 - En `muro-dev` solo falla `test_200_registro_y_chat` (los adjuntos ya se pueden mandar y el test sigue diciendo que no): pendiente de actualizar.
 - Siguen: apagar GitHub Pages y quitar `MudanzaAviso` el 2026-12-26; fase 8 (administrador de sitio y socios); probar en iPhone gestos, hojas, mapa y registro con código real.
+- Gráfica de «Mi progreso en detalle» (2026-12-21): siempre sale, con selector Semanal (por defecto, semanas desde el lunes), Mensual y Anual; sustituye a los chips de periodo. `periodProgress(climbs, today, unit)` en `src/lib/progress.ts`.

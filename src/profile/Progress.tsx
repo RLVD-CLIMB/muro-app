@@ -176,7 +176,8 @@ export function Progress({ ascents, today = new Date().toISOString().slice(0, 10
     return (
       <>
         {tiles}
-        {months.length >= 3 && <div className="chart-box"><Timeline months={months} show="all" /></div>}
+        {months.length >= 3 ? <div className="chart-box"><Timeline months={months} show="all" /></div>
+          : <p className="muted">La gráfica por meses aparece cuando lleves tres meses.</p>}
       </>
     )
   }

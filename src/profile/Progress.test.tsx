@@ -54,3 +54,8 @@ test('sin ascensiones lo dice', () => {
   render(<Progress ascents={[]} />)
   expect(screen.getByText('Cuando apuntes ascensiones, aquí verás tu progresión')).toBeInTheDocument()
 })
+
+test('en el detalle, con menos de tres meses, explica por qué no hay gráfica', () => {
+  render(<Progress ascents={[ascent('a', '2026-12-01', 8)]} today="2026-12-20" part="detail" />)
+  expect(screen.getByText('La gráfica por meses aparece cuando lleves tres meses.')).toBeInTheDocument()
+})

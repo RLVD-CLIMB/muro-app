@@ -140,7 +140,7 @@ begin
     values ('51000000-0000-0000-0000-000000000001', '2027-01-05', 18, 11) $q$, '23514', null, 'el esfuerzo va de 1 a 10');
   insert into public.messages (coach_id, client_id, body) values (tests.uid('B'), tests.uid('C'), 'Hecho, me costó');
   return next throws_ok($q$ insert into public.messages (coach_id, client_id, body, attachments)
-    values (tests.uid('B'), tests.uid('C'), 'foto', '[{"path":"x"}]') $q$, '42501', null, 'los adjuntos aún no se pueden mandar');
+    values (tests.uid('B'), tests.uid('C'), 'fotos', '[1,2,3,4,5]') $q$, '23514', null, 'como mucho cuatro adjuntos por mensaje');
 
   perform tests.as_user('B');
   return next ok((select count(*) from public.session_logs) = 1 and (select value from public.exercise_logs) = 18,

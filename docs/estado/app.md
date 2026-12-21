@@ -1,11 +1,8 @@
 # Carril: App general (bloques, muro, administración, comunidad)
 
-Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-19.
+Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-21.
 
-## Rediseño (rama `rediseno`, carpeta `../muro-rediseno`, desde 2026-12-19)
-- Todo de una vez, comprobando cada bloque. Vista previa: `https://rediseno.spraywall-3sg.pages.dev` (Actions → Desplegar en Cloudflare, sobre la rama), con la base de pruebas `spraywall-pruebas` (esta carpeta está enlazada a ella). Nada en `muro-dev` ni en `main` sin OK. No hay facturación.
-- Hecho: sitios y planes por persona (migración `20261228100000`, test 240) y arreglos de pantallas. Falta: sitios/códigos/sin cuenta, comunidad/perfil/detalle, socios y Entreno.
-- En la base de pruebas, `test_04` falla mientras no haya ninguna persona real registrada.
+El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `rediseno` (carpeta `../muro-rediseno`) sigue enlazada a la base de pruebas `spraywall-pruebas` y su vista previa es `https://rediseno.spraywall-3sg.pages.dev`: sirve para probar lo siguiente antes de publicarlo.
 
 ## Estado
 Todo el código está en `main` y desplegado en Cloudflare (dirección principal) y GitHub Pages (2026-12-19). Migraciones aplicadas en `muro-dev` hasta `20270110100000_paredes_publicas_y_privadas.sql` (2026-12-21).
@@ -29,14 +26,13 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 **Zoom y arrastre en el creador** (lo que vio el usuario): Chromium de escritorio no reproduce la lentitud (60 fps en todo), pero apagando piezas una a una, solo los 474 contornos grises de las presas sin marcar cambiaban el trabajo de capas y rasterizado (×4). El creador es la única pantalla que los dibuja todos (`showAllHolds`). Ahora van juntos en un `<path>` por panel (`NeutralHolds` en `HoldShape.tsx`): 1.561 → 21 nodos SVG, capas ~90 → ~19 ms, rasterizado ~16 → ~4 ms durante el gesto. Las presas marcadas, sugeridas, finas o arrastradas siguen siendo elementos propios.
 
 ## Pendiente
-- **26-12:** apagar GitHub Pages (Settings → Pages) y quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`); la Site URL ya está cambiada.
-- La política de privacidad (apartado Entreno) no la ha revisado nadie con conocimientos legales y no menciona los avisos al móvil; la app no comprueba la edad.
+- **26-12:** apagar GitHub Pages (Settings → Pages), quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`) y `deploy.yml`.
+- **Fase 8:** administrador de sitio (`site_admins`) y socios (`site_members`). Sin plan: faltan quién crea sitios, invitación por correo o enlace de un uso, y qué pasa si alguien paga la Básica y además la recibe del rocódromo. El usuario la definirá otro día.
+- **Probar en iPhone con cuentas reales:** gestos y cierre de la ficha, hojas, mapa, favoritos, sitios bloqueados, alta con código, pared pública/privada y gráfica de progreso.
+- La política de privacidad no la ha revisado nadie con conocimientos legales; la app no comprueba la edad.
+- Limpieza: las funciones `guest_wall` y `guest_sample` ya no las usa la app; CSS `.site-card`/`.active-site` sin uso.
 1. **Rendimiento en Android (sin medir en móvil real; ver arriba lo ya medido):** muy lento en Android y fluido en iPhone, sobre todo al crear un bloque. Medido en escritorio: el JavaScript tarda 1–2 ms por toque, el coste está en el repintado (474 presas, 1.561 nodos SVG, fotos de 1762×3993). Sospechosos, por orden: máscaras SVG de las presas marcadas (`HoldShapeView` crea una `mask` con un rectángulo de 2e6 por presa; probar un `clipPath` con `evenodd`), 489 trazos `non-scaling-stroke`, y las fotos grandes sin versión reducida. **Hace falta medir en un móvil real** (el navegador integrado no sirve; su temporización salió cuantizada). Los tests de `HoldShape` buscan `[mask]`: cambiarlos si se cambia la técnica.
-2. ~~Probar «Añadir caras» con una pared real~~ **Hecho (2026-12-19):** el usuario añadió en la app real una cara a la izquierda; está montada y funciona bien.
-3. **Probar en móvil real:** gestos de la tarjeta, descripción grande, variantes de punta a punta con cuentas reales.
-4. **Insignias** «25 bloques» y «5 en un día» solo existen en la copia 5190; en la base real están las 4 de siempre.
-5. **Cloudflare Pages:** preparado (`deploy-cloudflare.yml`, `dist/_headers`, `docs/despliegue.md` §6) pero sin montar; faltan cuenta, proyecto y secrets del usuario.
-6. Para probar en la copia local desde esta carpeta hace falta `dev-demo/` (vive en `../muro-app`, ignorada por git). Falta decidir cómo compartirla (copia o enlace); aún no se hizo.
+2. **Insignias** «25 bloques» y «5 en un día» solo existen en la copia 5190; en la base real están las 4 de siempre.
 
 ## Auditoría del 2026-12-04: hallazgos medios (revisado 2026-12-13)
 1. Límite global de códigos falsos: **cerrado** (2026-12-20). Se queda en 5 fallos por persona y 100 en total por hora (`20261218100000`). El usuario acepta que agotar el tope común bloquee las altas durante una hora. Desde `20270105100000` se avisa desde el tercer fallo y la hora cuenta desde el quinto; al entrar con contraseña, mismo aviso y bloqueo solo en el navegador (`src/auth/tries.ts`; en servidor pide el plan Teams).
@@ -106,6 +102,6 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 
 ## Rediseño publicado en la app principal (2026-12-21)
 - Las 17 migraciones de `20261228100000` a `20270110100000` se aplicaron a `muro-dev` (ensayo deshecho antes, sin apodos repetidos; 10 personas con Básica y acceso; bloques y ascensos intactos). El sitio del grupo quedó con su nombre real, privado y en el mapa. `main` es ahora el rediseño y está desplegado en Cloudflare.
-- En `muro-dev` solo falla `test_200_registro_y_chat` (los adjuntos ya se pueden mandar y el test sigue diciendo que no): pendiente de actualizar.
-- Siguen: apagar GitHub Pages y quitar `MudanzaAviso` el 2026-12-26; fase 8 (administrador de sitio y socios); probar en iPhone gestos, hojas, mapa y registro con código real.
+- `test_200_registro_y_chat` estaba desfasado (decía que no se podían mandar adjuntos): actualizado y en verde en la base de pruebas.
+- Siguen: apagar GitHub Pages y quitar `MudanzaAviso` el 2026-12-26; fase 8 (administrador de sitio y socios); probar en iPhone.
 - Gráfica de «Mi progreso en detalle» (2026-12-21): siempre sale, con selector Semanal (por defecto, semanas desde el lunes), Mensual y Anual; sustituye a los chips de periodo. `periodProgress(climbs, today, unit)` en `src/lib/progress.ts`.

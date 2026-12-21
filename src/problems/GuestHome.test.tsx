@@ -20,12 +20,12 @@ const problem = (id: string, name: string, roles: object) => ({
 const wall = { version: { id: 'v', name: 'P', site_id: 's' }, panels: [], holds: [] }
 const open = () => { render(<MemoryRouter><GuestHome /></MemoryRouter>) }
 const site = (id: string, name: string, extra: object = {}) => ({ id, name, kind: 'rocodromo', is_private: false, lat: 43, lng: -3, status: 'aprobado', group_id: null, ...extra })
-beforeEach(() => { localStorage.clear(); m.guestLockedSites.mockResolvedValue([]); m.guestPhotos.mockResolvedValue({ s1: 'https://fotos.invalid/s1.jpg' }); sites.listSites.mockResolvedValue([site('s1', 'Sputnik'), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
+beforeEach(() => { localStorage.clear(); m.guestLockedSites.mockResolvedValue([]); m.guestPhotos.mockResolvedValue({ s1: 'https://fotos.invalid/s1.jpg' }); sites.listSites.mockResolvedValue([site('s1', 'Muro Norte'), site('s3', 'Sin mapa', { lat: null, lng: null })]) })
 
 test('sin cuenta es la misma pantalla, con su ficha, y se pasa de un bloque a otro', async () => {
   const user = userEvent.setup()
   localStorage.setItem('sitio-actual', 's1')
-  m.guestWall.mockResolvedValue({ site: 'Sputnik', wall, problems: [problem('a', 'Uno', { h1: 'start' }), problem('b', 'Dos', { h1: 'start', h2: 'top' })] })
+  m.guestWall.mockResolvedValue({ site: 'Muro Norte', wall, problems: [problem('a', 'Uno', { h1: 'start' }), problem('b', 'Dos', { h1: 'start', h2: 'top' })] })
   open()
   expect(await screen.findByText(/Uno/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Bloque siguiente' }))
@@ -40,12 +40,12 @@ test('sin cuenta es la misma pantalla, con su ficha, y se pasa de un bloque a ot
 
 test('sin sitio elegido, lo primero es el mapa con los sitios públicos; al tocar uno se ve su muestra', async () => {
   const user = userEvent.setup()
-  m.guestWall.mockResolvedValue({ site: 'Sputnik', wall, problems: [problem('a', 'Uno', { h1: 'start' })] })
+  m.guestWall.mockResolvedValue({ site: 'Muro Norte', wall, problems: [problem('a', 'Uno', { h1: 'start' })] })
   open()
   expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
   // Solo públicos y con ubicación: un único punto en el mapa, elegido de entrada
   expect(await screen.findAllByRole('button', { name: /^Punto / })).toHaveLength(1)
-  const ficha = await screen.findByRole('button', { name: /Sputnik.*Ver bloques/ })
+  const ficha = await screen.findByRole('button', { name: /Muro Norte.*Ver bloques/ })
   // La foto de su pared de fondo
   await waitFor(() => expect(ficha.style.backgroundImage).toContain('s1.jpg'))
   await user.click(ficha)
@@ -53,7 +53,7 @@ test('sin sitio elegido, lo primero es el mapa con los sitios públicos; al toca
   expect(m.guestWall).toHaveBeenCalledWith('s1')
   expect(localStorage.getItem('sitio-actual')).toBe('s1')
   // El nombre del sitio devuelve al mapa
-  await user.click(screen.getByRole('button', { name: 'Rocódromo: Sputnik. Cambiar' }))
+  await user.click(screen.getByRole('button', { name: 'Rocódromo: Muro Norte. Cambiar' }))
   expect(await screen.findByRole('heading', { name: '¿Dónde escalamos hoy?' })).toBeInTheDocument()
 })
 

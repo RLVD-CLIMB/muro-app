@@ -114,7 +114,7 @@ test('el cliente ve su plan en agenda y en calendario, y abre un día', async ()
   await user.click(screen.getByRole('button', { name: 'Mié 6 de enero: Gimnasio' }))
   expect(screen.getByRole('heading', { name: 'Gimnasio' })).toBeInTheDocument()
   expect(screen.getByText(/^Mié 6 de enero/)).toBeInTheDocument()
-  expect(screen.getByText('4 × 6 · +20 kg · descanso 1′30″')).toBeInTheDocument()
+  expect(screen.getByText('4 × 6 · 20 kg · descanso 1′30″')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Press banca/ }))
   expect(screen.getByRole('dialog', { name: 'Press banca' })).toHaveTextContent('Compensatorio')
   await user.click(screen.getByRole('button', { name: 'Cerrar' }))
@@ -876,6 +876,33 @@ test('en el plan propio dice cuánto poner según la última vez', async () => {
   renderPage()
   await user.click(await screen.findByRole('button', { name: 'Empezar' }))
   expect(screen.getByRole('dialog', { name: 'Gimnasio' })).toHaveTextContent('La última vez con 20 kg te sobraba: hoy prueba con 22,5 kg.')
+})
+
+test('en la semana 2 el peso ya ha subido, antes y durante la sesión, y en el plan propio manda esa subida', async () => {
+  const user = userEvent.setup()
+  training()
+  const mine = { ...plan, owner_id: 'u1', start_date: '2026-12-28' }
+  api.listPlans.mockResolvedValue([mine])
+  api.getPlan.mockResolvedValue({ ...detail, plan: mine, exercises: [{ ...detail.exercises[0]!, load_kg: 40, load_step: 2.5 }] })
+  api.listExerciseLogs.mockResolvedValue([{ id: 'm', session_log_id: 'otra', session_exercise_id: 'e1', exercise_id: 'x', date: '2027-01-01', value: 20, rpe: 5, note: '' }])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Gimnasio' }))
+  expect(await screen.findByRole('list', { name: 'Ejercicios' })).toHaveTextContent('4 × 6 · 42,5 kg')
+  await user.click(screen.getByRole('button', { name: 'Empezar' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  expect(run).toHaveTextContent('42,5 kg · 6 repeticiones')
+  expect(run).not.toHaveTextContent('hoy prueba con')
+})
+
+test('con un % del test que sube, el cliente ve sus kilos', async () => {
+  const user = userEvent.setup()
+  training()
+  api.getPlan.mockResolvedValue({ ...detail, plan: { ...plan, start_date: '2026-12-28' }, exercises: [{ ...detail.exercises[0]!, load_kg: null, load_pct: 80, load_step: 2.5, test_exercise_id: 't' }] })
+  api.listPlans.mockResolvedValue([{ ...plan, start_date: '2026-12-28' }])
+  api.listExerciseLogs.mockResolvedValue([{ id: 'm', session_log_id: 'otra', session_exercise_id: null, exercise_id: 't', date: '2027-01-01', value: 20, rpe: null, note: '' }])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Gimnasio' }))
+  expect(await screen.findByRole('list', { name: 'Ejercicios' })).toHaveTextContent('4 × 6 · 16,5 kg')
 })
 
 test('decir que un ejercicio molesta lo quita del plan y lo recuerda', async () => {

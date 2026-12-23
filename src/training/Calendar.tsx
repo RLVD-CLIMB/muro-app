@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlan, listExerciseLogs, listExercises, listSessionLogs, moveClientSession, saveSessionLog, type Exercise, type ExerciseLog, type Plan, type PlanDetail, type SessionLog } from '../data/training.ts'
-import { phaseOf, addDays, fingerSessions, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { phaseOf, addDays, fingerSessions, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, exercisesOf, weekdayOf, type PlannedDay } from '../lib/training.ts'
 import { effortWord } from '../lib/session.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
@@ -188,7 +188,7 @@ export function Day({ readOnly, sessions, detail, exercises, weekDays, logOf, le
             {notes && <p>{notes}</p>}
             {s.done && log?.comment && <p className="muted">«{log.comment}»</p>}
             {(() => {
-              const list = sortBySection(detail.exercises.filter((e) => e.session_id === s.session.id))
+              const list = exercisesOf(detail.exercises, s)
               const done = list.flatMap((e) => { const x = exercises.get(e.exercise_id); return x ? [x] : [] })
               const heavy = levelWarnings(done, level)
               return (

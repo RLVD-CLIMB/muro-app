@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest'
-import { sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { inWeek, exercisesOf, sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -55,7 +55,7 @@ describe('prescripción y vídeo', () => {
     expect(prescriptionText({ sets: 5, reps: null, work_s: 10, rest_s: null, set_rest_s: 180, load_kg: null, load_pct: 85,
       rpe_target: null, grade_min: null, grade_max: null })).toBe('5 series · 10″ · 85 % del test · descanso 3′')
     expect(prescriptionText({ sets: 4, reps: 6, work_s: null, rest_s: null, set_rest_s: 90, load_kg: 20, load_pct: null,
-      rpe_target: 8, grade_min: null, grade_max: null })).toBe('4 × 6 · +20 kg · RPE 8 · descanso 1′30″')
+      rpe_target: 8, grade_min: null, grade_max: null })).toBe('4 × 6 · 20 kg · RPE 8 · descanso 1′30″')
     expect(prescriptionText({ sets: 4, reps: 4, work_s: null, rest_s: null, set_rest_s: null, load_kg: -10, load_pct: null,
       rpe_target: null, grade_min: 6, grade_max: 7 })).toBe('4 × 4 · −10 kg · 6B–6B+')
   })
@@ -122,6 +122,33 @@ describe('seguimiento', () => {
     const logs = [{ date: '2026-11-10', done: true, rpe: 6 }, { date: '2026-12-01', done: true, rpe: 9 }, { date: '2026-10-01', done: true, rpe: 2 }]
     expect(compliance(days, logs, '2026-12-04')).toEqual({ due: 3, done: 2, rpe: 7.5 })
     expect(compliance([], [], '2026-12-04')).toEqual({ due: 0, done: 0, rpe: null })
+  })
+})
+
+describe('el peso de cada semana', () => {
+  const base = { sets: null, reps: null, work_s: null, rest_s: null, set_rest_s: null, load_kg: null, load_pct: null,
+    rpe_target: null, grade_min: null, grade_max: null }
+  it('sube lo indicado por cada semana de la fase, en kilos o en % del test', () => {
+    expect(inWeek({ ...base, load_kg: 40, load_step: 2.5 }, 1).load_kg).toBe(40)
+    expect(inWeek({ ...base, load_kg: 40, load_step: 2.5 }, 3)).toMatchObject({ load_kg: 45, load_step: null })
+    expect(inWeek({ ...base, load_pct: 80, load_step: 5 }, 4).load_pct).toBe(95)
+    expect(inWeek({ ...base, load_kg: 40 }, 3).load_kg).toBe(40)
+    expect(inWeek({ ...base, load_step: 2.5 }, 3)).toMatchObject({ load_kg: null, load_pct: null })
+  })
+  it('no se sale de los topes y la ayuda baja hasta cero', () => {
+    expect(inWeek({ ...base, load_pct: 195, load_step: 5 }, 4).load_pct).toBe(200)
+    expect(inWeek({ ...base, load_kg: 499, load_step: 2.5 }, 4).load_kg).toBe(500)
+    expect(inWeek({ ...base, load_kg: -5, load_step: 2.5 }, 3).load_kg).toBe(0)
+  })
+  it('se escribe con coma y sin «+»', () => {
+    expect(prescriptionText({ ...base, sets: 3, reps: 8, load_kg: 42.5 })).toBe('3 × 8 · 42,5 kg')
+    expect(prescriptionText({ ...base, sets: 3, load_pct: 82.5 })).toBe('3 series · 82,5 % del test')
+  })
+  it('los ejercicios de un día: los suyos, en orden y con el peso de su semana', () => {
+    const [, second] = planDays({ start_date: '2027-01-04' }, [block('fuerza', 0, 2)], [session('L', 'fuerza', 0)], [])
+    const row = { ...base, session_id: 'L', section: 'principal' }
+    const list = [{ ...row, id: 'b', position: 1, load_kg: 40, load_step: 2.5 }, { ...row, id: 'a', position: 0 }, { ...row, id: 'z', position: 0, session_id: 'otra' }]
+    expect(exercisesOf(list, second!).map((e) => [e.id, e.load_kg])).toEqual([['a', null], ['b', 42.5]])
   })
 })
 

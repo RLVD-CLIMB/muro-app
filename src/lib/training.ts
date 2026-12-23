@@ -128,6 +128,14 @@ export type Prescription = {
   load_kg: number | null; load_pct: number | null; rpe_target: number | null; grade_min: number | null; grade_max: number | null
   problem_ids?: string[]
   sets_max?: number | null; reps_max?: number | null; ce_max?: number | null // rangos y carácter de esfuerzo
+  load_step?: number | null // lo que sube la carga (kilos o % del test) cada semana de la fase
+}
+
+const within = (v: number | null, up: number, lo: number, hi: number) => (v == null ? null : Math.min(hi, Math.max(lo, v + up)))
+/** El ejercicio con la carga de la semana `n` de la fase ya calculada: por eso sale sin subida. */
+export function inWeek<T extends Prescription>(e: T, n: number): T {
+  const up = (e.load_step ?? 0) * (n - 1)
+  return { ...e, load_kg: within(e.load_kg, up, -200, 500), load_pct: within(e.load_pct, up, 0, 200), load_step: null }
 }
 
 /** Secciones de una sesión, en el orden en que se hacen. */
@@ -143,6 +151,10 @@ export function sortBySection<T extends { section?: string; position: number }>(
   const at = (x: T) => SECTION_ORDER.indexOf(x.section ?? 'principal')
   return [...list].sort((a, b) => at(a) - at(b) || a.position - b.position)
 }
+
+/** Los ejercicios de un día del plan, en orden y con la carga que toca esa semana. */
+export const exercisesOf = <T extends Prescription & { session_id: string; section?: string; position: number }>(list: T[], day: PlannedDay): T[] =>
+  sortBySection(list.filter((e) => e.session_id === day.session.id)).map((e) => inWeek(e, day.blockWeek))
 
 export const CLIMB_LEVELS = { principiante: 'Principiante', intermedio: 'Intermedio', avanzado: 'Avanzado' } as const
 export type ClimbLevel = keyof typeof CLIMB_LEVELS
@@ -161,7 +173,6 @@ export function duration(s: number): string {
   return m === 0 ? `${r}″` : r === 0 ? `${m}′` : `${m}′${r}″`
 }
 
-/** La prescripción de un ejercicio en una línea: «4 × 6 · +20 kg · RPE 8 · descanso 1′30″». */
 /** El grado que se pide: uno solo o de uno a otro; vacío si no pide ninguno. */
 export function gradeRange(p: Pick<Prescription, 'grade_min' | 'grade_max'>): string {
   if (p.grade_min == null && p.grade_max == null) return ''
@@ -170,8 +181,10 @@ export function gradeRange(p: Pick<Prescription, 'grade_min' | 'grade_max'>): st
   return lo === hi ? gradeLabel(lo) : `${gradeLabel(lo)}–${gradeLabel(hi)}`
 }
 
+/** La prescripción de un ejercicio en una línea: «4 × 6 · 20 kg · RPE 8 · descanso 1′30″». */
 export function prescriptionText(p: Prescription): string {
   const parts: string[] = []
+  const comma = (v: number) => String(v).replace('.', ',')
   const range = (n: number, max?: number | null) => (max && max !== n ? `${n}–${max}` : String(n))
   if (p.sets && p.reps) parts.push(`${range(p.sets, p.sets_max)} × ${range(p.reps, p.reps_max)}`)
   else if (p.sets) parts.push(`${range(p.sets, p.sets_max)} ${p.sets === 1 && !p.sets_max ? 'serie' : 'series'}`)
@@ -179,8 +192,8 @@ export function prescriptionText(p: Prescription): string {
   if (p.work_s) parts.push(p.rest_s ? `${duration(p.work_s)}/${duration(p.rest_s)}` : duration(p.work_s))
   if (p.ce_max && p.work_s) parts.push(`CE ${duration(p.work_s)}(${duration(p.ce_max)})`)
   else if (p.ce_max && p.reps) parts.push(`CE ${p.reps}(${p.ce_max})`)
-  if (p.load_pct != null) parts.push(`${p.load_pct} % del test`)
-  else if (p.load_kg != null) parts.push(`${p.load_kg < 0 ? '−' : '+'}${Math.abs(p.load_kg)} kg`)
+  if (p.load_pct != null) parts.push(`${comma(p.load_pct)} % del test`)
+  else if (p.load_kg != null) parts.push(`${p.load_kg < 0 ? '−' : ''}${comma(Math.abs(p.load_kg))} kg`)
   if (p.rpe_target) parts.push(`RPE ${p.rpe_target}`)
   if (gradeRange(p)) parts.push(gradeRange(p))
   if (p.problem_ids?.length) parts.push(p.problem_ids.length === 1 ? '1 bloque elegido' : `${p.problem_ids.length} bloques elegidos`)

@@ -4,7 +4,7 @@ import { FONT_GRADES } from '../lib/grades.ts'
 import { swapFor, type Opinion } from '../lib/onboarding.ts'
 import { suggestLoad } from '../lib/progression.ts'
 import { amount, askedFor, kilosFor, loadFor, sessionEffort, sessionWins, weekCount } from '../lib/session.ts'
-import { gradeRange, latestMark, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, sortBySection, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
+import { gradeRange, latestMark, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, exercisesOf, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { AscentSheet } from '../problems/AscentSheet.tsx'
 import { LiveFigure } from './anim/ExerciseAnim.tsx'
 import { Miniature } from './anim/Miniature.tsx'
@@ -105,7 +105,7 @@ export function SessionRun({ day, days, detail, exercises, marks, log, today, on
   onClose: () => void; onSaved: () => void
 }) {
   const sound = useTrainingSound()
-  const list = sortBySection(detail.exercises.filter((e) => e.session_id === day.session.id))
+  const list = exercisesOf(detail.exercises, day)
   const key = draftKey(day)
   const [draft] = useState(() => loadDraft(key))
   const [i, setI] = useState(() => Math.min(draft?.i ?? 0, list.length))
@@ -166,7 +166,9 @@ export function SessionRun({ day, days, detail, exercises, marks, log, today, on
   // En el plan propio la app aprende de la última vez; en el de un entrenador manda el entrenador
   const tipFor = (e: Planned) => {
     const it = exercises.get(e.exercise_id)
-    return own && it && !it.is_test && e.load_pct == null && (!e.section || e.section === 'principal') ? suggestLoad(before, it, Boolean(e.work_s)) : null
+    // Si el plan ya sube el peso cada semana, manda el plan
+    const rises = detail.exercises.some((x) => x.id === e.id && x.load_step)
+    return own && it && !it.is_test && !rises && e.load_pct == null && (!e.section || e.section === 'principal') ? suggestLoad(before, it, Boolean(e.work_s)) : null
   }
   const facts = (e: Planned) => askedFor(e, loadFor(e, before, tipFor(e)?.kg)) || prescriptionText(e) || 'A tu ritmo'
 
@@ -219,7 +221,7 @@ export function SessionRun({ day, days, detail, exercises, marks, log, today, on
   const test = se?.load_pct != null && se.test_exercise_id ? latestMark(marks, se.test_exercise_id) : null
   const testName = se?.test_exercise_id ? exercises.get(se.test_exercise_id)?.name ?? 'el test' : ''
   const load = se?.load_pct == null || !se.test_exercise_id ? null
-    : test ? `${se.load_pct} % de tu ${testName}: ${amount('kg', test.value)}, ${shortDate(test.date)}` : `Haz antes «${testName}» para calcular la carga`
+    : test ? `${String(se.load_pct).replace('.', ',')} % de tu ${testName}: ${amount('kg', test.value)}, ${shortDate(test.date)}` : `Haz antes «${testName}» para calcular la carga`
   const tip = se && tipFor(se)
   const unitName = x && MEASURE_UNIT[x.measure]
   const markLabel = unitName ? `Tu marca (${unitName})` : 'Tu marca'

@@ -1,6 +1,6 @@
 import type { Exercise, ExerciseLog, PlanDetail, SessionLog } from '../data/training.ts'
 import { doneText, effortOf, effortWord } from '../lib/session.ts'
-import { latestMark, levelWarnings, loadFromTest, prescriptionText, sessionSummary, sortBySection, phaseOf, SESSION_SECTIONS, type PlannedDay } from '../lib/training.ts'
+import { latestMark, levelWarnings, loadFromTest, prescriptionText, sessionSummary, exercisesOf, phaseOf, SESSION_SECTIONS, type PlannedDay } from '../lib/training.ts'
 import { useState } from 'react'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Miniature } from './anim/Miniature.tsx'
@@ -35,7 +35,7 @@ export function SessionPreview({ day, detail, exercises, marks, level, log, subt
   weekDays?: string[]; onMove?: (to: string) => void
 }) {
   const [moving, setMoving] = useState(false)
-  const list = sortBySection(detail.exercises.filter((e) => e.session_id === day.session.id))
+  const list = exercisesOf(detail.exercises, day)
   const sum = sessionSummary(list)
   const known = list.flatMap((e) => exercises.get(e.exercise_id) ?? [])
   const heavy = levelWarnings(known, level)
@@ -43,8 +43,7 @@ export function SessionPreview({ day, detail, exercises, marks, level, log, subt
   /** Con un test hecho, la carga se dice en kilos y no en tanto por ciento. */
   const text = (e: (typeof list)[number]) => {
     const test = e.load_pct != null && e.test_exercise_id ? latestMark(marks, e.test_exercise_id) : null
-    const all = prescriptionText(e)
-    return test ? all.replace(`${e.load_pct} % del test`, `${loadFromTest(e.load_pct!, test.value)} kg`) : all
+    return prescriptionText(test ? { ...e, load_pct: null, load_kg: loadFromTest(e.load_pct!, test.value) } : e)
   }
   const markOf = (e: (typeof list)[number]) => marks.find((m) => log && m.session_log_id === log.id && m.session_exercise_id === e.id)
   return (

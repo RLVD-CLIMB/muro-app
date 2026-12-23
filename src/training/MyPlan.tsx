@@ -1,7 +1,7 @@
 import { useBackable } from '../ui/useBackable.ts'
 import { useMemo, useState } from 'react'
 import type { Exercise, Plan } from '../data/training.ts'
-import { addDays, fingersBackToBack, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
+import { addDays, fingerSessions, fingersBackToBack, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { currentPlan, longDate, useTrainingData } from './Calendar.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
@@ -71,10 +71,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
     if (last?.id === block.id) last.n++
     else runs.push({ id: block.id, name: block.name, goal: block.goal, n: 1 })
   }
-  const fingers = new Set(detail.exercises.filter((e) => {
-    const x = exercises.get(e.exercise_id)
-    return x?.category === 'dedos' && x.capacity === 'fuerza'
-  }).map((e) => e.session_id))
+  const fingers = fingerSessions(detail.exercises, exercises)
   const warning = (monday: string) => {
     const tight = fingersBackToBack(days.filter((x) => mondayOf(x.date) === monday), fingers)
     return tight.length > 0 && <p className="warn" role="status">Dedos dos días seguidos ({tight.map(longDate).join(', ')}): mejor dejar 48 h entre sesiones de dedos.</p>
@@ -105,7 +102,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
             </div>
           ) : on(day).map((s) => (
             <SessionPreview key={s.session.id} day={s} detail={detail} exercises={exercises} marks={marks} level={level}
-              subtitle={longDate(day)} go={s.done ? 'Repetir' : day === today ? (logOf(s)?.partial ? 'Continuar' : 'Empezar') : 'Hacerla ahora'}
+              subtitle={longDate(day)} log={logOf(s)} go={day === today ? (logOf(s)?.partial ? 'Continuar' : 'Empezar') : 'Hacerla ahora'}
               backText="Tu plan" onBack={closeDay} onOpen={setOpen} onStart={() => setRunning(s)}
               weekDays={Array.from({ length: 7 }, (_, i) => addDays(mondayOf(day), i))} onMove={(to) => move(detail.plan.id, s, to)} />
           ))}

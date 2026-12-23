@@ -299,6 +299,19 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .rows .row > .ex-thumb.fig, .ex-thumb.fig { flex: 0 0 60px; width: 60px; height: 60px; border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--text) 9%, transparent); }
 .ex-thumb.fig img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rows .row:has(.fig) { padding-block: 9px; }
+.rows .row > span.res:not(.x, .y, .z, .w) { flex: none; text-align: right; font-weight: 700; font-size: .9375rem; }
+.dijiste { padding: 14px; border-radius: var(--radius); background: var(--glass); border: .5px solid var(--edge); }
+.dijiste small { display: block; color: var(--muted); }
+
+/* ── Hoy: la sesión de esta semana que quedó sin hacer */
+.falta { position: relative; display: grid; gap: 10px; padding: 14px; border-radius: var(--radius); background: var(--glass); border: .5px solid var(--edge); }
+.falta p { margin: 0; padding-right: 40px; }
+.falta p b { display: block; font-size: 1.0625rem; }
+.falta p span { color: var(--muted); }
+.falta .dos-b { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+.falta .dos-b button { margin: 0; border-radius: 999px; min-height: 48px; padding-inline: 8px; }
+.falta .dos-b button:only-child { grid-column: 1 / -1; }
+.falta .x { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; min-height: 0; margin: 0; padding: 0; background: none; color: var(--muted); font-size: 1.25rem; }
 
 /* ── La sesión: nombre arriba, escenario en medio, serie debajo. Nada cambia de sitio, y lo que encoge es la figura */
 .session-run > section, .session-run .pl { min-height: 0; }

@@ -1,5 +1,5 @@
 import { expect, it, describe } from 'vitest'
-import { askedFor, kilosFor, missedSession, sessionEffort, sessionWins, weekCount } from './session.ts'
+import { askedFor, doneText, kilosFor, missedSession, sessionEffort, sessionWins, weekCount } from './session.ts'
 import type { PlannedDay } from './training.ts'
 
 describe('esfuerzo de la sesión', () => {
@@ -33,6 +33,17 @@ describe('lo que toca, en una línea', () => {
     [{}, null, '']])('%j con %s kg → %s', (patch, kg, text) => {
     expect(askedFor({ ...p, ...patch }, kg)).toBe(text)
   })
+})
+
+describe('lo que hiciste en un ejercicio', () => {
+  const p = { sets: 4, sets_max: null, reps: 5, reps_max: null, work_s: null, rest_s: null }
+  const m = { value: 12.5, rpe: 7, edge_mm: null, sets_done: [] }
+  it.each([
+    [p, m, 'kg', '4 × 5 · 12,5\u00a0kg'], [{ ...p, reps: null, work_s: 45 }, { ...m, value: 60 }, 'segundos', '4 series · 60\u00a0s'],
+    [{ ...p, reps: null, work_s: 45 }, { ...m, value: null }, 'segundos', '4 series · 45″'], [{ ...p, reps: null, work_s: 10 }, { ...m, edge_mm: 20 }, 'kg', '4 series · 10″ · 12,5\u00a0kg · 20\u00a0mm'],
+    [p, { ...m, value: null, rpe: null, sets_done: [{ d: 8, p: 12, e: 5 }, { d: 7, p: null, e: 9 }] }, 'kg', '4 × 5 · CE 8(12), 7 · por serie: fácil, muy duro'],
+    [null, m, 'kg', '12,5\u00a0kg'],
+  ] as const)('%j con %j', (ask, mark, measure, text) => { expect(doneText(ask, { ...mark, sets_done: [...mark.sets_done] }, measure)).toBe(text) })
 })
 
 describe('lo que has mejorado', () => {

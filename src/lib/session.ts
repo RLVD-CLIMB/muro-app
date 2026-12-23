@@ -1,9 +1,12 @@
 // Lo que la sesión sabe por ti: los kilos que tocan, cómo ha ido entera, qué has mejorado y qué quedó sin hacer
 import { gradeLabel } from './grades.ts'
-import { addDays, fingersBackToBack, latestMark, loadFromTest, mondayOf, SET_EFFORTS, type PlannedDay, type Prescription } from './training.ts'
+import { addDays, ceText, effortText, fingersBackToBack, latestMark, loadFromTest, mondayOf, prescriptionText, SET_EFFORTS, type PlannedDay, type Prescription, type SetDone } from './training.ts'
 
 /** El botón (Fácil, Justo, Muy duro) que toca a un esfuerzo del 1 al 10. */
 export const effortOf = (rpe: number) => SET_EFFORTS[rpe < 7 ? 0 : rpe < 9 ? 1 : 2]
+
+/** Ese esfuerzo dicho dentro de una frase: «justo». */
+export const effortWord = (rpe: number) => effortOf(rpe)[1].toLowerCase()
 
 /** Cómo ha ido la sesión según sus ejercicios: la media, llevada al botón más cercano; en empate, el más duro. */
 export function sessionEffort(rpes: (number | null)[]): number | null {
@@ -39,6 +42,17 @@ export function askedFor(p: Pick<Prescription, 'reps' | 'reps_max' | 'work_s' | 
   const what = p.work_s ? (p.rest_s ? `${p.work_s} s y descanso de ${p.rest_s} s` : p.work_s < 120 ? `${p.work_s} segundos` : amount('segundos', p.work_s))
     : p.reps ? `${p.reps}${p.reps_max && p.reps_max !== p.reps ? `–${p.reps_max}` : ''} ${p.reps === 1 && !p.reps_max ? 'repetición' : 'repeticiones'}` : ''
   return [kg != null && amount('kg', kg), what].filter(Boolean).join(' · ')
+}
+
+type Noted = { value: number | null; edge_mm?: number | null; sets_done?: SetDone[] }
+/** Lo hecho en un ejercicio: «4 × 5 · 12,5 kg». `ask`: lo que pedía el plan. Las sesiones antiguas traen además el esfuerzo de cada serie. */
+export function doneText(ask: Pick<Prescription, 'sets' | 'sets_max' | 'reps' | 'reps_max' | 'work_s' | 'rest_s'> | null, m: Noted, measure: string): string {
+  const sets = m.sets_done ?? []
+  return [
+    ask && prescriptionText({ sets: ask.sets, sets_max: ask.sets_max, reps: ask.reps, reps_max: ask.reps_max, rest_s: ask.rest_s,
+      work_s: measure === 'segundos' && m.value != null ? null : ask.work_s, set_rest_s: null, load_kg: null, load_pct: null, rpe_target: null, grade_min: null, grade_max: null }),
+    m.value != null && amount(measure, m.value), m.edge_mm && `${m.edge_mm}\u00a0mm`, ceText(sets) && `CE ${ceText(sets)}`, effortText(sets) && `por serie: ${effortText(sets)}`,
+  ].filter(Boolean).join(' · ')
 }
 
 export type Win = { id: string; name: string; text: string; plus: string | null }

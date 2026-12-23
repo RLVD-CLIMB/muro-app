@@ -260,6 +260,10 @@ export function progressSeries(logs: Mark[], exerciseId: string): { date: string
 
 const FINGER_KINDS = ['dedos', 'maximos']
 
+/** Las sesiones que llevan fuerza de dedos, sean del tipo que sean. */
+export const fingerSessions = (rows: { session_id: string; exercise_id: string }[], exercises: Map<string, { category: string; capacity?: string | null }>) =>
+  new Set(rows.filter((e) => { const x = exercises.get(e.exercise_id); return x?.category === 'dedos' && x.capacity === 'fuerza' }).map((e) => e.session_id))
+
 /** Días con dedos (o máximos) justo después de otro: conviene dejar 48 h. `extra`: sesiones de otro tipo que llevan fuerza de dedos. */
 export function fingersBackToBack(days: { date: string; session: { id?: string; kind: string } }[], extra?: Set<string>): string[] {
   const fingerDays = new Set(days.filter((d) => FINGER_KINDS.includes(d.session.kind) || extra?.has(d.session.id ?? '')).map((d) => d.date))

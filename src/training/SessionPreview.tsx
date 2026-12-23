@@ -1,21 +1,40 @@
-import type { Exercise, ExerciseLog, PlanDetail } from '../data/training.ts'
+import type { Exercise, ExerciseLog, PlanDetail, SessionLog } from '../data/training.ts'
+import { doneText, effortOf, effortWord } from '../lib/session.ts'
 import { latestMark, levelWarnings, loadFromTest, prescriptionText, sessionSummary, sortBySection, phaseOf, SESSION_SECTIONS, type PlannedDay } from '../lib/training.ts'
 import { useState } from 'react'
 import { Sheet } from '../ui/Sheet.tsx'
-import { KIND_OF, KindIcon, kindProps } from './kinds.tsx'
+import { Miniature } from './anim/Miniature.tsx'
 
 const dayName = (date: string) => {
   const t = new Date(`${date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' }).replace(',', '')
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-/** Una sesión por dentro, antes de hacerla: sus ejercicios en orden y el botón de empezar. */
-export function SessionPreview({ day, detail, exercises, marks, level, subtitle, go, backText, onBack, onOpen, onStart, weekDays, onMove }: {
+/** Elegir el día al que pasa una sesión. */
+export function MoveSheet({ title, from, days, onMove, onClose }: { title: string; from: string; days: string[]; onMove: (to: string) => void; onClose: () => void }) {
+  const [to, setTo] = useState(from)
+  return (
+    <Sheet title="Mover a otro día" onClose={onClose}>
+      <p className="sub">{`Elige el día al que pasa «${title}». El resto de la semana no cambia.`}</p>
+      <div className="chips44" role="group" aria-label="Día al que pasa">
+        {days.map((d) => <button key={d} type="button" aria-pressed={to === d} onClick={() => setTo(d)}>{dayName(d)}</button>)}
+      </div>
+      <div className="sheet-actions">
+        <button type="button" disabled={to === from} onClick={() => { onMove(to); onClose() }}>{to === from ? 'Elige otro día' : `Mover al ${dayName(to).toLowerCase()}`}</button>
+        <button type="button" className="link" onClick={onClose}>Cancelar</button>
+      </div>
+    </Sheet>
+  )
+}
+
+/** Una sesión por dentro: antes, sus ejercicios en orden y el botón de empezar; después, lo que se hizo. */
+export function SessionPreview({ day, detail, exercises, marks, level, log, subtitle, go, backText, onBack, onOpen, onStart, weekDays, onMove }: {
   day: PlannedDay; detail: PlanDetail; exercises: Map<string, Exercise>; marks: ExerciseLog[]; level: string | null
-  subtitle?: string; go: string; backText: string; onBack: () => void; onOpen: (x: Exercise) => void; onStart: () => void
+  /** Lo apuntado, si está hecha */
+  log?: SessionLog; subtitle?: string; go: string; backText: string; onBack: () => void; onOpen: (x: Exercise) => void; onStart: () => void
   weekDays?: string[]; onMove?: (to: string) => void
 }) {
-  const [moving, setMoving] = useState<string | null>(null)
+  const [moving, setMoving] = useState(false)
   const list = sortBySection(detail.exercises.filter((e) => e.session_id === day.session.id))
   const sum = sessionSummary(list)
   const known = list.flatMap((e) => exercises.get(e.exercise_id) ?? [])
@@ -27,6 +46,7 @@ export function SessionPreview({ day, detail, exercises, marks, level, subtitle,
     const all = prescriptionText(e)
     return test ? all.replace(`${e.load_pct} % del test`, `${loadFromTest(e.load_pct!, test.value)} kg`) : all
   }
+  const markOf = (e: (typeof list)[number]) => marks.find((m) => log && m.session_log_id === log.id && m.session_exercise_id === e.id)
   return (
     <div className="preview">
       <div className="nav-top">
@@ -34,50 +54,42 @@ export function SessionPreview({ day, detail, exercises, marks, level, subtitle,
       </div>
       <div data-fase={phaseOf(day.block.goal)}><span className="phase-badge">{`Semana ${day.blockWeek} de ${day.block.weeks} · ${day.block.name}`}</span></div>
       <h2 className="preview-title">{day.session.title}</h2>
-      <p className="muted page-sub">{[subtitle ?? dayName(day.date), sum.minutes > 0 && `${sum.minutes} min`, `${list.length} ${list.length === 1 ? 'ejercicio' : 'ejercicios'}`, day.done && 'hecha ✓'].filter(Boolean).join(' · ')}</p>
+      <p className="muted page-sub">{[subtitle ?? dayName(day.date), ...(day.done ? ['hecha ✓', log?.rpe != null && effortWord(log.rpe)]
+        : [sum.minutes > 0 && `${sum.minutes} min`, `${list.length} ${list.length === 1 ? 'ejercicio' : 'ejercicios'}`])].filter(Boolean).join(' · ')}</p>
       {notes && <p>{notes}</p>}
-      {heavy.length > 0 && (
+      {heavy.length > 0 && !day.done && (
         <p className="warn" role="status">Pide más nivel del que indicas ({heavy.join(', ')}): es una orientación, hazlo solo si tu entrenador lo ve bien.</p>
       )}
       <ol className="rows ex-rows" aria-label="Ejercicios">
         {list.map((e, i) => {
           const x = exercises.get(e.exercise_id)
+          const mark = markOf(e)
           // Las secciones son parte del método de planificación: solo salen si la sesión tiene más de una
           const sec = e.section ?? 'principal'
           const heading = sec !== (list[i - 1] ? list[i - 1]!.section ?? 'principal' : '') && (sec !== 'principal' || i > 0)
           return (
             <li key={e.id}>
               <button type="button" className="row" disabled={!x} onClick={() => x && onOpen(x)}>
-                <span className="ex-thumb" {...kindProps(KIND_OF[x?.category ?? ''])} aria-hidden="true"><KindIcon kind={KIND_OF[x?.category ?? ''] ?? 'otro'} size={24} /></span>
+                <Miniature name={x?.name} category={x?.category} />
                 <span className="row-txt">
                   {heading && <small className="section-title">{SESSION_SECTIONS[sec as keyof typeof SESSION_SECTIONS] ?? sec}</small>}
                   <b>{x?.name ?? 'Ejercicio'}</b>
-                  <small>{[text(e), e.notes].filter(Boolean).join(' · ')}</small>
+                  <small>{!day.done ? [text(e), e.notes].filter(Boolean).join(' · ') : mark ? doneText(e, mark, x?.measure ?? 'libre') : 'Sin apuntar'}</small>
                 </span>
-                <span className="num" aria-hidden="true">{i + 1}</span>
+                {!day.done ? <span className="num" aria-hidden="true">{i + 1}</span> : mark?.rpe != null && <span className="res">{effortOf(mark.rpe)[1]}</span>}
               </button>
             </li>
           )
         })}
       </ol>
       {onMove && weekDays && !day.done && (
-        <button type="button" className="secondary move-btn" onClick={() => setMoving(day.date)}>
+        <button type="button" className="secondary move-btn" onClick={() => setMoving(true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3v5M15 3v5" /></svg>Mover a otro día
         </button>
       )}
-      <button type="button" className="big-button today-go" onClick={onStart}>{go}</button>
-      {moving && onMove && weekDays && (
-        <Sheet title="Mover a otro día" onClose={() => setMoving(null)}>
-          <p className="sub">{`Elige el día al que pasa «${day.session.title}». El resto de la semana no cambia.`}</p>
-          <div className="chips44" role="group" aria-label="Día al que pasa">
-            {weekDays.map((d) => <button key={d} type="button" aria-pressed={moving === d} onClick={() => setMoving(d)}>{dayName(d)}</button>)}
-          </div>
-          <div className="sheet-actions">
-            <button type="button" disabled={moving === day.date} onClick={() => { onMove(moving); setMoving(null) }}>{moving === day.date ? 'Elige otro día' : `Mover al ${dayName(moving).toLowerCase()}`}</button>
-            <button type="button" className="link" onClick={() => setMoving(null)}>Cancelar</button>
-          </div>
-        </Sheet>
-      )}
+      {day.done && log?.comment && <div className="dijiste"><small>Lo que escribiste</small>{log.comment}</div>}
+      <button type="button" className={`big-button ${day.done ? 'secondary' : 'today-go'}`} onClick={onStart}>{day.done ? 'Repetir la sesión' : go}</button>
+      {moving && onMove && weekDays && <MoveSheet title={day.session.title} from={day.date} days={weekDays} onMove={onMove} onClose={() => setMoving(false)} />}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlan, listExerciseLogs, listExercises, listSessionLogs, moveClientSession, saveSessionLog, type Exercise, type ExerciseLog, type Plan, type PlanDetail, type SessionLog } from '../data/training.ts'
-import { phaseOf, addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { phaseOf, addDays, fingerSessions, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { effortWord } from '../lib/session.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { onPendingChange } from '../data/pendingQueue.ts'
@@ -105,11 +106,7 @@ export function Calendar({ plans, data, today, start = today, coach, level }: { 
   const monday = mondayOf(date)
   const canMove = !readOnly || (plan.owner_id === coach && monday >= mondayOf(today))
   const moveTo = readOnly ? Array.from({ length: 7 }, (_, i) => addDays(monday > today ? monday : today, i)) : weekDays
-  const fingerSessions = new Set(detail.exercises.filter((e) => {
-    const x = exercises.get(e.exercise_id)
-    return x?.category === 'dedos' && x.capacity === 'fuerza'
-  }).map((e) => e.session_id))
-  const tight = fingersBackToBack(days.filter((x) => mondayOf(x.date) === mondayOf(date)), fingerSessions)
+  const tight = fingersBackToBack(days.filter((x) => mondayOf(x.date) === mondayOf(date)), fingerSessions(detail.exercises, exercises))
 
   return (
     <section className="calendar" aria-label={readOnly ? 'Su plan' : 'Mi plan'}>
@@ -186,7 +183,7 @@ export function Day({ readOnly, sessions, detail, exercises, weekDays, logOf, le
           <article key={s.session.id} className={`card session kind-${s.session.kind}`} data-fase={phaseOf(s.block.goal)}>
             <h2>{s.session.title}</h2>
             <p className="muted">{s.block.name} · semana {s.blockWeek} de {s.block.weeks}{s.moved && ' · movida'}{s.done && ' · hecha ✓'}{log?.partial && ' · a medias'}
-              {s.done && log?.rpe != null && ` · esfuerzo ${log.rpe}/10`}</p>
+              {s.done && log?.rpe != null && ` · ${effortWord(log.rpe)}`}</p>
             {!onStart && mover /* el entrenador viene a esto: arriba, sin bajar por los ejercicios */}
             {notes && <p>{notes}</p>}
             {s.done && log?.comment && <p className="muted">«{log.comment}»</p>}

@@ -1,11 +1,11 @@
 import { CoachQuestionnaires, PendingQuestionnaires } from './Questionnaires.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { messageText, kindLabel, shortDate, todayLocal } from '../lib/training.ts'
+import { messageText, kindLabel, todayLocal } from '../lib/training.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
-import { clientLevels, copyPlan, listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, type Group, type Link, type Message, type Plan } from '../data/training.ts'
+import { clientLevels, listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, type Group, type Link, type Message, type Plan } from '../data/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { longDate } from './Calendar.tsx'
@@ -13,6 +13,7 @@ import { Chat } from './Chat.tsx'
 import { initials } from '../lib/initials.ts'
 import { Clients } from './Clients.tsx'
 import { CoachHome } from './CoachHome.tsx'
+import { CoachPlans } from './CoachPlans.tsx'
 import { Groups } from './Groups.tsx'
 import { ClimbList } from './Climbs.tsx'
 import { ConsentBanner } from './Consent.tsx'
@@ -86,7 +87,6 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const [data, setData] = useState<TrainingData>()
   // La pestaña va en la dirección: cada cambio es un paso del historial y «atrás» vuelve a la anterior
   const [params, setParams] = useSearchParams()
-  const navigate = useNavigate()
   const tab = params.get('tab') ?? undefined
   const view = params.get('ver') ?? undefined
   const setTab = (t: string) => { if (t !== tab || view) setParams({ tab: t }) }
@@ -122,10 +122,9 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const oneCoach = current === 'entrenador' && myCoaches.length === 1 ? data?.names.get(myCoaches[0]!) ?? 'Tu entrenador' : null
   const title = editing ? 'Mis planes' : oneCoach ?? { plan: 'Tu plan', planes: 'Planes', biblioteca: 'Biblioteca' }[current as string]
     ?? bar.find(([t]) => t === current)?.[1] ?? 'Entreno'
-  // «Asignar el siguiente» trae a quién y desde cuándo: el plan que se elija se copia para esa persona
-  const next = current === 'planes' && coach && data?.links.find((l) => l.coach_id === me && l.client_id === params.get('para') && l.status === 'activo')?.client_id
-  const from = params.get('desde') ?? today
-  const subtitle = oneCoach ? 'Tu entrenador' : next ? `Elige el siguiente de ${data!.names.get(next) ?? 'tu cliente'}, desde el ${shortDate(from)}` : {
+  // «Asignar el siguiente» trae a quién
+  const next = data?.links.find((l) => l.coach_id === me && l.client_id === params.get('para') && l.status === 'activo')?.client_id
+  const subtitle = oneCoach ? 'Tu entrenador' : {
     hoy: longDate(today), marcas: 'Cómo vas mejorando', biblioteca: 'Toca uno para ver cómo se hace',
   }[current as string]
   const go = (t: string) => { setPlanDay(undefined); setTab(t) }
@@ -135,7 +134,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const note = fromCoach[0]
   const badges = { entrenador: fromCoach.length, resumen: fromClients.length }
   // Las pantallas del entrenador ponen su propia cabecera
-  const own = current === 'resumen' || current === 'clientes'
+  const own = current === 'resumen' || current === 'clientes' || (coach && current === 'planes')
 
   // Quien se entrena solo y aún no tiene plan empieza por las preguntas
   const starting = Boolean(data && profile!.is_self_coached && myPlans.length === 0 && myCoaches.length === 0 && (current === 'hoy' || current === 'plan'))
@@ -150,7 +149,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
     }
   }
 
-  const mode = data && coach && trains && !view && (
+  const mode = data && coach && trains && (!view || current === 'planes') && (
     <div className="seg mode" role="group" aria-label="Mi entreno o mis clientes">
       <button type="button" aria-pressed={!inClients} onClick={() => go('hoy')}>Mi entreno</button>
       <button type="button" aria-pressed={inClients} onClick={() => go('resumen')}>Mis clientes</button>
@@ -215,19 +214,18 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
       {data && current === 'clientes' && (view === 'cuestionarios' ? <CoachQuestionnaires />
         : view === 'grupos' ? <Groups data={data} me={me} onChange={load} />
         : <Clients mode={mode} data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />)}
-      {data && current === 'planes' && asking && <Onboarding me={me} today={today} onCancel={() => setAsking(false)} onDone={() => { setAsking(false); void load(); go('plan') }} />}
-      {data && current === 'planes' && !asking && (
+      {data && coach && current === 'planes' && <CoachPlans key={next} data={data} me={me} today={today} view={view} person={next} mode={mode} onChange={load} />}
+      {data && !coach && current === 'planes' && asking && <Onboarding me={me} today={today} onCancel={() => setAsking(false)} onDone={() => { setAsking(false); void load(); go('plan') }} />}
+      {data && !coach && current === 'planes' && !asking && (
         <>
-          {!coach && <button type="button" className="today-go" onClick={() => setAsking(true)}>Prepárame un plan con unas preguntas</button>}
+          <button type="button" className="today-go" onClick={() => setAsking(true)}>Prepárame un plan con unas preguntas</button>
           <h2 className="planes-h">Mis planes</h2>
-          <PlansList data={data} me={me} coach={coach} onPick={next ? (p) => {
-            copyPlan(p.id, { client: next }, from).then((id) => navigate(`/entreno/planes/${id}`)).catch(() => setError('No se pudo copiar el plan'))
-          } : undefined} />
+          <PlansList data={data} me={me} />
           <h2 className="planes-h">Empezar con una plantilla</h2>
           <p className="goal-pills">
             {(['dedos', 'gimnasio', 'resistencia', 'movilidad'] as const).map((k) => <span key={k} {...kindProps(k)}>{k === 'gimnasio' ? 'Fuerza' : kindLabel(k)}</span>)}
           </p>
-          <Templates clientId={next || (coach ? null : me)} today={next ? from : today} />
+          <Templates clientId={me} today={today} />
         </>
       )}
       {data && current === 'biblioteca' && <Library me={me} />}

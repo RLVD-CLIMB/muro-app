@@ -92,7 +92,7 @@ export function Groups({ data, me, onChange }: { data: TrainingData; me: string;
           </form>
           {group && (
             <>
-              <p className="muted">Plan: {planOf(group) ? <Link to={`/entreno/planes/${planOf(group)!.id}`}>{planOf(group)!.name}</Link> : 'ninguno. Se asigna desde el editor del plan.'}</p>
+              <p className="muted">Plan: {planOf(group) ? <Link to={`/entreno/planes/${planOf(group)!.id}`}>{planOf(group)!.name}</Link> : <>ninguno. Se asigna desde <Link to="/entreno?tab=planes">Planes</Link>.</>}</p>
               <div className="chips">
                 {group.members.map((id) => (
                   <button key={id} type="button" aria-label={`Sacar a ${name(id)} de ${group.name}`} disabled={busy}

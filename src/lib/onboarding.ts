@@ -319,5 +319,5 @@ export const TEMPLATES: Template[] = [
 ]
 export function templatePlan(t: Template): PlanSpec {
   const a: Answers = { edad: 2, anos: 2, constante: t.strong ? 3 : 1, grado: 1, dolor: 0, domi: 2, regleta: t.strong ? 3 : 1, objetivo: 3, dias: [], tiempo: 1, material: [0, 1, 2, 3], fecha: 0, via: 2, disciplina: 3, lesion: 0, roca: [], sueno: 1 }
-  return build(t.name, t.phases, t.week, a, t.strong ? 'intermedio' : 'principiante')
+  return build(t.week.length ? t.name : 'Plan en blanco', t.phases, t.week, a, t.strong ? 'intermedio' : 'principiante')
 }

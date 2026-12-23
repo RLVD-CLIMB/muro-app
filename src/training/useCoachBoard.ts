@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getPlan, listClientsSessionLogs, type PlanDetail } from '../data/training.ts'
+import { getPlan, listClientsSessionLogs, listPlanBlocks, type PlanDetail } from '../data/training.ts'
+import { lastEnd, type BlockOf } from '../lib/assign.ts'
 import { coachBoard, type BoardClient } from '../lib/coachBoard.ts'
-import { planDays, planEnd, phaseOf } from '../lib/training.ts'
+import { planDays, phaseOf } from '../lib/training.ts'
 import { plansFor, type TrainingData } from './TrainingPage.tsx'
 
 const SEEN = 'entreno-visto'
@@ -21,15 +22,15 @@ export const activeClients = (data: TrainingData, me: string) =>
 export function useCoachBoard(data: TrainingData, me: string, unread: string[], today: string) {
   const ids = activeClients(data, me)
   const planIds = [...new Set(ids.flatMap((id) => currentPlan(data, id, today)?.id ?? []))]
-  const key = `${ids.join(',')}|${planIds.join(',')}`
-  const [loaded, setLoaded] = useState<{ plans: Map<string, PlanDetail>; logs: Awaited<ReturnType<typeof listClientsSessionLogs>> }>()
+  const key = `${ids.join(',')}|${data.plans.map((p) => p.id).join(',')}`
+  const [loaded, setLoaded] = useState<{ blocks: BlockOf[]; plans: Map<string, PlanDetail>; logs: Awaited<ReturnType<typeof listClientsSessionLogs>> }>()
   const [failed, setFailed] = useState(false)
   const [seen, setSeen] = useState(readSeen)
 
   useEffect(() => {
     let alive = true
-    Promise.all([Promise.all(planIds.map(getPlan)), listClientsSessionLogs(ids)])
-      .then(([plans, logs]) => { if (alive) setLoaded({ plans: new Map(plans.flatMap((p) => (p ? [[p.plan.id, p]] : []))), logs }) })
+    Promise.all([Promise.all(planIds.map(getPlan)), listClientsSessionLogs(ids), listPlanBlocks()])
+      .then(([plans, logs, blocks]) => { if (alive) setLoaded({ blocks, plans: new Map(plans.flatMap((p) => (p ? [[p.plan.id, p]] : []))), logs }) })
       .catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` resume clientes y planes
@@ -41,7 +42,8 @@ export function useCoachBoard(data: TrainingData, me: string, unread: string[], 
     return {
       id, name: data.names.get(id) ?? 'Miembro', logs,
       days: d ? planDays(d.plan, d.blocks, d.sessions, logs.filter((l) => l.plan_id === d.plan.id)) : [],
-      plan: d && { id: d.plan.id, end: planEnd(d.plan, d.blocks) },
+      // Cuenta el último que tenga: con el siguiente ya puesto, no se le acaba
+      plan: d && { id: d.plan.id, end: lastEnd(plansFor(data, id), loaded!.blocks)! },
       phase: d?.blocks[0] && phaseOf(d.blocks[0].goal),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

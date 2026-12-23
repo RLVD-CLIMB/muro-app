@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { choose } from '../test/menu.ts'
@@ -8,6 +8,8 @@ const api = vi.hoisted(() => ({
   listExercises: vi.fn(async () => [] as unknown[]),
   listLinks: vi.fn(async () => [{ coach_id: 'k', client_id: 'c', status: 'activo' }]),
   listGroups: vi.fn(async () => [] as unknown[]),
+  listPlans: vi.fn(async () => [detail.plan]),
+  listPlanBlocks: vi.fn(async () => []), listWeekKinds: vi.fn(async () => []),
   clientLevels: vi.fn(async () => new Map()),
   savePlan: vi.fn(async (..._a: unknown[]) => ({ id: 'p2' })),
   saveBlock: vi.fn(async (..._a: unknown[]) => ({ id: 'b2' })),
@@ -43,15 +45,37 @@ beforeEach(() => {
   api.getPlan.mockResolvedValue(detail)
 })
 
-test('un plan nuevo empieza el lunes siguiente y se guarda para el cliente elegido', async () => {
+test('dice para quién es y desde cuándo, y cambiar la fecha lo guarda sin tocar a la persona', async () => {
+  renderAt('/entreno/planes/p')
+  expect(await screen.findByText('Clara')).toBeInTheDocument()
+  expect(document.querySelector('.for-row')).toHaveTextContent('Para Clara desde el11 ene')
+  fireEvent.change(screen.getByLabelText('Empieza la semana del'), { target: { value: '2027-01-20' } })
+  await waitFor(() => expect(api.savePlan).toHaveBeenCalledWith({ name: 'Temporada', start_date: '2027-01-18', client_id: 'c', group_id: null }, 'p'))
+})
+
+test('una plantilla dice que se asigna una copia', async () => {
   const user = userEvent.setup()
-  renderAt('/entreno/planes/nuevo')
-  await user.type(await screen.findByLabelText('Nombre'), 'Base invierno')
-  expect(screen.getByLabelText('Empieza la semana del')).toHaveValue('2027-01-11')
-  await screen.findByText('Plantilla (sin asignar)')
-  await choose(user, 'Para', 'Clara')
-  await user.click(screen.getByRole('button', { name: 'Crear plan' }))
-  expect(api.savePlan).toHaveBeenCalledWith({ name: 'Base invierno', start_date: '2027-01-11', client_id: 'c', group_id: null }, undefined)
+  api.getPlan.mockResolvedValue({ ...detail, plan: { ...detail.plan, client_id: null } })
+  renderAt('/entreno/planes/p')
+  expect(await screen.findByText('Plantilla · se asigna una copia a cada persona')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Empieza la semana del')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Asignar' }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Asignar «Temporada»' }))
+  await user.click(await sheet.findByRole('button', { name: /^Clara/ }))
+  await user.click(sheet.getByRole('button', { name: 'Asignar a Clara' }))
+  await waitFor(() => expect(api.copyPlan).toHaveBeenCalledWith('p', { client: 'c' }, '2027-01-11'))
+  expect(await screen.findByText('✓ Asignado a Clara')).toBeInTheDocument()
+})
+
+test('«Guardar como plantilla» crea la copia sin persona y lo dice', async () => {
+  const user = userEvent.setup()
+  api.copyPlan.mockResolvedValue('p9')
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: 'Más opciones del plan' }))
+  await user.click(screen.getByRole('button', { name: 'Guardar como plantilla' }))
+  expect(api.copyPlan).toHaveBeenCalledWith('p', {})
+  expect(await screen.findByText('✓ Guardada en tus plantillas')).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 test('la línea de tiempo, la semana tipo y retocar una semana', async () => {
@@ -64,8 +88,8 @@ test('la línea de tiempo, la semana tipo y retocar una semana', async () => {
   const days = screen.getByRole('list', { name: 'Días' })
   expect(within(days).getAllByRole('listitem')[0]).toHaveTextContent('LDedos máx1 ejercicio')
 
-  await user.click(screen.getByRole('button', { name: 'Añadir bloque de entrenamiento' }))
-  expect(api.saveBlock).toHaveBeenCalledWith({ plan_id: 'p', position: 1, name: 'Bloque 2', goal: 'base', weeks: 4 })
+  await user.click(screen.getByRole('button', { name: 'Añadir una fase' }))
+  expect(api.saveBlock).toHaveBeenCalledWith({ plan_id: 'p', position: 1, name: 'Fase 2', goal: 'base', weeks: 4 })
 
   await user.click(screen.getByRole('button', { name: 'Semana 4' }))
   expect(screen.getByText(/La semana 4 sigue la semana tipo/)).toBeInTheDocument()
@@ -129,16 +153,23 @@ test('los números de un ejercicio guardan rangos, cuántas podría hacer y la p
   expect(api.saveSessionExercise).toHaveBeenCalledWith({ sets_max: 6, ce_max: 11, section: 'compensatorio' }, 'e1')
 })
 
-test('personalizar para alguien copia el plan y lo saca del grupo, para que no vea dos', async () => {
-  const user = userEvent.setup()
+test('el plan de un grupo avisa de que lo que cambies llega a todos', async () => {
   api.getPlan.mockResolvedValue({ ...detail, plan: { ...detail.plan, client_id: null, group_id: 'g' } })
   api.listGroups.mockResolvedValue([{ id: 'g', coach_id: 'k', name: 'Martes', members: ['c'] }])
-  api.copyPlan.mockResolvedValue('p2')
   renderAt('/entreno/planes/p')
-  await screen.findByRole('heading', { name: 'Temporada' })
-  await choose(user, 'Personalizar para', 'Clara')
-  expect(api.copyPlan).toHaveBeenCalledWith('p', { client: 'c' })
-  expect(api.removeFromGroup).toHaveBeenCalledWith('g', 'c')
+  expect(await screen.findByText('Grupo Martes')).toBeInTheDocument()
+  expect(screen.getByText(/lo que cambies llega a todos/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Asignar a otros' })).toBeInTheDocument()
+})
+
+test('quien se entrena solo no ve nada de asignar', async () => {
+  auth.profile = { id: 'k', is_coach: false, is_self_coached: true }
+  api.getPlan.mockResolvedValue({ ...detail, plan: { ...detail.plan, client_id: 'k' } })
+  renderAt('/entreno/planes/p')
+  expect(await screen.findByRole('heading', { name: 'Temporada' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Asignar/ })).toBeNull()
+  expect(screen.getByLabelText('Empieza la semana del')).toBeInTheDocument()
+  auth.profile = { id: 'k', is_coach: true, is_self_coached: false }
 })
 
 test('editar la fase: las semanas se pueden borrar y reescribir, el nombre sigue al objetivo y hay un solo «Guardar»', async () => {

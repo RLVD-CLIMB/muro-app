@@ -69,8 +69,8 @@ export function AssignSheet({ data, me, today, source, people, onClose, onAssign
     setError(`No se pudo con ${idsOf(failed).map(name).join(', ')}.${done.length ? ' El resto ya lo tiene.' : ''} Prueba otra vez.`)
   }
 
-  const title = source ? `Asignar «${mine?.name ?? ('template' in source ? source.template.name : 'plan')}»` : `Asignar un plan ${label(people ?? [])}`
-  const alone = !people && clients.length === 0 && groups.length === 0
+  const title = source ? `Asignar «${mine?.name ?? ('template' in source ? source.template.name : 'plan')}»` : people ? `Asignar un plan ${label(people)}` : 'Asignar un plan'
+  const alone = source && !people && clients.length === 0 && groups.length === 0
   const failure = error ?? (unread ? 'No se pudieron leer los planes de tus clientes' : null)
 
   return (

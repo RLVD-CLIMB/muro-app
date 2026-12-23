@@ -21,6 +21,9 @@ const api = vi.hoisted(() => ({
   saveSessionExercise: vi.fn(async (..._a: unknown[]) => ({ id: 'n' })),
   deleteSessionMarks: vi.fn(async (..._a: unknown[]) => {}),
   getPlan: vi.fn(),
+  listPlanBlocks: vi.fn(async () => [] as unknown[]),
+  listWeekKinds: vi.fn(async () => [] as unknown[]),
+  removeFromGroup: vi.fn(async (..._a: unknown[]) => {}),
   respondInvite: vi.fn(async (..._a: unknown[]) => {}),
   exercisePhotoUrl: (p: string) => `https://fotos/${p}`,
   listMessages: vi.fn(async () => [{ id: 'm1', coach_id: 'k', client_id: 'u1', sender_id: 'k', session_log_id: null, body: 'Hola', created_at: '2027-01-05T09:00:00Z' }]),
@@ -250,20 +253,43 @@ test('el «Hoy» del entrenador junta lo que pide atención y deja quitarlo', as
   expect(screen.getByText('✓ Nada pendiente aquí.')).toBeInTheDocument()
 })
 
-test('«Asignar el siguiente» recuerda el cliente: el plan elegido se copia para él, al acabar el suyo', async () => {
+test('«Asignar el siguiente» lleva a Planes con esa persona puesta, y al asignarlo deja de avisar', async () => {
   const user = userEvent.setup()
+  localStorage.clear()
   auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
   api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
   api.listPlans.mockResolvedValue([plan])
   // Una sola semana: acaba el domingo 10
   api.getPlan.mockResolvedValue({ ...detail, blocks: [{ ...detail.blocks[0], weeks: 1 }] })
+  api.listPlanBlocks.mockResolvedValue([{ ...detail.blocks[0], weeks: 1, plan_id: 'p' }])
   api.listClientsSessionLogs.mockResolvedValue([])
   renderPage()
-  await user.click(await screen.findByRole('link', { name: /Planes que se acaban/ }))
+  await user.click(await screen.findByRole('link', { name: /Planes que se acaban.*Yo/ }))
   await user.click(await screen.findByRole('link', { name: 'Asignar el siguiente' }))
-  expect(await screen.findByText('Elige el siguiente de Yo, desde el 11 ene')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: /Temporada/ }))
-  expect(api.copyPlan).toHaveBeenCalledWith('p', { client: 'u1' }, '2027-01-11')
+  const sheet = within(await screen.findByRole('dialog', { name: 'Asignar un plan a Yo' }))
+  await user.click(sheet.getByRole('button', { name: /Aguantar más/ }))
+  // Ya tiene el siguiente
+  api.listPlans.mockResolvedValue([plan, { ...plan, id: 'p2', start_date: '2027-01-11' }])
+  api.listPlanBlocks.mockResolvedValue([{ ...detail.blocks[0], weeks: 1, plan_id: 'p' }, { ...detail.blocks[0], weeks: 4, plan_id: 'p2' }])
+  await user.click(sheet.getByRole('button', { name: 'Asignar a Yo' }))
+  await waitFor(() => expect(api.copyPlan).toHaveBeenCalledWith('nuevo', { client: 'u1' }, '2027-01-11'))
+  await user.click(await screen.findByRole('tab', { name: 'Hoy' }))
+  expect(await screen.findByRole('link', { name: /Planes que se acaban.*Nada pendiente/ })).toBeInTheDocument()
+})
+
+test('desde Clientes, la selección llega a la misma hoja', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Clientes' }))
+  await user.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+  await user.click(screen.getByRole('button', { name: /^.*Yo/, pressed: false }))
+  await user.click(screen.getByRole('button', { name: 'Opciones' }))
+  await user.click(screen.getByRole('button', { name: 'Asignar plan' }))
+  expect(await screen.findByRole('dialog', { name: 'Asignar un plan a Yo' })).toBeInTheDocument()
 })
 
 test('al invitar no sale la lista de miembros: se busca por nombre, desde tres letras', async () => {

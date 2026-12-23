@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useNavigate } from 'react-router'
+import { setCacheOwner } from '../data/offlineCache.ts'
 import { menuValue } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
@@ -12,6 +13,7 @@ const api = vi.hoisted(() => ({
   listSessionLogs: vi.fn(async () => [] as unknown[]),
   listExerciseLogs: vi.fn(async () => [] as unknown[]),
   saveSessionLog: vi.fn(async (..._a: unknown[]) => ({ id: 'L1' })),
+  saveDoneSession: vi.fn(async (..._a: unknown[]) => ({ id: 'L1' })),
   saveExerciseLog: vi.fn(async (..._a: unknown[]) => ({})),
   saveSession: vi.fn(async (..._a: unknown[]) => ({ id: 'n' })),
   saveBlock: vi.fn(async (..._a: unknown[]) => ({ id: 'n' })),
@@ -36,17 +38,19 @@ const api = vi.hoisted(() => ({
   listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
   sessionTitles: vi.fn(async () => new Map([['s1', 'Dedos máx']])),
   setTrainingConsent: vi.fn(async (..._a: unknown[]) => {}),
+  inviteClient: vi.fn(async (..._a: unknown[]) => {}),
+  copyPlan: vi.fn(async (..._a: unknown[]) => 'copia'),
   listWallProblems: vi.fn(async () => [{ id: 'w1', name: 'Arista', grade: 6 }, { id: 'w2', name: 'Bola', grade: 9 }, { id: 'w3', name: 'Canto', grade: 7 }]),
 }))
 vi.mock('../data/questionnaires.ts', () => ({ listRequests: vi.fn(async () => []), listQuestionnaires: vi.fn(async () => []) }))
 vi.mock('../data/training.ts', () => api)
 vi.mock('../data/community.ts', () => ({ listClimbs: vi.fn(async () => []) }))
-vi.mock('../data/members.ts', () => ({
-  listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'u1', name: 'Yo' }]),
-}))
+const members = vi.hoisted(() => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'u1', name: 'Yo' }]) }))
+vi.mock('../data/members.ts', () => members)
 const auth = vi.hoisted(() => ({ profile: {} as Record<string, unknown>, refreshProfile: vi.fn(async () => {}) }))
 const ascents = vi.hoisted(() => ({ logAscent: vi.fn(async (..._a: unknown[]) => {}) }))
 vi.mock('../data/ascents.ts', () => ascents)
+vi.mock('../problems/doneResult.ts', () => ({ doneResult: async () => ({ points: 0, lines: [] }) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
 const { TrainingPage } = await import('./TrainingPage.tsx')
@@ -155,9 +159,9 @@ test('hacer la sesión de hoy: marca, esfuerzo y comentario', async () => {
   await user.type(within(run).getByLabelText('Comentario'), 'Bien')
   api.listSessionLogs.mockResolvedValue([{ id: 'L1', plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06', date: '2027-01-06', done: true, rpe: 7, comment: 'Bien' }])
   await user.click(within(run).getByRole('button', { name: 'Guardar' }))
-  expect(api.saveSessionLog).toHaveBeenCalledWith({ plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06',
-    date: '2027-01-06', done: true, partial: false, rpe: 7, comment: 'Bien' }, undefined)
-  expect(api.saveExerciseLog).toHaveBeenCalledWith({ session_log_id: 'L1', session_exercise_id: 'e1', exercise_id: 'x', date: '2027-01-06', value: 22.5, rpe: 8, note: '', sets_done: [] })
+  expect(api.saveDoneSession).toHaveBeenCalledWith({ plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06',
+    date: '2027-01-06', done: true, partial: false, rpe: 7, comment: 'Bien' })
+  expect(api.saveExerciseLog).toHaveBeenCalledWith({ id: expect.any(String), session_log_id: 'L1', session_exercise_id: 'e1', exercise_id: 'x', date: '2027-01-06', value: 22.5, rpe: 8, note: '', sets_done: [] })
   expect(await screen.findByText(/Hecha ✓ · esfuerzo 7\/10/)).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
@@ -238,6 +242,41 @@ test('el «Hoy» del entrenador junta lo que pide atención y deja quitarlo', as
   expect(screen.getByText('✓ Nada pendiente aquí.')).toBeInTheDocument()
 })
 
+test('«Asignar el siguiente» recuerda el cliente: el plan elegido se copia para él, al acabar el suyo', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
+  api.listPlans.mockResolvedValue([plan])
+  // Una sola semana: acaba el domingo 10
+  api.getPlan.mockResolvedValue({ ...detail, blocks: [{ ...detail.blocks[0], weeks: 1 }] })
+  api.listClientsSessionLogs.mockResolvedValue([])
+  renderPage()
+  await user.click(await screen.findByRole('link', { name: /Planes que se acaban/ }))
+  await user.click(await screen.findByRole('link', { name: 'Asignar el siguiente' }))
+  expect(await screen.findByText('Elige el siguiente de Yo, desde el 11 ene')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Temporada/ }))
+  expect(api.copyPlan).toHaveBeenCalledWith('p', { client: 'u1' }, '2027-01-11')
+})
+
+test('al invitar no sale la lista de miembros: se busca por nombre, desde tres letras', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  api.listLinks.mockResolvedValue([])
+  api.listPlans.mockResolvedValue([])
+  members.listMembers.mockResolvedValueOnce([{ id: 'k', name: 'Coach' }, { id: 'u1', name: 'Íñigo' }, { id: 'u2', name: 'Marta' }])
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Clientes' }))
+  await user.click(await screen.findByRole('button', { name: 'Añadir' }))
+  await user.click(screen.getByRole('button', { name: 'Cliente' }))
+  const sheet = screen.getByRole('dialog', { name: 'Invitar cliente' })
+  expect(within(sheet).queryByRole('listitem')).toBeNull()
+  const search = within(sheet).getByRole('searchbox', { name: 'Buscar por nombre' })
+  await user.type(search, 'in')
+  expect(within(sheet).queryByRole('listitem')).toBeNull()
+  await user.type(search, 'i')
+  expect(within(sheet).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['ÍÍñigoInvitar'])
+})
+
 const sinRespuesta = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: false, training_consent_at: null, training_consent_asked_at: null }
 
 test.each([['Aceptar', true], ['Rechazar', false]])('la primera vez en Entreno se pide el permiso de datos: %s', async (button, on) => {
@@ -311,6 +350,23 @@ test('en una sesión de escalada, encadenar un bloque del muro lo apunta como as
   expect(menuValue('Tu marca')).toBe('6C')
 })
 
+test('los bloques del muro y su grado se ven antes de empezar y mientras se escala, no solo al acabar', async () => {
+  const user = userEvent.setup()
+  training()
+  api.getPlan.mockResolvedValue({ ...detail, exercises: [{ ...detail.exercises[0], exercise_id: 'b4', sets: 4, reps: 4, load_kg: null,
+    grade_min: 6, grade_max: 7, set_rest_s: 240 }] })
+  api.listExercises.mockResolvedValue([{ ...press, id: 'b4', name: '4×4 en bloques', category: 'escalada', measure: 'grado' }])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await user.click(await within(run).findByRole('button', { name: 'Ver bloques de 6B–6B+' }))
+  const list = await screen.findByRole('dialog', { name: '4×4 en bloques' })
+  expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Arista 6BEncadenado', 'Canto 6B+Encadenado'])
+  await user.click(within(list).getByRole('button', { name: 'Cerrar' }))
+  await user.click(within(run).getByRole('button', { name: '▷ Empezar' }))
+  expect(within(run).getByRole('button', { name: 'Ver bloques de 6B–6B+' })).toBeInTheDocument()
+})
+
 test('si falla al guardar, reintentar no duplica la sesión ni las marcas', async () => {
   const user = userEvent.setup()
   api.listPlans.mockResolvedValue([plan])
@@ -331,9 +387,28 @@ test('si falla al guardar, reintentar no duplica la sesión ni las marcas', asyn
   expect(await within(run).findByRole('alert')).toHaveTextContent('No se pudo guardar la sesión')
   await user.click(within(run).getByRole('button', { name: 'Guardar' }))
   // La segunda vez actualiza la misma sesión y rehace sus marcas
-  expect(api.saveSessionLog).toHaveBeenLastCalledWith(expect.anything(), 'L1')
+  expect(api.saveDoneSession).toHaveBeenLastCalledWith(expect.anything())
   expect(api.deleteSessionMarks).toHaveBeenCalledTimes(2)
   expect(api.deleteSessionMarks).toHaveBeenCalledWith('L1')
+})
+
+test('sin cobertura la sesión se guarda en el móvil y sale ya como hecha', async () => {
+  const user = userEvent.setup()
+  training()
+  setCacheOwner('u1')
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await endExercise(user, run)
+  await user.click(within(within(run).getByRole('group', { name: 'Qué tal ha ido el ejercicio' })).getByRole('button', { name: /Justo/ }))
+  await user.click(within(run).getByRole('button', { name: 'Terminar' }))
+  await user.click(within(within(run).getByRole('group', { name: 'Esfuerzo de la sesión' })).getByRole('button', { name: /Justo/ }))
+  const line = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await user.click(within(run).getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Gimnasio' })).toBeNull())
+  expect(api.saveDoneSession).not.toHaveBeenCalled()
+  expect(await screen.findByRole('button', { name: /Repetir/ })).toBeInTheDocument()
+  line.mockRestore()
 })
 
 test('«atrás» en una sesión a medias pregunta antes de salir; sin tocar nada, sale', async () => {
@@ -372,8 +447,8 @@ test('salir guardando deja la sesión a medias y se retoma con lo apuntado', asy
   api.listSessionLogs.mockResolvedValue([{ id: 'L1', plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06', date: '2027-01-06', done: false, partial: true, rpe: null, comment: '' }])
   api.listExerciseLogs.mockResolvedValue([{ id: 'm', client_id: 'u1', session_log_id: 'L1', session_exercise_id: 'e1', exercise_id: 'x', date: '2027-01-06', value: 20, rpe: null, note: '' }])
   await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
-  expect(api.saveSessionLog).toHaveBeenLastCalledWith({ plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06',
-    date: '2027-01-06', done: false, partial: true, rpe: null, comment: '' }, undefined)
+  expect(api.saveDoneSession).toHaveBeenLastCalledWith({ plan_id: 'p', plan_session_id: 's2', week: 1, scheduled_date: '2027-01-06',
+    date: '2027-01-06', done: false, partial: true, rpe: null, comment: '' })
   expect(api.saveExerciseLog).toHaveBeenLastCalledWith(expect.objectContaining({ session_log_id: 'L1', session_exercise_id: 'e1', value: 20 }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(await screen.findByText(/A medias/)).toBeInTheDocument()
@@ -418,7 +493,7 @@ test('con carácter de esfuerzo se apunta cada serie', async () => {
   api.listExercises.mockResolvedValue([press])
   api.listSessionLogs.mockResolvedValue([])
   api.listExerciseLogs.mockResolvedValue([])
-  api.saveSessionLog.mockResolvedValue({ id: 'L1' })
+  api.saveDoneSession.mockResolvedValue({ id: 'L1' })
   renderPage()
   await user.click(await screen.findByRole('button', { name: 'Empezar' }))
   const run = screen.getByRole('dialog', { name: 'Gimnasio' })
@@ -560,7 +635,7 @@ test('abrir una sesión hecha y cerrarla sin tocar nada no la cambia', async () 
   await user.click(await screen.findByRole('button', { name: 'Mar 5 de enero: Gimnasio, hecho' }))
   await user.click(screen.getByRole('button', { name: 'Repetir' }))
   await user.click(screen.getByRole('button', { name: 'Guardar y salir' }))
-  expect(api.saveSessionLog).not.toHaveBeenCalled()
+  expect(api.saveDoneSession).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
@@ -576,7 +651,7 @@ test('salir a medias de una repetición no desmarca la sesión hecha ni le cambi
   const run = screen.getByRole('dialog', { name: 'Gimnasio' })
   await endExercise(user, run)
   await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
-  expect(api.saveSessionLog).toHaveBeenLastCalledWith(expect.objectContaining({ done: true, partial: false, date: '2027-01-05' }), 'L1')
+  expect(api.saveDoneSession).toHaveBeenLastCalledWith(expect.objectContaining({ done: true, partial: false, date: '2027-01-05' }))
 })
 
 test('al salir se cierra al momento, aunque el guardado tarde o falle', async () => {
@@ -586,10 +661,10 @@ test('al salir se cierra al momento, aunque el guardado tarde o falle', async ()
   await user.click(await screen.findByRole('button', { name: 'Empezar' }))
   const run = screen.getByRole('dialog', { name: 'Gimnasio' })
   await endExercise(user, run)
-  api.saveSessionLog.mockReturnValueOnce(new Promise(() => {})) // nunca responde
+  api.saveDoneSession.mockReturnValueOnce(new Promise(() => {})) // nunca responde
   await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
   expect(screen.queryByRole('dialog', { name: 'Gimnasio' })).not.toBeInTheDocument()
-  expect(api.saveSessionLog).toHaveBeenCalled()
+  expect(api.saveDoneSession).toHaveBeenCalled()
 })
 
 test('Hoy enseña lo que toca de todos los planes en marcha', async () => {
@@ -752,7 +827,7 @@ test('si se cierra la app a mitad de la sesión, al volver se retoma lo apuntado
   await endExercise(user, run)
   await user.type(within(run).getByLabelText('Tu marca (kg)'), '20')
   first.unmount() // la app se cierra sin pulsar «Guardar y salir»
-  expect(api.saveSessionLog).not.toHaveBeenCalled()
+  expect(api.saveDoneSession).not.toHaveBeenCalled()
   renderPage()
   await user.click(await screen.findByRole('button', { name: 'Empezar' }))
   const again = screen.getByRole('dialog', { name: 'Gimnasio' })
@@ -788,7 +863,7 @@ test('sin elegir el canto no se guarda la marca de un test de dedos', async () =
   await user.type(within(run).getByLabelText('Tu marca (kg)'), '12')
   await user.click(within(run).getByRole('button', { name: 'Guardar y salir' }))
   expect(await within(run).findByRole('alert')).toHaveTextContent('Elige el canto')
-  expect(api.saveSessionLog).not.toHaveBeenCalled()
+  expect(api.saveDoneSession).not.toHaveBeenCalled()
 })
 
 test('el gesto de atrás en los ejercicios de hoy vuelve a Hoy', async () => {

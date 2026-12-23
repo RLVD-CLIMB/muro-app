@@ -29,11 +29,11 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
   }
   if (view === 'saltadas') {
     return <Alerts title="Sesiones saltadas" sub="Esta semana, por cliente" list={board.skipped} name={name} board={board}
-      actions={(id) => [['Mover sesiones', ficha(id, 'calendario')], ['Escribir', ficha(id, 'chat')]]} />
+      actions={(id, date) => [['Mover sesiones', `${ficha(id, 'calendario')}&dia=${date}`], ['Escribir', ficha(id, 'chat')]]} />
   }
   if (view === 'acaban') {
     return <Alerts title="Planes que se acaban" sub="En los próximos 7 días" list={board.ending} name={name} board={board}
-      actions={() => [['Asignar el siguiente', '/entreno?tab=planes']]} />
+      actions={(id, date) => [['Asignar el siguiente', `/entreno?tab=planes&para=${id}&desde=${date}`]]} />
   }
 
   const total = board.clients.length
@@ -71,14 +71,14 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
       </dl>
       <Link className="rowlink all-ok" to="/entreno?tab=clientes">
         <span className="ico" aria-hidden="true">✓</span>
-        <span className="txt">{total === 0 ? 'Aún no tienes clientes' : board.needing.size === 0 ? 'Todo en orden' : fine === 0 ? 'Tus clientes' : `Los otros ${fine}, todo en orden`}<small>Ver todos los clientes</small></span>
+        <span className="txt">{total === 0 ? 'Aún no tienes clientes' : board.needing.size === 0 ? 'Todo en orden' : fine === 0 ? 'Tus clientes' : fine === 1 ? 'El otro, todo en orden' : `Los otros ${fine}, todo en orden`}<small>Ver todos los clientes</small></span>
       </Link>
     </>
   )
 }
 
 function Alerts({ title, sub, list, name, board, actions }: {
-  title: string; sub: string; list: CoachBoard['hard']; name: (id: string) => string; board: CoachBoard; actions: (id: string) => [string, string][]
+  title: string; sub: string; list: CoachBoard['hard']; name: (id: string) => string; board: CoachBoard; actions: (id: string, date?: string) => [string, string][]
 }) {
   return (
     <>
@@ -94,7 +94,7 @@ function Alerts({ title, sub, list, name, board, actions }: {
               <span><strong>{name(a.client)}</strong><small>{a.text}</small></span>
             </Link>
             <div className="at-acts">
-              {actions(a.client).map(([text, to], i, all) => <Link key={text} className={i < all.length - 1 ? 'button secondary' : 'button'} to={to}>{text}</Link>)}
+              {actions(a.client, a.date).map(([text, to], i, all) => <Link key={text} className={i < all.length - 1 ? 'button secondary' : 'button'} to={to}>{text}</Link>)}
               <button type="button" className="seen" aria-label={`Visto: quitar a ${name(a.client)} de la lista`} onClick={() => board.dismiss(a.ref)}>✓</button>
             </div>
           </li>

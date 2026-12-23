@@ -162,6 +162,14 @@ export function duration(s: number): string {
 }
 
 /** La prescripción de un ejercicio en una línea: «4 × 6 · +20 kg · RPE 8 · descanso 1′30″». */
+/** El grado que se pide: uno solo o de uno a otro; vacío si no pide ninguno. */
+export function gradeRange(p: Pick<Prescription, 'grade_min' | 'grade_max'>): string {
+  if (p.grade_min == null && p.grade_max == null) return ''
+  const lo = p.grade_min ?? p.grade_max!
+  const hi = p.grade_max ?? p.grade_min!
+  return lo === hi ? gradeLabel(lo) : `${gradeLabel(lo)}–${gradeLabel(hi)}`
+}
+
 export function prescriptionText(p: Prescription): string {
   const parts: string[] = []
   const range = (n: number, max?: number | null) => (max && max !== n ? `${n}–${max}` : String(n))
@@ -174,11 +182,7 @@ export function prescriptionText(p: Prescription): string {
   if (p.load_pct != null) parts.push(`${p.load_pct} % del test`)
   else if (p.load_kg != null) parts.push(`${p.load_kg < 0 ? '−' : '+'}${Math.abs(p.load_kg)} kg`)
   if (p.rpe_target) parts.push(`RPE ${p.rpe_target}`)
-  if (p.grade_min != null || p.grade_max != null) {
-    const lo = p.grade_min ?? p.grade_max!
-    const hi = p.grade_max ?? p.grade_min!
-    parts.push(lo === hi ? gradeLabel(lo) : `${gradeLabel(lo)}–${gradeLabel(hi)}`)
-  }
+  if (gradeRange(p)) parts.push(gradeRange(p))
   if (p.problem_ids?.length) parts.push(p.problem_ids.length === 1 ? '1 bloque elegido' : `${p.problem_ids.length} bloques elegidos`)
   if (p.set_rest_s) parts.push(`descanso ${duration(p.set_rest_s)}`)
   return parts.join(' · ')

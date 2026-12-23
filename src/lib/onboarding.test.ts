@@ -74,7 +74,10 @@ const extra = (more: Partial<Answers>): Answers => ({ ...strong, ...more })
 
 test('las preguntas van de lo general a lo específico y las que no aplican se saltan', () => {
   const keys = QUESTIONS.map((q) => q.key)
-  expect(keys.slice(0, 3)).toEqual(['edad', 'peso', 'altura'])
+  expect(keys.slice(0, 2)).toEqual(['edad', 'peso'])
+  // No cambian el plan: no se preguntan
+  expect(keys).not.toContain('altura')
+  expect(keys).not.toContain('importancia')
   expect(keys.indexOf('grado')).toBeGreaterThan(keys.indexOf('regleta'))
   expect(keys.indexOf('via')).toBeGreaterThan(keys.indexOf('freno'))
   expect(visible({ material: [3] }).map((q) => q.key)).not.toContain('regleta')
@@ -82,7 +85,7 @@ test('las preguntas van de lo general a lo específico y las que no aplican se s
   expect(visible({ material: [3] }).map((q) => q.key)).not.toContain('lastre')
   expect(visible({ metaTipo: 3 }).map((q) => q.key)).not.toContain('metaGrado')
 })
-test('el peso y la altura piden un número razonable; la fecha es opcional', () => {
+test('el peso pide un número razonable; la fecha es opcional', () => {
   const peso = QUESTIONS.find((q) => q.key === 'peso')!
   expect(answered(peso, {})).toBe(false)
   expect(answered(peso, { peso: 5 })).toBe(false)

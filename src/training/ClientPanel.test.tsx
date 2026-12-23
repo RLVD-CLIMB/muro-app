@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { menuOptions } from '../test/menu.ts'
 
 const live = vi.hoisted(() => ({ push: (_m: unknown) => {} }))
 const api = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ const api = vi.hoisted(() => ({
   listUnread: vi.fn(async () => [] as unknown[]),
   listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
   copyPlan: vi.fn(),
+  moveClientSession: vi.fn(async (..._a: unknown[]) => {}),
   removeFromGroup: vi.fn(),
   endCoaching: vi.fn(),
   listClimbLogs: vi.fn(async () => []),
@@ -63,6 +65,7 @@ test('el entrenador ve cómo va y responde a su último comentario por el chat',
   expect(await screen.findByRole('heading', { name: 'Clara' })).toBeInTheDocument()
   expect(screen.getByText(/nivel intermedio/)).toBeInTheDocument()
   const last = await screen.findByRole('region', { name: 'Última sesión' })
+  expect(screen.queryByRole('region', { name: 'Molestia' })).toBeNull() // ya la dice la última
   await waitFor(() => expect(last).toHaveTextContent('Lunes · Dedos máxEsfuerzo 8 de 10“Me dolió un dedo”'))
 
   await user.click(screen.getByRole('button', { name: 'Responder' }))
@@ -79,12 +82,62 @@ test('el entrenador ve cómo va y responde a su último comentario por el chat',
   expect(messages).toHaveTextContent('Gracias')
 })
 
+test('una molestia de esta semana sigue a la vista aunque la última sesión fuera bien', async () => {
+  const user = userEvent.setup()
+  const log = { plan_id: 'p', week: 1, done: true }
+  api.listSessionLogs.mockResolvedValue([
+    { ...log, id: 'L0', plan_session_id: 's1', scheduled_date: '2026-12-28', date: '2026-12-28', rpe: 5, comment: 'Dolor en el codo' }, // hace más de una semana
+    { ...log, id: 'L1', plan_session_id: 's1', scheduled_date: '2027-01-04', date: '2027-01-04', rpe: 5, comment: 'Me dolió un dedo' },
+    { ...log, id: 'L2', plan_session_id: 's2', scheduled_date: '2027-01-06', date: '2027-01-06', rpe: 5, comment: 'Todo bien' },
+  ])
+  renderAt('c')
+  expect(await screen.findByRole('region', { name: 'Última sesión' })).toHaveTextContent('Todo bien')
+  const hurt = screen.getAllByRole('region', { name: 'Molestia' })
+  expect(hurt).toHaveLength(1)
+  expect(hurt[0]).toHaveTextContent('Lunes · Dedos máx')
+  expect(hurt[0]).toHaveTextContent('Me dolió un dedo')
+  await user.click(within(hurt[0]!).getByRole('button', { name: 'Responder' }))
+  expect(screen.getByRole('region', { name: 'Chat con Clara' })).toHaveTextContent('Sobre «Dedos máx» del 4 ene')
+})
+
 test('su plan se ve sin poder hacer sus sesiones', async () => {
   const user = userEvent.setup()
   renderAt('c')
   await user.click(await screen.findByRole('button', { name: /Su calendario/ }))
   expect(await screen.findByRole('region', { name: 'Su plan' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Empezar sesión' })).not.toBeInTheDocument()
+})
+
+test('el entrenador abre la sesión saltada y la pasa a otro día', async () => {
+  const user = userEvent.setup()
+  api.listSessionLogs.mockResolvedValue([])
+  renderAt('c?ver=calendario&dia=2027-01-04')
+  expect(await screen.findByRole('heading', { name: 'Dedos máx' })).toBeInTheDocument()
+  api.listSessionLogs.mockResolvedValue([{ id: 'L', plan_id: 'p', plan_session_id: 's1', week: 1, scheduled_date: '2027-01-04', date: '2027-01-07', done: false, rpe: null, comment: '' }])
+  const options = await menuOptions(user, 'Mover a')
+  // Desde hoy (miércoles 6), siete días: lo pasado no se ofrece y se puede dejar para el lunes
+  expect(options.map((o) => o.textContent)).toEqual(['Mié 6 de enero', 'Jue 7 de enero', 'Vie 8 de enero', 'Sáb 9 de enero', 'Dom 10 de enero', 'Lun 11 de enero', 'Mar 12 de enero'])
+  await user.click(options[1]!)
+  expect(api.moveClientSession).toHaveBeenCalledWith('c', 's1', 1, '2027-01-07')
+  // Se queda mirando el día nuevo, con la sesión ya puesta
+  expect(await screen.findByText(/movida/)).toBeInTheDocument()
+  expect(screen.getByText('Jue 7 de enero', { selector: 'strong' })).toBeInTheDocument()
+})
+
+test('un plan que no es del entrenador, o una sesión hecha, no se mueven', async () => {
+  api.listPlans.mockResolvedValue([{ ...plan, owner_id: 'c' }])
+  api.getPlan.mockResolvedValue({ ...detail, plan: { ...plan, owner_id: 'c' } })
+  api.listSessionLogs.mockResolvedValue([])
+  const first = renderAt('c?ver=calendario&dia=2027-01-04')
+  expect(await screen.findByRole('heading', { name: 'Dedos máx' })).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Mover a' })).toBeNull()
+  first.unmount()
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listSessionLogs.mockResolvedValue([{ id: 'L1', plan_id: 'p', plan_session_id: 's1', week: 1, scheduled_date: '2027-01-04', date: '2027-01-04', done: true, rpe: 8, comment: '' }])
+  renderAt('c?ver=calendario&dia=2027-01-04')
+  expect(await screen.findByText(/hecha ✓/)).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Mover a' })).toBeNull()
 })
 
 test('a quien no entrena no se le ve', async () => {

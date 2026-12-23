@@ -1,9 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { onPendingChange, pendingAscents, sendPending } from '../data/pendingAscents.ts'
+import { pendingAscents, sendPending } from '../data/pendingAscents.ts'
+import { onPendingChange } from '../data/pendingQueue.ts'
+import { pendingSessions } from '../training/pendingSessions.ts'
 import { toast } from './toast.ts'
 
 const RETRY_MS = 30_000
 const done = (n: number) => `${n} ${n === 1 ? 'bloque hecho' : 'bloques hechos'}`
+const trained = (n: number) => `${n} ${n === 1 ? 'sesión' : 'sesiones'}`
+const both = (blocks: number, sessions: number) => [blocks && done(blocks), sessions && trained(sessions)].filter(Boolean).join(' y ')
 
 const subscribe = (cb: () => void) => {
   addEventListener('online', cb)
@@ -15,14 +19,18 @@ const subscribe = (cb: () => void) => {
 /** Sin conexión la app enseña lo último guardado y deja apuntar: lo apuntado se envía al volver la red. */
 export function OfflineBanner({ userId }: { userId?: string }) {
   const online = useSyncExternalStore(subscribe, () => navigator.onLine)
-  const waiting = useSyncExternalStore(subscribe, () => (userId ? pendingAscents().length : 0))
+  const blocks = useSyncExternalStore(subscribe, () => (userId ? pendingAscents().length : 0))
+  const sessions = useSyncExternalStore(subscribe, () => (userId ? pendingSessions.list().length : 0))
+  const waiting = blocks + sessions
   const [refused, setRefused] = useState(0)
+  const [lost, setLost] = useState(0)
 
   useEffect(() => {
     if (!userId || !online || !waiting) return
-    const send = () => void sendPending().then((r) => {
-      if (r.sent) toast(`Ya está enviado: ${done(r.sent)}`)
-      if (r.refused) setRefused((n) => n + r.refused)
+    const send = () => void Promise.all([sendPending(), pendingSessions.flush()]).then(([b, s]) => {
+      if (b.sent || s.sent) toast(`Ya está enviado: ${both(b.sent, s.sent)}`)
+      if (b.refused) setRefused((n) => n + b.refused)
+      if (s.refused) setLost((n) => n + s.refused)
     })
     send()
     // «Con conexión» puede ser una raya de cobertura que no llega a nada: se reintenta
@@ -30,10 +38,12 @@ export function OfflineBanner({ userId }: { userId?: string }) {
     return () => clearInterval(timer)
   }, [userId, online, waiting])
 
-  if (refused) {
+  if (refused || lost) {
     return (
       <div className="offline-banner refused" role="alert">
-        No se pudo apuntar {done(refused)}: el bloque o la pared ya no están. <button type="button" onClick={() => setRefused(0)}>Entendido</button>
+        {refused > 0 && `No se pudo apuntar ${done(refused)}: el bloque o la pared ya no están. `}
+        {lost > 0 && `No se pudo guardar ${trained(lost)} de entreno. `}
+        <button type="button" onClick={() => { setRefused(0); setLost(0) }}>Entendido</button>
       </div>
     )
   }
@@ -41,7 +51,7 @@ export function OfflineBanner({ userId }: { userId?: string }) {
   return (
     <div className="offline-banner" role="status">
       {!online && `Sin conexión · ${waiting ? '' : userId ? 'lo que apuntes se enviará después' : 'solo lectura'}`}
-      {waiting > 0 && `${done(waiting)} por enviar`}
+      {waiting > 0 && `${both(blocks, sessions)} por enviar`}
     </div>
   )
 }

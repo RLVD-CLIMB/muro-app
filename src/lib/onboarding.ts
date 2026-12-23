@@ -22,7 +22,6 @@ export const edgeOf = (a: Partial<Answers>) => EDGES[a.canto ?? 4] ?? 20
 export const QUESTIONS: Question[] = [
   { group: 0, key: 'edad', text: '¿Qué edad tienes?', why: 'Antes de los 16 no se cargan los dedos con peso.', options: ['Menos de 16', '16 o 17', '18 o más'] },
   { group: 0, key: 'peso', text: '¿Cuánto pesas?', why: 'Tu fuerza se mide en relación a tu peso, y las cargas se dan a partir de él.', options: [], num: { min: 30, max: 200, unit: 'kg' } },
-  { group: 0, key: 'altura', text: '¿Cuánto mides?', why: 'Tu complexión y tu alcance cuentan para el plan.', options: [], num: { min: 120, max: 230, unit: 'cm' } },
   { group: 0, key: 'dolor', text: '¿Te molesta algo ahora mismo?', why: 'No vamos a cargar una zona que duele.', options: ['Nada', 'Los dedos', 'El hombro', 'El codo'] },
   { group: 0, key: 'lesion', text: '¿Has tenido alguna lesión en los últimos años?', why: 'Una lesión de hace tiempo aún pide ir con cuidado en esa zona.', options: ['Ninguna', 'Dedos o muñeca', 'Codo', 'Hombro'] },
   { group: 0, key: 'medico', text: '¿Te ha dicho un médico que evites algo?', why: 'Hay límites que ningún test detecta.', options: ['No', 'Sí, algo que evitar'] },
@@ -52,7 +51,6 @@ export const QUESTIONS: Question[] = [
   { group: 6, key: 'metaTipo', text: '¿Cuál es tu objetivo?', why: 'Un objetivo concreto es el que permite medir si avanzas.', options: META_TYPES },
   { group: 6, key: 'metaGrado', text: '¿A qué nivel quieres llegar?', why: 'Lo comparo con tu nivel de hoy para decirte si es realista.', options: ['Hasta 5+', '6A–6B+ (6a–6b+ en vía)', '6C–7A (6c–7a en vía)', '7A+ o más (7a+ en vía)'], skip: (a) => a.metaTipo === undefined || a.metaTipo === 3 },
   { group: 6, key: 'fechaMeta', text: '¿Para qué fecha?', why: 'Con fecha, el plan reparte las fases hacia ella y baja la carga justo antes. Puedes dejarla en blanco.', options: [], date: true, optional: true },
-  { group: 6, key: 'importancia', text: '¿Qué importancia tiene para ti?', why: 'Decide cuánto compromiso se te pide.', options: ['Es para pasarlo bien', 'Me importa', 'Es lo más importante este año'] },
   { group: 6, key: 'empieza', text: '¿Cuándo quieres empezar el plan?', why: 'Si empiezas hoy, el test de partida es hoy mismo.', options: ['Hoy', 'Otro día'] },
   { group: 6, key: 'inicio', text: '¿Qué día empiezas?', why: 'Ese día harás el test de partida.', options: [], date: true, skip: (a) => a.empieza !== 1 },
 ]

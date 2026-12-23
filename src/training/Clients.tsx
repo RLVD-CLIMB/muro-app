@@ -9,6 +9,7 @@ import type { TrainingData } from './TrainingPage.tsx'
 import { InviteForm } from './Questionnaires.tsx'
 import { initials, useCoachBoard } from './useCoachBoard.ts'
 import { ask } from '../ui/ask.ts'
+import { plain } from '../admin/userSearch.ts'
 
 const ORDERS = { atencion: 'Atención', nombre: 'Nombre', cumplimiento: 'Cumplimiento' } as const
 const TONE = { bad: 0, acc: 1, warn: 2 }
@@ -236,12 +237,14 @@ function AddClient({ candidates, invited, busy, error, onInvite, onClose }: {
 }) {
   const [q, setQ] = useState('')
   const all = new Map([...candidates, ...invited])
-  const found = [...all].filter(([, n]) => n.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a[1].localeCompare(b[1], 'es'))
+  // Ninguna pantalla saca la lista de miembros: hay que saber a quién se busca
+  const text = plain(q.trim())
+  const found = text.length < 3 ? [] : [...all].filter(([, n]) => plain(n).includes(text)).sort((a, b) => a[1].localeCompare(b[1], 'es'))
   return (
     <Sheet title="Invitar cliente" onClose={onClose}>
       {error && <p role="alert" className="error">{error}</p>}
       <input type="search" aria-label="Buscar por nombre" placeholder="Buscar por nombre" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="rows" aria-label="Miembros">
+      {found.length > 0 && <ul className="rows" aria-label="Miembros">
         {found.map(([id, n]) => (
           <li key={id}>
             <span className="num" aria-hidden="true">{n[0]}</span><strong>{n}</strong>
@@ -249,8 +252,8 @@ function AddClient({ candidates, invited, busy, error, onInvite, onClose }: {
               : <button type="button" className="pill" disabled={busy} aria-label={`Invitar a ${n}`} onClick={() => onInvite(id)}>Invitar</button>}
           </li>
         ))}
-        {found.length === 0 && <li>Nadie con ese nombre</li>}
-      </ul>
+      </ul>}
+      {found.length === 0 && <p className="muted" role="status">{text.length < 3 ? 'Escribe al menos 3 letras de su nombre.' : 'Nadie con ese nombre.'}</p>}
       <button type="button" onClick={onClose}>Listo</button>
     </Sheet>
   )

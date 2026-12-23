@@ -2,7 +2,7 @@ import { BackLink } from '../ui/BackLink.tsx'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { copyPlan, endCoaching, listUnread, removeFromGroup, setClientGoal } from '../data/training.ts'
+import { copyPlan, endCoaching, listUnread, removeFromGroup, setClientGoal, type SessionLog } from '../data/training.ts'
 import { addDays, ceText, CLIMB_LEVELS, effortText, mondayOf, shortDate, todayLocal, type ClimbLevel } from '../lib/training.ts'
 import { TrainingBar } from '../ui/TabBar.tsx'
 import { Calendar, longDate, useTrainingData } from './Calendar.tsx'
@@ -13,6 +13,7 @@ import { WeekRow } from './kinds.tsx'
 import { Marks } from './Marks.tsx'
 import { COACH_TABS, loadTrainingData, plansFor, type TrainingData } from './TrainingPage.tsx'
 import { currentPlan, initials } from './useCoachBoard.ts'
+import { hurts } from '../lib/coachBoard.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { phaseOf } from '../lib/training.ts'
 import { ask } from '../ui/ask.ts'
@@ -63,7 +64,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   const link = data.links.find((l) => l.coach_id === me && l.client_id === id)
   const [goal, setGoal] = useState(link?.goal ?? '')
   const plans = useMemo(() => plansFor(data, id), [data, id])
-  const training = useTrainingData(plans, id)
+  const training = useTrainingData(plans, id, true)
   const [sheet, setSheet] = useState<'menu' | 'objetivo' | null>(null)
   const [reply, setReply] = useState<{ id: string; label: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -107,7 +108,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
     return <>{back}<h1>Cuestionarios</h1><p className="muted page-sub">{name}</p><ClientQuestionnaires clientId={id} name={name} /></>
   }
   if (view === 'calendario') {
-    return <>{back}<h1>Su plan</h1><p className="muted page-sub">{name}</p><Calendar plans={plans} data={training} today={today} readOnly level={level} /></>
+    return <>{back}<h1>Su plan</h1><p className="muted page-sub">{name}</p><Calendar plans={plans} data={training} today={today} start={params.get('dia') ?? undefined} coach={me} level={level} /></>
   }
   if (view === 'sesiones') {
     return (
@@ -132,6 +133,17 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   }
 
   const last = done[0]
+  // Una molestia no se queda tapada por la sesión siguiente: sigue a la vista una semana
+  const hurt = done.slice(1).filter((l) => l.date > addDays(today, -7) && hurts(l.comment))
+  const sessionCard = (l: SessionLog, name: string) => (
+    <section key={l.id} className="card last-session" aria-label={name}>
+      {name === 'Molestia' && <span className="phase-badge hurt">Molestia</span>}
+      <strong>{`${weekday(l.date)} · ${title(l.plan_session_id)}`}</strong>
+      <small>{[l.rpe != null && `Esfuerzo ${l.rpe} de 10`, ...detailsOf(l.id)].filter(Boolean).join(' · ') || longDate(l.date)}</small>
+      {l.comment && <p>{`“${l.comment}”`}</p>}
+      <button type="button" className="link" onClick={() => answer(l.id)}>Responder</button>
+    </section>
+  )
   const thisWeek = current
   const doneCount = inWeek.filter((d) => d.done).length
   const personalize = async () => {
@@ -176,14 +188,8 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
         <p className="grupo-titulo">Su semana</p>
         <WeekRow label="Su semana" days={week} on={(d) => training.allDays.filter((x) => x.date === d)} today={today} onDay={() => go('calendario')} />
       </div>
-      {last ? (
-        <section className="card last-session" aria-label="Última sesión">
-          <strong>{`${weekday(last.date)} · ${title(last.plan_session_id)}`}</strong>
-          <small>{[last.rpe != null && `Esfuerzo ${last.rpe} de 10`, ...detailsOf(last.id)].filter(Boolean).join(' · ') || longDate(last.date)}</small>
-          {last.comment && <p>{`“${last.comment}”`}</p>}
-          <button type="button" className="link" onClick={() => answer(last.id)}>Responder</button>
-        </section>
-      ) : <p className="muted">Todavía no ha apuntado ninguna sesión.</p>}
+      {hurt.map((l) => sessionCard(l, 'Molestia'))}
+      {last ? sessionCard(last, 'Última sesión') : <p className="muted">Todavía no ha apuntado ninguna sesión.</p>}
       <ul className="rows">
         {row('📅', 'Su calendario', () => go('calendario'))}
         {plan && group && row('✏️', 'Personalizar su plan', personalize, `Copia solo para ${name}`)}

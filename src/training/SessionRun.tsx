@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { deleteSessionMarks, getAthlete, listWallProblems, saveExerciseLog, saveSessionLog, type Athlete, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
+import { getAthlete, listWallProblems, type Athlete, type Exercise, type ExerciseLog, type PlanDetail, type SessionLog } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
 import { swapFor, type Opinion } from '../lib/onboarding.ts'
 import { suggestLoad } from '../lib/progression.ts'
-import { latestMark, loadFromTest, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, sortBySection, effortText, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
+import { gradeRange, latestMark, loadFromTest, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, sortBySection, effortText, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { AscentSheet } from '../problems/AscentSheet.tsx'
-import { applyOpinions } from './applyOpinions.ts'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { MarkInput } from './MarkInput.tsx'
+import { pendingSessions } from './pendingSessions.ts'
 import { EdgeSelect } from './EdgeSelect.tsx'
 import { isHang } from '../lib/marks.ts'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -97,13 +97,13 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
   const [rpe, setRpe] = useState<number | null>(draft ? draft.rpe : log?.rpe ?? null)
   const [comment, setComment] = useState(draft ? draft.comment : log?.comment ?? '')
   const [info, setInfo] = useState<Exercise | null>(null)
+  const [onWall, setOnWall] = useState(false) // la lista de bloques del muro, abierta a mitad del ejercicio
   const [finished, setFinished] = useState<string[]>(draft?.finished ?? []) // ejercicios acabados: solo entonces se pregunta el esfuerzo
   const [busy, setBusy] = useState(false)
   const [more, setMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [wall, setWall] = useState<WallProblem[]>()
   const [sent, setSent] = useState<string[]>(draft?.sent ?? []) // encadenados en esta sesión, para no apuntarlos dos veces
-  const [savedId, setSavedId] = useState(log?.id) // si falla a medias, el reintento actualiza la misma sesión
   const needsWall = list.some((e) => e.problem_ids.length > 0 || e.grade_min != null || e.grade_max != null)
   useEffect(() => {
     if (!needsWall) return
@@ -141,23 +141,22 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     setBusy(true)
     setError(null)
     try {
-      const saved = await saveSessionLog({
-        plan_id: detail.plan.id, plan_session_id: day.session.id, week: day.planWeek, scheduled_date: day.scheduledDate,
-        date, done, partial: !done, rpe, comment: comment.trim(),
-      }, savedId)
-      setSavedId(saved.id)
-      await deleteSessionMarks(saved.id)
-      // Las marcas no dependen unas de otras: se mandan a la vez, no una tras otra
-      await Promise.all(list.map(async (e) => {
+      const marks = list.flatMap((e) => {
         const v = entries[e.id]
         const sets = v?.sets.filter((s) => s?.d || s?.e).map((s) => ({ ...(s.d ? { d: Number(s.d) } : {}), p: s.p ? Number(s.p) : null, ...(s.e ? { e: s.e } : {}) })) ?? []
-        if (!v || (v.value === '' && v.rpe == null && !v.note.trim() && sets.length === 0)) return
-        await saveExerciseLog({ session_log_id: saved.id, session_exercise_id: e.id, exercise_id: e.exercise_id, date,
-          value: v.value === '' ? null : Number(v.value), ...(hang(e) && (v.edge ?? lastEdge(e)) ? { edge_mm: Number(v.edge ?? lastEdge(e)) } : {}), rpe: v.rpe, note: v.note.trim(), sets_done: sets })
-      }))
-      // Al final, para no quitar un ejercicio que aún se está apuntando
+        if (!v || (v.value === '' && v.rpe == null && !v.note.trim() && sets.length === 0)) return []
+        return [{ id: crypto.randomUUID(), session_exercise_id: e.id, exercise_id: e.exercise_id, date,
+          value: v.value === '' ? null : Number(v.value), ...(hang(e) && (v.edge ?? lastEdge(e)) ? { edge_mm: Number(v.edge ?? lastEdge(e)) } : {}), rpe: v.rpe, note: v.note.trim(), sets_done: sets }]
+      })
       const opinions = list.flatMap((e) => (said[e.id] ? [{ exerciseId: e.exercise_id, name: exercises.get(e.exercise_id)!.name, opinion: said[e.id]! }] : []))
-      if (athlete && opinions.length) await applyOpinions(detail, athlete, opinions)
+      // Sin cobertura se queda en el móvil y se envía sola al volver la red
+      await pendingSessions.send({
+        log: {
+          plan_id: detail.plan.id, plan_session_id: day.session.id, week: day.planWeek, scheduled_date: day.scheduledDate,
+          date, done, partial: !done, rpe, comment: comment.trim(),
+        },
+        marks, ...(athlete && opinions.length ? { said: opinions } : {}),
+      })
       if (done) clearDraft(key)
       onSaved()
     } catch {
@@ -179,7 +178,7 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     return { ...old, [id]: { ...v, sets } }
   })
   const finish = (id: string) => setFinished((old) => (old.includes(id) ? old : [...old, id]))
-  const goTo = (k: number) => { setI(k); setMore(false); setInfo(null) }
+  const goTo = (k: number) => { setI(k); setMore(false); setInfo(null); setOnWall(false) }
 
   let load: string | null = null
   let kilos: string | null = se?.load_kg != null ? `${se.load_kg} kg` : null
@@ -222,6 +221,12 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
     </>
   )
   const over = Boolean(se && finished.includes(se.id))
+  const wallList = se && wall && (se.problem_ids.length > 0 || gradeRange(se)) && (
+    <WallProblems problems={wallProblemsFor(wall, se)} sent={sent} onSent={(p, grade) => { setSent((old) => [...old, p.id]); sentGrade(se.id, grade) }} />
+  )
+  const wallButton = wallList && (
+    <button type="button" className="ex-wall" onClick={() => setOnWall(true)}>{se.problem_ids.length ? 'Ver tus bloques' : `Ver bloques de ${gradeRange(se)}`}</button>
+  )
   const bySet = effortText(entry.sets.map((s) => ({ p: null, e: s?.e })))
   const touched = entries !== initial || finished.length > 0 || i > 0
   useEffect(() => { if (touched) saveDraft(key, { at: Date.now(), i, entries, rpe, comment, finished, sent }) }, [touched, key, i, entries, rpe, comment, finished, sent])
@@ -274,24 +279,23 @@ export function SessionRun({ day, detail, exercises, marks, log, today, onClose,
         <section key={se.id} aria-label={x.name}>
           {timed.length > 0 ? (
             <Timer steps={timed} sets={se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} verb={x.category === 'dedos' ? 'Cuelga' : 'Trabaja'}
-              name={x.name} onInfo={() => setInfo(x)} facts={facts} howto={howto} onDone={() => finish(se.id)}
+              name={x.name} onInfo={() => setInfo(x)} wall={wallButton} facts={facts} howto={howto} onDone={() => finish(se.id)}
               onSetEffort={(n, e) => setEffort(se.id, n, e)} onProgress={(f) => setProgress((old) => ({ ...old, [se.id]: f }))} />
           ) : (
             <div className="pl ready">
               <p className="shout">Tu turno</p>
-              <div className="mid"><ExerciseCard name={x.name} facts={prescriptionText(se) || 'A tu ritmo'} onInfo={() => setInfo(x)} /></div>
+              <div className="mid"><ExerciseCard name={x.name} facts={prescriptionText(se) || 'A tu ritmo'} onInfo={() => setInfo(x)}>{wallButton}</ExerciseCard></div>
               <div className="ctrl">
                 <p className="howto">{howto}</p>
                 <button type="button" className="go" onClick={() => finish(se.id)}>✓ Hecho</button>
               </div>
             </div>
           )}
+          {onWall && !over && <Sheet title={x.name} x onClose={() => setOnWall(false)}>{wallList}</Sheet>}
           {over && (
             <Sheet title={`${x.name}, hecho`} onClose={() => setFinished((old) => old.filter((id) => id !== se.id))}>
               {bySet && <p className="muted">{`Por serie: ${bySet}`}</p>}
-              {wall && (se.problem_ids.length > 0 || se.grade_min != null || se.grade_max != null) && (
-                <WallProblems problems={wallProblemsFor(wall, se)} sent={sent} onSent={(p, grade) => { setSent((old) => [...old, p.id]); sentGrade(se.id, grade) }} />
-              )}
+              {wallList}
               <p className="muted">¿Qué tal ha ido?</p>
               <Efforts label="Qué tal ha ido el ejercicio" value={entry.rpe} onPick={(n) => set({ rpe: n })} />
               {/* El peso va a la vista: es lo que enseña a la app cuánto ponerte la próxima vez */}

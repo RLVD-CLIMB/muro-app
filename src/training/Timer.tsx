@@ -61,12 +61,14 @@ function beep(cue: Cue) {
 const buzz = (toRest: boolean) => vibrate(toRest ? [120, 80, 120] : 300)
 
 /** Temporizador de un ejercicio: trabajo, descansos y series, con sonido, vibración y la pantalla encendida. */
-export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts = [], after, howto, onDone, onSetEffort, onProgress }: {
+export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, wall, facts = [], after, howto, onDone, onSetEffort, onProgress }: {
   steps: TimerStep[]; sets: number; reps: number; onDone?: () => void
   /** La orden en grande mientras trabaja («Cuelga»), los datos fijos, lo que viene luego y cómo se hace. */
   verb?: string; facts?: [string, string][]; after?: ReactNode; howto?: ReactNode
   /** Con nombre, se dibuja la tarjeta del ejercicio (con sus datos fijos y el botón de cómo se hace) y esos datos no se repiten debajo. */
   name?: string; onInfo?: () => void
+  /** Botón de la tarjeta para ver los bloques del muro que tocan. */
+  wall?: ReactNode
   onSetEffort?: (set: number, effort: number) => void; onProgress?: (fraction: number) => void
 }) {
   // Se empieza con el mínimo de series (`sets`); los pasos llegan hasta el máximo del rango
@@ -191,7 +193,7 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
       <p className="shout">{word}</p>
       {soon && <span key={shown} className="phase-ring" aria-hidden="true" />}
       <div className="mid">
-        {name && <ExerciseCard name={name} facts={cardFacts} onInfo={onInfo} />}
+        {name && <ExerciseCard name={name} facts={cardFacts} onInfo={onInfo}>{wall}</ExerciseCard>}
         {prep !== null
           ? <p key={prep} role="timer" aria-label="Empieza en" className={`digits${soon ? ' beat' : ''}`}>{prep}</p>
           : name && !started ? null // sin empezar, la tarjeta sola en el centro: sus datos ya están en ella
@@ -247,12 +249,13 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, onInfo, facts
 }
 
 /** Tarjeta del ejercicio que toca: su nombre, sus datos fijos y el botón de cómo se hace. */
-export function ExerciseCard({ name, facts, onInfo }: { name: string; facts?: string; onInfo?: () => void }) {
+export function ExerciseCard({ name, facts, onInfo, children }: { name: string; facts?: string; onInfo?: () => void; children?: ReactNode }) {
   return (
     <div className="ex-card">
       {onInfo && <button type="button" className="round" aria-label="Cómo se hace" onClick={onInfo}>i</button>}
       <h2>{name}</h2>
       {facts && <small>{facts}</small>}
+      {children}
     </div>
   )
 }

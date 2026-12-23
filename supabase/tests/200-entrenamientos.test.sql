@@ -272,3 +272,42 @@ begin
     '23514', null, 'como mucho 50 series');
   return next ok((select count(*) from public.exercises where owner_id is null and capacity = 'potencia') >= 2, 'la biblioteca dice qué es potencia');
 end $$;
+
+-- El entrenador mueve una sesión de su cliente, y nada más que eso
+create function tests.test_200_mover_sesion() returns setof text language plpgsql as $$
+declare
+  s uuid := '54000000-0000-0000-0000-000000000001'; -- lunes, plan del grupo desde el 2027-01-04, 4 semanas
+begin
+  perform tests.entreno_base();
+  perform tests.as_user('B');
+  return next lives_ok(format($q$ select public.move_session(tests.uid('C'), %L, 2, '2027-01-14') $q$, s), 'B pasa la sesión de C al jueves');
+  return next ok((select count(*) from public.session_logs where client_id = tests.uid('C') and plan_session_id = s and week = 2
+    and plan_id = '52000000-0000-0000-0000-000000000001' and scheduled_date = '2027-01-11' and date = '2027-01-14' and not done) = 1,
+    'queda movida, con su día previsto y sin hacer');
+  return next lives_ok(format($q$ select public.move_session(tests.uid('C'), %L, 2, '2027-01-13') $q$, s), 'y la vuelve a mover');
+  return next ok((select count(*) from public.session_logs) = 1 and (select date from public.session_logs) = '2027-01-13', 'sin repetirla');
+  return next throws_ok(format($q$ select public.move_session(tests.uid('C'), %L, 2, '2027-02-20') $q$, s), '22023', null, 'no a cualquier fecha');
+  return next throws_ok(format($q$ select public.move_session(tests.uid('C'), %L, 5, '2027-02-01') $q$, s), '42501', null, 'ni una semana que el plan no tiene');
+  return next throws_ok(format($q$ select public.move_session(tests.uid('D'), %L, 2, '2027-01-14') $q$, s), '42501', null, 'ni a quien no entrena');
+  update public.session_logs set date = '2027-01-15', comment = 'x' where true;
+  return next ok((select date from public.session_logs) = '2027-01-13', 'el registro sigue sin poder tocarlo a mano');
+
+  -- El cliente la hace: mandarla dos veces no la duplica (así se reenvía lo hecho sin cobertura)
+  perform tests.as_user('C');
+  for i in 1..2 loop
+    insert into public.session_logs (plan_id, plan_session_id, week, scheduled_date, date, done, partial, rpe)
+      values ('52000000-0000-0000-0000-000000000001', s, 2, '2027-01-11', '2027-01-13', true, false, 6)
+      on conflict (client_id, plan_session_id, week) do update set date = excluded.date, done = excluded.done, partial = excluded.partial, rpe = excluded.rpe;
+  end loop;
+  return next ok((select count(*) from public.session_logs where done and rpe = 6) = 1, 'reenviar una sesión hecha no la duplica');
+  return next throws_ok(format($q$ select public.move_session(tests.uid('C'), %L, 2, '2027-01-14') $q$, s), '42501', null, 'el cliente no usa esta vía');
+
+  perform tests.as_user('B');
+  return next throws_ok(format($q$ select public.move_session(tests.uid('C'), %L, 2, '2027-01-14') $q$, s), '22023', null, 'lo ya hecho no se mueve');
+  perform tests.as_anon();
+  return next throws_ok(format($q$ select public.move_session(tests.uid('C'), %L, 2, '2027-01-14') $q$, s), '42501', null, 'sin sesión no');
+  perform tests.as_user('C');
+  perform public.end_coaching(tests.uid('B'));
+  perform tests.as_user('B');
+  return next throws_ok(format($q$ select public.move_session(tests.uid('C'), %L, 3, '2027-01-19') $q$, s), '42501', null, 'al terminar, B ya no mueve nada');
+end $$;

@@ -20,8 +20,9 @@ const KNOWN = [
 ]
 function check(error: { message: string; code?: string } | null, otherwise = 'No se pudo guardar') {
   if (!error) return
-  if (error.code === '23503') throw new TrainingError('Está en uso: quítalo antes de los planes o registros que lo usan')
-  throw new TrainingError(KNOWN.find((m) => error.message.includes(m)) ?? otherwise)
+  // El original va dentro: la cola sin cobertura distingue si fue la red o la base
+  if (error.code === '23503') throw new TrainingError('Está en uso: quítalo antes de los planes o registros que lo usan', { cause: error })
+  throw new TrainingError(KNOWN.find((m) => error.message.includes(m)) ?? otherwise, { cause: error })
 }
 /** Todas las filas visibles de la tabla, con un filtro opcional: igual a un valor o dentro de una lista.
  * `order` es la clave única de la tabla (las tandas la necesitan): `id`, o la compuesta si no tiene. */
@@ -203,10 +204,20 @@ export type ExerciseLog = {
 export const listSessionLogs = (clientId: string) => rows<SessionLog>('session_logs', '*', { col: 'client_id', is: clientId })
 export const listExerciseLogs = (clientId: string) => rows<ExerciseLog>('exercise_logs', '*', { col: 'client_id', is: clientId })
 
-type SessionLogInput = Pick<SessionLog, 'plan_id' | 'plan_session_id' | 'week' | 'scheduled_date' | 'date' | 'done'> & Partial<Pick<SessionLog, 'rpe' | 'comment' | 'partial'>>
-/** Guarda lo hecho (o el día al que se mueve) de una sesión; `id` si ya estaba apuntada. */
+export type SessionLogInput = Pick<SessionLog, 'plan_id' | 'plan_session_id' | 'week' | 'scheduled_date' | 'date' | 'done'> & Partial<Pick<SessionLog, 'rpe' | 'comment' | 'partial'>>
+/** Guarda el día al que se mueve una sesión, o la cambia; `id` si ya estaba apuntada. */
 export const saveSessionLog = (v: SessionLogInput, id?: string) => put<SessionLog>('session_logs', v, id)
-export const saveExerciseLog = (v: Omit<ExerciseLog, 'id' | 'client_id'>) => put<ExerciseLog>('exercise_logs', v)
+/** El entrenador pasa a otro día una sesión sin hacer de su cliente. */
+export async function moveClientSession(client: string, session: string, week: number, target: string) {
+  check((await db().rpc('move_session', { client, session, w: week, target })).error, 'No se pudo mover la sesión')
+}
+/** Guarda una sesión entrenada. Solo hay una por sesión y semana del plan: volver a mandarla no la duplica. */
+export async function saveDoneSession(v: SessionLogInput): Promise<SessionLog> {
+  const { data, error } = await db().from('session_logs').upsert(v, { onConflict: 'client_id,plan_session_id,week' }).select().single()
+  check(error, 'No se pudo guardar la sesión')
+  return data as SessionLog
+}
+export const saveExerciseLog = (v: Omit<ExerciseLog, 'id' | 'client_id'> & { id?: string }) => put<ExerciseLog>('exercise_logs', v)
 /** Borra las marcas de una sesión apuntada, para volver a guardarlas sin duplicar. */
 export async function deleteSessionMarks(sessionLogId: string) {
   check((await db().from('exercise_logs').delete().eq('session_log_id', sessionLogId)).error, 'No se pudo guardar la sesión')

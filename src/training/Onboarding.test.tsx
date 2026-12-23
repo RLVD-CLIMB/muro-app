@@ -30,9 +30,9 @@ async function answerAll(user: U) {
     edad: ['18 o más'], dolor: ['Nada'], lesion: ['Ninguna'], medico: ['No'], sueno: ['6 o 7 horas'], trabajo: ['Sentado casi todo el día'], estres: ['Normal'],
     dias: ['Lunes', 'Jueves'], tiempo: ['Una hora'], material: ['Gimnasio'], sesiones: ['1 o 2'], constante: ['No entreno así'], parado: ['No'], pesas: ['Nada'],
     domi: ['De 1 a 5'], lastre: ['No lo sé'], anos: ['Menos de 1 año'], disciplina: ['Bloque'], roca: ['Sábado'], freno: ['No lo sé'], grado: ['Hasta 5+'],
-    via: ['No hago cuerda'], objetivo: ['Un poco de todo'], metaTipo: ['Mejorar en general'], importancia: ['Me importa'], empieza: ['Hoy'],
+    via: ['No hago cuerda'], objetivo: ['Un poco de todo'], metaTipo: ['Mejorar en general'], empieza: ['Hoy'],
   }
-  const numbers: Record<string, string> = { peso: '70', altura: '175' }
+  const numbers: Record<string, string> = { peso: '70' }
   // Una pregunta por pantalla: se contesta la que salga y se pasa
   for (;;) {
     const q = QUESTIONS.find((x) => screen.queryByRole('group', { name: x.text }))
@@ -55,7 +55,7 @@ test('las preguntas dan un plan; se guardan el plan, el nivel y las respuestas',
   expect(api.savePlan).toHaveBeenCalledWith({ name: 'Mi plan', start_date: '2027-01-04', client_id: 'u1', group_id: null })
   expect(api.saveSessionExercise).toHaveBeenCalled()
   expect(api.setClimbLevel).toHaveBeenCalledWith('u1', 'principiante')
-  expect(api.saveAthlete).toHaveBeenCalledWith({ answers: expect.objectContaining({ dias: [0, 3], roca: [0], peso: 70, altura: 175 }), planId: 'P' })
+  expect(api.saveAthlete).toHaveBeenCalledWith({ answers: expect.objectContaining({ dias: [0, 3], roca: [0], peso: 70 }), planId: 'P' })
 })
 
 test('si algo falla al crear el plan, no queda a medias', async () => {

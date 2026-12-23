@@ -1,11 +1,11 @@
 import { CoachQuestionnaires, PendingQuestionnaires } from './Questionnaires.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { messageText, kindLabel, todayLocal } from '../lib/training.ts'
+import { messageText, kindLabel, shortDate, todayLocal } from '../lib/training.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
-import { clientLevels, listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, type Group, type Link, type Message, type Plan } from '../data/training.ts'
+import { clientLevels, copyPlan, listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, type Group, type Link, type Message, type Plan } from '../data/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { longDate } from './Calendar.tsx'
@@ -86,6 +86,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const [data, setData] = useState<TrainingData>()
   // La pestaña va en la dirección: cada cambio es un paso del historial y «atrás» vuelve a la anterior
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const tab = params.get('tab') ?? undefined
   const view = params.get('ver') ?? undefined
   const setTab = (t: string) => { if (t !== tab || view) setParams({ tab: t }) }
@@ -121,7 +122,10 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const oneCoach = current === 'entrenador' && myCoaches.length === 1 ? data?.names.get(myCoaches[0]!) ?? 'Tu entrenador' : null
   const title = editing ? 'Mis planes' : oneCoach ?? { plan: 'Tu plan', planes: 'Planes', biblioteca: 'Biblioteca' }[current as string]
     ?? bar.find(([t]) => t === current)?.[1] ?? 'Entreno'
-  const subtitle = oneCoach ? 'Tu entrenador' : {
+  // «Asignar el siguiente» trae a quién y desde cuándo: el plan que se elija se copia para esa persona
+  const next = current === 'planes' && coach && data?.links.find((l) => l.coach_id === me && l.client_id === params.get('para') && l.status === 'activo')?.client_id
+  const from = params.get('desde') ?? today
+  const subtitle = oneCoach ? 'Tu entrenador' : next ? `Elige el siguiente de ${data!.names.get(next) ?? 'tu cliente'}, desde el ${shortDate(from)}` : {
     hoy: longDate(today), marcas: 'Cómo vas mejorando', biblioteca: 'Toca uno para ver cómo se hace',
   }[current as string]
   const go = (t: string) => { setPlanDay(undefined); setTab(t) }
@@ -216,12 +220,14 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
         <>
           {!coach && <button type="button" className="today-go" onClick={() => setAsking(true)}>Prepárame un plan con unas preguntas</button>}
           <h2 className="planes-h">Mis planes</h2>
-          <PlansList data={data} me={me} coach={coach} />
+          <PlansList data={data} me={me} coach={coach} onPick={next ? (p) => {
+            copyPlan(p.id, { client: next }, from).then((id) => navigate(`/entreno/planes/${id}`)).catch(() => setError('No se pudo copiar el plan'))
+          } : undefined} />
           <h2 className="planes-h">Empezar con una plantilla</h2>
           <p className="goal-pills">
             {(['dedos', 'gimnasio', 'resistencia', 'movilidad'] as const).map((k) => <span key={k} {...kindProps(k)}>{k === 'gimnasio' ? 'Fuerza' : kindLabel(k)}</span>)}
           </p>
-          <Templates clientId={coach ? null : me} today={today} />
+          <Templates clientId={next || (coach ? null : me)} today={next ? from : today} />
         </>
       )}
       {data && current === 'biblioteca' && <Library me={me} />}

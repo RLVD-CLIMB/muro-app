@@ -12,6 +12,7 @@ import { FONT_GRADES } from '../lib/grades.ts'
 import { HOLD_ROLES, ROLE_LABEL, ROLE_STYLE, type HoldRole } from '../lib/roles.ts'
 import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { Guide } from '../ui/Guide.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
@@ -19,13 +20,6 @@ import { MenuSelect } from '../ui/MenuSelect.tsx'
 const DEFAULT_GRADE = 4 // 6A
 /** Nombre que pone save_problem a un borrador guardado sin nombre */
 const AUTO_DRAFT_NAME = 'Borrador'
-/** Guarda en el móvil que no se quiere volver a ver cómo se crea un bloque */
-const HIDE_HELP_KEY = 'aviso-crear-oculto'
-
-function helpHidden() {
-  try { return localStorage.getItem(HIDE_HELP_KEY) === '1' } catch { return false }
-}
-
 type Loaded =
   | { state: 'cargando' }
   | { state: 'sin-pared' }
@@ -78,14 +72,6 @@ export function ProblemEditorPage() {
   /** Con varias paredes activas se elige en cuál es el bloque nuevo */
   const [activeWalls, setActiveWalls] = useState<PublishedWall[]>([])
   const [wantedWall, setWantedWall] = useState<string | null>(null)
-  const [help, setHelp] = useState(() => !helpHidden())
-  const [neverAgain, setNeverAgain] = useState(false)
-
-  function closeHelp() {
-    setHelp(false)
-    // Sin almacenamiento (modo privado) simplemente vuelve a salir
-    if (neverAgain) try { localStorage.setItem(HIDE_HELP_KEY, '1') } catch { /* nada */ }
-  }
 
   useEffect(() => {
     let alive = true
@@ -244,7 +230,7 @@ export function ProblemEditorPage() {
             ? <MenuSelect label="Pared" chosen={[loaded.wall.version.id]} options={activeWalls.map((w) => ({ value: w.id, label: w.name }))}
                 onChange={([w]) => { if (w && w !== loaded.wall.version.id) { setRoles({}); setWantedWall(w) } }} />
             : <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>}
-          <button type="button" className={missing ? 'link strong pending' : 'link strong'} aria-label="Guardar Bloque" onClick={() => { setError(null); setSaving(true) }}>Guardar</button>
+          <button type="button" className={missing ? 'link strong pending' : 'link strong'} data-guia="guardar" aria-label="Guardar Bloque" onClick={() => { setError(null); setSaving(true) }}>Guardar</button>
         </header>
 
         <div className="editor-stage">
@@ -293,18 +279,7 @@ export function ProblemEditorPage() {
         </Sheet>
       )}
 
-      {help && (
-        <Sheet title="Cómo crear un bloque" onClose={closeHelp}>
-          <p>Elige abajo Salida, Mano, Pie o Top y toca las presas del muro. Tocar otra vez una presa la desmarca.</p>
-          <p>Pellizca para ampliar y mantén el dedo para ver la lupa. Al terminar, pulsa Guardar.</p>
-          <label className="check-row">
-            <input type="checkbox" checked={neverAgain} onChange={(e) => setNeverAgain(e.target.checked)} /> No volver a mostrar este mensaje
-          </label>
-          <div className="sheet-actions">
-            <button type="button" onClick={closeHelp}>Entendido</button>
-          </div>
-        </Sheet>
-      )}
+      {!id && <Guide screen="crear" />}
 
       {saving && (
         <Sheet title="Guardar bloque" onClose={() => setSaving(false)}>

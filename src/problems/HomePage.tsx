@@ -14,6 +14,7 @@ import { gradeLabel } from '../lib/grades.ts'
 import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { AscentSheet } from './AscentSheet.tsx'
 import { stepIn } from '../ui/motion.ts'
+import { Guide } from '../ui/Guide.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { FilterPanel } from './FilterPanel.tsx'
@@ -156,7 +157,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
   const [logging, setLogging] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const arrow = (d: 1 | -1) => (
-    <button type="button" className="k-arrow" aria-label={d < 0 ? 'Bloque anterior' : 'Bloque siguiente'} disabled={list.length < 2} onClick={() => step(d)}>
+    <button type="button" className="k-arrow" data-guia={d > 0 ? 'pasar' : undefined} aria-label={d < 0 ? 'Bloque anterior' : 'Bloque siguiente'} disabled={list.length < 2} onClick={() => step(d)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg></button>
   )
   const rules = (
@@ -166,7 +167,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
     </button>
   )
   const doneButton = current && shown?.is_active
-    ? <Link to={donePath} className={done === current.id ? 'k-done hecho' : 'k-done'} onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
+    ? <Link to={donePath} data-guia={basic || !shown.is_private ? 'hecho' : undefined} className={done === current.id ? 'k-done hecho' : 'k-done'} onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
     : <span className="k-done off" aria-disabled="true"><DoneIcon /><span>{current ? 'Solo lectura' : '¡Hecho!'}</span></span>
   // Siempre las mismas dos filas y del mismo alto, haya bloque o no: al filtrar no se mueve nada
   const head = (
@@ -283,6 +284,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
           onNext={list.length > 1 ? () => { setLogging(null); step(1) } : undefined}
           onClose={() => setLogging(null)} onSaved={() => setDone(current.id)} />
       )}
+      {pane === null && <Guide screen="muro" />}
       <TabBar />
     </main>
   )

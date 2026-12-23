@@ -13,7 +13,7 @@ const m = vi.hoisted(() => ({
   deleteProblem: vi.fn(async (_id: string) => {}),
   problemRepeats: vi.fn(async (_id: string) => 12),
   signOut: vi.fn(),
-  profile: null as null | { id: string; display_name: string; is_admin: boolean },
+  profile: null as null | { id: string; display_name: string; is_admin: boolean; guides_seen?: string[] },
   /** Con cuenta pero sin haberse unido al grupo */
   unjoined: false,
 }))
@@ -408,4 +408,36 @@ test('con cuenta sin unirse, ¡Hecho! lleva a unirse y vuelve al detalle', async
   await found(/Travesía/)
   expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', `/unirse?volver=${encodeURIComponent('/bloques/a?hecho=1')}`)
   m.unjoined = false
+})
+
+describe('la guía del muro', () => {
+  const notice = () => screen.queryByRole('dialog', { name: 'Lee el bloque' })
+  const pause = () => act(() => new Promise((done) => setTimeout(done, 1100)))
+  beforeEach(() => { m.profile = { id: 'u1', display_name: 'Yo', is_admin: false, guides_seen: [] } })
+
+  test('la primera vez explica el bloque, las flechas, la tarjeta y «¡Hecho!»', async () => {
+    renderAt()
+    expect(await screen.findByRole('dialog', { name: 'Lee el bloque' }, { timeout: 3000 })).toHaveTextContent('1 de 4')
+  })
+
+  test('con la tarjeta abierta no sale', async () => {
+    renderAt('/?ver=filtros')
+    await found(/Travesía/)
+    await pause()
+    expect(notice()).toBeNull()
+  })
+
+  test('sin cuenta no sale', async () => {
+    m.profile = null
+    renderAt()
+    await found(/Travesía/)
+    await pause()
+    expect(notice()).toBeNull()
+  })
+
+  test('en una pared de solo lectura no explica «¡Hecho!»', async () => {
+    m.listPublishedWalls.mockResolvedValue([{ ...wall.version, is_active: false }])
+    renderAt('/?paredes=v1')
+    expect(await screen.findByRole('dialog', { name: 'Lee el bloque' }, { timeout: 3000 })).toHaveTextContent('1 de 3')
+  })
 })

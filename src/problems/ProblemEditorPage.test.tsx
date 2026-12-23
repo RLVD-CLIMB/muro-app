@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Panel, WallData } from '../data/walls.ts'
@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({
   loadVersion: vi.fn(),
   saveProblem: vi.fn(async (_p: unknown) => 'nuevo'),
   loadProblem: vi.fn(),
-  profile: { id: 'u1', display_name: 'Yo', is_admin: false } as { id: string; display_name: string; is_admin: boolean },
+  profile: { id: 'u1', display_name: 'Yo', is_admin: false } as { id: string; display_name: string; is_admin: boolean; guides_seen?: string[] },
 }))
 const activeWalls = vi.hoisted(() => ({ list: [] as { id: string; name: string; is_active: boolean }[] }))
 vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: async () => activeWalls.list, loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
@@ -64,7 +64,6 @@ const role = (name: string) => within(palette()).getByRole('button', { name: new
 const count = (r: string) => screen.getByTestId(`cuenta-${r}`).textContent
 
 beforeEach(() => {
-  localStorage.setItem('aviso-crear-oculto', '1')
   vi.clearAllMocks()
   m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
   m.loadVersion.mockResolvedValue(wall)
@@ -285,28 +284,19 @@ describe('editar', () => {
   })
 })
 
-test('al entrar explica cómo se hace; con la casilla marcada no vuelve a salir', async () => {
-  localStorage.removeItem('aviso-crear-oculto')
-  const user = userEvent.setup()
-  const first = renderAt('/bloques/nuevo')
-  const dialog = await screen.findByRole('dialog', { name: 'Cómo crear un bloque' })
-  await user.click(screen.getByRole('checkbox', { name: 'No volver a mostrar este mensaje' }))
-  await user.click(screen.getByRole('button', { name: 'Entendido' }))
-  expect(dialog).not.toBeInTheDocument()
-  first.unmount()
+test('la primera vez, la guía explica cómo se crea un bloque', async () => {
+  m.profile.guides_seen = []
   renderAt('/bloques/nuevo')
-  await screen.findByRole('group', { name: 'Tipo de presa' })
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'Di qué presa es' }, { timeout: 3000 })).toHaveTextContent('1 de 3')
 })
 
-test('sin marcar la casilla, el aviso vuelve a salir la próxima vez', async () => {
-  localStorage.removeItem('aviso-crear-oculto')
-  const user = userEvent.setup()
-  const first = renderAt('/bloques/nuevo')
-  await user.click(await screen.findByRole('button', { name: 'Entendido' }))
-  first.unmount()
-  renderAt('/bloques/nuevo')
-  expect(await screen.findByRole('dialog', { name: 'Cómo crear un bloque' })).toBeInTheDocument()
+test('al editar un bloque no hay guía', async () => {
+  m.profile.guides_seen = []
+  m.loadProblem.mockResolvedValue({ id: 'pr1', version_id: 'v1', setter_id: 'u1', name: 'X', setter_grade: 4, description: '', feet_rule: 'marked', no_sharing: false, is_draft: false, roles: { h1: 'start', h2: 'top' } })
+  renderAt('/bloques/pr1/editar')
+  await wallSvg()
+  await act(() => new Promise((done) => setTimeout(done, 1100)))
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 describe('salir con presas marcadas', () => {

@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { useAuth } from './auth/AuthProvider.tsx'
 import { GuestHome } from './problems/GuestHome.tsx'
-import { Loading, RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
+import { Loading, RequireAdmin, RequireMember, RequireNotMember, RequireSiteAdmin } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
 import { CommunityPage } from './community/CommunityPage.tsx'
 import { FarewellPage } from './community/FarewellPage.tsx'
@@ -40,6 +40,7 @@ const UserProgressPage = page(() => import('./admin/UserProgressPage.tsx'), 'Use
 const ProblemEditorPage = page(() => import('./problems/ProblemEditorPage.tsx'), 'ProblemEditorPage')
 
 const Admin = ({ children }: { children: ReactNode }) => <RequireAdmin><Suspense fallback={<Loading />}>{children}</Suspense></RequireAdmin>
+const SiteAdmin = ({ children }: { children: ReactNode }) => <RequireSiteAdmin><Suspense fallback={<Loading />}>{children}</Suspense></RequireSiteAdmin>
 
 /** Las direcciones de antes (lista y paredes anteriores) llevan a la principal. */
 function Old({ ver }: { ver: 'lista' | 'filtros' }) {
@@ -81,8 +82,8 @@ export function AppRoutes() {
       <Route path="/admin" element={<Admin><AdminPage /></Admin>} />
       <Route path="/admin/paredes" element={<Admin><SitesPage /></Admin>} />
       <Route path="/admin/paredes/nuevo" element={<Admin><SiteNewPage /></Admin>} />
-      <Route path="/admin/paredes/cartel/:versionId" element={<Admin><PosterPage /></Admin>} />
-      <Route path="/admin/paredes/:siteId" element={<Admin><VersionsPage /></Admin>} />
+      <Route path="/admin/paredes/cartel/:versionId" element={<SiteAdmin><PosterPage /></SiteAdmin>} />
+      <Route path="/admin/paredes/:siteId" element={<SiteAdmin><VersionsPage /></SiteAdmin>} />
       <Route path="/admin/insignias" element={<Admin><BadgesPage /></Admin>} />
       <Route path="/admin/puntos" element={<Admin><GradePointsPage /></Admin>} />
       <Route path="/admin/usuarios" element={<Admin><UsersPage /></Admin>} />

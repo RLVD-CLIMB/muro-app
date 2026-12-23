@@ -7,6 +7,8 @@ import {
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
 import { listSites, listWallCodes, renameWall, rotateWallCode, updateSite, type Site } from '../data/sites.ts'
+import { renameSite } from '../data/siteAdmin.ts'
+import { SitePeople } from './SitePeople.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { NameSheet } from './NameSheet.tsx'
 import { WallEndSheet } from './WallEndSheet.tsx'
@@ -27,6 +29,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 const READ_ONLY = 'no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
 
+// shortcut: quien lleva un rocódromo no puede limpiar las fotos de una pared ya borrada; las quita el administrador general con «Borrar fotos sin usar»
 function photosLeftMessage(deleted: string, n: number): string {
   return `${deleted}, pero ${n === 1 ? '1 foto no se pudo' : `${n} fotos no se pudieron`} eliminar.`
 }
@@ -64,7 +67,9 @@ function WallCard({ v, detail, disabled, onRename, onMenu, toggle }: {
 
 export function VersionsPage() {
   const { siteId = '' } = useParams()
-  const owner = Boolean(useAuth().profile?.is_owner)
+  const { profile } = useAuth()
+  const owner = Boolean(profile?.is_owner)
+  const admin = Boolean(profile?.is_admin)
   const [site, setSite] = useState<Site | null>(null)
   const [codes, setCodes] = useState<ReadonlyMap<string, string>>(new Map())
   const [renaming, setRenaming] = useState<{ title: string; name: string; save: (name: string) => Promise<void> } | null>(null)
@@ -78,7 +83,7 @@ export function VersionsPage() {
   const [creating, setCreating] = useState(false)
   /** La pared cuyo «⋯» está abierto */
   const [menuId, setMenuId] = useState<string | null>(null)
-  const [tab, setTab] = useState<'paredes' | 'acceso'>('paredes')
+  const [tab, setTab] = useState<'paredes' | 'acceso' | 'personas'>('paredes')
   // Qué paredes se enseñan: las públicas o las privadas del sitio (empieza por cómo nacen sus paredes)
   const [seeing, setSeeing] = useState<boolean | null>(null)
   const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
@@ -150,7 +155,7 @@ export function VersionsPage() {
 
   async function removeDraft(id: string) {
     const { photosLeft } = await deleteVersion(id)
-    if (photosLeft > 0) setNotice(photosLeftMessage('Borrador borrado', photosLeft))
+    if (photosLeft > 0 && admin) setNotice(photosLeftMessage('Borrador borrado', photosLeft))
   }
 
   const others = (v: VersionWithPanels) => versions?.filter((o) => o.is_active && o.id !== v.id) ?? []
@@ -190,7 +195,7 @@ export function VersionsPage() {
     run(async () => {
       const { photosLeft } = await deleteWall(id)
       setDeleting(null)
-      if (photosLeft > 0) setNotice(photosLeftMessage('Muro borrado', photosLeft))
+      if (photosLeft > 0 && admin) setNotice(photosLeftMessage('Muro borrado', photosLeft))
     })
   }
 
@@ -260,7 +265,7 @@ export function VersionsPage() {
     if (await run(() => setWallPrivacy(v.id, next))) setChanged(`«${v.name}» ahora es ${next ? 'privada' : 'pública'}. La ves en «${next ? 'Privado' : 'Público'}».`)
   }
   // Los códigos solo tienen sentido en las privadas: las públicas no piden nada
-  const access = priv && tab === 'acceso' && coded.length > 0
+  const shown = priv && coded.length > 0 ? tab : 'paredes'
   const menu = versions?.find((v) => v.id === menuId)
   const publishing = drafts.find((v) => v.id === confirmPublish)
   const rename = (v: VersionWithPanels) => setRenaming({ title: 'Nombre de la pared', name: v.name, save: (name) => renameWall(v.id, name) })
@@ -272,10 +277,10 @@ export function VersionsPage() {
 
   return (
     <main className="narrow walls-admin">
-      <div className="nav-top"><BackLink to="/admin/paredes" label="Sitios y paredes" /></div>
+      <div className="nav-top">{admin ? <BackLink to="/admin/paredes" label="Sitios y paredes" /> : <BackLink to="/perfil" label="Perfil" />}</div>
       <div className="title-row">
         <h1>{site?.name ?? 'Paredes'}</h1>
-        {site && <button type="button" className="icon-btn plain ren" aria-label={`Cambiar el nombre de ${site.name}`} onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => updateSite(site.id, { name }) })}><Icon d={PENCIL} /></button>}
+        {site && <button type="button" className="icon-btn plain ren" aria-label={`Cambiar el nombre de ${site.name}`} onClick={() => setRenaming({ title: 'Nombre del sitio', name: site.name, save: (name) => renameSite(site.id, name) })}><Icon d={PENCIL} /></button>}
       </div>
       {site && (
         <>
@@ -298,13 +303,14 @@ export function VersionsPage() {
       )}
       {priv && coded.length > 0 && (
         <div className="seg" role="group" aria-label="Apartados">
-          <button type="button" aria-pressed={!access} onClick={() => setTab('paredes')}>Paredes</button>
-          <button type="button" aria-pressed={access} onClick={() => setTab('acceso')}>Acceso</button>
+          {([['paredes', 'Paredes'], ['acceso', 'Acceso'], ['personas', 'Personas']] as const).map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={shown === key} onClick={() => setTab(key)}>{label}</button>
+          ))}
         </div>
       )}
       {versions === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
 
-      {access ? (
+      {shown === 'personas' ? <SitePeople siteId={siteId} total={coded.length} /> : shown === 'acceso' ? (
         <section aria-label="Acceso">
           <p className="muted">Cada pared activa tiene su código y su cartel. Quien lo escanee podrá elegirla.</p>
           {coded.map((v) => (

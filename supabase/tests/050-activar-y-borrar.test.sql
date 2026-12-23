@@ -290,8 +290,8 @@ create function tests.test_70_el_admin_lee_las_fotos() returns setof text langua
 begin
   return next is((select count(*)::int from pg_policies
                   where schemaname = 'storage' and tablename = 'objects' and cmd = 'SELECT'
-                    and roles = '{authenticated}' and qual like '%wall-photos%' and qual like '%is_admin%'),
-    1, 'hay una política de lectura de fotos, solo para el admin');
+                    and roles = '{authenticated}' and qual like '%wall-photos%' and qual like '%manages_photo%'),
+    1, 'hay una política de lectura de fotos, solo para quien gestiona la pared');
   insert into storage.objects (bucket_id, name) values ('wall-photos', 'prueba/lectura.jpg');
   perform tests.as_user('A');
   return next is((select count(*)::int from storage.objects where name = 'prueba/lectura.jpg'), 1, 'el admin ve la foto');

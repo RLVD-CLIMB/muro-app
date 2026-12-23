@@ -1,0 +1,34 @@
+import { getPlans } from './subscriptions.ts'
+import { supabase } from './supabase.ts'
+
+/** Un rocódromo que lleva esta persona; `active`: aprobado y con la suscripción, así que ya lo puede gestionar */
+export type MySite = { id: string; name: string; active: boolean }
+export type SitePerson = { id: string; name: string; walls: string[]; since: string }
+
+export async function listMySites(userId: string): Promise<MySite[]> {
+  const { data, error } = await supabase.from('site_admins').select('site_id').eq('user_id', userId)
+  if (error) throw new Error('No se pudo comprobar tu rocódromo')
+  if (data.length === 0) return []
+  const [plans, sites] = await Promise.all([
+    getPlans(userId),
+    supabase.from('sites').select('id, name, status').in('id', data.map((d) => d.site_id)).order('name'),
+  ])
+  if (sites.error) throw new Error('No se pudo comprobar tu rocódromo')
+  return (sites.data ?? []).map((s) => ({ id: s.id, name: s.name, active: s.status === 'aprobado' && plans.includes('sitio') }))
+}
+
+export async function listSitePeople(siteId: string): Promise<SitePerson[]> {
+  const { data, error } = await supabase.rpc('site_people', { s: siteId })
+  if (error) throw new Error('No se pudo cargar quién ha entrado')
+  return (data ?? []).map(({ user_id, ...p }) => ({ id: user_id, ...p }))
+}
+
+export async function removeFromSite(siteId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_from_site', { s: siteId, u: userId })
+  if (error) throw new Error('No se pudo quitar')
+}
+
+export async function renameSite(siteId: string, name: string): Promise<void> {
+  const { error } = await supabase.rpc('rename_site', { s: siteId, name })
+  if (error) throw new Error('No se pudo cambiar el nombre')
+}

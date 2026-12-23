@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { Navigate, useLocation, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from './AuthProvider.tsx'
 import { GuestPreview, type PreviewKind } from './GuestPreview.tsx'
 import { safeReturnPath, withReturn } from './LoginPage.tsx'
+import { useMySites } from './useMySites.ts'
 
 export function Loading() {
   return <p className="center muted" aria-busy="true">Cargando…</p>
@@ -42,6 +43,25 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   if (loading) return <Loading />
   if (profile && !profile.is_admin) return <Navigate to="/" replace />
   return <RequireMember>{children}</RequireMember>
+}
+
+/** La carpeta de un rocódromo: el administrador general, o quien lo lleva. Solo oculta; quien impide es la base. */
+export function RequireSiteAdmin({ children }: { children: ReactNode }) {
+  const { profile, loading } = useAuth()
+  const { siteId } = useParams()
+  const { sites, failed, retry } = useMySites(Boolean(profile?.is_admin))
+  if (loading) return <Loading />
+  if (!profile || profile.is_admin) return <RequireMember>{children}</RequireMember>
+  if (failed) {
+    return (
+      <div className="center">
+        <p role="alert">No se pudo comprobar tu rocódromo. Revisa la conexión.</p>
+        <button type="button" onClick={retry}>Reintentar</button>
+      </div>
+    )
+  }
+  if (!sites) return <Loading />
+  return sites.some((s) => s.active && (!siteId || s.id === siteId)) ? children : <Navigate to="/" replace />
 }
 
 /** Pantalla de unirse: requiere sesión y no ser miembro todavía. */

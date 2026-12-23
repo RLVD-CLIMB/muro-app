@@ -23,7 +23,17 @@ const sites = vi.hoisted(() => ({
   rotateWallCode: vi.fn(async () => {}),
 }))
 vi.mock('../data/sites.ts', () => sites)
-vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { is_owner: true } }) }))
+const siteAdmin = vi.hoisted(() => ({
+  renameSite: vi.fn(async (..._a: unknown[]) => {}),
+  listSitePeople: vi.fn(async () => [
+    { id: 'u1', name: 'Nerea', walls: ['Muro de noviembre'], since: '2026-01-12T10:00:00Z' },
+    { id: 'u2', name: 'Asier', walls: [], since: '2026-01-13T10:00:00Z' },
+  ]),
+  removeFromSite: vi.fn(async (..._a: unknown[]) => {}),
+}))
+vi.mock('../data/siteAdmin.ts', () => siteAdmin)
+const me = vi.hoisted(() => ({ profile: { is_owner: true, is_admin: true } }))
+vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => me }))
 const walls = vi.hoisted(() => ({ loadVersion: vi.fn() }))
 vi.mock('../data/adminApi.ts', () => api)
 vi.mock('../data/wallsApi.ts', () => ({
@@ -82,6 +92,7 @@ const old = { is_private: true, id: 'v1', site_id: 's1', name: 'Muro de mayo pas
 
 beforeEach(() => {
   vi.clearAllMocks()
+  me.profile = { is_owner: true, is_admin: true }
   api.listVersions.mockResolvedValue([draft, active, old])
 })
 
@@ -440,4 +451,39 @@ test('el último día de la pared es opcional: se pone, se ve en su tarjeta y se
   await action(user, 'Cambiar el último día', 'Muro de noviembre')
   await user.click(screen.getByRole('button', { name: 'Quitar la fecha' }))
   expect(api.setWallEnd).toHaveBeenLastCalledWith('v2', null)
+})
+
+describe('Personas del rocódromo', () => {
+  test('enseña quién ha entrado y quita a alguien tras confirmar', async () => {
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Personas' }))
+    const list = await screen.findByRole('list', { name: 'Personas' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('NereaMuro de noviembre · desde el 12 ene'),
+      expect.stringContaining('AsierSolo paredes antiguas · desde el 13 ene'),
+    ])
+    siteAdmin.listSitePeople.mockResolvedValue([])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    await user.click(screen.getByRole('button', { name: 'Quitar a Nerea' }))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('¿Quitar a Nerea? Dejará de ver tus paredes.'))
+    expect(siteAdmin.removeFromSite).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Quitar a Nerea' }))
+    expect(siteAdmin.removeFromSite).toHaveBeenCalledWith('s1', 'u1')
+    expect(await screen.findByText(/Aún no ha entrado nadie/)).toBeInTheDocument()
+  })
+
+  test('quien solo lleva su rocódromo vuelve al Perfil, y no ve avisos de fotos sin borrar', async () => {
+    me.profile = { is_owner: false, is_admin: false }
+    api.deleteWall.mockResolvedValue({ photosLeft: 2 })
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    expect(await screen.findByRole('link', { name: 'Perfil' })).toHaveAttribute('href', '/perfil')
+    await openActions(user, 'Muro de noviembre')
+    await user.click(screen.getByRole('button', { name: 'Borrar el muro Muro de noviembre' }))
+    await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
+    await waitFor(() => expect(api.deleteWall).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 })

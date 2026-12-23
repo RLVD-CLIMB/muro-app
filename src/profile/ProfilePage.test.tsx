@@ -33,6 +33,8 @@ vi.mock('../data/profiles.ts', () => ({
 vi.mock('../data/ascents.ts', () => ({ listMyAscents: m.listMyAscents }))
 vi.mock('../data/badges.ts', () => ({ listBadgeDefs: m.listBadgeDefs }))
 vi.mock('../data/community.ts', () => ({ listClimbs: m.listClimbs, listMySets: m.listMySets, savePreferences: m.savePreferences }))
+const listMySites = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
+vi.mock('../data/siteAdmin.ts', () => ({ listMySites }))
 vi.mock('../data/subscriptions.ts', () => ({ getPlans: vi.fn(async () => ['basica']) }))
 
 const { ProfilePage } = await import('./ProfilePage.tsx')
@@ -206,4 +208,13 @@ test('la explicación del ranking sale al tocar la ⓘ', async () => {
   expect(screen.queryByText(/no cuentan en Comunidad/)).not.toBeInTheDocument()
   await user.click(info)
   expect(screen.getByText(/no cuentan en Comunidad/)).toBeInTheDocument()
+})
+
+test('quien lleva un rocódromo tiene su carpeta en Ajustes, solo si ya lo puede gestionar', async () => {
+  asMember()
+  m.listMyAscents.mockResolvedValue([])
+  listMySites.mockResolvedValueOnce([{ id: 's1', name: 'Mi rocódromo', active: true }, { id: 's2', name: 'Sin activar', active: false }])
+  renderPage()
+  expect(await screen.findByRole('link', { name: /Mi rocódromo.*Paredes, códigos y personas/ })).toHaveAttribute('href', '/admin/paredes/s1')
+  expect(screen.queryByText('Sin activar')).toBeNull()
 })

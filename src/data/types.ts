@@ -39,6 +39,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      site_requests: {
+        Row: { created_at: string; decided_at: string | null; id: string; name: string; note: string | null; site_id: string | null; state: string; user_id: string }
+        Insert: { created_at?: string; decided_at?: string | null; id: string; name: string; note?: string | null; site_id?: string | null; state?: string; user_id: string }
+        Update: { created_at?: string; decided_at?: string | null; id?: string; name?: string; note?: string | null; site_id?: string | null; state?: string; user_id?: string }
+        Relationships: []
+      }
+      site_request_photos: {
+        Row: { issue: string | null; path: string; position: number; request_id: string }
+        Insert: { issue?: string | null; path: string; position: number; request_id: string }
+        Update: { issue?: string | null; path?: string; position?: number; request_id?: string }
+        Relationships: []
+      }
+      site_admins: {
+        Row: { created_at: string; site_id: string; user_id: string }
+        Insert: { created_at?: string; site_id: string; user_id: string }
+        Update: { created_at?: string; site_id?: string; user_id?: string }
+        Relationships: []
+      }
       subscriptions: {
         Row: { charge: boolean; plans: string[]; updated_at: string; user_id: string }
         Insert: { charge?: boolean; plans?: string[]; updated_at?: string; user_id: string }
@@ -1305,6 +1323,15 @@ export type Database = {
       }
       redeem_wall_code: { Args: { code: string }; Returns: Json }
       rotate_wall_code: { Args: { v: string }; Returns: string }
+      request_site: { Args: { id: string; name: string; kind: string; lat: number; lng: number; photos: string[] }; Returns: string }
+      replace_request_photo: { Args: { r: string; old: string; new: string }; Returns: undefined }
+      withdraw_site_request: { Args: { r: string }; Returns: string[] }
+      approve_site_request: { Args: { r: string }; Returns: undefined }
+      ask_request_photos: { Args: { r: string; issues: Json; note?: string }; Returns: undefined }
+      reject_site_request: { Args: { r: string; note: string }; Returns: string[] }
+      rename_site: { Args: { s: string; name: string }; Returns: undefined }
+      site_people: { Args: { s: string }; Returns: { user_id: string; name: string; walls: string[]; since: string }[] }
+      remove_from_site: { Args: { s: string; u: string }; Returns: undefined }
       guest_locked_sites: { Args: never; Returns: { id: string; kind: string; lat: number; lng: number; name: string }[] }
       guest_site_photos: { Args: never; Returns: { image_path: string; site: string }[] }
       guest_site_wall: { Args: { site: string }; Returns: Json }

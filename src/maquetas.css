@@ -953,3 +953,6 @@ div.pend .button { display: grid; place-items: center; min-height: 44px; padding
 .guest .gm-legend button { width: auto; flex: none; }
 .guest-map.with-legend .map { bottom: 282px; }
 .guest-map.with-legend .locate { bottom: 298px; }
+
+/* ── Administrador de sitio ── */
+.quitar { flex: none; min-height: 44px; padding: 0 14px; font-weight: 600; }

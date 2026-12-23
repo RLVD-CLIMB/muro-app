@@ -3,6 +3,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { useMySites } from '../auth/useMySites.ts'
 import { listMyAscents, type MyAscent } from '../data/ascents.ts'
 import { listBadgeDefs } from '../data/badges.ts'
 import { listClimbs, listMySets, savePreferences } from '../data/community.ts'
@@ -30,6 +31,7 @@ const ICONS = {
   sound: <><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6" /></>,
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></>,
   shield: <><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>,
+  gym: <><path d="M4 21V6l8-3 8 3v15M9 21v-5h6v5M9 9h.01M15 9h.01M9 12.5h.01M15 12.5h.01" /></>,
   exit: <><path d="M14 4H6v16h8M10 12h11M17.5 8.5 21 12l-3.5 3.5" /></>,
   list: <><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></>,
   chart: <><path d="M4 4v16h16M7.5 15l4-4.5 3 2.5 4.5-6" /></>,
@@ -108,6 +110,7 @@ export function ProfilePage() {
   const { profile, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
   const mine = useMyAscents(profile?.id)
+  const mySites = useMySites().sites?.filter((s) => s.active) ?? []
   const muted = useAppMuted()
   const vibration = useVibration()
   const back = (useLocation().state as { from?: string } | null)?.from ?? '/'
@@ -203,6 +206,9 @@ export function ProfilePage() {
           <TrainingConsent />
         </Group>
         {profile.is_admin && <Link className="menu-link" to="/admin"><Ico name="shield" className="ico acc" /><span className="txt">Administración</span><b className="chev" aria-hidden="true">›</b></Link>}
+        {mySites.map((s) => (
+          <Link key={s.id} className="menu-link" to={`/admin/paredes/${s.id}`}><Ico name="gym" className="ico acc" /><span className="txt">{s.name}<small>Paredes, códigos y personas</small></span><b className="chev" aria-hidden="true">›</b></Link>
+        ))}
         <section aria-label="Cuenta">
           <button type="button" className="menu-link danger" onClick={leave}><Ico name="exit" /><span className="txt">Cerrar sesión</span></button>
         </section>

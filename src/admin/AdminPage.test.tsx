@@ -4,12 +4,15 @@ import { MemoryRouter } from 'react-router'
 
 const api = vi.hoisted(() => ({
   listVersions: vi.fn(), listSites: vi.fn(), listBadgeDefs: vi.fn(), listMembers: vi.fn(), loadInviteCode: vi.fn(), rotateInviteCode: vi.fn(),
+  codeRequired: vi.fn(), setCodeRequired: vi.fn(),
 }))
+const auth = vi.hoisted(() => ({ profile: { is_owner: true } }))
+vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 vi.mock('../data/adminApi.ts', () => ({ listVersions: api.listVersions }))
 vi.mock('../data/sites.ts', () => ({ listSites: api.listSites }))
 vi.mock('../data/badges.ts', () => ({ listBadgeDefs: api.listBadgeDefs }))
 vi.mock('../data/members.ts', () => ({ listMembers: api.listMembers }))
-vi.mock('../data/profiles.ts', () => ({ loadInviteCode: api.loadInviteCode, rotateInviteCode: api.rotateInviteCode }))
+vi.mock('../data/profiles.ts', () => ({ loadInviteCode: api.loadInviteCode, rotateInviteCode: api.rotateInviteCode, codeRequired: api.codeRequired, setCodeRequired: api.setCodeRequired }))
 
 const { AdminPage } = await import('./AdminPage.tsx')
 const page = () => render(<MemoryRouter><AdminPage /></MemoryRouter>)
@@ -24,6 +27,9 @@ beforeEach(() => {
   api.listMembers.mockResolvedValue(new Array(10).fill({}))
   api.listBadgeDefs.mockResolvedValue(new Array(6).fill({}))
   api.loadInviteCode.mockResolvedValue('K7M2Q9XB')
+  api.codeRequired.mockResolvedValue(true)
+  api.setCodeRequired.mockResolvedValue(undefined)
+  auth.profile.is_owner = true
 })
 
 describe('AdminPage', () => {
@@ -69,6 +75,33 @@ describe('AdminPage', () => {
     await user.click(within(hoja).getByRole('button', { name: 'Copiar código' }))
     expect(await navigator.clipboard.readText()).toBe('K7M2Q9XB')
     expect(within(hoja).getByRole('status')).toHaveTextContent('Código copiado')
+  })
+
+  test('el principal deja de pedir código solo si lo confirma', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    page()
+    const pedir = await screen.findByRole('switch', { name: 'Pedir código para registrarse' })
+    expect(pedir).toBeChecked()
+    await user.click(pedir)
+    expect(api.setCodeRequired).not.toHaveBeenCalled()
+    await user.click(pedir)
+    expect(api.setCodeRequired).toHaveBeenCalledWith(false)
+    expect(pedir).not.toBeChecked()
+    // Volver a pedirlo no necesita confirmación; si no se guarda, vuelve atrás y lo dice
+    api.setCodeRequired.mockRejectedValue(new Error('x'))
+    await user.click(pedir)
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
+    expect(pedir).not.toBeChecked()
+    confirm.mockRestore()
+  })
+
+  test('otro administrador no ve el interruptor', async () => {
+    auth.profile.is_owner = false
+    page()
+    expect(await screen.findByText('K7M2Q9XB')).toBeInTheDocument()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 
   test('si un dato falla, el resto de la portada se ve igual', async () => {

@@ -94,7 +94,7 @@ button:disabled, button[aria-disabled='true'] { opacity: 0.45; }
 .medals.rings small { font-size: 0.8125rem; font-weight: 600; line-height: 1.2; }
 .medals.rings em { font-style: normal; font-size: 0.75rem; color: var(--muted); }
 .switch-row { display: flex; align-items: center; gap: 12px; min-height: 52px; font-weight: 600; font-size: 1.0625rem; }
-.switch-row > span { flex: 1; display: grid; }
+.switch-row > .txt { flex: 1; display: grid; }
 .big-ring { display: grid; justify-items: center; gap: 6px; text-align: center; margin: 4px 0 12px; }
 .big-ring .ringc { width: 112px; height: 112px; }
 .big-ring .ringc > span { width: 94px; height: 94px; font-size: 2.6rem; font-weight: 400; }
@@ -866,7 +866,7 @@ button.me-card { width: 100%; text-align: left; font: inherit; font-weight: 400;
 main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .ulist .sel small { font-size: 0.8125rem; }
 .ulist .sel strong { overflow-wrap: anywhere; }
-.sheet .grupo .switch-row { flex: 1; }
+.grupo .switch-row { flex: 1; min-width: 0; }
 .qr-video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: #000; }
 .generic-new { margin-top: 12px; }
 

@@ -414,6 +414,7 @@ export type Database = {
           failed_attempts: number
           id: number
           invite_code: string
+          require_code: boolean
         }
         ComputedFields: never
         Insert: {
@@ -421,12 +422,14 @@ export type Database = {
           failed_attempts?: number
           id?: number
           invite_code: string
+          require_code?: boolean
         }
         Update: {
           attempts_window_start?: string | null
           failed_attempts?: number
           id?: number
           invite_code?: string
+          require_code?: boolean
         }
         Relationships: []
       }
@@ -1316,6 +1319,8 @@ export type Database = {
         Args: { accept: boolean; coach: string }
         Returns: undefined
       }
+      code_required: { Args: Record<PropertyKey, never>; Returns: boolean }
+      set_code_required: { Args: { value: boolean }; Returns: undefined }
       rotate_invite_code: { Args: Record<PropertyKey, never>; Returns: string }
       save_problem: {
         Args: {

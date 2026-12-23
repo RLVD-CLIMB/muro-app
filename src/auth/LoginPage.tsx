@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { INVALID_CODE_MESSAGE, joinGroup, JoinError, NICKNAME_TAKEN, nicknameTaken, openAccount } from '../data/profiles.ts'
+import { codeRequired, INVALID_CODE_MESSAGE, joinGroup, JoinError, NICKNAME_TAKEN, nicknameTaken, openAccount } from '../data/profiles.ts'
 import { PrivacyNote } from './PrivacyNote.tsx'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
@@ -53,6 +53,8 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [needsCode, setNeedsCode] = useState(true)
+  useEffect(() => { codeRequired().then(setNeedsCode, () => {}) }, [])
 
   // Con sesión: a la pantalla de origen si ya es miembro, o a unirse si no
   useEffect(() => {
@@ -219,8 +221,12 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
               </label>
               <p className="muted">Te lo da quien administra el muro. Sirve para una persona.</p>
               <button type="submit">Siguiente</button>
-              <button type="button" className="secondary" onClick={() => { setCode(''); setStep(2) }}>No tengo código</button>
-              <p className="muted">Sin código la cuenta es gratuita: ves los muros públicos y apuntas en ellos.</p>
+              {needsCode ? <p className="muted">Estamos terminando la app: de momento solo se entra con código, también con Google.</p> : (
+                <>
+                  <button type="button" className="secondary" onClick={() => { setCode(''); setStep(2) }}>No tengo código</button>
+                  <p className="muted">Sin código la cuenta es gratuita: ves los muros públicos y apuntas en ellos.</p>
+                </>
+              )}
               <GoogleButton onClick={google} />
               <PrivacyNote />
             </form>

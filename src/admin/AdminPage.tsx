@@ -3,10 +3,12 @@ import { Link } from 'react-router'
 import { listVersions, type VersionWithPanels } from '../data/adminApi.ts'
 import { listBadgeDefs } from '../data/badges.ts'
 import { listMembers } from '../data/members.ts'
-import { loadInviteCode, rotateInviteCode } from '../data/profiles.ts'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { codeRequired, loadInviteCode, rotateInviteCode, setCodeRequired } from '../data/profiles.ts'
 import { listSites, type Site } from '../data/sites.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { Switch } from '../ui/Switch.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -17,6 +19,7 @@ const ICONS = {
   insignias: 'M12 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM8.5 13 7 22l5-3 5 3-1.5-9',
   puntos: 'M8 4h8v6a4 4 0 0 1-8 0ZM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 14v4M8 21h8',
   codigo: 'M14 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM9.8 14.2 4 20v1h4v-3h3v-3',
+  candado: 'M6 11h12v9H6ZM8 11V8a4 4 0 0 1 8 0v3',
 }
 const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   <span className="ico2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg></span>
@@ -29,6 +32,9 @@ export function AdminPage() {
   const [s, setS] = useState<Status>({})
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const owner = Boolean(useAuth().profile?.is_owner)
+  const [needsCode, setNeedsCode] = useState<boolean | null>(null)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     // Cada dato se pide aparte: si uno falla, el resto se ve igual
@@ -38,7 +44,16 @@ export function AdminPage() {
     listMembers().then((m) => patch({ members: m.length })).catch(() => {})
     listBadgeDefs().then((b) => patch({ badges: b.length })).catch(() => {})
     loadInviteCode().then((code) => patch({ code })).catch(() => {})
+    codeRequired().then(setNeedsCode).catch(() => {})
   }, [])
+
+  async function toggleCode() {
+    const next = !needsCode
+    if (!next && !window.confirm('¿Dejar que cualquiera cree una cuenta sin código?')) return
+    setNeedsCode(next)
+    setFailed(false)
+    try { await setCodeRequired(next) } catch { setNeedsCode(!next); setFailed(true) }
+  }
 
   async function renew() {
     if (!window.confirm('¿Cambiar el código? El código actual dejará de valer para entrar.')) return
@@ -100,7 +115,12 @@ export function AdminPage() {
             <Icon name="codigo" /><span className="txt">Código de invitación<small>Para entrar en el grupo</small></span><span className="val">{s.code}</span>
           </button>
         </li>
+        {owner && needsCode !== null && (
+          <Switch icon={<Icon name="candado" />} label="Pedir código" name="Pedir código para registrarse" on={needsCode} disabled={false} onClick={toggleCode}
+            hint={needsCode ? 'Solo entra quien tenga un código' : 'Cualquiera puede crear su cuenta'} />
+        )}
       </ul>
+      {failed && <p role="alert" className="error">No se pudo guardar. Inténtalo de nuevo.</p>}
 
       {open && (
         <Sheet title="Código de invitación" onClose={() => setOpen(false)}>

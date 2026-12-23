@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { TabBar } from '../ui/TabBar.tsx'
-import { useState, type FormEvent } from 'react'
-import { joinGroup, openAccount, JoinError } from '../data/profiles.ts'
+import { useEffect, useState, type FormEvent } from 'react'
+import { codeRequired, joinGroup, openAccount, JoinError } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
 
@@ -20,6 +20,8 @@ export function JoinPage() {
   const [nickname, setNickname] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [needsCode, setNeedsCode] = useState(true)
+  useEffect(() => { codeRequired().then(setNeedsCode, () => {}) }, [])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -42,7 +44,7 @@ export function JoinPage() {
       <form onSubmit={submit}>
         <label>
           Código de invitación
-          <input inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="Si te han dado uno" value={code}
+          <input inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} required={needsCode} placeholder={needsCode ? '000 000' : 'Si te han dado uno'} value={code}
             onChange={(e) => setCode(e.target.value)} />
         </label>
         <label>
@@ -57,9 +59,10 @@ export function JoinPage() {
           Nombre de usuario
           <input autoComplete="nickname" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} />
         </label>
-        <button type="submit" disabled={busy}>{code.trim() ? 'Unirme' : 'Entrar sin código'}</button>
+        <button type="submit" disabled={busy}>{needsCode || code.trim() ? 'Unirme' : 'Entrar sin código'}</button>
       </form>
-      <p className="muted">Ya tienes cuenta. Con el código del grupo (6 cifras) entras en sus paredes; sin él, la cuenta es gratuita: muros públicos.</p>
+      <p className="muted">{needsCode ? 'Estamos terminando la app: de momento solo se entra con código (6 cifras). Te lo da quien administra el muro.'
+        : 'Ya tienes cuenta. Con el código del grupo (6 cifras) entras en sus paredes; sin él, la cuenta es gratuita: muros públicos.'}</p>
       {error && <p role="alert" className="error">{error}</p>}
       <PrivacyNote />
       <button type="button" className="link" onClick={signOut}>Usar otro email</button>

@@ -9,6 +9,7 @@ import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, se
 import { PASSWORD_HINT, passwordProblem } from '../auth/password.ts'
 import { initials } from '../lib/initials.ts'
 import { Sheet } from '../ui/Sheet.tsx'
+import { Switch } from '../ui/Switch.tsx'
 import { joinedBetween, matchesSearch, shortDate } from './userSearch.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 
@@ -25,16 +26,6 @@ function Action({ icon, label, name, danger, disabled, onClick }: { icon: string
         <span className="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg></span>
         <span className="txt">{label}</span>
       </button>
-    </li>
-  )
-}
-function Switch({ label, hint, name, on, disabled, onClick }: { label: string; hint: string; name: string; on: boolean; disabled: boolean; onClick: () => void }) {
-  return (
-    <li>
-      <span className="switch-row">
-        <span>{label}<small>{hint}</small></span>
-        <button type="button" role="switch" className="switch" aria-checked={on} aria-label={name} disabled={disabled} onClick={onClick} />
-      </span>
     </li>
   )
 }

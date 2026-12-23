@@ -55,6 +55,7 @@ export async function openAccount(name: string, extra?: { last_name: string; nic
   if (await nicknameTaken(extra?.nickname ?? '')) throw new JoinError(NICKNAME_TAKEN)
   const { data, error } = await supabase.rpc('open_account', { name })
   if (error?.message.includes('Confirma tu email')) throw toJoinError(error.message)
+  if (error?.message.includes('código de invitación')) throw new JoinError('Ahora mismo hace falta un código de invitación')
   if (error || !data) throw new JoinError('No se pudo crear la cuenta. Inténtalo de nuevo.')
   const profile = data as Profile
   if (extra && (extra.last_name || extra.nickname)) {
@@ -95,6 +96,17 @@ export async function loadInviteCode(): Promise<string> {
   const { data, error } = await supabase.from('group_settings').select('invite_code').eq('id', 1).maybeSingle()
   if (error || !data) throw new Error('No se pudo leer el código')
   return data.invite_code
+}
+
+/** ¿Hace falta código para registrarse? Si no se puede preguntar, se pide: la base tampoco deja entrar sin él */
+export async function codeRequired(): Promise<boolean> {
+  const { data } = await supabase.rpc('code_required')
+  return data !== false
+}
+
+/** Solo el administrador principal */
+export async function setCodeRequired(value: boolean): Promise<void> {
+  if ((await supabase.rpc('set_code_required', { value })).error) throw new Error('No se pudo guardar')
 }
 
 /** Pone un código nuevo (el anterior deja de valer) y devuelve el nuevo. Solo admin. */

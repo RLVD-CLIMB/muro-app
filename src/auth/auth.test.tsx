@@ -255,9 +255,18 @@ describe('crear cuenta', () => {
     await atHomeAs('Ana')
   })
 
+  test('si hace falta código, no ofrece entrar sin él', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.rpc.mockResolvedValue({ data: true, error: null })
+    renderAt('/login')
+    await user.click(await screen.findByRole('button', { name: 'Crear cuenta' }))
+    expect(screen.getByText(/de momento solo se entra con código/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'No tengo código' })).not.toBeInTheDocument()
+  })
+
   test('sin código abre la cuenta gratuita', async () => {
     const user = userEvent.setup()
-    fake.current!.client.rpc.mockImplementation(async (name: string) => ({ data: name === 'open_account' ? { id: 'u1' } : null, error: null }))
+    fake.current!.client.rpc.mockImplementation(async (name: string) => ({ data: name === 'open_account' ? { id: 'u1' } : name === 'code_required' ? false : null, error: null }))
     fake.current!.client.auth.signUp.mockImplementation(async () => {
       fake.current!.emitAuth('SIGNED_IN', fakeSession())
       return { data: { session: fakeSession() }, error: null }
@@ -265,7 +274,7 @@ describe('crear cuenta', () => {
     renderAt('/login')
     await user.click(await screen.findByRole('button', { name: 'Crear cuenta' }))
     await user.type(screen.getByLabelText('Código de invitación'), '123')
-    await user.click(screen.getByRole('button', { name: 'No tengo código' }))
+    await user.click(await screen.findByRole('button', { name: 'No tengo código' }))
     await user.type(screen.getByLabelText('Tu nombre'), 'Ana')
     await user.type(screen.getByLabelText('Email'), 'ana@test.invalid')
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))

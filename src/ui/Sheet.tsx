@@ -29,6 +29,8 @@ export function Sheet({ title, onClose, children, x }: Props) {
   const titleId = useId()
   const sheet = useRef<HTMLDivElement>(null)
   const from = useRef<number | null>(null)
+  /** Dónde empezó el dedo de lado, hasta saber si el gesto es de la hoja */
+  const side = useRef<number | null>(null)
   // Crece desde el botón que la ha abierto; si no ha habido botón (o no quiere movimiento), sube desde abajo
   useLayoutEffect(() => {
     const el = sheet.current!
@@ -69,10 +71,14 @@ export function Sheet({ title, onClose, children, x }: Props) {
     el.style.touchAction = scrolls ? 'pan-y' : 'none'
     el.style.overflowY = scrolls ? 'auto' : 'hidden'
   })
-  // Safari desplaza o rebota aunque se pida que no: mientras se arrastra, se le para
+  // Safari desplaza o rebota aunque se pida que no: mientras se arrastra, se le para, salvo hacia arriba si la hoja tiene más que enseñar
   useEffect(() => {
     const el = sheet.current!
-    const stop = (e: TouchEvent) => { if (from.current !== null) e.preventDefault() }
+    const stop = (e: TouchEvent) => {
+      if (from.current === null) return
+      const scrollsUp = el.scrollHeight > el.clientHeight && e.touches[0]!.clientY < from.current
+      if (!scrollsUp) e.preventDefault()
+    }
     el.addEventListener('touchmove', stop, { passive: false })
     return () => el.removeEventListener('touchmove', stop)
   }, [])
@@ -84,11 +90,20 @@ export function Sheet({ title, onClose, children, x }: Props) {
     // En campos y botones el dedo es para ellos; si la hoja está desplazada, para desplazarla
     const busy = (e.target as Element).closest('input, select, textarea, button, a, label') || sheet.current!.scrollTop > 0
     from.current = busy ? null : e.clientY
+    side.current = e.clientX
     // El dedo sigue siendo de la hoja aunque se salga de ella
     if (from.current !== null) sheet.current!.setPointerCapture?.(e.pointerId)
   }
   function onPointerMove(e: React.PointerEvent) {
-    if (from.current !== null) move(e.clientY - from.current)
+    if (from.current === null) return
+    const dy = e.clientY - from.current
+    if (side.current !== null) {
+      // Un gesto de lado no mueve la hoja: gira la figura 3D
+      const dx = Math.abs(e.clientX - side.current)
+      if (dx > 6 && dx > Math.abs(dy)) { from.current = null; return }
+      if (Math.abs(dy) > 6) side.current = null
+    }
+    move(dy)
   }
   function end(e: React.PointerEvent, cancelled = false) {
     if (from.current === null) return

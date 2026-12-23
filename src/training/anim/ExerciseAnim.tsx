@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { animationFor } from './catalog.ts'
+import { useEffect, useRef, useState } from 'react'
+import { animationFor, figureFor } from './catalog.ts'
 import { joints, poseAt, type Anim, type Joints, type P, type Pose, type Prop } from './engine.ts'
 
 const OR = '#ff7a3d', OR_L = '#ffa070', OR_D = '#c8470f', OR_F = '#8f3a14'
@@ -97,22 +97,44 @@ export function Frame({ anim, u }: { anim: Anim; u: number }) {
   const j = joints(pose, anim.view, anim.arm, anim.leg)
   return <g><Props props={anim.props} pose={pose} /><Figure j={j} view={anim.view} /></g>
 }
-/** Animación del ejercicio con el monigote de Spraywall. */
-export function ExerciseAnim({ name, category, small }: { name: string; category: string; small?: boolean }) {
-  const anim: Anim = animationFor(name, category)
-  const t = useCycle(anim.dur)
-  const u = t / anim.dur
-  const pose = poseAt(anim.keys, u)
-  const j = joints(pose, anim.view, anim.arm, anim.leg)
+/** El monigote plano: solo si la figura 3D no se puede ver (móvil sin WebGL, sin conexión la primera vez). */
+function Flat({ anim, onLoop }: { anim: Anim; onLoop: (n: number) => void }) {
+  const u = useCycle(anim.dur) / anim.dur
+  const n = Math.floor(u)
+  useEffect(() => { onLoop(n) }, [n, onLoop])
+  return <svg viewBox="-100 -48 200 262" role="img" aria-hidden="true"><Frame anim={anim} u={u} /></svg>
+}
+const has3d = () => typeof WebGL2RenderingContext !== 'undefined' && typeof DecompressionStream !== 'undefined'
+
+/** Animación del ejercicio: la figura 3D, que se gira arrastrando de lado. */
+export function ExerciseAnim({ name, category }: { name: string; category: string }) {
+  const anim = animationFor(name, category), id = figureFor(name, category)
+  const stage = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<'loading' | 'ready' | 'flat'>(() => (has3d() ? 'loading' : 'flat'))
+  const [loops, setLoops] = useState(0)
+  useEffect(() => {
+    if (!stage.current) return
+    const stop = new AbortController()
+    let player: { stop: () => void } | undefined
+    const flat = () => { if (!stop.signal.aborted) setState('flat') }
+    // three.js solo se baja aquí, al abrir la primera ficha
+    import('./figure/figure.ts')
+      .then((m) => (stop.signal.aborted ? undefined : m.play(stage.current!, id, stop.signal, { still: reduced(), onLoop: setLoops, onLost: flat })))
+      .then((p) => { if (stop.signal.aborted) p?.stop(); else if (p) { player = p; setState('ready') } })
+      .catch(flat)
+    return () => { stop.abort(); player?.stop() }
+  }, [id])
   return (
-    <figure className={`exercise-anim${small ? ' small' : ''}`} aria-label={`Animación de ${name}`}>
-      <svg viewBox="-100 -48 200 262" role="img" aria-hidden="true">
-        <Props props={anim.props} pose={pose} />
-        <Figure j={j} view={anim.view} />
-      </svg>
+    <figure className="exercise-anim" aria-label={`Animación de ${name}`}>
+      {state === 'flat' ? <Flat anim={anim} onLoop={setLoops} /> : (
+        <div ref={stage} className="exercise-3d" aria-hidden="true">
+          {state === 'loading' && <span>Cargando la figura…</span>}
+        </div>
+      )}
       <figcaption>
-        {!anim.hold && <b>×{Math.floor(u) + 1}</b>}
+        {!anim.hold && <b>×{loops + 1}</b>}
         <span>{anim.cue}</span>
+        {state === 'ready' && <small>Arrastra para girar</small>}
       </figcaption>
     </figure>
   )

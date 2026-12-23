@@ -60,3 +60,18 @@ test('mientras se arrastra, el navegador no desplaza nada por su cuenta', () => 
   fireEvent.pointerUp(sheet, { clientX: 100, clientY: 340 })
   expect(fireEvent.touchMove(sheet, { touches: [{ clientX: 100, clientY: 340 }] })).toBe(true)
 })
+
+test('un gesto de lado no mueve la hoja (gira la figura 3D) y hacia arriba se puede desplazar', () => {
+  const { onClose, sheet } = setup()
+  fireEvent.pointerDown(sheet, { clientX: 100, clientY: 300 })
+  fireEvent.pointerMove(sheet, { clientX: 130, clientY: 305 })
+  fireEvent.pointerMove(sheet, { clientX: 200, clientY: 450 })
+  expect(sheet.style.transform).toBe('')
+  fireEvent.pointerUp(sheet, { clientX: 200, clientY: 450 })
+  expect(onClose).not.toHaveBeenCalled()
+  fireEvent.pointerDown(sheet, { clientX: 100, clientY: 300 })
+  const up = () => fireEvent.touchMove(sheet, { touches: [{ clientX: 100, clientY: 280 }] })
+  expect(up()).toBe(false) // todo cabe: Safari no debe rebotar
+  Object.defineProperty(sheet, 'scrollHeight', { value: 900 })
+  expect(up()).toBe(true)
+})

@@ -1,6 +1,6 @@
 # Carril: Detector de presas (reentrenamiento)
 
-Rama `carril/detector`, carpeta `../muro-detector`. Actualizado: 2026-12-13. **Carril en reposo:** el siguiente paso espera una decisión del usuario.
+Rama `carril/detector`, carpeta `../muro-detector`. Actualizado: 2026-12-23. **La app se queda con el modelo del autor** (decisión del usuario) hasta tener uno claramente mejor.
 
 ## Qué es
 La app detecta presas con YOLOv8n «freeclimbs» (modelo del autor, AGPL) en ONNX, y contornos con MobileSAM. Este carril intenta mejorar el modelo con paredes propias corregidas a mano. Detalle completo y tablas de medida: `docs/deteccion-presas.md` (sección «Reentrenar» y siguientes).
@@ -17,11 +17,12 @@ La app detecta presas con YOLOv8n «freeclimbs» (modelo del autor, AGPL) en ONN
 - Colab es ~13× más rápido que un Mac Intel i9 y da los mismos resultados dentro del ruido. El gasto de unidades de Colab es casi todo la máquina encendida sin hacer nada: desconectar al acabar.
 
 ## Pendiente
-1. **Decisión del usuario:** ¿compensa cambiar el modelo por una mejora de 1,5–2 puntos de F1?
-2. Si sí: exportar el candidato (o la mezcla elegida) a ONNX **a 2560 y fp16/fp32**, probarlo en el navegador (copia 5270) **y en iPhone** (memoria de WebGPU: ver `aprendizajes.md`), y recién entonces cambiar la URL del modelo y su commit fijado en `config.ts`. Pesos y código de Ultralytics son AGPL: el modelo nuevo también.
-3. Caso abierto: una presa crema de `panel1` sale en dos cajas aceptadas anidadas y cuenta como dos. Hay un test marcado `test.fails` en `postprocess.test.ts`; cuando se arregle, ese test pasará a fallar y avisa de quitar el `.fails`.
-4. «Fase 0» del aprendizaje continuo: el asistente guarda la detección cruda de cada panel en `panel_detections` (migración `20261216100000`, aplicada). Sirve de base para negativos duros. Solo recoge paredes dadas de alta desde entonces.
-5. Pendiente de siempre: fichas de travesía tomadas por presas.
+1. **Decidido (2026-12-23):** no se cambia el modelo, tampoco para el muro nuevo de finales de diciembre. Se sigue mejorando; no volver a proponer el cambio hasta tener uno claramente mejor que +1,5–2 puntos.
+2. **Propuesto, sin aprobar:** que «Sugerir» ofrezca también presas pequeñas (hoy exige ≥140 px y casi nunca ofrece nada). Medida en `docs/deteccion-presas.md`, «Ajustes sin cambiar el modelo».
+3. Cuando haya un modelo claramente mejor: exportar el candidato (o la mezcla elegida) a ONNX **a 2560 y fp16/fp32**, probarlo en el navegador (copia 5270) **y en iPhone** (memoria de WebGPU: ver `aprendizajes.md`), y recién entonces cambiar la URL del modelo y su commit fijado en `config.ts`. Pesos y código de Ultralytics son AGPL: el modelo nuevo también.
+4. Presa crema de `panel1` en dos cajas anidadas (`test.fails` en `postprocess.test.ts`): **medido que no conviene arreglarlo**. La regla que lo corrige quita 1 falsa y pierde 3 presas en 18 paredes. Propuesto: quitar el test.
+5. «Fase 0» del aprendizaje continuo: el asistente guarda la detección cruda de cada panel en `panel_detections` (migración `20261216100000`, aplicada). Sirve de base para negativos duros. Solo recoge paredes dadas de alta desde entonces.
+6. Pendiente de siempre: fichas de travesía tomadas por presas.
 
 ## Cómo arrancar
 - Datos: la copia de entrenamiento sin conexión (vista previa `muro-entreno`, puerto 5270; empieza vacía, como admin). **Apagar «Mejorar luz y color»** al subir fotos: el detector se entrena con la foto sin retocar. Las HEIC se pasan a JPEG (`sips -s format jpeg`).

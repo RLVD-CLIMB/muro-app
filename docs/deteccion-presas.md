@@ -70,7 +70,7 @@ Para que cada pared corregida mejore el modelo. Archivos en `entrenamiento/`; la
 
 ### Fase 0 del aprendizaje continuo (hecha en local, 2026-12-02)
 Para aprender de los ajustes del admin hay que saber qué detectó el modelo. Al guardar un panel, el asistente guarda su detección cruda (presas aceptadas, candidatas, motor y tamaño de entrada) en `panel_detections` (migración `20261216100000_detecciones_panel.sql`, solo admin; test `180-detecciones.test.sql`). Comparada con `holds` da: acertadas, **añadidas a mano** (fallos) y **borradas** (falsos positivos: fichas, letras). Es la base de los «negativos duros» de la Fase 1.
-**Estado:** el código y la migración están hechos y probados (la migración, en una transacción con rollback sobre `muro-dev`); la migración **no está aplicada** (requiere el OK del admin: `npm run db:push`) y después hay que regenerar `src/data/types.ts` con `npm run db:types`. Solo recoge detecciones de paredes dadas de alta desde ahora; la pared actual no tiene.
+**Estado:** el código y la migración están hechos y probados (la migración, en una transacción con rollback sobre `muro-dev`); la migración ya está aplicada y `src/data/types.ts` la incluye. Solo recoge detecciones de paredes dadas de alta desde ahora; la pared actual no tiene.
 
 ## Fase A (2026-12-09): 7 configuraciones × 3 semillas, medidas a foto entera
 
@@ -265,3 +265,31 @@ Medida a foto entera (2560, conf .25, IoU .5). Datos en Drive `modelos/2026-12-1
 - **Mitad derecha de la foto 27 (dos texturas, nunca vista):** autor .757 (60 no halladas); entrenado sin la 27 (A) .848–.862; con su mitad izquierda (B) .847–.873. Las presas de dos texturas se aprenden con las demás paredes; la mitad izquierda no añade una mejora distinguible del ruido. Entrenar más fuerte (mix100) sube las falsas (15 → ~30).
 - **Límites (misma receta B):** teselas de 1024: .921 (mix75) / .914 (mix100), sin mejora sobre 640 (.924 / .923). yolov8s desde COCO, 1 semilla: .861 de media; mejor en madera (.933, 21 falsas) pero peor en las demás (pinturas .69 con 102 falsas). No concluyente (no parte del modelo del autor), y una `s` no cabe a 2560 en el iPhone.
 - Conclusión: techo ~.94 de F1 medio en estas paredes con la `n` del autor; más datos de la misma clase o más resolución de tesela no lo mueven. La medida solo evalúa cajas, no contornos.
+
+## Ajustes sin cambiar el modelo (2026-12-23)
+
+Modelo del autor en el navegador (WebGPU, foto entera a 2560, IoU 0,5) sobre las 18 paredes corregidas que no son de entrenamiento original (exámenes 1–3 y «difíciles», 5511 presas). Reproduce las medidas anteriores (madera: 68 falsas y 10 perdidas). `pared-nueva` se recorta aquí de forma aproximada: su cifra no es comparable con la de arriba.
+
+| Ajuste | F1 medio | falsas | perdidas |
+|---|---|---|---|
+| **Hoy** (umbral 0,25, NMS 0,45) | 0,913 | 325 | 480 |
+| Umbral 0,20 / 0,30 | 0,911 / 0,910 | 382 / 296 | 435 / 527 |
+| NMS 0,40 / 0,50 | 0,913 / 0,912 | 319 / 330 | 485 / 475 |
+| Quitar cajas anidadas (≥80 % dentro de otra) | 0,902 | 297 | 621 |
+| Quitar anidadas solo si son de tamaño parecido (arregla la presa crema) | 0,912 | 324 | 483 |
+| Segunda pasada con la foto en espejo | 0,913 | 350 | 461 |
+| Espejo + ampliar por zonas (1,6×) | 0,914 | 335 | 477 |
+
+- **Ningún ajuste automático mejora**: todo queda dentro de ±0,002 o empeora. Los umbrales actuales están bien puestos. Las cajas anidadas suelen ser presas de verdad encima de un volumen: no quitarlas.
+- De las 480 perdidas: 201 el modelo no las ve, 222 las ve con confianza 0,05–0,25, 37 son cajas mal ajustadas y 20 las quita la supresión. 287 de las 480 están en las fotos 24, 26 y 27.
+
+**«Sugerir» está desaprovechado.** Con el filtro de tamaño (≥140 px o larga y fina) en 17 paredes (sin `pared-nueva`) ofrece 14 cajas y 5 son presas perdidas. Mismo cálculo, sin segunda pasada, quitando el filtro de tamaño:
+
+| Regla | ofrece | son presas | acierto | por pared |
+|---|---|---|---|---|
+| Hoy | 14 | 5 | 36 % | ~1 |
+| Confianza ≥0,20 | 61 | 33 | 54 % | ~4 |
+| Confianza ≥0,15 | 153 | 70 | 46 % | ~9 |
+| Confianza ≥0,10 | 286 | 107 | 37 % | ~17 |
+
+Acierto con las cajas del detector, antes de pasar por MobileSAM, que descarta algunas. Sin medir: cuánto tarda en iPhone calcular ~9 contornos (3 tardaban ~15 s).

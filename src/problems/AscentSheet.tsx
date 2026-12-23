@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
 import { logAscent } from '../data/ascents.ts'
 import { MAX_ATTEMPTS } from '../lib/attempts.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
+import { BoltIcon } from '../ui/BoltIcon.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { doneResult, type DoneResult } from './doneResult.ts'
 
@@ -25,7 +26,7 @@ const STAR = 'M12 2.600l2.900 5.900 6.500.950-4.700 4.600 1.100 6.450L12 17.450 
 
 /** − valor + */
 function Stepper({ label, value, min, max, show, less, more, onChange }: {
-  label: string; value: number; min: number; max: number; show: string; less: string; more: string; onChange: (n: number) => void
+  label: string; value: number; min: number; max: number; show: ReactNode; less: string; more: string; onChange: (n: number) => void
 }) {
   return (
     <div className="done-row" role="group" aria-label={label}>
@@ -109,7 +110,7 @@ export function AscentSheet({ problemId, name, grade: initialGrade, isPrivate, b
       <form onSubmit={submit}>
         <div className="done-rows">
           <Stepper label="Intentos" value={attempts} min={0} max={MAX_ATTEMPTS} less="Menos intentos" more="Más intentos"
-            show={attempts ? attempts === 1 ? 'Flash' : attempts === MAX_ATTEMPTS ? `${attempts}+` : String(attempts) : '–'}
+            show={attempts ? attempts === 1 ? <><BoltIcon />Flash</> : attempts === MAX_ATTEMPTS ? `${attempts}+` : String(attempts) : '–'}
             onChange={(n) => { setAttempts(n); setError(null) }} />
           <div className="done-row">
             <strong>Nota</strong>

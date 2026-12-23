@@ -18,6 +18,7 @@ import { problemGrade, problemMeta } from './filters.ts'
 import { AscentSheet } from './AscentSheet.tsx'
 import { MAX_ATTEMPTS } from '../lib/attempts.ts'
 import { DoneIcon } from '../ui/CardIcons.tsx'
+import { BoltIcon } from '../ui/BoltIcon.tsx'
 import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { initials } from '../lib/initials.ts'
 
@@ -273,10 +274,10 @@ export function ProblemDetailPage() {
       </div>
 
       <dl className="figures">
-        <div><dt>nota</dt><dd>★ {problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1).replace('.', ',')}</dd></div>
+        <div><dt><span className="st">★</span> nota</dt><dd>{problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1).replace('.', ',')}</dd></div>
         <div><dt>{problem.repeats === 1 ? 'repetición' : 'repeticiones'}</dt><dd>{problem.repeats}</dd></div>
         {/* Sin cuenta no se ve quién lo ha hecho, ni cómo */}
-        {withAscents && <div><dt>a la primera</dt><dd>{ascentsResult && 'value' in ascentsResult ? flashes : '–'}</dd></div>}
+        {withAscents && <div><dt><BoltIcon /> Flash</dt><dd>{ascentsResult && 'value' in ascentsResult ? flashes : '–'}</dd></div>}
       </dl>
 
       {problem.description && (
@@ -336,7 +337,7 @@ export function ProblemDetailPage() {
                       <strong>{last.name}{ruler && ruler.userId === last.userId && <button type="button" className="rey-btn" aria-expanded={crown} aria-label={`Rey del bloque: ${ruler.name}. Qué significa`} onClick={() => setCrown(!crown)}>👑</button>}</strong>
                       <small>{dayMonth(last.climbedOn)}{times > 1 && ` · lo ha hecho ${times} veces`}</small>
                     </div>
-                    {attempts === 1 ? <span className="end flash">⚡ Flash</span>
+                    {attempts === 1 ? <span className="end flash"><BoltIcon /> Flash</span>
                       : attempts < Infinity && <span className="end">{attempts >= MAX_ATTEMPTS ? `${MAX_ATTEMPTS}+` : attempts} intentos</span>}
                     {/* La base no deja tocar ascensiones de una pared apagada. Con varias, se borra la última */}
                     {active && last.userId === userId && (

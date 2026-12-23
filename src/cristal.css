@@ -193,15 +193,17 @@ main a[href*="privacidad.html"] { display: inline-block; padding: 12px 0; margin
 main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .read-only a { color: var(--accent-text); }
 
-/* ── «¡Hecho!» a pantalla completa ── el brillo vale cero en el borde de arriba, por la barra del iPhone */
-:root .sheet.full { display: flex; flex-direction: column; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 16px 20px max(24px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; background: linear-gradient(var(--bg), transparent 64px), radial-gradient(70% 300px at 50% 176px, color-mix(in srgb, #ff7a3d 34%, transparent), transparent 72%), radial-gradient(90% 40% at 0% 104%, var(--glow2), transparent 72%), var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* ── «¡Hecho!» a pantalla completa ── el círculo queda a media altura entre el borde y las preguntas, y no se mueve al apuntar */
+:root .sheet.full { overflow-x: hidden; display: flex; flex-direction: column; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 16px 20px max(24px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; background: radial-gradient(90% 40% at 0% 104%, var(--glow2), transparent 72%), var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .sheet.full > * { flex: none; width: 100%; max-width: 480px; margin-inline: auto; }
 .sheet.full .sheet-grabber { display: none; }
 .sheet.full .sheet-x { position: absolute; top: 16px; right: 20px; width: 46px; height: 46px; min-height: 0; margin: 0; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .sheet.full h2 { margin-block: 0; text-align: center; font-size: 1.875rem; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
 .sheet.full .sub { margin-block: 4px 0; text-align: center; color: var(--muted); font-size: 1.0625rem; }
-.done-ring { order: -1; display: grid; place-items: center; }
-.sheet.full .done-ring { width: 148px; height: 148px; margin-block: 40px 14px; border-radius: 50%; border: 7px solid var(--accent); font-size: 3.125rem; font-weight: 800; letter-spacing: -.05em; box-shadow: 0 0 60px color-mix(in srgb, #ff7a3d 40%, transparent); }
+.done-ring { order: -1; position: relative; display: grid; place-items: center; }
+/* El brillo va con el círculo y se apaga antes del borde de arriba, por la barra del iPhone */
+.done-ring::before { content: ''; position: absolute; z-index: -1; inset: -100% -80%; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, #ff7a3d 34%, transparent), transparent); }
+.sheet.full .done-ring { width: 148px; height: 148px; margin-block: max(40px, calc((100dvh - 558px) / 2)) 14px; border-radius: 50%; border: 7px solid var(--accent); font-size: 3.125rem; font-weight: 800; letter-spacing: -.05em; box-shadow: 0 0 60px color-mix(in srgb, #ff7a3d 40%, transparent); }
 .done-ring svg { width: 84px; height: 84px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .sheet.full .sheet-x svg { width: 20px; height: 20px; stroke-width: 2.2; }
 .sheet.full form { flex: 1 0 auto; display: flex; gap: 0; flex-direction: column; justify-content: flex-end; margin-block: 24px 0; }
@@ -211,7 +213,7 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .done-row > strong { font-weight: 600; font-size: 1.0625rem; }
 .done-step { display: flex; align-items: center; gap: 4px; }
 .done-step button { width: 44px; height: 44px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); font-size: 1.5rem; font-weight: 500; line-height: 1; opacity: 1; }
-.done-step b { min-width: 70px; text-align: center; font-size: 1.25rem; font-weight: 800; }
+.done-step b { min-width: 84px; text-align: center; font-size: 1.25rem; font-weight: 800; }
 .done-row .stars { display: flex; margin-right: -1px; }
 .done-row .stars button { width: 38px; min-width: 0; height: 48px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; background: none; }
 .done-row .stars svg { width: 36px; height: 36px; fill: color-mix(in srgb, var(--text) 14%, transparent); transition: fill 160ms; }
@@ -226,7 +228,9 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .sheet.full .done-end { display: grid; gap: 4px; margin-top: auto; padding-top: 24px; }
 .done-end .done-go { margin: 0; }
 .done-end .link { justify-self: center; min-height: 44px; font-weight: 600; }
-@media (max-height: 640px) { .sheet.full .done-ring { width: 104px; height: 104px; margin-block: 16px 10px; font-size: 2.25rem; border-width: 5px; } .done-ring svg { width: 60px; height: 60px; } .sheet.full form { margin-top: 16px; } .done-row { min-height: 66px; } }
+@media (max-width: 350px) { .done-step b { min-width: 70px; font-size: 1.0625rem; } }
+@media (max-height: 760px) { .done-ring::before { inset: -50%; } }
+@media (max-height: 640px) { .done-ring::before { inset: -30%; } .sheet.full .done-ring { width: 104px; height: 104px; margin-block: 16px 10px; font-size: 2.25rem; border-width: 5px; } .done-ring svg { width: 60px; height: 60px; } .sheet.full form { margin-top: 16px; } .done-row { min-height: 66px; } }
 @media (prefers-reduced-motion: no-preference) {
   .done-ring.ok { animation: aro 460ms var(--spring); }
   .done-ring.ok path { stroke-dasharray: 1; animation: visto 380ms 160ms ease-out backwards; }
@@ -255,6 +259,7 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .figures > div, .opinions > div { display: flex; flex-direction: column-reverse; gap: 1px; }
 .figures > div { padding: 14px 4px 12px; }
 .figures dd, .opinions dd { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
+.figures .st { color: #facc15; } @media (prefers-color-scheme: light) { .figures .st { color: #b07a00; } }
 .figures dt { font-size: .8125rem; color: var(--muted); }
 .info-box { margin: 0 0 12px; padding: 16px; }
 :root .info-box h2 { margin: 0 0 10px; font-size: 1.0625rem; font-weight: 700; }

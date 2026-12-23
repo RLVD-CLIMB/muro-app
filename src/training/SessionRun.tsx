@@ -48,8 +48,8 @@ function WallProblems({ problems, sent, onSent }: { problems: WallProblem[]; sen
       </ul>
       {!all && problems.length > FEW && <button type="button" className="link" onClick={() => setAll(true)}>Ver los {problems.length}</button>}
       <p className="muted">Se apunta como una ascensión normal: sale en el bloque y en la comunidad.</p>
-      {logging && <AscentSheet problemId={logging.id} grade={logging.grade} onClose={() => setLogging(null)}
-        onSaved={(grade) => { onSent(logging, grade); setLogging(null) }} />}
+      {logging && <AscentSheet problemId={logging.id} name={logging.name} grade={logging.grade} back="Volver a la sesión" onClose={() => setLogging(null)}
+        onSaved={(grade) => onSent(logging, grade)} />}
     </section>
   )
 }

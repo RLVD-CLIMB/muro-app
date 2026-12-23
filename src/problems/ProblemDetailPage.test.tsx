@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import type { Ascent } from '../data/ascents.ts'
 import type { ProblemListItem } from '../data/problems.ts'
 import type { WallData } from '../data/walls.ts'
-import { choose, menuValue } from '../test/menu.ts'
 
 const m = vi.hoisted(() => ({
   loadProblem: vi.fn(),
@@ -171,16 +170,19 @@ test('¡Hecho!: el grado empieza en el consenso; 4 estrellas y 7A llegan a logAs
   renderAt()
   await ready()
   await user.click(done()!)
-  expect(menuValue('Grado propuesto')).toBe('7A+')
+  expect(within(screen.getByRole('group', { name: 'Grado' })).getByText(/^[5-9]/).textContent).toBe('7A+')
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
-  await choose(user, 'Grado propuesto', '7A')
-  await user.click(screen.getByRole('button', { name: 'Flash' }))
+  await user.click(screen.getByRole('button', { name: 'Bajar grado' }))
+  await user.click(screen.getByRole('button', { name: 'Más intentos' }))
   m.loadProblem.mockResolvedValue({ ...problem, repeats: 13 })
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   expect(m.logAscent).toHaveBeenCalledWith({ problemId: 'a', stars: 4, grade: 10, attempts: 1 })
+  expect(await screen.findByRole('dialog', { name: 'Apuntado' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Volver al bloque' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(await screen.findByText(/13 repeticiones/)).toBeInTheDocument()
-  expect(m.listAscents).toHaveBeenCalledTimes(2)
+  // Al abrir, al refrescar y para saber de quién es la corona
+  expect(m.listAscents).toHaveBeenCalledTimes(3)
 })
 
 test('sin consenso, el grado empieza en el del autor; sin estrellas no se apunta', async () => {
@@ -190,29 +192,27 @@ test('sin consenso, el grado empieza en el del autor; sin estrellas no se apunta
   renderAt()
   await ready()
   await user.click(done()!)
-  expect(menuValue('Grado propuesto')).toBe('6C')
-  expect(screen.getByRole('button', { name: 'Apuntar' })).toBeDisabled()
-  expect(screen.getByRole('dialog')).toHaveTextContent('Te falta: intentos y estrellas')
+  expect(within(screen.getByRole('group', { name: 'Grado' })).getByText(/^[5-9]/).textContent).toBe('6C')
+  expect(screen.getByRole('button', { name: 'Pon intentos y nota' })).toBeDisabled()
   expect(m.logAscent).not.toHaveBeenCalled()
 })
 
-test('los intentos son obligatorios: Flash, del 2 al 9 y 10+; uno solo elegido', async () => {
+test('los intentos son obligatorios: Flash, del 2 al 9 y 10+', async () => {
   const user = userEvent.setup()
   signIn()
   renderAt()
   await ready()
   await user.click(done()!)
-  const group = screen.getByRole('group', { name: 'Intentos' })
-  expect(within(group).getAllByRole('button').map((b) => b.textContent))
-    .toEqual(['Flash', '2', '3', '4', '5', '6', '7', '8', '9', '10+'])
+  const group = within(screen.getByRole('group', { name: 'Intentos' }))
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
-  expect(screen.getByRole('button', { name: 'Apuntar' })).toBeDisabled()
-  expect(screen.getByRole('dialog')).toHaveTextContent('Te falta: intentos')
-  expect(m.logAscent).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: '2 intentos' }))
-  await user.click(screen.getByRole('button', { name: '10 o más intentos' }))
-  expect(screen.getByRole('button', { name: '10 o más intentos' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByRole('button', { name: '2 intentos' })).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('button', { name: 'Pon intentos' })).toBeDisabled()
+  const seen: string[] = []
+  for (let i = 0; i < 10; i++) {
+    await user.click(group.getByRole('button', { name: 'Más intentos' }))
+    seen.push(group.getByRole('button', { name: 'Más intentos' }).previousElementSibling!.textContent!)
+  }
+  expect(seen).toEqual(['Flash', '2', '3', '4', '5', '6', '7', '8', '9', '10+'])
+  expect(group.getByRole('button', { name: 'Más intentos' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   expect(m.logAscent).toHaveBeenCalledWith(expect.objectContaining({ attempts: 10 }))
 })
@@ -225,7 +225,7 @@ test('si no se puede apuntar, lo dice y el formulario sigue', async () => {
   await ready()
   await user.click(done()!)
   await user.click(screen.getByRole('button', { name: '5 estrellas' }))
-  await user.click(screen.getByRole('button', { name: '3 intentos' }))
+  await user.click(screen.getByRole('button', { name: 'Más intentos' }))
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo apuntar la ascensión')
   expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -332,8 +332,9 @@ test('al volver al muro se conservan los filtros y «hechos» cuenta la ascensi�
   await ready()
   await user.click(done()!)
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
-  await user.click(screen.getByRole('button', { name: 'Flash' }))
+  await user.click(screen.getByRole('button', { name: 'Más intentos' }))
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+  await user.click(await screen.findByRole('button', { name: 'Volver al bloque' }))
   m.myAscentIds.mockResolvedValue(new Set(['a']))
   await user.click(screen.getByRole('link', { name: 'Volver al muro' }))
   expect(screen.getByTestId('ruta').textContent).toBe('/?hechos=notMine&bloque=a')
@@ -349,7 +350,7 @@ function deferred() {
 
 async function logWithStars(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
-  await user.click(screen.getByRole('button', { name: 'Flash' }))
+  await user.click(screen.getByRole('button', { name: 'Más intentos' }))
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
 }
 
@@ -381,6 +382,7 @@ test('mientras guarda, la hoja no se puede cerrar: ni Escape, ni tocando fuera',
   await user.click(container.querySelector('.sheet-backdrop')!)
   expect(screen.getByRole('dialog')).toBeInTheDocument()
   await act(async () => saving.resolve())
+  await user.click(await screen.findByRole('button', { name: 'Volver al bloque' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(m.logAscent).toHaveBeenCalledTimes(1)
 })

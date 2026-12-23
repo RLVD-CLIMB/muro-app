@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useNavigate } from 'react-router'
-import { choose, menuValue } from '../test/menu.ts'
+import { menuValue } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
   listLinks: vi.fn(async () => [] as unknown[]),
@@ -300,12 +300,13 @@ test('en una sesión de escalada, encadenar un bloque del muro lo apunta como as
   expect(within(wall).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Arista 6BEncadenado', 'Canto 6B+Encadenado'])
   await user.click(within(wall).getAllByRole('button', { name: 'Encadenado' })[1]!)
   // La misma hoja que en el bloque: estrellas, intentos y su grado (propone el del bloque)
-  expect(menuValue('Grado propuesto')).toBe('6B+')
+  expect(within(screen.getByRole('group', { name: 'Grado' })).getByText('6B+')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '4 estrellas' }))
-  await user.click(screen.getByRole('button', { name: '3 intentos' }))
-  await choose(user, 'Grado propuesto', '6C')
+  for (let i = 0; i < 3; i++) await user.click(screen.getByRole('button', { name: 'Más intentos' }))
+  await user.click(screen.getByRole('button', { name: 'Subir grado' }))
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
   expect(ascents.logAscent).toHaveBeenCalledWith({ problemId: 'w3', stars: 4, grade: 8, attempts: 3 })
+  await user.click(await screen.findByRole('button', { name: 'Volver a la sesión' }))
   expect(await within(wall).findByText('Encadenado ✓')).toBeInTheDocument()
   expect(menuValue('Tu marca')).toBe('6C')
 })

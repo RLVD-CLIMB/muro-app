@@ -7,6 +7,8 @@ type Props = {
   children: ReactNode
   /** Con X arriba a la derecha para cerrarla */
   x?: boolean
+  /** A pantalla completa */
+  full?: boolean
 }
 
 /** Arrastre hacia abajo (px) a partir del cual la hoja se cierra. */
@@ -25,7 +27,7 @@ document.addEventListener('click', (e) => {
 }, true)
 
 /** Ventana flotante que sube desde abajo (estilo hoja de iOS). Se cierra con Escape, tocando fuera o arrastrándola. */
-export function Sheet({ title, onClose, children, x }: Props) {
+export function Sheet({ title, onClose, children, x, full }: Props) {
   const titleId = useId()
   const sheet = useRef<HTMLDivElement>(null)
   const from = useRef<number | null>(null)
@@ -127,7 +129,7 @@ export function Sheet({ title, onClose, children, x }: Props) {
 
   return (
     <div className="sheet-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={sheet} className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId}
+      <div ref={sheet} className={full ? 'sheet full' : 'sheet'} role="dialog" aria-modal="true" aria-labelledby={titleId}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={(e) => end(e)}
         onPointerCancel={(e) => end(e, true)}>
         <div className="sheet-grabber" aria-hidden="true" />

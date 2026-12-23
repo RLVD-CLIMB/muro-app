@@ -161,7 +161,6 @@ export function ProblemDetailPage() {
   function logged() {
     // Si ya se ha salido mientras guardaba, navegar devolvería a esta pantalla
     if (!mounted.current) return
-    closeForm()
     setError(null)
     setSaved('apuntada')
     setVersion((v) => v + 1)
@@ -371,7 +370,7 @@ export function ProblemDetailPage() {
         </Sheet>
       )}
       {logging && canLog && profile && (
-        <AscentSheet problemId={problem.id} name={problem.name} grade={problemGrade(problem)} isPrivate={wall?.version.is_private} onClose={closeForm} onSaved={logged} />
+        <AscentSheet problemId={problem.id} name={problem.name} grade={problemGrade(problem)} isPrivate={wall?.version.is_private} back="Volver al bloque" onClose={closeForm} onSaved={logged} />
       )}
       <TabBar />
     </main>

@@ -195,3 +195,43 @@ main a[href*="privacidad.html"] { display: inline-block; padding: 12px 0; margin
 .guest-map .leaflet-top { top: calc(max(16px, env(safe-area-inset-top)) + var(--cabecera, 128px)); }
 main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .read-only a { color: var(--accent-text); }
+
+/* ── «¡Hecho!» a pantalla completa ── el brillo vale cero en el borde de arriba, por la barra del iPhone */
+:root .sheet.full { display: flex; flex-direction: column; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 16px 20px max(24px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; background: linear-gradient(var(--bg), transparent 64px), radial-gradient(70% 300px at 50% 176px, color-mix(in srgb, #ff7a3d 34%, transparent), transparent 72%), radial-gradient(90% 40% at 0% 104%, var(--glow2), transparent 72%), var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet.full > * { flex: none; width: 100%; max-width: 480px; margin-inline: auto; }
+.sheet.full .sheet-grabber { display: none; }
+.sheet.full .sheet-x { position: absolute; top: 16px; right: 20px; width: 46px; height: 46px; min-height: 0; margin: 0; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.sheet.full h2 { margin-block: 0; text-align: center; font-size: 1.875rem; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
+.sheet.full .sub { margin-block: 4px 0; text-align: center; color: var(--muted); font-size: 1.0625rem; }
+.done-ring { order: -1; display: grid; place-items: center; }
+.sheet.full .done-ring { width: 148px; height: 148px; margin-block: 40px 14px; border-radius: 50%; border: 7px solid var(--accent); font-size: 3.125rem; font-weight: 800; letter-spacing: -.05em; box-shadow: 0 0 60px color-mix(in srgb, #ff7a3d 40%, transparent); }
+.done-ring svg { width: 84px; height: 84px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sheet.full .sheet-x svg { width: 20px; height: 20px; stroke-width: 2.2; }
+.sheet.full form { flex: 1 0 auto; display: flex; gap: 0; flex-direction: column; justify-content: flex-end; margin-block: 24px 0; }
+.done-rows, .won ul { border-radius: 28px; background: var(--glass); border: .5px solid var(--edge); padding: 2px 16px; }
+.done-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 74px; }
+.done-row + .done-row, .won li + li { border-top: .5px solid var(--sep); }
+.done-row > strong { font-weight: 600; font-size: 1.0625rem; }
+.done-step { display: flex; align-items: center; gap: 4px; }
+.done-step button { width: 44px; height: 44px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); font-size: 1.5rem; font-weight: 500; line-height: 1; opacity: 1; }
+.done-step b { min-width: 70px; text-align: center; font-size: 1.25rem; font-weight: 800; }
+.done-row .stars { display: flex; margin-right: -1px; }
+.done-row .stars button { width: 38px; min-width: 0; height: 48px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; background: none; }
+.done-row .stars svg { width: 36px; height: 36px; fill: color-mix(in srgb, var(--text) 14%, transparent); transition: fill 160ms; }
+.done-row .stars .on svg { fill: #facc15; }
+.done-go { display: grid; place-items: center; width: 100%; min-height: 54px; margin: 16px 0 0; border-radius: 999px; font-weight: 700; font-size: 1.125rem; }
+.done-go:disabled { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--muted); opacity: 1; }
+.won { text-align: center; } .won > * { animation: nav-fade-in 320ms ease-out; }
+.won-points { display: block; margin-top: 26px; font-size: 3.25rem; font-weight: 800; letter-spacing: -.05em; line-height: 1; color: var(--accent-text, var(--accent)); }
+.won ul { list-style: none; margin: 26px 0 0; padding: 4px 16px; text-align: left; }
+.won li { display: flex; align-items: center; gap: 14px; min-height: 62px; margin: 0; font-size: 1.0625rem; }
+.won li span { flex: none; width: 28px; text-align: center; font-size: 1.375rem; }
+.sheet.full .done-end { display: grid; gap: 4px; margin-top: auto; padding-top: 24px; }
+.done-end .done-go { margin: 0; }
+.done-end .link { justify-self: center; min-height: 44px; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .done-ring.ok { animation: aro 460ms var(--spring); }
+  .done-ring.ok path { stroke-dasharray: 1; animation: visto 380ms 160ms ease-out backwards; }
+}
+@keyframes aro { from { transform: scale(.7); } }
+@keyframes visto { from { stroke-dashoffset: 1; } }

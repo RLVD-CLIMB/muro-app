@@ -281,7 +281,8 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
       </div>
       {logging && current?.id === logging && profile && (
         <AscentSheet problemId={current.id} name={current.name} grade={problemGrade(current)} isPrivate={shown?.is_private}
-          onClose={() => setLogging(null)} onSaved={() => { setDone(current.id); setLogging(null) }} />
+          onNext={list.length > 1 ? () => { setLogging(null); step(1) } : undefined}
+          onClose={() => setLogging(null)} onSaved={() => setDone(current.id)} />
       )}
       <TabBar />
     </main>

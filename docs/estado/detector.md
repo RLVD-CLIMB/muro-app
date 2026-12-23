@@ -18,13 +18,14 @@ La app detecta presas con YOLOv8n «freeclimbs» (modelo del autor, AGPL) en ONN
 
 ## Pendiente
 1. **Decidido (2026-12-23):** no se cambia el modelo, tampoco para el muro nuevo de finales de diciembre. Se sigue mejorando; no volver a proponer el cambio hasta tener uno claramente mejor que +1,5–2 puntos.
-2. **Propuesto, sin aprobar:** que «Sugerir» ofrezca también presas pequeñas (hoy exige ≥140 px y casi nunca ofrece nada). Medida en `docs/deteccion-presas.md`, «Ajustes sin cambiar el modelo».
+2. **Hecho en `carril/detector`, sin publicar (2026-12-23):** «Sugerir» ofrece presas de cualquier tamaño desde confianza 0,15 (las grandes, desde 0,10) como óvalos, y el contorno se calcula al tocar. Medida en `docs/deteccion-presas.md`, «Ajustes sin cambiar el modelo». **Falta probarlo en iPhone, y solo se puede con la web publicada**: por la red local no hay WebGPU y la detección tarda minutos. Mirar allí: «Sugerir», tocar varias seguidas y «Añadir» tocando una presa (ahora va por procesador).
 3. Cuando haya un modelo claramente mejor: exportar el candidato (o la mezcla elegida) a ONNX **a 2560 y fp16/fp32**, probarlo en el navegador (copia 5270) **y en iPhone** (memoria de WebGPU: ver `aprendizajes.md`), y recién entonces cambiar la URL del modelo y su commit fijado en `config.ts`. Pesos y código de Ultralytics son AGPL: el modelo nuevo también.
-4. Presa crema de `panel1` en dos cajas anidadas (`test.fails` en `postprocess.test.ts`): **medido que no conviene arreglarlo**. La regla que lo corrige quita 1 falsa y pierde 3 presas en 18 paredes. Propuesto: quitar el test.
+4. Presa crema de `panel1` en dos cajas anidadas (`test.fails` en `postprocess.test.ts`): **medido que no conviene arreglarlo**. La regla que lo corrige quita 1 falsa y pierde 3 presas en 18 paredes. Propuesto, sin aprobar: quitar el test.
 5. «Fase 0» del aprendizaje continuo: el asistente guarda la detección cruda de cada panel en `panel_detections` (migración `20261216100000`, aplicada). Sirve de base para negativos duros. Solo recoge paredes dadas de alta desde entonces.
 6. Pendiente de siempre: fichas de travesía tomadas por presas.
 
 ## Cómo arrancar
+- Esta carpeta tiene su propio `node_modules` (antes era un enlace al de `muro-app`, anticuado) y su `dev-demo/` (copiado de `../muro-rediseno`, con datos de prueba). Vista previa: `detector-copia`, puerto 5190.
 - Datos: la copia de entrenamiento sin conexión (vista previa `muro-entreno`, puerto 5270; empieza vacía, como admin). **Apagar «Mejorar luz y color»** al subir fotos: el detector se entrena con la foto sin retocar. Las HEIC se pasan a JPEG (`sips -s format jpeg`).
 - Exportar: pestaña morada → «Exportar para entrenar» → `dev-demo/entreno/<pared>/` → `python3 entrenamiento/preparar.py NOMBRE --datos dev-demo/entreno/<pared> [--examen]`.
 - Colab lee de Drive `Claude/Spraywall` (zips, `correccion.py`, cuaderno). Pide permiso de Drive en cada máquina nueva: lo da el usuario. Paredes de examen: madera y pinturas se reservan, **no entrenar con ellas**.

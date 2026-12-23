@@ -71,6 +71,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   /** Texto mientras se calculan contornos, o null */
   const [computing, setComputing] = useState<string | null>(null)
   const computingRef = useRef(false)
+  /** Sugerencias aceptadas cuyo contorno aún se está calculando */
+  const [outlining, setOutlining] = useState(0)
   const mounted = useRef(true)
   /** Presas actuales, para lo que termina de calcularse más tarde */
   const holdsRef = useRef(holds)
@@ -224,10 +226,11 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     stopComputing()
   }
 
-  /** Busca presas grandes que el detector no se atreve a dar por buenas y las propone, sin añadirlas. */
+  /** Busca presas que el detector no se atreve a dar por buenas y las propone como óvalos, sin añadirlas. */
   async function suggest() {
     if (computingRef.current) return
     startComputing('Buscando presas dudosas…')
+    setSuggestions([])
     setError(null)
     setNotice(null)
     const found: Hold[] = []
@@ -246,21 +249,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           if (!mounted.current) return
           phase = 'detectando (la primera vez baja el modelo)'
           const detection = await detectHolds(image, panel.outline as unknown as Point[])
-          // Antes de cargar el modelo de contornos: los dos a la vez agotan la memoria de un iPhone
-          releaseDetector()
-          console.info(`[sugerir] panel ${i + 1}: detector liberado (${detection.provider}, ${plural(detection.candidates?.length ?? 0, 'candidata', 'candidatas')})`)
           if (!mounted.current) return
-          const candidates = detection.candidates ?? []
-          if (candidates.length === 0) continue
-          phase = `contornos de ${plural(candidates.length, 'candidata', 'candidatas')} (${detection.provider})`
-          // Solo valen las que el segmentador confirma con un contorno: una elipse suelta es poco fiable
-          const contoured = await contourHolds(image, candidates, (done, total) => {
-            phase = `contornos ${done} de ${total} (${detection.provider})`
-            console.info(`[sugerir] panel ${i + 1}: ${phase}`)
-          })
-          if (!mounted.current) return
-          for (const shape of contoured) {
-            if (shape.type !== 'polygon') continue
+          for (const shape of detection.candidates ?? []) {
             found.push({ id: `sug:${crypto.randomUUID()}`, panelId: panel.id, kind: 'hold', shape })
           }
         } finally {
@@ -270,6 +260,9 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     } catch (err) {
       failed = true
       reason = err instanceof Error && err.message ? ` (${err.message.slice(0, 160)})` : ''
+    } finally {
+      // El contorno se calcula al tocar una sugerencia: los dos modelos a la vez agotan la memoria de un iPhone
+      releaseDetector()
     }
     if (!mounted.current) return
     // No se sugiere lo que ya tiene una presa encima: su centro estaría dentro de una existente
@@ -288,6 +281,28 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     act((all) => [...all, h])
     setSuggestions((all) => all.filter((x) => x.id !== s.id && !(x.panelId === s.panelId && coversCentre(h.shape, x.shape))))
     setSelectedId(h.id)
+    void outline(h)
+  }
+
+  /** Cambia el óvalo de una sugerencia aceptada por su contorno. No bloquea: se pueden aceptar varias seguidas. */
+  async function outline(h: Hold) {
+    setOutlining((n) => n + 1)
+    let to: Hold['shape'] | undefined
+    try {
+      const image = await panelImage(data.panels.find((p) => p.id === h.panelId)!)
+      to = (await contourHolds(image, [h.shape]))[0]
+    } catch {
+      // Sin modelo, sin memoria o sin foto: se queda el óvalo
+    }
+    if (!mounted.current) return
+    setOutlining((n) => n - 1)
+    if (to?.type !== 'polygon') {
+      setNotice('No se ha podido calcular el contorno; la presa queda como óvalo.')
+      return
+    }
+    // Aceptar y calcular son una sola acción para "Deshacer". Si se ha movido o cambiado mientras tanto, se deja como está
+    const swap = (all: Hold[]) => all.map((x) => (x.id === h.id && x.shape === h.shape ? { ...x, shape: to } : x))
+    setEdit((e) => ({ ...e, holds: swap(e.holds), past: e.past.map(swap) }))
   }
 
   function onTap(point: Point, hit: Hold | null) {
@@ -418,7 +433,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         </div>
         <span className="hold-count">{plural(holds.length, 'presa', 'presas')}</span>
         <div className="hold-messages">
-          {computing && <p aria-live="polite">{computing}</p>}
+          {(computing || outlining > 0) && <p aria-live="polite">{computing ?? `Calculando ${plural(outlining, 'contorno', 'contornos')}…`}</p>}
           {notice && <p role="status">{notice}</p>}
           {suggestions.length > 0 && !computing && (
             <p><button type="button" className="link" onClick={() => { setSuggestions([]); setNotice(null) }}>Descartar sugerencias ({suggestions.length})</button></p>
@@ -432,9 +447,9 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           { key: 'mano', label: 'Dibujar a mano', short: 'A mano', icon: <Icon d="m4 20 4-1L19 8l-3-3L5 16Z" />, pressed: drawing !== null,
             run: () => { setSelectedId(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) } },
           { key: 'contornos', label: 'Ajustar contornos', short: 'Contornos', icon: <Icon d="M12 3c5 0 8 3 8 8s-4 9-9 9-7-3-7-8 3-9 8-9Z" />,
-            disabled: computing !== null || !holds.some((h) => h.shape.type === 'ellipse'), run: adjustContours },
+            disabled: computing !== null || outlining > 0 || !holds.some((h) => h.shape.type === 'ellipse'), run: adjustContours },
           { key: 'sugerir', label: 'Sugerir presas', short: 'Sugerir', icon: <Icon d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />,
-            disabled: computing !== null, run: suggest },
+            disabled: computing !== null || outlining > 0, run: suggest },
           { key: 'centrar', label: 'Centrar', short: 'Centrar', icon: <Icon d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />, run: () => setRecenter((n) => n + 1) },
           { key: 'ayuda', label: 'Ayuda', short: 'Ayuda', icon: <Icon d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7V14M12 17.5v.5" />, run: () => setHelp(true) },
         ]} />
@@ -511,7 +526,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         <Sheet title="Cómo corregir las presas" onClose={() => setHelp(false)}>
           <p>Las herramientas están en el botón «+» de abajo a la derecha: tócalo, o mantenlo pulsado y suelta el dedo sobre una opción.</p>
           <p>Con «Añadir», toca una presa sin contorno para añadirla. Toca un contorno para ajustarlo, moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>
-          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con trazo punteado, presas grandes que el detector no da por seguras: toca una para añadirla o pulsa «Descartar sugerencias». Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
+          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con óvalos punteados, presas que el detector no da por seguras: toca las buenas para añadirlas con su contorno, o pulsa «Descartar sugerencias». Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
           <div className="sheet-actions">
             <button type="button" onClick={() => setHelp(false)}>Entendido</button>
           </div>

@@ -5,7 +5,7 @@ Resumen de lo aprendido con la primera pared real (dos paneles, ~470 presas, log
 ## Cómo está montado
 - Detector: YOLOv8n «freeclimbs» (ONNX, entrada fija 2560×2560, un solo tipo de objeto: «presa»). **No se reentrena aquí**: el modelo es el del autor; lo que se ajusta es lo que se hace con sus cajas.
 - Contornos: MobileSAM, a partir de la caja (o del toque) de cada presa.
-- Aceptación automática: confianza ≥ 0,25. Entre 0,10 y 0,25 solo se **sugiere** («Sugerir»): trazo cian punteado y solo entra si se toca.
+- Aceptación automática: confianza ≥ 0,25. Por debajo solo se **sugiere** («Sugerir»): óvalo cian punteado que solo entra si se toca, y entonces se calcula su contorno. Desde 0,15, de cualquier tamaño; entre 0,10 y 0,15, solo las grandes o largas.
 
 ## Qué falla y por qué
 | Síntoma | Causa | Qué se hace |
@@ -14,7 +14,7 @@ Resumen de lo aprendido con la primera pared real (dos paneles, ~470 presas, log
 | Presa larga y fina (regleta roja o blanca) no sale | Confianza 0,19–0,23 y lado menor ~80 px: el filtro de tamaño la dejaba fuera | También candidata si largo ≥ 300 y grosor ≥ 60 px |
 | Una presa sugerida «partida en dos» | El detector da dos cajas de la misma presa, una dentro de la otra | De dos candidatas anidadas queda la de más puntuación |
 | Fichas de travesía tomadas por presas | Cuadraditos planos de colores con un número: el modelo los ve como presa pequeña, con confianza alta | **Sin resolver en el código** (ver abajo) |
-| Letras del logo | Cajas de confianza baja y muy finas | No se ofrecen: el grosor mínimo (60 px) y el tamaño las excluyen |
+| Letras del logo | Cajas de confianza baja y muy finas | Por debajo de 0,15 no se ofrecen (grosor mínimo de 60 px y tamaño); por encima pueden salir como sugerencia |
 
 ## Fichas de travesía (pendiente)
 Son ~45–55 px, casi cuadradas, azules o moradas, con texto blanco. Una presa pequeña real mide parecido, así que el tamaño solo no las separa sin perder presas pequeñas de verdad. Ideas, de menor a mayor coste: (1) revisarlas a mano en el editor; (2) marcar como sospechosas las pequeñas con contorno casi rectangular y pedir confirmación; (3) reconocer el número con OCR.
@@ -292,4 +292,7 @@ Modelo del autor en el navegador (WebGPU, foto entera a 2560, IoU 0,5) sobre las
 | Confianza ≥0,15 | 153 | 70 | 46 % | ~9 |
 | Confianza ≥0,10 | 286 | 107 | 37 % | ~17 |
 
-Acierto con las cajas del detector, antes de pasar por MobileSAM, que descarta algunas. Sin medir: cuánto tarda en iPhone calcular ~9 contornos (3 tardaban ~15 s).
+**Hecho (2026-12-23):** confianza ≥0,15, y se conservan las grandes desde 0,10: ofrece 164 y 73 son presas (45 %).
+- Las sugerencias salen como óvalos, sin pasar por MobileSAM (3 contornos tardaban ~15 s en iPhone). El contorno se calcula al tocar una, sin bloquear: se pueden tocar varias seguidas. Si no sale, se queda el óvalo y se avisa.
+- En `muro-2026-11` ofrece 20 y solo 1 es presa: ahí el modelo pierde 6 presas en total y casi no hay nada que recuperar. «Sugerir» ayuda en las paredes donde el modelo falla más.
+- iPhone: el worker recargaba MobileSAM entero en cada petición con procesador; ahora lo reutiliza (en un Mac simulando iPhone: 9 s el primer contorno, 5 s los siguientes). «Añadir» tocando una presa iba por WebGPU también en iPhone, justo lo que cierra la pestaña; ahora va por procesador (~10 s). Sin probar en un iPhone real.

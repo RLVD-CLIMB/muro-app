@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
 import { DEFAULT_HOLD_RADIUS } from './holdEdits.ts'
@@ -506,16 +506,20 @@ describe('Sugerir presas', () => {
   const candidate = (cx: number, cy: number): HoldShape => ({ type: 'ellipse', cx, cy, rx: 150, ry: 150, rot: 0 })
   const found = (...candidates: HoldShape[]) => ({ shapes: [], candidates, ms: 0, provider: 'wasm', inputSize: 1 })
 
-  test('libera el detector antes de calcular contornos (en un iPhone los dos modelos a la vez cierran la pestaña)', async () => {
-    const user = userEvent.setup()
-    const order: string[] = []
-    mocks.detectHolds.mockImplementationOnce(async () => { order.push('detectar'); return found(candidate(600, 600)) })
-    mocks.releaseDetector.mockImplementationOnce(() => { order.push('liberar') })
-    mocks.contourHolds.mockImplementationOnce(async (_image: Blob, shapes: HoldShape[]) => { order.push('contornos'); return shapes.map(triangle) })
-    setup()
+  /** Pide sugerencias y espera a que salgan */
+  async function suggest(user: ReturnType<typeof userEvent.setup>, ...candidates: HoldShape[]) {
+    mocks.detectHolds.mockResolvedValueOnce(found(...candidates))
+    const utils = setup()
     await user.click(button('Sugerir presas'))
-    await screen.findByText(/1 sugerencia/)
-    expect(order).toEqual(['detectar', 'liberar', 'contornos'])
+    await screen.findByText(/\d sugerencia/)
+    return utils
+  }
+
+  test('las enseña sin calcular contornos y con el detector ya liberado (en un iPhone los dos modelos a la vez cierran la pestaña)', async () => {
+    const { container } = await suggest(userEvent.setup(), candidate(600, 600))
+    expect(container.querySelectorAll('[data-ghost]')).toHaveLength(1)
+    expect(mocks.releaseDetector).toHaveBeenCalled()
+    expect(mocks.contourHolds).not.toHaveBeenCalled()
   })
 
   test('propone las dudosas sin añadirlas ni crear cambios', async () => {
@@ -528,20 +532,65 @@ describe('Sugerir presas', () => {
     expect(button('Guardar')).toBeDisabled()
   })
 
-  test('al tocar una sugerencia pasa a ser una presa más, pendiente de guardar', async () => {
+  test('al tocar una sugerencia pasa a ser una presa más y se calcula solo su contorno', async () => {
     const user = userEvent.setup()
-    mocks.detectHolds.mockResolvedValueOnce(found(candidate(600, 600)))
-    const { tap, onSave } = setup()
-    await user.click(button('Sugerir presas'))
-    await screen.findByText(/1 sugerencia/)
+    const { tap, onSave } = await suggest(user, candidate(600, 600), candidate(600, 200))
     tap(600, 598)
     expect(await screen.findByText('2 presas')).toBeInTheDocument()
-    expect(screen.queryByText(/Descartar sugerencias/)).toBeNull()
+    expect(button('Descartar sugerencias (1)')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/Calculando/)).toBeNull())
+    expect(mocks.contourHolds.mock.calls.map((c) => c[1])).toEqual([[candidate(600, 600)]])
     await user.click(button('Guardar (1 cambio)'))
     const created = (onSave.mock.calls[0]![0] as { created: Hold[] }).created
     expect(created).toHaveLength(1)
-    expect(created[0]!.shape.type).toBe('polygon')
+    expect(created[0]!.shape).toEqual(triangle(candidate(600, 600)))
     expect(created[0]!.id).not.toMatch(/^sug:/)
+  })
+
+  test('se pueden tocar varias seguidas sin esperar; mientras tanto no se vuelve a detectar', async () => {
+    const user = userEvent.setup()
+    const { tap } = await suggest(user, candidate(600, 600), candidate(600, 200))
+    const wait = deferred<HoldShape[]>()
+    mocks.contourHolds.mockReturnValueOnce(wait.promise)
+    tap(600, 598)
+    tap(600, 198)
+    expect(await screen.findByText('3 presas')).toBeInTheDocument()
+    expect(button('Sugerir presas')).toBeDisabled()
+    await act(async () => wait.resolve([POLYGON]))
+    await waitFor(() => expect(button('Sugerir presas')).toBeEnabled())
+  })
+
+  test('«Deshacer» quita la presa entera de una vez, y el contorno no la devuelve', async () => {
+    const user = userEvent.setup()
+    const { tap } = await suggest(user, candidate(600, 600))
+    tap(600, 598)
+    await waitFor(() => expect(screen.queryByText(/Calculando/)).toBeNull())
+    await user.click(button('Deshacer'))
+    expect(screen.getByText('1 presa')).toBeInTheDocument()
+    expect(button('Guardar')).toBeDisabled()
+  })
+
+  test('deshacer un cambio posterior conserva el contorno calculado', async () => {
+    const user = userEvent.setup()
+    const { tap, onSave } = await suggest(user, candidate(600, 600))
+    const wait = deferred<HoldShape[]>()
+    mocks.contourHolds.mockReturnValueOnce(wait.promise)
+    tap(600, 598)
+    await screen.findByText('2 presas')
+    await user.click(screen.getByRole('checkbox', { name: 'Es un volumen' }))
+    await act(async () => wait.resolve([POLYGON]))
+    await user.click(button('Deshacer'))
+    await user.click(button('Guardar (1 cambio)'))
+    expect((onSave.mock.calls[0]![0] as { created: Hold[] }).created[0]).toMatchObject({ kind: 'hold', shape: POLYGON })
+  })
+
+  test('si no sale contorno, la presa se queda como óvalo y se avisa', async () => {
+    const user = userEvent.setup()
+    mocks.contourHolds.mockRejectedValueOnce(new Error('sin memoria'))
+    const { tap } = await suggest(user, candidate(600, 600))
+    tap(600, 598)
+    expect(await screen.findByText(/No se ha podido calcular el contorno/)).toBeInTheDocument()
+    expect(screen.getByText('2 presas')).toBeInTheDocument()
   })
 
   test('«Descartar sugerencias» las quita sin dejar rastro', async () => {
@@ -558,15 +607,6 @@ describe('Sugerir presas', () => {
   test('no sugiere lo que ya tiene una presa encima', async () => {
     const user = userEvent.setup()
     mocks.detectHolds.mockResolvedValueOnce(found(candidate(200, 200)))
-    setup()
-    await user.click(button('Sugerir presas'))
-    expect(await screen.findByText('No hay sugerencias nuevas')).toBeInTheDocument()
-  })
-
-  test('solo vale lo que el segmentador convierte en contorno', async () => {
-    const user = userEvent.setup()
-    mocks.detectHolds.mockResolvedValueOnce(found(candidate(600, 600)))
-    mocks.contourHolds.mockImplementationOnce(async (_image: Blob, shapes: HoldShape[]) => structuredClone(shapes))
     setup()
     await user.click(button('Sugerir presas'))
     expect(await screen.findByText('No hay sugerencias nuevas')).toBeInTheDocument()

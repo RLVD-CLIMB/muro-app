@@ -3,7 +3,8 @@ import * as ort from 'onnxruntime-web'
 import type { Point } from '../geometry/homography.ts'
 import { boxesToShapes, decodeYolo, floatToHalf, halfToFloat, letterbox, nms, splitCandidates } from './postprocess.ts'
 import {
-  DEFAULT_INPUT_SIZE, MODEL_FP16_URL, MODEL_URL, ORT_VERSION, SCORE_THRESHOLD, IOU_THRESHOLD, SUGGEST_MIN_SCORE, SUGGEST_MIN_SIDE,
+  DEFAULT_INPUT_SIZE, MODEL_FP16_URL, MODEL_URL, ORT_VERSION, SCORE_THRESHOLD, IOU_THRESHOLD, SUGGEST_ANY_SIZE_SCORE, SUGGEST_MIN_SCORE,
+  SUGGEST_MIN_SIDE,
 } from './config.ts'
 
 // Los ficheros .wasm de onnxruntime se cargan desde el CDN (no se empaquetan en la app)
@@ -86,7 +87,7 @@ ctx.onmessage = async (ev) => {
     const data = half && raw instanceof Uint16Array ? Float32Array.from(raw, halfToFloat) : (raw as Float32Array)
     // Se decodifica con el umbral bajo; la supresión de no máximos no cambia qué cajas seguras quedan
     const boxes = nms(decodeYolo(data, out.dims, lb, SUGGEST_MIN_SCORE), IOU_THRESHOLD)
-    const { accepted, candidates } = splitCandidates(boxes, SCORE_THRESHOLD, SUGGEST_MIN_SCORE, SUGGEST_MIN_SIDE)
+    const { accepted, candidates } = splitCandidates(boxes, SCORE_THRESHOLD, SUGGEST_MIN_SCORE, SUGGEST_MIN_SIDE, SUGGEST_ANY_SIZE_SCORE)
     ctx.postMessage({
       shapes: boxesToShapes(accepted, outline), candidates: boxesToShapes(candidates, outline),
       ms: Math.round(performance.now() - t0), provider, inputSize: size,

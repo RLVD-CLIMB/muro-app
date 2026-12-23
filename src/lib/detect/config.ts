@@ -17,9 +17,11 @@ export const ORT_VERSION = '1.31.1'
 export const DEFAULT_INPUT_SIZE = 2560
 export const SCORE_THRESHOLD = 0.25
 export const IOU_THRESHOLD = 0.45
-/** Por debajo de SCORE_THRESHOLD y desde aquí, una caja grande se ofrece como sugerencia (nunca se añade sola) */
+/** Por debajo de SCORE_THRESHOLD y desde aquí, una caja de cualquier tamaño se ofrece como sugerencia (nunca se añade sola) */
+export const SUGGEST_ANY_SIZE_SCORE = 0.15
+/** Entre esta puntuación y la anterior, solo si es grande */
 export const SUGGEST_MIN_SCORE = 0.1
-/** Lado menor mínimo (px de la foto del panel) para sugerir: las pequeñas de baja confianza suelen ser ruido */
+/** Lado menor mínimo (px de la foto del panel) para sugerir con tan poca puntuación: las pequeñas suelen ser ruido */
 export const SUGGEST_MIN_SIDE = 140
 
 /**

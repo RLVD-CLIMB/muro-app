@@ -22,9 +22,12 @@ let queue: Promise<unknown> = Promise.resolve()
 
 async function send(
   image: Blob,
-  request: { shapes: HoldShape[]; cpuOnly?: boolean } | { point: Point },
+  request: { shapes: HoldShape[] } | { point: Point },
   onProgress?: (done: number, total: number) => void,
+  cpuOnly?: boolean,
 ): Promise<Reply> {
+  // shortcut: en iOS el codificador en WebGPU mata la pestaña (memoria); wasm es lento pero no se cae. Quitar si iOS lo aguanta.
+  const cpu = cpuOnly || /iPhone|iPad|iPod/.test(navigator.userAgent)
   const bitmap = await createImageBitmap(image)
   if (!worker) {
     worker = new Worker(new URL('./segment.worker.ts', import.meta.url), { type: 'module' })
@@ -61,7 +64,7 @@ async function send(
     }
     w.onerror = (ev) => fail(ev.message)
     restartTimer()
-    w.postMessage({ bitmap, ...request }, [bitmap])
+    w.postMessage({ bitmap, ...request, ...(cpu ? { cpuOnly: true } : {}) }, [bitmap])
   })
 }
 
@@ -82,9 +85,7 @@ export function contourHolds(
   /** Solo para diagnóstico: sin tarjeta gráfica */
   cpuOnly?: boolean,
 ): Promise<HoldShape[]> {
-  // shortcut: en iOS el codificador en WebGPU mata la pestaña (memoria); wasm es lento pero no se cae. Quitar si iOS lo aguanta.
-  const cpu = cpuOnly || /iPhone|iPad|iPod/.test(navigator.userAgent)
-  return enqueue(async () => (await send(image, { shapes, ...(cpu ? { cpuOnly: true } : {}) }, onProgress)).shapes!)
+  return enqueue(async () => (await send(image, { shapes }, onProgress, cpuOnly)).shapes!)
 }
 
 /** Contorno de la presa que hay en un punto (px de la foto), o `null` si no se reconoce ninguna. */

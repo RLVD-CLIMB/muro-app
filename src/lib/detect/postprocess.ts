@@ -67,11 +67,11 @@ export function boxesToShapes(boxes: readonly Box[], outline: readonly Point[]):
 }
 
 /**
- * Separa las cajas seguras (puntuación >= `accept`) de las candidatas a sugerencia: de puntuación baja pero
- * grandes y cuyo centro no cae dentro de una caja segura (serían la misma presa repetida).
+ * Separa las cajas seguras (puntuación >= `accept`) de las candidatas a sugerencia: de puntuación baja (>= `anySize`,
+ * o >= `minScore` si son grandes) y cuyo centro no cae dentro de una caja segura (serían la misma presa repetida).
  */
 export function splitCandidates(
-  boxes: readonly Box[], accept: number, minScore: number, minSide: number,
+  boxes: readonly Box[], accept: number, minScore: number, minSide: number, anySize: number,
 ): { accepted: Box[]; candidates: Box[] } {
   const accepted = boxes.filter((b) => b.score >= accept)
   const inside = (b: Box, o: Box) => Math.abs(b.cx - o.cx) <= o.w / 2 && Math.abs(b.cy - o.cy) <= o.h / 2
@@ -80,7 +80,7 @@ export function splitCandidates(
   for (const b of [...boxes].sort((x, y) => y.score - x.score)) {
     // Grande de verdad (lado menor ≥ minSide) o larga y fina (regletas, presas alargadas: largo ≥ 300 y grosor ≥ 60)
     const big = Math.min(b.w, b.h) >= minSide || (Math.max(b.w, b.h) >= 300 && Math.min(b.w, b.h) >= 60)
-    if (b.score < accept && b.score >= minScore && big
+    if (b.score < accept && b.score >= minScore && (b.score >= anySize || big)
       && !accepted.some((a) => inside(b, a)) && !candidates.some((c) => inside(b, c))) candidates.push(b)
   }
   return { accepted, candidates }

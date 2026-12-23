@@ -55,6 +55,21 @@ describe('contourHolds y contourAt', () => {
     expect(FakeWorker.all).toHaveLength(1)
   })
 
+  test('en un iPhone todo va por procesador: también el contorno al tocar', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)' })
+    const { contourHolds, contourAt } = await import('./segmentHolds.ts')
+    const first = contourHolds(image, [shape])
+    const second = contourAt(image, { x: 2, y: 3 })
+    await tick()
+    const w = FakeWorker.all[0]!
+    w.reply({ shapes: [shape] })
+    await first
+    await tick()
+    w.reply({ shape: null })
+    await second
+    expect(w.posted.map((m) => m.cpuOnly)).toEqual([true, true])
+  })
+
   test('si falla, termina el worker y la siguiente petición usa uno nuevo', async () => {
     const { contourAt } = await import('./segmentHolds.ts')
     const first = contourAt(image, { x: 0, y: 0 })

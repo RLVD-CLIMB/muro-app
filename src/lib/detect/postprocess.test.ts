@@ -87,7 +87,7 @@ describe('boxesToShapes', () => {
 
 describe('splitCandidates', () => {
   const box = (cx: number, cy: number, w: number, h: number, score: number): Box => ({ cx, cy, w, h, score })
-  const split = (boxes: Box[]) => splitCandidates(boxes, 0.25, 0.1, 140)
+  const split = (boxes: Box[]) => splitCandidates(boxes, 0.25, 0.1, 140, 0.15)
 
   // Pendiente del detector: hoy da 2 cajas aceptadas. test.fails pasa mientras siga fallando y avisa cuando se arregle
   test.fails('una presa crema de panel1 (2026-12-03) sale en dos cajas aceptadas anidadas: cuenta como una', () => {
@@ -108,15 +108,18 @@ describe('splitCandidates', () => {
     expect(split([topHalf, whole]).candidates).toEqual([whole])
   })
 
-  test('una presa larga y fina (lado menor bajo pero largo ≥300) también es candidata; una pequeña o corta, no', () => {
-    const longRed = box(1024, 1505, 442, 86, 0.19)
-    expect(split([longRed]).candidates).toEqual([longRed])
-    expect(split([box(500, 500, 300, 40, 0.2)]).candidates).toEqual([]) // demasiado fina: una letra o una grieta
-    expect(split([box(500, 500, 200, 90, 0.2)]).candidates).toEqual([]) // no llega a 300 de largo
+  test('desde 0,15 vale cualquier tamaño: la mayoría de las que se escapan son pequeñas', () => {
+    const small = box(100, 100, 40, 30, 0.15)
+    expect(split([small]).candidates).toEqual([small])
   })
 
-  test('las dudosas pequeñas no se ofrecen (suelen ser ruido, como las letras del logo)', () => {
-    expect(split([box(100, 100, 120, 200, 0.2)]).candidates).toEqual([])
+  test('por debajo de 0,15, solo las grandes o las largas y finas (lado menor bajo pero largo ≥300)', () => {
+    const big = box(500, 500, 300, 570, 0.12)
+    const longRed = box(1024, 1505, 442, 86, 0.12)
+    expect(split([big]).candidates).toEqual([big])
+    expect(split([longRed]).candidates).toEqual([longRed])
+    expect(split([box(500, 500, 300, 40, 0.14)]).candidates).toEqual([]) // demasiado fina: una letra o una grieta
+    expect(split([box(500, 500, 200, 90, 0.14)]).candidates).toEqual([]) // no llega a 300 de largo
   })
 
   test('por debajo de la puntuación mínima no se ofrece nada', () => {

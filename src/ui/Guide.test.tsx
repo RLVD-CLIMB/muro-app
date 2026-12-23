@@ -178,6 +178,18 @@ test.each([['lo que falta', 80, 48], ['hasta que su principio toca arriba, si es
   expect(scroll).toHaveBeenCalledExactlyOnceWith(0, moved)
 })
 
+test('al cerrar, la página vuelve a donde estaba antes de abrirse', () => {
+  let y = 120
+  vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y)
+  const back = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  Element.prototype.scrollIntoView = () => { y = 500 }
+  render(<Page />)
+  wait()
+  press('Saltar')
+  expect(back).toHaveBeenCalledExactlyOnceWith(0, 120)
+  delete (Element.prototype as Partial<Element>).scrollIntoView
+})
+
 test('si no se puede guardar, no molesta: ya saldrá otra vez', () => {
   api.markSeen.mockRejectedValueOnce(new Error('No se pudo guardar'))
   render(<Page />)

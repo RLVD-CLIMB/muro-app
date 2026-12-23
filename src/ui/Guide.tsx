@@ -67,6 +67,23 @@ export function Guide({ screen }: { screen: GuideScreen }) {
   }, [profile])
   const skip = useCallback(() => close(GUIDE[screen].map((s) => s.id)), [close, screen])
 
+  // Al abrir, el foco entra en el aviso y no sale a la página; al cerrar, todo vuelve a donde estaba.
+  // Va antes de mover la página: si no, apuntaría la posición de después
+  const open = Boolean(step)
+  useLayoutEffect(() => {
+    if (!open) return
+    const before = document.activeElement
+    const scroll = window.scrollY
+    const page = document.getElementById('root')
+    if (page) page.inert = true
+    note.current?.focus({ preventScroll: true })
+    return () => {
+      if (page) page.inert = false
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true })
+      if (window.scrollY !== scroll) window.scrollTo(0, scroll)
+    }
+  }, [open])
+
   // Lleva el botón al centro y la luz con él; si algo se mueve después (una foto, girar el móvil), la luz lo sigue
   useLayoutEffect(() => {
     if (!step) return
@@ -93,21 +110,6 @@ export function Guide({ screen }: { screen: GuideScreen }) {
     return () => clearInterval(timer)
   }, [step])
 
-  // Al abrir, el foco entra en el aviso y no sale a la página; al cerrar, todo vuelve a donde estaba
-  const open = Boolean(step)
-  useLayoutEffect(() => {
-    if (!open) return
-    const before = document.activeElement
-    const scroll = window.scrollY
-    const page = document.getElementById('root')
-    if (page) page.inert = true
-    note.current?.focus({ preventScroll: true })
-    return () => {
-      if (page) page.inert = false
-      if (before instanceof HTMLElement) before.focus({ preventScroll: true })
-      if (window.scrollY !== scroll) window.scrollTo(0, scroll)
-    }
-  }, [open])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') skip() }

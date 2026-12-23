@@ -1,13 +1,13 @@
 import { BackLink } from '../ui/BackLink.tsx'
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { createGroup, createSite, listGroups, type SiteGroup, type SiteKind } from '../data/sites.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
+import { PlacePicker } from './PlacePicker.tsx'
 import type { Point } from './SiteMap.tsx'
 
-const SiteMap = lazy(() => import('./SiteMap.tsx'))
 const NEW_GROUP = 'nuevo'
 
 export function SiteNewPage() {
@@ -70,16 +70,7 @@ export function SiteNewPage() {
         </div>
         <p className="muted">{isPrivate ? 'Privado: hará falta el código de cada pared.' : 'Público: cualquiera lo ve sin código.'}</p>
         </div>
-        <p className="fieldlbl">Ubicación <span className="muted">(toca el mapa)</span></p>
-        <Suspense fallback={<p className="muted" aria-busy="true">Cargando el mapa…</p>}>
-          <SiteMap picked={place} onPick={setPlace} />
-        </Suspense>
-        <button type="button" className="secondary locate" onClick={() => {
-          if (!navigator.geolocation) return setError('Este dispositivo no da la ubicación')
-          navigator.geolocation.getCurrentPosition(
-            ({ coords }) => setPlace({ lat: coords.latitude, lng: coords.longitude }),
-            () => setError('No se pudo obtener tu ubicación'), { enableHighAccuracy: true, timeout: 15000 })
-        }}>◎ Usar mi ubicación actual</button>
+        <PlacePicker place={place} onPick={setPlace} onError={setError} />
         {!owner && <p className="muted">Quien administra Spraywall lo revisa antes de publicarlo.</p>}
         {error && <p role="alert" className="error">{error}</p>}
         <button type="submit" disabled={busy}>{owner ? 'Crear sitio' : 'Enviar a revisión'}</button>

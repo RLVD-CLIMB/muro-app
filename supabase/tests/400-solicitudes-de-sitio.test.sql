@@ -26,7 +26,7 @@ begin
   return next throws_ok($q$ select public.request_site(tests.req(1), 'X', 'rocodromo', 43.3, -2.9, array[tests.req_photo(9)]) $q$, 'P0001', 'Falta subir alguna foto', 'sin subirla, tampoco');
   return next throws_ok($q$ select public.request_site(tests.req(1), 'X', 'rocodromo', null, null, array[tests.req_photo(1)]) $q$, 'P0001', 'Falta la ubicación');
   s := tests.req_send();
-  return next results_eq($q$ select name, state from public.site_requests $q$, $q$ values ('Roco nuevo', 'pendiente') $q$, 'queda en revisión');
+  return next results_eq($q$ select name, kind, state from public.site_requests $q$, $q$ values ('Roco nuevo', 'rocodromo', 'pendiente') $q$, 'queda en revisión');
   return next is((select count(*)::int from public.site_request_photos), 3, 'con sus tres fotos');
   return next is(tests.req_send(), s, 'repetir el envío devuelve la misma');
   return next is((select count(*)::int from public.site_requests), 1, 'y no la duplica');

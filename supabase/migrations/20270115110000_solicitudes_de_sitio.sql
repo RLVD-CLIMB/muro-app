@@ -5,6 +5,7 @@ create table public.site_requests (
   site_id uuid references public.sites (id) on delete set null,
   user_id uuid not null references public.profiles (id) on delete cascade,
   name text not null check (name = btrim(name) and char_length(name) between 1 and 60 and private.clean_line(name)),
+  kind text not null default 'rocodromo' check (kind in ('rocodromo', 'calle')),
   state text not null default 'pendiente' check (state in ('pendiente', 'cambios', 'aprobado', 'rechazado')),
   note text check (note = btrim(note) and char_length(note) between 1 and 300 and private.clean_line(note)),
   created_at timestamptz not null default now(),
@@ -96,7 +97,7 @@ begin
   insert into public.sites (name, kind, is_private, lat, lng, status)
     values (btrim(request_site.name), request_site.kind, request_site.kind = 'rocodromo', request_site.lat, request_site.lng, 'pendiente')
     returning sites.id into s;
-  insert into public.site_requests (id, site_id, user_id, name) values (request_site.id, s, me, btrim(request_site.name));
+  insert into public.site_requests (id, site_id, user_id, name, kind) values (request_site.id, s, me, btrim(request_site.name), request_site.kind);
   insert into public.site_request_photos (path, request_id, position)
     select p.path, request_site.id, p.n from unnest(photos) with ordinality p (path, n);
   return s;

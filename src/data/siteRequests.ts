@@ -1,0 +1,136 @@
+import { supabase } from './supabase.ts'
+import type { SiteKind } from './sites.ts'
+
+const BUCKET = 'site-requests'
+export const MAX_REQUEST_PHOTOS = 6
+
+export type RequestState = 'pendiente' | 'cambios' | 'aprobado' | 'rechazado'
+export type RequestPhoto = { path: string; position: number; issue: string | null; url?: string }
+export type SiteRequest = {
+  id: string
+  siteId: string | null
+  userId: string
+  name: string
+  kind: SiteKind
+  state: RequestState
+  note: string | null
+  createdAt: string
+  decidedAt: string | null
+  photos: RequestPhoto[]
+}
+export type RequestDraft = { id: string; userId: string; name: string; kind: SiteKind; lat: number; lng: number; photos: { id: string; blob: Blob }[] }
+
+const files = () => supabase.storage.from(BUCKET)
+/** Los avisos escritos en la base se enseñan tal cual; un error técnico, con palabras de aquí */
+const fail = (error: { code?: string; message: string } | null, message: string) => {
+  if (error) throw new Error(error.code === 'P0001' ? error.message : message)
+}
+
+/** Fotos subidas en envíos que no llegaron a salir: ocupan el tope de cada persona */
+async function clearLeftovers(userId: string, keep: string) {
+  const { data } = await files().list(userId)
+  for (const folder of (data ?? []).filter((f) => f.name !== keep)) {
+    const { data: old } = await files().list(`${userId}/${folder.name}`)
+    if (old?.length) await files().remove(old.map((f) => `${userId}/${folder.name}/${f.name}`))
+  }
+}
+
+async function upload(path: string, blob: Blob, message: string) {
+  const { error } = await files().upload(path, blob, { contentType: 'image/jpeg' })
+  // Ya estaba subida de un intento anterior
+  if (error && (error as { statusCode?: string }).statusCode !== '409') throw new Error(message)
+}
+
+/** Sube las fotos y luego crea la solicitud de una vez. Repetirlo tras un corte no duplica nada. */
+export async function sendSiteRequest(d: RequestDraft): Promise<void> {
+  await clearLeftovers(d.userId, d.id)
+  const paths = d.photos.map((p) => `${d.userId}/${d.id}/${p.id}.jpg`)
+  for (const [i, p] of d.photos.entries()) await upload(paths[i]!, p.blob, `No se pudo subir la foto ${i + 1}. Vuelve a intentarlo`)
+  const { error } = await supabase.rpc('request_site', { id: d.id, name: d.name.trim(), kind: d.kind, lat: d.lat, lng: d.lng, photos: paths })
+  fail(error, 'No se pudo enviar. Vuelve a intentarlo')
+}
+
+type Row = { id: string; site_id: string | null; user_id: string; name: string; kind: string; state: string; note: string | null; created_at: string; decided_at: string | null }
+
+/** Las solicitudes con sus fotos; `signed` pide además las direcciones temporales (una hora) para verlas */
+async function withPhotos(rows: Row[], signed: boolean): Promise<SiteRequest[]> {
+  if (rows.length === 0) return []
+  const { data, error } = await supabase.from('site_request_photos').select('path, position, issue, request_id').in('request_id', rows.map((r) => r.id)).order('position')
+  if (error) throw new Error('No se pudieron cargar las fotos')
+  const urls = new Map<string, string>()
+  if (signed && data.length) {
+    const { data: links } = await files().createSignedUrls(data.map((p) => p.path), 3600)
+    links?.forEach((l) => { if (l.path && l.signedUrl) urls.set(l.path, l.signedUrl) })
+  }
+  return rows.map((r) => ({
+    id: r.id, siteId: r.site_id, userId: r.user_id, name: r.name, kind: r.kind as SiteKind, state: r.state as RequestState,
+    note: r.note, createdAt: r.created_at, decidedAt: r.decided_at,
+    photos: data.filter((p) => p.request_id === r.id).map(({ path, position, issue }) => ({ path, position, issue, url: urls.get(path) })),
+  }))
+}
+
+/** La última solicitud de esta persona, o null si no ha pedido nada */
+export async function myRequest(userId: string): Promise<SiteRequest | null> {
+  const { data, error } = await supabase.from('site_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(1)
+  if (error) throw new Error('No se pudo cargar tu solicitud')
+  return (await withPhotos(data, true))[0] ?? null
+}
+
+export async function replacePhoto(request: SiteRequest, old: string, blob: Blob): Promise<void> {
+  const path = `${request.userId}/${request.id}/${crypto.randomUUID()}.jpg`
+  await upload(path, blob, 'No se pudo subir la foto. Vuelve a intentarlo')
+  const { error } = await supabase.rpc('replace_request_photo', { r: request.id, old, new: path })
+  if (error) {
+    await files().remove([path])
+    fail(error, 'No se pudo cambiar la foto. Vuelve a intentarlo')
+  }
+  await files().remove([old])
+}
+
+export async function withdrawRequest(id: string): Promise<void> {
+  const { data, error } = await supabase.rpc('withdraw_site_request', { r: id })
+  fail(error, 'No se pudo retirar. Vuelve a intentarlo')
+  if (data?.length) await files().remove(data)
+}
+
+// ── Lo que hace el administrador principal ──
+
+/** Las que esperan algo, de la más antigua a la más nueva */
+export async function listOpenRequests(): Promise<SiteRequest[]> {
+  const { data, error } = await supabase.from('site_requests').select('*').in('state', ['pendiente', 'cambios']).order('created_at')
+  if (error) throw new Error('No se pudieron cargar las solicitudes')
+  return withPhotos(data, false)
+}
+
+export async function getRequest(id: string): Promise<SiteRequest | null> {
+  const { data, error } = await supabase.from('site_requests').select('*').eq('id', id)
+  if (error) throw new Error('No se pudo cargar la solicitud')
+  return (await withPhotos(data, true))[0] ?? null
+}
+
+/** No toca la suscripción de quien lo pide: ese carril va aparte, en Usuarios */
+export async function approveRequest(id: string): Promise<void> {
+  const { error } = await supabase.rpc('approve_site_request', { r: id })
+  fail(error, 'No se pudo aprobar. Vuelve a intentarlo')
+}
+
+/** `issues`: qué falla en cada foto, por su ruta */
+export async function askPhotos(id: string, issues: Record<string, string>, note: string): Promise<void> {
+  const { error } = await supabase.rpc('ask_request_photos', { r: id, issues, note })
+  fail(error, 'No se pudo pedir. Vuelve a intentarlo')
+}
+
+export async function rejectRequest(id: string, note: string): Promise<void> {
+  const { data, error } = await supabase.rpc('reject_site_request', { r: id, note })
+  fail(error, 'No se pudo rechazar. Vuelve a intentarlo')
+  if (data?.length) await files().remove(data)
+}
+
+/** Las fotos como archivos, para montar la pared con ellas en el asistente */
+export async function requestFiles(paths: string[]): Promise<File[]> {
+  return Promise.all(paths.map(async (path, i) => {
+    const { data, error } = await files().download(path)
+    if (error || !data) throw new Error('No se pudieron descargar las fotos. Vuelve a intentarlo')
+    return new File([data], `foto-${i + 1}.jpg`, { type: 'image/jpeg' })
+  }))
+}

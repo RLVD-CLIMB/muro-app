@@ -40,9 +40,9 @@ export type Database = {
   public: {
     Tables: {
       site_requests: {
-        Row: { created_at: string; decided_at: string | null; id: string; name: string; note: string | null; site_id: string | null; state: string; user_id: string }
-        Insert: { created_at?: string; decided_at?: string | null; id: string; name: string; note?: string | null; site_id?: string | null; state?: string; user_id: string }
-        Update: { created_at?: string; decided_at?: string | null; id?: string; name?: string; note?: string | null; site_id?: string | null; state?: string; user_id?: string }
+        Row: { created_at: string; decided_at: string | null; id: string; kind: string; name: string; note: string | null; site_id: string | null; state: string; user_id: string }
+        Insert: { created_at?: string; decided_at?: string | null; id: string; kind?: string; name: string; note?: string | null; site_id?: string | null; state?: string; user_id: string }
+        Update: { created_at?: string; decided_at?: string | null; id?: string; kind?: string; name?: string; note?: string | null; site_id?: string | null; state?: string; user_id?: string }
         Relationships: []
       }
       site_request_photos: {

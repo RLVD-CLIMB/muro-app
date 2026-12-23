@@ -35,6 +35,8 @@ vi.mock('../data/badges.ts', () => ({ listBadgeDefs: m.listBadgeDefs }))
 vi.mock('../data/community.ts', () => ({ listClimbs: m.listClimbs, listMySets: m.listMySets, savePreferences: m.savePreferences }))
 const listMySites = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
 vi.mock('../data/siteAdmin.ts', () => ({ listMySites }))
+const myRequest = vi.hoisted(() => vi.fn(async () => null as unknown))
+vi.mock('../data/siteRequests.ts', () => ({ myRequest }))
 vi.mock('../data/subscriptions.ts', () => ({ getPlans: vi.fn(async () => ['basica']) }))
 
 const { ProfilePage } = await import('./ProfilePage.tsx')
@@ -217,4 +219,29 @@ test('quien lleva un rocódromo tiene su carpeta en Ajustes, solo si ya lo puede
   renderPage()
   expect(await screen.findByRole('link', { name: /Mi rocódromo.*Paredes, códigos y personas/ })).toHaveAttribute('href', '/admin/paredes/s1')
   expect(screen.queryByText('Sin activar')).toBeNull()
+})
+
+test.each([
+  [null, '¿Llevas un rocódromo?Pide que lo añadamos a la app'],
+  [{ name: 'Roco', state: 'pendiente' }, 'RocoEn revisión'],
+  [{ name: 'Roco', state: 'cambios' }, 'RocoHacen falta otras fotos'],
+  [{ name: 'Roco', state: 'aprobado' }, 'RocoAprobado: falta tu suscripción'],
+  [{ name: 'Roco', state: 'rechazado' }, '¿Llevas un rocódromo?Tu solicitud no se aprobó'],
+])('la fila del rocódromo dice cómo va la solicitud (%#)', async (request, text) => {
+  asMember()
+  m.listMyAscents.mockResolvedValue([])
+  myRequest.mockResolvedValueOnce(request)
+  renderPage()
+  const hint = text.slice(text.search(/[a-zó?][A-Z]/) + 1)
+  const link = (await screen.findByText(hint)).closest('a')!
+  expect(link).toHaveTextContent(text)
+  expect(link).toHaveAttribute('href', '/mi-rocodromo')
+})
+
+test('el administrador general no la tiene: crea los sitios desde Administración', async () => {
+  asAdmin()
+  m.listMyAscents.mockResolvedValue([])
+  renderPage()
+  expect(await screen.findByRole('link', { name: /Administración/ })).toBeInTheDocument()
+  expect(screen.queryByText('¿Llevas un rocódromo?')).toBeNull()
 })

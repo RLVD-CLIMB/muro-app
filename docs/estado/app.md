@@ -17,7 +17,7 @@ Todo el código está en `main` y desplegado en Cloudflare (2026-12-23, `897e868
 - **Detalles de la revisión:** confirmaciones en hoja propia (`src/ui/ask.ts`; no usar `window.confirm`), datos internos del perfil ajeno cerrados (`20270114110000`, `my_profile()` y `client_levels()`), tamaños de letra y redondeos unificados, pestañas naranjas también en Entreno.
 - **Figura 3D de Entreno** y 84 ejercicios nuevos: ver `personaje-3d.md`.
 - **Por limpiar:** el respaldo sin `my_profile()` de `src/data/profiles.ts` ya no hace falta (la migración está en las dos bases).
-- **Sin probar:** iPhone con cuenta real.
+- **Probado por el usuario** el 2026-12-23, sin fallos.
 - **Descartado por ahora:** novedades al abrir, «lo estoy probando», «¿qué hago hoy?», trucos por bloque y sesión en grupo.
 - Sin hacer: el límite de intentos de contraseña sigue siendo el de Supabase (el gancho para uno propio es de planes superiores).
 

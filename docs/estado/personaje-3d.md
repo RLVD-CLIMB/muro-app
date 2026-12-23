@@ -27,7 +27,7 @@ El taller vive fuera del repo, en el ordenador del usuario: skill personal `pers
 Cuerpo atlético sin rasgos en la cara; cabeza A; ropa A «Bosque» con pantalón suelto que se mueve; camiseta teja de tirantes en todos; los 111 ejercicios aprobados; proporciones del cuerpo como están (2026-12-23).
 
 ## Pendiente
-- Probar en iPhone: que vaya fluido (30 imágenes por segundo o más) y que abrir y cerrar 20 fichas no recargue la página.
+Nada. Probada por el usuario el 2026-12-23, sin fallos.
 
 ## Licencia
 Cuerpo: MPFB, CC0 ([licencia](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md)). three.js: MIT. Cabeza, pelo, ropa, zapatillas, material y movimientos: propios.

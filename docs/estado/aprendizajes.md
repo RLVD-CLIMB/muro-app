@@ -69,6 +69,12 @@ Lo que costó descubrir y no debe repetirse. Cada línea es un hecho comprobado,
 - Si un botón se muda de pantalla, sus pruebas se mudan con él.
 - Un elemento con brillo propio lleva el brillo como hijo suyo, no en el fondo de la pantalla: así se mueven juntos.
 
+## Publicar con varios carriles a la vez (2026-12-23)
+- Mirar `lista` otra vez justo antes de `aplica`: en diez minutos otro carril aplicó su migración y subió a `main`. El aviso «Remote migration versions not found» es buena señal: no se ha aplicado nada; se hace `git rebase origin/main` y se repite. Nunca `migration repair`.
+- Tras un conflicto a mitad de un rebase, las pruebas no valen: se repiten con el árbol completo.
+- Antes de comparar con la maqueta, recorrer el camino entero en la copia local con un guion (pedir, revisar, aprobar, entrar): sacó dos fallos que las pruebas sueltas no veían.
+- Lo que promete un texto de la pantalla («no lo ve nadie más») se comprueba en la base.
+
 ## Figura 3D (2026-12-23)
 - El móvil solo reproduce movimientos ya calculados. Calcularlos en vivo costaba hasta 12 ms por fotograma en un ordenador.
 - Medir no basta: con todas las medidas en verde había manos lejos de su apoyo y cuerpos flotando. Mirar fotogramas seguidos y medir también lo que falta para tocar.

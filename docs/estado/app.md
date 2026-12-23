@@ -5,7 +5,17 @@ Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-23.
 El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `rediseno` (carpeta `../muro-rediseno`) sigue enlazada a la base de pruebas `spraywall-pruebas` y su vista previa es `https://rediseno.spraywall-3sg.pages.dev`: sirve para probar lo siguiente antes de publicarlo.
 
 ## Estado
-Todo el código está en `main` y desplegado en Cloudflare (2026-12-23, `897e868`). Migraciones aplicadas en `muro-dev` hasta `20270114110000_perfil_ajeno.sql` (2026-12-23). GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
+Todo el código está en `main` y desplegado en Cloudflare (2026-12-23, `ad2dae6`). Migraciones aplicadas en `muro-dev` hasta `20270115130000_sitios_sin_paredes.sql` (2026-12-23). GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
+
+## Publicado (2026-12-23, tercera tanda): administrador de sitio
+Plan: `docs/superpowers/plans/2026-12-23-administrador-de-sitio.md`. **Falta que el usuario lo pruebe con cuentas reales y en iPhone.**
+- **Dos carriles separados:** llevar un rocódromo (`site_admins`) y tener la suscripción «Administrador de sitio» (`subscriptions.plans`). Para gestionar hacen falta los dos (`private.manages_site`, `manages_wall`, `manages_panel`, `manages_photo`); el administrador general puede siempre.
+- **Pedirlo desde Perfil** (`/mi-rocodromo`, `src/sites/`): nombre, mapa y de 1 a 6 fotos, que se redibujan sin datos de la cámara (`requestPhoto.ts`) y van al bucket privado `site-requests`. El id nace en el móvil: reenviar no duplica.
+- **Revisarlo** (`/admin/solicitudes/:id`, solo el principal): ampliar fotos, pedir otras marcando cuál y qué le pasa, rechazar con motivo, aprobar, y «Montar la pared con estas fotos», que abre el asistente de siempre.
+- **Invitar con un enlace** (carpeta del sitio → «Quién lo lleva»): una persona, 7 días. En la base solo se guarda su huella (`site_invites`). `/llevar-rocodromo#…` crea la cuenta sin pedir el código del grupo.
+- **Su carpeta** (`/admin/paredes/:id`): paredes, códigos y carteles, y «Personas» (nombre, paredes y desde cuándo; nunca grados ni email), con «Quitar».
+- **Un sitio aprobado sin paredes publicadas** solo lo ven quien lo lleva y el administrador (`20270115130000`).
+- **Pendiente menor:** no hay lista de enlaces pendientes para anularlos (caducan solos); «Buscar fotos sueltas» no mira `site-requests`.
 
 ## Publicado (2026-12-23, segunda tanda)
 - **«¡Hecho!» sin cobertura:** `src/data/pendingAscents.ts` lo guarda en el móvil (por cuenta) y lo envía al volver la red; el id nace en el móvil para que no se duplique. Avisa `OfflineBanner`.
@@ -41,7 +51,8 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 
 ## Pendiente
 - **26-12:** apagar GitHub Pages (Settings → Pages), quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`) y `deploy.yml`.
-- **Fase 8:** administrador de sitio (`site_admins`) y socios (`site_members`). Sin plan: faltan quién crea sitios, invitación por correo o enlace de un uso, y qué pasa si alguien paga la Básica y además la recibe del rocódromo. El usuario la definirá otro día.
+- **Tutorial por pantallas** para gente nueva: maquetas primero (pedido el 2026-12-23).
+- **Socios de un rocódromo** (`site_members`): sin plan. Falta decidir qué pasa si alguien paga la Básica y además la recibe del rocódromo.
 - **Probar en iPhone con cuentas reales:** gestos y cierre de la ficha, hojas, mapa, favoritos, sitios bloqueados, alta con código, pared pública/privada y gráfica de progreso.
 - La política de privacidad no la ha revisado nadie con conocimientos legales; la app no comprueba la edad.
 - Limpieza: las funciones `guest_wall` y `guest_sample` ya no las usa la app; CSS `.site-card`/`.active-site` sin uso.

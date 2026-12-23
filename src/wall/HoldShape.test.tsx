@@ -10,7 +10,7 @@ describe('HoldShapeView', () => {
     const c = svg(<HoldShapeView shape={ellipse} role="foot" />)
     const el = c.querySelector('[data-role="foot"] [mask] ellipse:not([data-halo])')!
     expect(el.getAttribute('stroke')).toBe('#eab308')
-    expect(el.getAttribute('stroke-dasharray')).toBe('10.5 7.5')
+    expect(el.getAttribute('stroke-dasharray')).toBe('2.4 2')
   })
 
   test('top: rojo y de una sola línea, igual de fina que la mano (el trazo va por fuera: se dibuja doble y la máscara oculta la mitad de dentro)', () => {

@@ -65,7 +65,6 @@ export const HoldShapeView = memo(function HoldShapeView({ shape, role, badge, g
   }
   if (role) {
     const st = ROLE_STYLE[role]
-    const dash = 'dash' in st ? `${outer * 7} ${outer * 5}` : undefined
     const at = badge && LETTER[role] ? above(shape, badge * 1.2) : null
     return (
       <g data-role={role}>
@@ -77,7 +76,7 @@ export const HoldShapeView = memo(function HoldShapeView({ shape, role, badge, g
           <ShapeGeometry shape={shape} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={(outer + halo) * 2}
             vectorEffect="non-scaling-stroke" data-halo />
           <ShapeGeometry shape={shape} fill="none" stroke={st.color} strokeWidth={outer * 2}
-            strokeDasharray={dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            strokeDasharray={st.dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         </g>
         {/* Salida y top, además, con su letra: así no dependen solo del color. `badge` es el radio en unidades de muro */}
         {at && badge && (

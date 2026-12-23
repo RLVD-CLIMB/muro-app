@@ -5,7 +5,7 @@ export type HoldRole = (typeof HOLD_ROLES)[number]
 export type RoleStyle = {
   color: string
   strokeWidth: number
-  /** Patrón de `stroke-dasharray` para trazo discontinuo. */
+  /** Patrón de `stroke-dasharray` (px de pantalla): corto, para que un pie de 8 px tenga al menos cinco rayas. */
   dash?: string
 }
 
@@ -13,7 +13,7 @@ export type RoleStyle = {
 export const ROLE_STYLE: Record<HoldRole, RoleStyle> = {
   start: { color: '#22c55e', strokeWidth: 2 },
   hand: { color: '#3b82f6', strokeWidth: 2 },
-  foot: { color: '#eab308', strokeWidth: 2, dash: '5 3' },
+  foot: { color: '#eab308', strokeWidth: 2, dash: '2.4 2' },
   top: { color: '#ef4444', strokeWidth: 2 },
 }
 

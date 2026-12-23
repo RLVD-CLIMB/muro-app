@@ -23,6 +23,7 @@ Reglas para que cada pantalla nueva encaje en la app. Los valores mandan desde `
 - **Cabecera de Bloques en una sola línea:** app, rocódromo (píldora que se toca) y perfil. Nunca uno debajo de otro. El nombre de la app, grande (24 px); el rocódromo, pequeño (13 px).
 - **Avisos cortos:** encima de la ficha, sin taparla, y se funden solos a los 5 s (`.globo`).
 - **Lo que se desplaza dentro de una ficha** se funde con el borde: nunca una tarjeta cortada con esquinas rectas.
+- **Pies en el muro:** amarillo con rayas cortas (2,4 px y hueco de 2), del mismo grosor que las manos: hasta el pie más pequeño se tiene que ver discontinuo.
 - **Comentario del autor:** tarjeta propia en el bloque, justo debajo de «¡Hecho!».
 - **Lo que se filtra no mueve la pantalla:** la ficha y el contador miden lo mismo haya o no bloques.
 - **Personas:** ninguna pantalla lista a todos los usuarios ni enseña qué grado escala alguien. A la página de un autor se llega tocando su nombre.

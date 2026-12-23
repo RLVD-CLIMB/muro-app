@@ -21,7 +21,7 @@ describe('ROLE_STYLE', () => {
   test('cada rol se distingue también por la forma del trazo', () => {
     // Todos finos, para que se vean las presas pequeñas; solo el pie va discontinuo
     for (const r of HOLD_ROLES) expect(ROLE_STYLE[r].strokeWidth).toBe(2)
-    expect(ROLE_STYLE.foot.dash).toBe('5 3')
+    expect(ROLE_STYLE.foot.dash).toBe('2.4 2')
     expect(new Set(HOLD_ROLES.map((r) => ROLE_STYLE[r].color)).size).toBe(HOLD_ROLES.length)
   })
 })

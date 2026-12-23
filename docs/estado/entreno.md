@@ -48,7 +48,7 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 
 ## Mejoras propuestas el 2026-12-23, sin aprobar
 Con maqueta antes de programar, en este orden:
-- **Sesión del cliente.** Final a pantalla completa como «¡Hecho!», con lo que has mejorado. Esfuerzo una vez por ejercicio (hoy se pregunta hasta 11 veces en 30 min). Marca rellenada con los kilos pedidos. Figura del ejercicio en la lista y en la sesión. «¿La pasas a hoy?» al saltarse una. Ver lo que hiciste al abrir una sesión acabada.
+- **Sesión del cliente.** Diseño elegido por el usuario el 2026-12-23; plan pendiente de su visto bueno en `2026-12-23-sesion-del-cliente.md`. Sin cambios en la base de datos.
 - **Editor del entrenador.** Añadir ejercicio con buscador, categorías y figura (hoy, una lista de más de 100). Solo los campos que necesita cada ejercicio (hoy, nueve siempre). Ver el plan como lo ve el cliente. Plantillas aparte de los planes de clientes. Una sola forma de asignar (hay cinco). Copiar una sesión a otro día y subir la carga cada semana sin retocarlas una a una.
 - **Ficha, plan y cuestionario.** Quitar «Su calendario», los emojis (iconos de línea), «Horas por semana» y «Escalada» repetida. Llamar «fase» a la fase, no «bloque». Cuestionario de 33 preguntas a unas 15.
 - **Consejos de la primera vez**, al final.

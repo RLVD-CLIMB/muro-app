@@ -19,6 +19,14 @@ Publicado en `main` hasta `897e868` (2026-12-23): sesión con temporizador, «Ho
 
 Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `src/ui/OfflineBanner.tsx` y `public/privacidad.html`.
 
+**Sesión del cliente (tanda 2): programada el 2026-12-23 en `carril/entreno`, sin publicar.** Commits `31355b2`, `8138868`, `993849d` y el que lleva esta ficha. Sin cambios en la base de datos. Plan: `2026-12-23-sesion-del-cliente.md`.
+- Durante: la figura 3D en grande mientras no hay cuenta atrás (`LiveFigure`; con el reloj en marcha no pinta nada, medido) y la pregunta una sola vez, sobre el último descanso, con los kilos ya puestos. No se pasa solo al siguiente ejercicio.
+- Final en una pantalla: lo mejorado, la semana, la sesión entera y las molestias. La × guarda; la flecha vuelve al último ejercicio (`onBack` en `Sheet`).
+- «Hoy»: aviso de la sesión saltada (se quita y se recuerda en el móvil, clave `spraywall-sin-hacer`) y «Ver lo que hiciste». El entrenador ve cada ejercicio con su esfuerzo y sus kilos.
+- Miniaturas: 111 WebP en `src/training/anim/figure/mini/`, 267 KB, hechas con `scripts/miniaturas.mjs`. Un movimiento nuevo necesita la suya (hay prueba).
+- La lógica está en `src/lib/session.ts`.
+- Dos diferencias con la maqueta, a propósito: la «i» sigue en su sitio con el reloj en marcha (desde ahí se da por terminado un ejercicio), y si ningún día respeta las 48 h de dedos, el aviso solo ofrece «Otro día».
+
 ## Estado de los planes
 - `2026-12-04-entrenamientos.md`: entregas 1–4 hechas y publicadas (roles, biblioteca, editor; sesión y temporizador; panel del entrenador y chat; enlace con el muro y consentimiento).
 - `2026-12-10-entreno-a1.md`: entregas 1–9 en código y con sus migraciones aplicadas (colores, Hoy, Plan, Entrenando, mensaje sin leer, resumen de cliente, cuestionario, objetivos propios, avisos). La 9 (avisos al móvil) falta **configurarla en el servidor** (`docs/notificaciones.md`). Sin probar en iPhone.
@@ -31,25 +39,26 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - Planes: `docs/superpowers/plans/2026-12-04-entrenamientos.md`, `2026-12-10-entreno-a1.md`, `2026-12-11-entreno-ia.md`.
 
 ## Reglas ya implementadas
-- El temporizador empieza con el mínimo del rango y añade una serie si la última repetición costó menos de 7 de esfuerzo. Esfuerzo por serie opcional entre series; obligatorio al terminar el ejercicio.
+- El temporizador empieza con el mínimo del rango y, si ha sido «Fácil», ofrece «Hacer otra serie» hasta el máximo. El esfuerzo se pregunta una vez, al acabar el ejercicio (el de cada serie ya no se apunta; el guardado se conserva).
+- En kilos se mejora respecto a la última vez; en lo demás, respecto a la mejor marca. La primera vez no cuenta. En un test no se rellena la marca.
 - Revisión mensual con reglas fijas (sin IA de pago): recalcula las 4 semanas siguientes. Aprende de: peso según la última sesión, opinión por ejercicio (molesta/gusta), qué funcionó y punto débil.
 - Escalada con lugar: bloque, deportiva o largos con grado y pegues; cuenta para el cálculo. Se eligen los días de la semana y, al cambiarlos, se pregunta si se reestructura el plan.
 - Un cliente con entrenador mueve días sueltos; reestructurar el plan lo hace su entrenador. Personalizar un plan de grupo saca a esa persona del grupo.
 - El test de partida solo incluye los tests que faltan; los de los últimos 90 días no se repiten y corrigen las respuestas.
 
 ## Pendiente
-1. **Probar en iPhone con cuenta real:** temporizador (sonido, vibración, pantalla encendida), miniaturas de vídeo, cuestionario.
+1. **Probar en iPhone con cuenta real:** temporizador (sonido, vibración, pantalla encendida), figura en movimiento durante la sesión, teclado sobre la caja del final, miniaturas de vídeo, cuestionario.
 2. **Avisos al móvil:** configurar según `docs/notificaciones.md`.
 3. **Plan «Entreno + IA» (`2026-12-11-entreno-ia.md`):** entregas 1 a 5 hechas; falta decidir la parte de IA. Decisión del usuario: reglas propias antes que chat con IA; nada de IA de pago.
 4. **Plan personal del usuario** (perfil en `muro-dev`): plan de 6 meses + «Tests de partida». Tras los tests (colgado 20 mm, half-crimp/abierta, dominadas máximas, 5RM) ajustar cargas de dedos; puede empezar en enero; la semana 15 (Semana Santa) está sin resolver. Escrituras con `npx supabase db query --yes -f archivo.sql` y el permiso del usuario.
 5. **«Fuerza para corredores»:** plan de carrera propio propuesto; a la espera del OK del usuario.
-6. **Detalles sueltos:** el test 5RM no existe como test (haría falta una migración). La pantalla solo se mantiene encendida mientras corre el tiempo (`Timer.tsx`): puede apagarse en los 5 s de preparación y en las series por repeticiones. El aviso «Planes que se acaban» no se quita solo al asignar el siguiente.
+6. **Detalles sueltos:** el test 5RM no existe como test (haría falta una migración). El aviso «Planes que se acaban» no se quita solo al asignar el siguiente.
 7. **Idea futura:** aprender de todos los usuarios; requiere el consentimiento anónimo (`profiles.training_consent_at`).
 
 ## Mejoras propuestas el 2026-12-23, sin aprobar
 Con maqueta antes de programar, en este orden:
-- **Sesión del cliente.** Diseño elegido por el usuario el 2026-12-23; plan pendiente de su visto bueno en `2026-12-23-sesion-del-cliente.md`. Sin cambios en la base de datos.
-- **Editor del entrenador.** Añadir ejercicio con buscador, categorías y figura (hoy, una lista de más de 100). Solo los campos que necesita cada ejercicio (hoy, nueve siempre). Ver el plan como lo ve el cliente. Plantillas aparte de los planes de clientes. Una sola forma de asignar (hay cinco). Copiar una sesión a otro día y subir la carga cada semana sin retocarlas una a una.
+- **Sesión del cliente.** Hecha, sin publicar (arriba).
+- **Editor del entrenador.** Maqueta hecha el 2026-12-23, a la espera de que el usuario elija (`dev-demo/maqueta-editor/`, fuera de git). Añadir ejercicio con buscador, categorías y figura (hoy, una lista de más de 100). Solo los campos que necesita cada ejercicio (hoy, nueve siempre). Ver el plan como lo ve el cliente. Plantillas aparte de los planes de clientes. Una sola forma de asignar (hay cinco). Copiar una sesión a otro día y subir la carga cada semana sin retocarlas una a una.
 - **Ficha, plan y cuestionario.** Quitar «Su calendario», los emojis (iconos de línea), «Horas por semana» y «Escalada» repetida. Llamar «fase» a la fase, no «bloque». Cuestionario de 33 preguntas a unas 15.
 - **Consejos de la primera vez**, al final.
 

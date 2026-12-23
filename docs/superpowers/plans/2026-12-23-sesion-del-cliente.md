@@ -1,6 +1,6 @@
 # Entreno: la sesión del cliente (tanda 2)
 
-Estado: **diseño elegido el 2026-12-23; plan pendiente de aprobar. No se ha tocado `src/`.**
+Estado: **aprobado y programado el 2026-12-23 en `carril/entreno`. Falta publicarlo, con el visto bueno del usuario, y probarlo en iPhone.**
 
 Maqueta: `dev-demo/maqueta-sesion/web2/` (fuera de git). Sus pantallas salen del CSS real más `nuevo.css`, que es lo único que hay que llevar a `src/cristal.css`. Los estados están en `estados.js` (`durante-a-*`, `acabar-*`, `uno-*`, `lista*`, `hoy-*`, `hecha`).
 
@@ -42,7 +42,7 @@ Maqueta: `dev-demo/maqueta-sesion/web2/` (fuera de git). Sus pantallas salen del
 - Sin cobertura se guarda como hoy (`pendingSessions`); lo recuerda la barra que ya hay.
 
 ### 4. Figuras en la lista
-- 111 miniaturas WebP en `public/figuras/`, hechas con la figura real por un script del repo; se cargan solo las que se ven. Medir el peso antes de subirlas; tope, 600 KB en total.
+- 111 miniaturas WebP en `src/training/anim/figure/mini/` (no en `public/`, para que cada versión lleve las suyas), hechas con la figura real por un script del repo; se cargan solo las que se ven. Medir el peso antes de subirlas; tope, 600 KB en total.
 - `SessionPreview.tsx`: miniatura en lugar del icono. Una prueba comprueba que cada figura del catálogo tiene la suya.
 
 ### 5. Hoy

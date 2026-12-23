@@ -327,12 +327,14 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .esc { position: relative; flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; }
 .esc > * { grid-area: 1 / 1; }
 .fig3 { position: relative; height: min(100%, 340px); aspect-ratio: 1; max-width: 100%; border-radius: 26px; background: rgba(0,0,0,.26); overflow: hidden; }
-.session-run:has(.pl.work) .fig3 { background: rgba(0,0,0,.46); }
+.session-run:has(.pl.work) .fig3:not(.off) { background: rgba(0,0,0,.46); }
 .fig3 > .exercise-3d, .fig3 .exercise-3d img, .fig3 > svg { display: block; width: 100%; height: 100%; }
 .fig3 .exercise-3d img { object-fit: contain; }
 .fig3 > .round { position: absolute; right: 8px; top: 8px; }
 /* Con el reloj en marcha la figura se quita, pero «Cómo se hace» sigue en su esquina */
-.session-run .fig3.off { background: none; }
+.fig3.off { background: none; }
+/* Que la «i» se lea también sobre el panel de madera */
+.session-run .fig3:not(.off) > .round { background: rgba(100,100,104,.6); }
 .fig3.off > :not(.round) { display: none; }
 .serie { text-align: center; }
 .serie b { font-size: 1.25rem; }

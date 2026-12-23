@@ -77,6 +77,8 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .wall-header { gap: 8px; padding-left: 12px; }
 .wall-header h1 { flex: none; gap: 2px; font-size: 1.25rem; font-weight: 800; letter-spacing: -.04em; }
 .wall-header h1 img { width: 38px; height: 38px; }
+/* En móviles estrechos manda el nombre del rocódromo: sobra el dibujo */
+@media (max-width: 379px) { .wall-header h1 img { display: none; } }
 .wall-header:has(.profile-button) { padding-right: 68px; }
 .wall-header .enter-btn { flex: none; }
 /* El rocódromo, en la misma línea que el nombre de la app y pegado a la foto */
@@ -107,7 +109,7 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .k-done.off { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted); }
 
 /* ───── Filtros ordenados ───── */
-.tidy { display: grid; gap: 10px; padding-top: 4px; }
+.tidy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 4px; }
 .tidy h3 { margin: 0; font-size: .9375rem; font-weight: 600; }
 .t-count { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; font-variant-numeric: tabular-nums; }
 .t-count strong { font-size: 1.125rem; }
@@ -117,8 +119,8 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .t-card .grade-range { min-height: 44px; }
 .t-card .grade-end { min-width: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .t-card .grade-end:last-child { text-align: right; }
-.t-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-.pcard .t-quick button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; border-radius: 16px; border: 2px solid transparent; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+.t-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.pcard .t-quick button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; border-radius: 16px; border: 2px solid transparent; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font-size: .8125rem; font-weight: 600; line-height: 1.25; }
 .t-quick small { font-size: .75rem; font-weight: 500; color: var(--muted); }
 .pcard .t-quick button[aria-pressed='true'] { border-color: var(--accent); }
 .t-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 56px; }

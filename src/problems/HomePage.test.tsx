@@ -40,7 +40,7 @@ const panel: Panel = {
   outline: [], offset_x: 0, offset_y: 0,
 }
 const wall: WallData = {
-  version: { id: 'v1', site_id: 's1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true, is_private: false },
+  version: { id: 'v1', site_id: 's1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true, is_private: false, ends_on: null },
   panels: [panel],
   holds: [{ id: 'h1', panelId: 'p1', kind: 'hold', shape: { type: 'ellipse', cx: 100, cy: 100, rx: 20, ry: 20, rot: 0 } }],
 }

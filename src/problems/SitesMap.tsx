@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 const SiteMap = lazy(() => import('../admin/SiteMap.tsx'))
 
@@ -55,6 +55,12 @@ export function SitesMap({ places, initial, onPick, onLocked, onFavorite, extra,
   const [chosen, setChosen] = useState<string | null>(initial ?? null)
   const [me, setMe] = useState<Where | null>(null)
   const strip = useRef<HTMLUListElement>(null)
+  // El zoom va debajo de la cabecera, mida lo que mida con cada texto y tamaño de letra
+  const head = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = head.current!
+    el.parentElement!.style.setProperty('--cabecera', `${el.offsetHeight + 8}px`)
+  })
 
   // Con tu ubicación, los más cercanos primero; si no, los abiertos primero
   const dist = (p: Place) => { const w = placed(p); return me && w ? km(me, w) : Infinity }
@@ -89,7 +95,7 @@ export function SitesMap({ places, initial, onPick, onLocked, onFavorite, extra,
             markers={mapped.map((p) => ({ lat: p.lat!, lng: p.lng!, label: p.name, locked: p.locked, selected: p.id === site?.id, onTap: () => choose(p) }))} />
         </Suspense>
       )}
-      <header className="gm-title">
+      <header className="gm-title" ref={head}>
         {back}
         <h1>¿Dónde escalamos hoy?</h1>
         <p className="muted">Elige tu rocódromo en el mapa</p>

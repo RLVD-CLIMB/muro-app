@@ -48,6 +48,12 @@ export async function setClientGoal(coach: string, client: string, goal: string)
 }
 export const listLinks = () => rows<Link>('coach_clients', '*', undefined, ['coach_id', 'client_id'])
 
+/** El nivel que ha indicado cada cliente. Sin él se sigue: es un dato de ayuda */
+export async function clientLevels(): Promise<Map<string, string | null>> {
+  const { data } = await supabase.rpc('client_levels')
+  return new Map((data ?? []).map((r) => [r.id, r.climb_level]))
+}
+
 export async function listGroups(): Promise<Group[]> {
   const [groups, members] = await Promise.all([
     rows<Omit<Group, 'members'>>('training_groups'),

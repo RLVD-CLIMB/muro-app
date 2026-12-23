@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   listLinks: vi.fn(async () => [] as unknown[]),
   listPlans: vi.fn(async () => [] as unknown[]),
   listGroups: vi.fn(async () => [] as unknown[]),
+  clientLevels: vi.fn(async () => new Map()),
   listExercises: vi.fn(async () => [] as unknown[]),
   listSessionLogs: vi.fn(async () => [] as unknown[]),
   listExerciseLogs: vi.fn(async () => [] as unknown[]),

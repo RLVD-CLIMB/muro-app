@@ -8,11 +8,14 @@ const m = vi.hoisted(() => {
   const maybeSingle = vi.fn()
   const select = vi.fn((_cols: string) => ({ not, eq: () => ({ maybeSingle }) }))
   const from = vi.fn((_table: string) => ({ select }))
-  return { result, order, order2, not, select, from, maybeSingle }
+  const createSignedUrls = vi.fn()
+  return { result, order, order2, not, select, from, maybeSingle, createSignedUrls }
 })
-vi.mock('./supabase.ts', () => ({ supabase: { from: m.from } }))
+vi.mock('./supabase.ts', () => ({ supabase: { from: m.from, storage: { from: () => ({
+  createSignedUrls: m.createSignedUrls, getPublicUrl: (p: string) => ({ data: { publicUrl: `fija/${p}` } }),
+}) } } }))
 
-const { listPublishedWalls, loadVersion } = await import('./wallsApi.ts')
+const { listPublishedWalls, loadVersion, panelImageUrl, signPhotos } = await import('./wallsApi.ts')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -42,4 +45,20 @@ test('un id de pared mal formado cuenta como pared que no existe', async () => {
 test('otros errores al cargar la pared se lanzan', async () => {
   m.maybeSingle.mockResolvedValue({ data: null, error: { code: '500', message: 'x' } })
   await expect(loadVersion('abc')).rejects.toBeTruthy()
+})
+
+test('las fotos se piden con dirección temporal, una sola vez', async () => {
+  m.createSignedUrls.mockResolvedValue({ data: [{ path: 'a.jpg', signedUrl: 'temporal/a' }, { path: 'b.jpg', signedUrl: null }], error: null })
+  await signPhotos(['a.jpg', 'a.jpg', 'b.jpg'])
+  expect(m.createSignedUrls).toHaveBeenCalledWith(['a.jpg', 'b.jpg'], 86400)
+  expect(panelImageUrl({ image_path: 'a.jpg' })).toBe('temporal/a')
+  expect(panelImageUrl({ image_path: 'b.jpg' })).toBe('fija/b.jpg')
+  await signPhotos(['a.jpg'])
+  expect(m.createSignedUrls).toHaveBeenCalledTimes(1)
+})
+
+test('sin red, la foto se queda con la dirección fija, que es la de la copia del móvil', async () => {
+  m.createSignedUrls.mockRejectedValue(new TypeError('Failed to fetch'))
+  await signPhotos(['c.jpg'])
+  expect(panelImageUrl({ image_path: 'c.jpg' })).toBe('fija/c.jpg')
 })

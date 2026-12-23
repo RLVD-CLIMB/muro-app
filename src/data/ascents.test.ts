@@ -28,13 +28,13 @@ describe('logAscent', () => {
     mock.insert.mockResolvedValue({ error: null })
     await logAscent({ problemId: 'p1', stars: 4, grade: 10, attempts: 1 })
     expect(mock.from).toHaveBeenCalledWith('ascents')
-    expect(mock.insert).toHaveBeenCalledWith({ problem_id: 'p1', stars: 4, grade: 10, attempts: 1, climbed_on: '2026-01-05', note: '' })
+    expect(mock.insert).toHaveBeenCalledWith({ id: expect.any(String), problem_id: 'p1', stars: 4, grade: 10, attempts: 1, climbed_on: '2026-01-05', note: '' })
   })
 
   test('respeta la fecha y la nota que le den', async () => {
     mock.insert.mockResolvedValue({ error: null })
     await logAscent({ problemId: 'p1', stars: 1, grade: 0, attempts: 10, climbedOn: '2025-12-31', note: ' duro ' })
-    expect(mock.insert).toHaveBeenCalledWith({ problem_id: 'p1', stars: 1, grade: 0, attempts: 10, climbed_on: '2025-12-31', note: 'duro' })
+    expect(mock.insert).toHaveBeenCalledWith({ id: expect.any(String), problem_id: 'p1', stars: 1, grade: 0, attempts: 10, climbed_on: '2025-12-31', note: 'duro' })
   })
 
   test('los motivos conocidos de la base se muestran; los demás, no', async () => {

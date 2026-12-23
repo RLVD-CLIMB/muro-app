@@ -6,6 +6,7 @@ import { GuestHome } from './problems/GuestHome.tsx'
 import { Loading, RequireAdmin, RequireMember, RequireNotMember } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
 import { CommunityPage } from './community/CommunityPage.tsx'
+import { FarewellPage } from './community/FarewellPage.tsx'
 import { LoginPage } from './auth/LoginPage.tsx'
 import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
@@ -58,6 +59,7 @@ export function AppRoutes() {
       <Route path="/" element={<Home />} />
       <Route path="/bloques" element={<Old ver="lista" />} />
       <Route path="/bloques/:id" element={<ProblemDetailPage />} />
+      <Route path="/despedida/:id" element={<RequireMember><FarewellPage /></RequireMember>} />
       <Route path="/autor/:id" element={<RequireMember><SetterPage /></RequireMember>} />
       <Route path="/paredes" element={<Old ver="filtros" />} />
       <Route path="/paredes/:id" element={<Old ver="lista" />} />

@@ -12,6 +12,7 @@ import { Sheet } from '../ui/Sheet.tsx'
 import { Switch } from '../ui/Switch.tsx'
 import { joinedBetween, matchesSearch, shortDate } from './userSearch.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { ask } from '../ui/ask.ts'
 
 const ICONS = {
   progreso: 'M4 19V9M10 19V5M16 19v-7M3 19h18',
@@ -149,10 +150,10 @@ export function UsersPage() {
   const has = (m: Member, plan: Plan) => plansOf(m).includes(plan) || (plan === 'entrenador' && m.isCoach) || (plan === 'entrenamiento' && m.isSelfCoached)
   const allHave = (plan: Plan) => persons.every((m) => has(m, plan))
 
-  function setPlan(plan: Plan) {
+  async function setPlan(plan: Plan) {
     const value = !allHave(plan)
     if (!value && plan === 'entrenador' && persons.some((m) => m.isCoach)
-      && !window.confirm(`¿Quitar «Entrenador» a ${who}? Dejará de ver a sus clientes y sus grupos se vaciarán.`)) return
+      && !await ask(`¿Quitar «Entrenador» a ${who}? Dejará de ver a sus clientes y sus grupos se vaciarán.`, 'Quitar «Entrenador»')) return
     run(async () => {
       for (const m of persons) {
         if (owner) await setSubscription(m.id, value ? [...new Set([...plansOf(m), plan])] : plansOf(m).filter((x) => x !== plan))
@@ -164,12 +165,12 @@ export function UsersPage() {
   const allCharged = persons.length > 0 && persons.every((m) => charged.has(m.id))
   const toggleCharge = () => run(async () => { for (const m of persons) await setCharge(m.id, !allCharged) })
 
-  function changeAdmin(list: Member[], value: boolean) {
+  async function changeAdmin(list: Member[], value: boolean) {
     const name = list.length === 1 ? `«${list[0]!.name}»` : people(list.length)
     const question = value
       ? `¿Hacer administrador a ${name}? Podrá gestionar paredes y usuarios, y borrar cualquier bloque.`
       : `¿Quitar el permiso de administrador a ${name}?`
-    if (window.confirm(question)) run(async () => { for (const m of list) await setAdmin(m.id, value) })
+    if (await ask(question, value ? 'Hacer administrador' : 'Quitar permiso')) run(async () => { for (const m of list) await setAdmin(m.id, value) })
   }
 
   const detail = (m: Member) => {

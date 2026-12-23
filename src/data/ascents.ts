@@ -1,5 +1,6 @@
 import { localToday } from '../lib/today.ts'
 import { allRows } from './allRows.ts'
+import { sendAscent } from './pendingAscents.ts'
 import { supabase } from './supabase.ts'
 
 export type Ascent = {
@@ -31,18 +32,20 @@ export type NewAscent = {
 /** Motivos que da la base de datos y que se pueden enseñar tal cual */
 const KNOWN_MESSAGES = ['La versión está archivada y es de solo lectura', 'Este bloque es un borrador', 'Hace falta la Básica para apuntar en esta pared']
 
-/** Apunta una ascensión propia. La base actualiza las estadísticas del bloque. */
-export async function logAscent(a: NewAscent): Promise<void> {
-  const { error } = await supabase.from('ascents').insert({
-    problem_id: a.problemId,
-    stars: a.stars,
-    grade: a.grade,
-    attempts: a.attempts,
-    climbed_on: a.climbedOn ?? localToday(),
-    note: a.note?.trim() ?? '',
-  })
-  if (error) {
-    throw new Error(KNOWN_MESSAGES.find((m) => error.message.includes(m)) ?? 'No se pudo apuntar la ascensión')
+/** Apunta una ascensión propia. La base actualiza las estadísticas del bloque. Sin conexión queda guardada: 'pendiente'. */
+export async function logAscent(a: NewAscent): Promise<'pendiente' | undefined> {
+  try {
+    return await sendAscent({
+      id: crypto.randomUUID(),
+      problem_id: a.problemId,
+      stars: a.stars,
+      grade: a.grade,
+      attempts: a.attempts,
+      climbed_on: a.climbedOn ?? localToday(),
+      note: a.note?.trim() ?? '',
+    })
+  } catch (error) {
+    throw new Error(KNOWN_MESSAGES.find((m) => (error as Error).message.includes(m)) ?? 'No se pudo apuntar la ascensión', { cause: error })
   }
 }
 

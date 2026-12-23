@@ -227,7 +227,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
           )}
         </div>
         {error && <p role="alert" className="error browser-error">{error}</p>}
-        {!basic && shown?.is_private && <p role="status" className="muted read-only"><b>Solo lectura.</b> Puedes ver los bloques, pero no apuntar ni crear.</p>}
+        {!basic && shown?.is_private && <p role="status" className="muted read-only"><b>Solo lectura.</b> Para apuntar y crear, pide la Básica a quien administra la app: ahora no cuesta nada. <Link to="/perfil/cuenta">Ver mi suscripción</Link></p>}
         {/* Arrastrar hacia arriba abre; otra vez, ya abierta, saca los filtros */}
         <ProblemCard open={pane !== null} onStep={step} head={head}
           onOpen={(open) => setPane(!open ? null : pane === null ? 'menu' : pane === 'menu' ? 'filtros' : pane)}>

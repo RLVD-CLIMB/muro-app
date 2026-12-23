@@ -21,6 +21,10 @@ function toJoinError(message: string): JoinError {
 export const getProfile = (userId: string): Promise<Profile | null> => cached(`perfil:${userId}`, () => fetchProfile(userId))
 
 async function fetchProfile(userId: string): Promise<Profile | null> {
+  const own = await supabase.rpc('my_profile')
+  if (!own.error) return own.data?.[0] ?? null
+  // shortcut: la base aún sin my_profile(); quitarlo cuando la 20270114110000 esté en la principal
+  if (own.error.code !== 'PGRST202') throw own.error
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
   if (error) throw error
   return data

@@ -7,7 +7,7 @@ import type { Json } from './types.ts'
 import { allRows, PAGE_SIZE } from './allRows.ts'
 import { supabase } from './supabase.ts'
 import type { Hold, Panel, WallVersion } from './walls.ts'
-import { WALL_PHOTOS_BUCKET } from './wallsApi.ts'
+import { signPhotos, WALL_PHOTOS_BUCKET } from './wallsApi.ts'
 
 export type VersionWithPanels = WallVersion & { panels: Panel[] }
 
@@ -18,10 +18,12 @@ export async function listVersions(): Promise<VersionWithPanels[]> {
     .select('*, panels(*)')
     .order('created_at', { ascending: false })
   if (error) throw error
-  return (data ?? []).map((v) => ({
+  const list = (data ?? []).map((v) => ({
     ...v,
     panels: [...((v as { panels?: Panel[] }).panels ?? [])].sort((a, b) => a.position - b.position),
   }))
+  await signPhotos(list.flatMap((v) => v.panels.map((p) => p.image_path)))
+  return list
 }
 
 export async function createVersion(name: string, siteId: string, isPrivate = true): Promise<WallVersion> {
@@ -34,6 +36,12 @@ export async function createVersion(name: string, siteId: string, isPrivate = tr
 export async function setWallPrivacy(id: string, isPrivate: boolean): Promise<void> {
   const { data, error } = await supabase.from('wall_versions').update({ is_private: isPrivate }).eq('id', id).select('id')
   if (error || !data?.length) throw new Error('No se pudo cambiar quién ve la pared')
+}
+
+/** El último día de la pared (AAAA-MM-DD), o null si aún no se sabe. Solo el admin. */
+export async function setWallEnd(id: string, endsOn: string | null): Promise<void> {
+  const { data, error } = await supabase.from('wall_versions').update({ ends_on: endsOn }).eq('id', id).select('id')
+  if (error || !data?.length) throw new Error('No se pudo guardar la fecha')
 }
 
 /**
@@ -149,6 +157,7 @@ export async function addPanel(p: NewPanel): Promise<Panel> {
     await bucket.remove([path])
     throw new Error('No se pudo guardar el panel')
   }
+  await signPhotos([path])
   return data
 }
 

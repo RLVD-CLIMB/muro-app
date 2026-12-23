@@ -17,7 +17,7 @@ const sites = vi.hoisted(() => ({
 vi.mock('./qr.ts', async (original) => ({ ...await original<typeof import('./qr.ts')>(), codeFromPhoto: vi.fn(async () => '654321') }))
 vi.mock('../data/sites.ts', () => sites)
 vi.mock('../data/problems.ts', () => ({ listProblems: async () => [{}, {}] }))
-vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: async () => [{ id: 'v1', name: 'Mayo', is_active: true, site_id: 's1' }] }))
+vi.mock('../data/wallsApi.ts', () => ({ signPhotos: async () => {}, listPublishedWalls: async () => [{ id: 'v1', name: 'Mayo', is_active: true, site_id: 's1' }] }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'u1' } }) }))
 vi.mock('../auth/useBasic.ts', () => ({ useBasic: () => basic.value }))
 

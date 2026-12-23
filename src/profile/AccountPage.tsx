@@ -252,7 +252,7 @@ export function AccountPage() {
           {sheet === 'erase' && <DeleteForm userId={profile.id} coach={Boolean(profile.is_coach)} onCancel={() => setSheet(null)} />}
           {sheet === 'plan' && (
             <>
-              <p className="sub">De momento no se cobra nada. La gestiona quien administra la app.</p>
+              <p className="sub">De momento no se cobra nada. La gestiona quien administra la app: si te falta algo, pídeselo.</p>
               <ul className="incluye">
                 {PLANS.map((x) => {
                   const on = plans?.includes(x.id) ?? false

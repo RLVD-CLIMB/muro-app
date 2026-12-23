@@ -1219,6 +1219,7 @@ export type Database = {
       wall_versions: {
         Row: {
           created_at: string
+          ends_on: string | null
           id: string
           is_active: boolean
           is_private: boolean
@@ -1229,6 +1230,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          ends_on?: string | null
           id?: string
           is_active?: boolean
           is_private?: boolean
@@ -1238,6 +1240,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          ends_on?: string | null
           id?: string
           is_active?: boolean
           is_private?: boolean
@@ -1337,6 +1340,29 @@ export type Database = {
       }
       set_problem_parent: { Args: { new_parent: string; p: string }; Returns: undefined }
       set_admin: { Args: { u: string; value: boolean }; Returns: undefined }
+      client_levels: { Args: never; Returns: { climb_level: string; id: string }[] }
+      my_profile: {
+        Args: never
+        Returns: {
+          challenges: NonNullable<Json>
+          created_at: string
+          display_name: string
+          first_name: string | null
+          hide_ranking: boolean
+          id: string
+          is_admin: boolean
+          is_coach: boolean
+          is_generic: boolean
+          is_owner: boolean
+          is_self_coached: boolean
+          last_name: string | null
+          must_change_password: boolean
+          nickname: string | null
+          climb_level: string | null
+          training_consent_asked_at: string | null
+          training_consent_at: string | null
+        }[]
+      }
       nickname_free: { Args: { nick: string }; Returns: boolean }
       set_charge: { Args: { u: string; value: boolean }; Returns: undefined }
       set_subscription: {

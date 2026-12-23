@@ -7,6 +7,7 @@ import { Sheet } from '../ui/Sheet.tsx'
 import { Broadcast } from './Clients.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 import { activeClients, initials } from './useCoachBoard.ts'
+import { ask } from '../ui/ask.ts'
 
 /** Grupos de entrenamiento: quién está en cada uno y qué plan comparten. */
 export function Groups({ data, me, onChange }: { data: TrainingData; me: string; onChange: () => Promise<unknown> }) {
@@ -104,7 +105,7 @@ export function Groups({ data, me, onChange }: { data: TrainingData; me: string;
                   options={loose.map((id) => ({ value: id, label: name(id) }))} onChange={([id]) => id && void run(() => addToGroup(group.id, id))} />}
                 {group.members.length > 0 && <button type="button" className="secondary" onClick={() => setWriting(true)}>Escribir a todo el grupo</button>}
                 <button type="button" className="link danger" disabled={busy} onClick={async () => {
-                  if (window.confirm(`¿Borrar el grupo ${group.name}? Sus planes de grupo también se borran.`) && await run(() => deleteGroup(group.id))) setOpen(null)
+                  if (await ask(`¿Borrar el grupo ${group.name}? Sus planes de grupo también se borran.`, 'Borrar grupo') && await run(() => deleteGroup(group.id))) setOpen(null)
                 }}>Borrar grupo</button>
               </div>
             </>

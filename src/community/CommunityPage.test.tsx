@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../data/community.ts', () => api)
 vi.mock('../data/gradePoints.ts', () => ({ listGradePoints: vi.fn(async () => ({ 12: 50 })) }))
-const walls = vi.hoisted(() => ({ list: [] as { id: string; site_id: string; is_active: boolean }[] }))
+const walls = vi.hoisted(() => ({ list: [] as { id: string; site_id: string; is_active: boolean; name?: string; ends_on?: string }[] }))
 vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: vi.fn(async () => walls.list), panelImageUrl: () => 'blob:x', loadVersion: vi.fn(async () => null) }))
 vi.mock('../data/problems.ts', () => ({ listProblems: vi.fn(async () => []) }))
 const auth = vi.hoisted(() => ({ profile: {} as Record<string, unknown>, refreshProfile: vi.fn(async () => {}) }))
@@ -153,3 +153,12 @@ test('un objetivo enorme se queda en el máximo y un decimal se redondea hacia a
   expect(api.savePreferences).toHaveBeenLastCalledWith('u1', { challenges: { month: { metric: 'bloques', target: 2 } } })
 })
 
+
+test('una pared con fecha fin cercana avisa de su despedida; sin fecha, no', async () => {
+  walls.list = [{ id: 'w1', site_id: 's1', is_active: true, name: 'Enero', ends_on: '2026-03-15' }, { id: 'w2', site_id: 's1', is_active: true, name: 'Otra' }]
+  renderPage()
+  const link = await screen.findByRole('link', { name: /Quedan 5 días/ })
+  expect(link).toHaveAttribute('href', '/despedida/w1')
+  expect(screen.getAllByRole('link', { name: /Despedida de/ })).toHaveLength(1)
+  walls.list = []
+})

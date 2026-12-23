@@ -40,7 +40,7 @@ const { ProblemDetailPage } = await import('./ProblemDetailPage.tsx')
 const { HomePage } = await import('./HomePage.tsx')
 
 const wall: WallData = {
-  version: { id: 'v1', site_id: 's1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true, is_private: false },
+  version: { id: 'v1', site_id: 's1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true, is_private: false, ends_on: null },
   panels: [{
     id: 'p1', version_id: 'v1', position: 1, name: 'Frontal', angle_deg: 0, image_path: 'x',
     width_px: 1000, height_px: 1000, grid_cols: 10, grid_rows: 10, px_per_step: 100,

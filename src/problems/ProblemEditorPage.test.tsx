@@ -31,7 +31,7 @@ const panel: Panel = {
 }
 const holdAt = (id: string, cx: number, cy: number) => ({ id, panelId: 'p1', kind: 'hold' as const, shape: { type: 'ellipse' as const, cx, cy, rx: 20, ry: 20, rot: 0 } })
 const wall: WallData = {
-  version: { id: 'v1', site_id: 's1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true, is_private: false },
+  version: { id: 'v1', site_id: 's1', name: 'Noviembre', created_at: '', published_at: '2026-11-01', is_active: true, is_private: false, ends_on: null },
   panels: [panel],
   holds: [holdAt('h1', 100, 100), holdAt('h2', 300, 300), holdAt('h3', 500, 500), holdAt('h4', 900, 900)],
 }

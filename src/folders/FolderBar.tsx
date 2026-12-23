@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { folderNameError, type Folder } from '../data/folders.ts'
 import type { Folders } from './useFolders.ts'
+import { ask } from '../ui/ask.ts'
 
 type Props = {
   folders: Folders
@@ -37,7 +38,7 @@ export function FolderBar({ folders, chosen, onChoose }: Props) {
   }
 
   async function remove(folder: Folder) {
-    if (!window.confirm(`¿Borrar la carpeta «${folder.name}»? Sus bloques no se borran.`)) return
+    if (!await ask(`¿Borrar la carpeta «${folder.name}»? Sus bloques no se borran.`, 'Borrar carpeta')) return
     try {
       await folders.remove(folder.id)
       onChoose(null)

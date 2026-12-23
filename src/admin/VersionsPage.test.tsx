@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
   listVersions: vi.fn(),
+  setWallEnd: vi.fn(async (..._a: unknown[]) => {}),
   createVersion: vi.fn(async () => ({})),
   deleteVersion: vi.fn(async () => ({ photosLeft: 0 })),
   publishVersion: vi.fn(async () => {}),
@@ -271,8 +272,8 @@ describe('VersionsPage', () => {
 })
 
 describe('VersionsPage: interruptor de pared activa', () => {
-  const ON = '«Muro de mayo pasado» quedará activa.'
-  const OFF = 'No quedará ninguna pared activa. En «Muro de noviembre» no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
+  const ON = '¿Activar «Muro de mayo pasado»?'
+  const OFF = '¿Apagar «Muro de noviembre»? No quedará ninguna pared activa. Mientras esté apagada no se podrán crear ni editar bloques, apuntar repeticiones ni corregir presas.'
   const onlyOld = () => api.listVersions.mockResolvedValue([{ ...active, is_active: false }, old])
 
   test('hay un interruptor por pared publicada, encendido solo en la activa', async () => {
@@ -424,4 +425,19 @@ describe('VersionsPage: acceso', () => {
     await user.click(within(acceso).getByRole('button', { name: 'Cambiar el código de Muro de noviembre' }))
     expect(sites.rotateWallCode).toHaveBeenCalledWith('v2')
   })
+})
+
+test('el último día de la pared es opcional: se pone, se ve en su tarjeta y se quita', async () => {
+  const user = userEvent.setup()
+  render(<VersionsPage />)
+  await action(user, 'Poner último día', 'Muro de noviembre')
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  await user.type(screen.getByLabelText('Último día'), '2027-01-30')
+  api.listVersions.mockResolvedValue([{ ...active, ends_on: '2027-01-30' }])
+  await user.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(api.setWallEnd).toHaveBeenCalledWith('v2', '2027-01-30')
+  expect(await screen.findByText(/hasta el 30 ene/)).toBeInTheDocument()
+  await action(user, 'Cambiar el último día', 'Muro de noviembre')
+  await user.click(screen.getByRole('button', { name: 'Quitar la fecha' }))
+  expect(api.setWallEnd).toHaveBeenLastCalledWith('v2', null)
 })

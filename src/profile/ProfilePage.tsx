@@ -133,7 +133,7 @@ export function ProfilePage() {
 
   return (
     <main className="narrow profile">
-      <BackLink to={back} label={back === '/' ? 'Muro' : 'Volver'} />
+      <div className="nav-top"><BackLink to={back} label={back === '/' ? 'Muro' : 'Volver'} /></div>
       <div className="me-head">
         <h1>{profile.display_name}</h1>
         {mine.since && <p className="muted">Escalando aquí desde {mine.since}</p>}

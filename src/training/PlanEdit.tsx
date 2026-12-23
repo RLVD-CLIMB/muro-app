@@ -7,6 +7,7 @@ import { DaysSheet } from './DaysSheet.tsx'
 import { setDay } from './editWeek.ts'
 import { KindIcon, kindProps } from './kinds.tsx'
 import { Templates } from './Templates.tsx'
+import { ask } from '../ui/ask.ts'
 
 const PHASES = ['base', 'fuerza', 'resistencia', 'descarga'] as const
 type To = Parameters<typeof setDay>[4]
@@ -53,15 +54,15 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore, on
     }
     setBusy(false)
   }
-  const change = (day: Day, to: To) => {
+  const change = async (day: Day, to: To) => {
     const at = slot(detail, day.monday)
     if (!at) return
     const there = on(day.monday, day.weekday)
-    if (there.length > 1 && !window.confirm(`Ese día tiene ${there.length} sesiones (${there.map((s) => s.title).join(', ')}). Se sustituyen todas.`)) return
+    if (there.length > 1 && !await ask(`Ese día tiene ${there.length} sesiones (${there.map((s) => s.title).join(', ')}). Se sustituyen todas.`, 'Sustituir sesiones')) return
     // La primera vez que se retoca una semana se copia entera; después solo cambia ese día
     const dates = at.block.custom_weeks.includes(at.n) ? [day.weekday] : [0, 1, 2, 3, 4, 5, 6]
     if (dates.some((d) => done.has(addDays(day.monday, d)))
-      && !window.confirm('Ya hay sesiones hechas. Si lo cambias dejarán de salir como hechas en el plan; tus marcas se conservan.')) return
+      && !await ask('Ya hay sesiones hechas. Si lo cambias dejarán de salir como hechas en el plan; tus marcas se conservan.', 'Cambiar el día')) return
     void run(() => setDay(detail, at.block, at.n, day.weekday, to))
   }
   const on = (monday: string, weekday: number) => {

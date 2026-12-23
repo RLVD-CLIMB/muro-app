@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router'
 import { AuthProvider, useAuth } from './auth/AuthProvider.tsx'
 import { AppRoutes } from './routes.tsx'
 import { OfflineBanner } from './ui/OfflineBanner.tsx'
+import { AskSheet } from './ui/AskSheet.tsx'
 import { MudanzaAviso } from './ui/MudanzaAviso.tsx'
 import { MotionRouter } from './ui/MotionRouter.tsx'
 import { useSwipeBack } from './ui/useSwipeBack.ts'
@@ -20,8 +21,9 @@ function Screens() {
   return (
     <>
       <MudanzaAviso />
-      <OfflineBanner />
+      <OfflineBanner userId={profile?.id} />
       <AppRoutes />
+      <AskSheet />
     </>
   )
 }

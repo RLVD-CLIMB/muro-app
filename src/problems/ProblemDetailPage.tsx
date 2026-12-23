@@ -121,7 +121,7 @@ export function ProblemDetailPage() {
   if (!problem) {
     return (
       <main className="narrow">
-        <BackLink to="/" label="Muro" name="Volver al muro" />
+        <div className="nav-top"><BackLink to="/" label="Muro" name="Volver al muro" /></div>
         {!problemResult ? <p className="muted" aria-busy="true">Cargando…</p>
           : 'failed' in problemResult ? <p role="alert" className="error">No se pudo cargar el bloque</p>
           : <p>Este bloque no existe</p>}

@@ -5,6 +5,7 @@ import { FONT_GRADES } from '../lib/grades.ts'
 import { addDays, shortDate } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { ask } from '../ui/ask.ts'
 
 /** Apuntar un día de escalada: no es parte obligatoria del plan, pero cuenta para calcularlo. */
 export function ClimbSheet({ today, onClose, onSaved }: { today: string; onClose: () => void; onSaved: () => void }) {
@@ -70,7 +71,7 @@ export function ClimbList({ clientId, today, readOnly }: { clientId: string; tod
         <li key={l.id} className="climb-day">
           <span><b>{`${CLIMB_KINDS[l.kind]}${l.place ? ` · ${l.place}` : ''}`}</b><small>{`${shortDate(l.date)} · ${climbSummary(l)}`}</small></span>
           {!readOnly && <button type="button" className="link" aria-label={`Borrar escalada del ${shortDate(l.date)}`}
-            onClick={() => { if (window.confirm('¿Borrar este día de escalada?')) deleteClimbLog(l.id).then(load).catch(() => setError('No se pudo borrar')) }}>×</button>}
+            onClick={async () => { if (await ask('¿Borrar este día de escalada?', 'Borrar día')) deleteClimbLog(l.id).then(load).catch(() => setError('No se pudo borrar')) }}>×</button>}
         </li>
       ))}
     </ul>

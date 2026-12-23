@@ -8,6 +8,7 @@ import { Sheet } from '../ui/Sheet.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 import { InviteForm } from './Questionnaires.tsx'
 import { initials, useCoachBoard } from './useCoachBoard.ts'
+import { ask } from '../ui/ask.ts'
 
 const ORDERS = { atencion: 'Atención', nombre: 'Nombre', cumplimiento: 'Cumplimiento' } as const
 const TONE = { bad: 0, acc: 1, warn: 2 }
@@ -169,7 +170,7 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
             <button type="button" className="secondary" onClick={() => setSheet('plan')}>Asignar plan</button>
             <button type="button" className="secondary" onClick={() => setSheet('mensaje')}>Enviar mensaje</button>
             <button type="button" className="secondary danger" disabled={busy}
-              onClick={() => window.confirm(`¿Dejar de entrenar a ${many}? Saldrán de tus grupos y conservan su historial.`) && forEach(endCoaching)}>Terminar relación…</button>
+              onClick={async () => { if (await ask(`¿Dejar de entrenar a ${many}? Saldrán de tus grupos y conservan su historial.`, 'Dejar de entrenar')) void forEach(endCoaching) }}>Terminar relación…</button>
           </div>
         </Sheet>
       )}

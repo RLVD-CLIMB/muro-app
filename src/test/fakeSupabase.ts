@@ -43,7 +43,16 @@ export function createFakeSupabase() {
     rpc: vi.fn(async (_fn: string, _args?: unknown) => ({ data: null as unknown, error: null as Err })),
   }
 
-  return { client, state, emitAuth, maybeSingle }
+  /** El perfil propio se lee con my_profile(): va aparte para que cada prueba pueda cambiar `client.rpc` entero */
+  const supabase = {
+    ...client,
+    rpc: async (fn: string, args?: unknown) => {
+      if (fn !== 'my_profile') return args === undefined ? client.rpc(fn) : client.rpc(fn, args)
+      const { data, error } = await maybeSingle()
+      return { data: data ? [data] : [], error }
+    },
+  }
+  return { client, supabase, state, emitAuth, maybeSingle }
 }
 
 export const fakeSession = (userId = 'u1') => ({ user: { id: userId, email: 'yo@test.invalid' }, access_token: 't' })

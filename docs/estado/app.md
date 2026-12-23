@@ -7,6 +7,16 @@ El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `red
 ## Estado
 Todo el código está en `main` y desplegado en Cloudflare (2026-12-23, `c07513c`). GitHub Pages sigue con la versión del aviso de mudanza hasta el 2026-12-26. Migraciones aplicadas en `muro-dev` hasta `20270112100000_pedir_codigo.sql` (2026-12-23).
 
+## En pruebas (rama `rediseno`, 2026-12-23): sin publicar
+- **«¡Hecho!» sin cobertura:** `src/data/pendingAscents.ts` lo guarda en el móvil (por cuenta) y lo envía al volver la red; el id nace en el móvil para que no se duplique. Avisa `OfflineBanner`.
+- **Fotos de paredes privadas:** el bucket `wall-photos` deja de ser público (`20270114100000`); la app pide enlaces firmados de 24 h (`signPhotos`).
+- **Despedida del muro:** último día **opcional** (`wall_versions.ends_on`, `20270114090000`) en Paredes → ⋯; aviso en Comunidad dos semanas antes y dos después, página `/despedida/:id`. No apaga la pared.
+- **Detalles de la revisión:** confirmaciones en hoja propia (`src/ui/ask.ts`; no usar `window.confirm`), datos internos del perfil ajeno cerrados (`20270114110000`, `my_profile()` y `client_levels()`), tamaños de letra y redondeos unificados, pestañas naranjas también en Entreno.
+- **Orden al publicar en `muro-dev`:** 1) migración `20270114090000`; 2) desplegar la app; 3) migraciones `20270114100000` y `20270114110000` (rompen la versión anterior de la app: quien la tenga abierta debe recargar).
+- **Maquetas a la espera de elección:** tarjeta, información del bloque, «¡Hecho!» y Comunidad (`dev-demo/maqueta-2`).
+- **Descartado por ahora:** novedades al abrir, «lo estoy probando», «¿qué hago hoy?», trucos por bloque y sesión en grupo.
+- Sin hacer: el límite de intentos de contraseña sigue siendo el de Supabase (el gancho para uno propio es de planes superiores).
+
 ## Publicado (2026-12-19)
 - Contraseña provisional del admin: sale `/restablecer` (dos campos) y al guardar se va al muro.
 - Permiso de datos del entreno: banner la primera vez en Entreno; el interruptor sigue en Perfil. Migración `20261227100000` (`training_consent_asked_at`) **ya aplicada** en `muro-dev`.

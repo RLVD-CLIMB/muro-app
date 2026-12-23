@@ -5,7 +5,7 @@ import { createFakeSupabase, fakeProfile, fakeSession } from './test/fakeSupabas
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSupabase> | null }))
 vi.mock('./data/supabase.ts', () => ({
   get supabase() {
-    return fake.current!.client
+    return fake.current!.supabase
   },
 }))
 
@@ -44,12 +44,12 @@ test('el aviso de mudanza solo sale en GitHub Pages, da la fecha, lleva a la dir
   vi.unstubAllGlobals()
 })
 
-test('sin conexión sale el aviso de solo lectura', async () => {
+test('sin conexión y sin cuenta sale el aviso de solo lectura', async () => {
   fake.current = createFakeSupabase()
   const { OfflineBanner } = await import('./ui/OfflineBanner.tsx')
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   render(<OfflineBanner />)
-  expect(screen.getByRole('status')).toHaveTextContent('Sin conexión')
+  expect(screen.getByRole('status')).toHaveTextContent('Sin conexión · solo lectura')
   vi.restoreAllMocks()
 })
 

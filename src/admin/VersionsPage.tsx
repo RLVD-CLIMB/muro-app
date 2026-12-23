@@ -3,12 +3,13 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import {
-  createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive, setWallPrivacy,
+  createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive, setWallEnd, setWallPrivacy,
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
 import { listSites, listWallCodes, renameWall, rotateWallCode, updateSite, type Site } from '../data/sites.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { NameSheet } from './NameSheet.tsx'
+import { WallEndSheet } from './WallEndSheet.tsx'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
 import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { HoldEditor } from './HoldEditor.tsx'
@@ -16,6 +17,7 @@ import { LayoutEditor } from './LayoutEditor.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { nextPosition } from './rectification.ts'
+import { ask } from '../ui/ask.ts'
 
 function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
@@ -39,6 +41,7 @@ const ICONS = {
   colocar: 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z',
   publicar: 'M12 19V5M6 11l6-6 6 6',
   ojo: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  fin: 'M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
   borrar: 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
 }
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -67,6 +70,7 @@ export function VersionsPage() {
   const [renaming, setRenaming] = useState<{ title: string; name: string; save: (name: string) => Promise<void> } | null>(null)
   /** Activar habiendo otra activa: se pregunta si la sustituye */
   const [activating, setActivating] = useState<VersionWithPanels | null>(null)
+  const [ending, setEnding] = useState<VersionWithPanels | null>(null)
   const [versions, setVersions] = useState<VersionWithPanels[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -151,12 +155,12 @@ export function VersionsPage() {
 
   const others = (v: VersionWithPanels) => versions?.filter((o) => o.is_active && o.id !== v.id) ?? []
 
-  function toggleActive(v: VersionWithPanels) {
+  async function toggleActive(v: VersionWithPanels) {
     if (v.is_active) {
       const alone = others(v).length ? '' : 'No quedará ninguna pared activa. '
-      if (window.confirm(`${alone}En «${v.name}» ${READ_ONLY}`)) run(() => setVersionActive(v.id, false))
+      if (await ask(`¿Apagar «${v.name}»? ${alone}Mientras esté apagada ${READ_ONLY}`, 'Apagar pared')) run(() => setVersionActive(v.id, false))
     } else if (others(v).length) setActivating(v)
-    else if (window.confirm(`«${v.name}» quedará activa.`)) run(() => setVersionActive(v.id, true))
+    else if (await ask(`¿Activar «${v.name}»?`, 'Activar pared')) run(() => setVersionActive(v.id, true))
   }
 
   // El recuento se pide antes de abrir la hoja: sin saber qué se pierde no se ofrece borrar
@@ -242,7 +246,8 @@ export function VersionsPage() {
       n > 1 && { key: 'colocar', label: 'Colocar paneles', icon: ICONS.colocar, run: () => openLayout(v) },
       draft && n > 0 && { key: 'publicar', label: 'Publicar', icon: ICONS.publicar, run: () => setConfirmPublish(v.id) },
     ]
-    return [...all.filter((x): x is WallAction => x !== false), privacy]
+    const end: WallAction = { key: 'fin', label: v.ends_on ? 'Cambiar el último día' : 'Poner último día', icon: ICONS.fin, run: () => setEnding(v) }
+    return [...all.filter((x): x is WallAction => x !== false), end, privacy]
   }
   const priv = seeing ?? site?.is_private ?? true
   const drafts = versions?.filter((v) => !v.published_at && v.is_private === priv) ?? []
@@ -309,7 +314,7 @@ export function VersionsPage() {
               <div className="dual-actions">
                 <Link className="button" to={`/admin/paredes/cartel/${v.id}`} aria-label={`Cartel de ${v.name}`}>Imprimir cartel</Link>
                 <button type="button" className="secondary" disabled={busy} aria-label={`Cambiar el código de ${v.name}`}
-                  onClick={() => { if (window.confirm('El código de ahora dejará de valer. Quien ya entró sigue dentro.')) run(() => rotateWallCode(v.id)) }}>Cambiar código</button>
+                  onClick={async () => { if (await ask('¿Cambiar el código? El de ahora dejará de valer. Quien ya entró sigue dentro.', 'Cambiar código')) run(() => rotateWallCode(v.id)) }}>Cambiar código</button>
               </div>
             </div>
           ))}
@@ -323,7 +328,7 @@ export function VersionsPage() {
               {[['Paredes activas', published.filter((v) => v.is_active)] as const, ['Antiguas', published.filter((v) => !v.is_active)] as const].map(([title, list]) => list.length > 0 && (
                 <div key={title}>
                   <h2 className="sec-t">{title} <b>{list.length}</b></h2>
-                  {list.map((v) => <div key={v.id}>{card(v, `${v.is_active ? `Desde el ${new Date(v.published_at!).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : formatDate(v.published_at)} · ${panels(v.panels.length)}`)}</div>)}
+                  {list.map((v) => <div key={v.id}>{card(v, `${v.is_active ? `Desde el ${new Date(v.published_at!).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${v.ends_on ? ` hasta el ${new Date(`${v.ends_on}T12:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : ''}` : formatDate(v.published_at)} · ${panels(v.panels.length)}`)}</div>)}
                 </div>
               ))}
             </section>
@@ -347,7 +352,7 @@ export function VersionsPage() {
                   <img src={panelImageUrl(p)} alt={p.name} />
                   <span>{p.position}. {p.name}</span>
                   <button type="button" className="link danger" disabled={busy} aria-label={`Borrar panel ${p.name}`}
-                    onClick={() => { if (window.confirm(`¿Borrar el panel "${p.name}"?`)) run(() => removePanel(p as Panel)) }}>
+                    onClick={async () => { if (await ask(`¿Borrar el panel «${p.name}»?`, 'Borrar panel')) run(() => removePanel(p as Panel)) }}>
                     Borrar
                   </button>
                 </li>
@@ -362,10 +367,10 @@ export function VersionsPage() {
               <li>
                 <button type="button" className="rowlink noarrow danger" disabled={busy}
                   aria-label={menu.published_at ? `Borrar el muro ${menu.name}` : `Borrar el borrador ${menu.name}`}
-                  onClick={() => {
+                  onClick={async () => {
                     const v = menu
                     if (v.published_at) { setMenuId(null); askDeleteWall(v) }
-                    else if (window.confirm(`¿Borrar el borrador «${v.name}» y sus paneles? No se puede deshacer.`)) { setMenuId(null); run(() => removeDraft(v.id)) }
+                    else if (await ask(`¿Borrar el borrador «${v.name}» y sus paneles? No se puede deshacer.`, 'Borrar borrador')) { setMenuId(null); run(() => removeDraft(v.id)) }
                   }}>
                   <span className="ico"><Icon d={ICONS.borrar} /></span><span className="txt">{menu.published_at ? 'Borrar pared…' : 'Borrar borrador…'}</span>
                 </button>
@@ -410,6 +415,10 @@ export function VersionsPage() {
       {renaming && (
         <NameSheet title={renaming.title} initial={renaming.name} onClose={() => setRenaming(null)}
           onSave={async (name) => { await renaming.save(name); await reload() }} />
+      )}
+      {ending && (
+        <WallEndSheet name={ending.name} initial={ending.ends_on} onClose={() => setEnding(null)}
+          onSave={async (endsOn) => { await setWallEnd(ending.id, endsOn); await reload() }} />
       )}
       {activating && (
         <Sheet title={`Activar «${activating.name}»`} onClose={() => setActivating(null)}>

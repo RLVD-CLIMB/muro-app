@@ -206,9 +206,10 @@ export function ProblemEditorPage() {
   if (!id && !basic) {
     return (
       <main className="narrow">
+        <div className="nav-top"><BackLink to="/" label="Muro" name="Volver al muro" /></div>
         <h1>Crear está en pausa</h1>
-        <p>Para crear bloques hace falta la Básica. Tus bloques y tus marcas siguen guardados.</p>
-        <BackLink to="/" label="Muro" name="Volver al muro" />
+        <p>Para crear bloques hace falta la Básica. Pídesela a quien administra la app: ahora no cuesta nada. Tus bloques y tus marcas siguen guardados.</p>
+        <Link className="button" to="/perfil/cuenta">Ver mi suscripción</Link>
         <TabBar />
       </main>
     )
@@ -218,6 +219,7 @@ export function ProblemEditorPage() {
   if (loaded.state !== 'listo') {
     return (
       <main className="narrow">
+        <div className="nav-top"><BackLink to="/" label="Muro" name="Volver al muro" /></div>
         <h1>{id ? 'Editar bloque' : 'Nuevo bloque'}</h1>
         {loaded.state === 'sin-pared' && <p>No hay ninguna pared activa. Cuando el admin active una, podrás crear bloques.</p>}
         {loaded.state === 'sin-presas' && (
@@ -227,7 +229,6 @@ export function ProblemEditorPage() {
           </>
         )}
         {loaded.state === 'no-editable' && <p>{loaded.message}</p>}
-        <BackLink to="/" label="Muro" name="Volver al muro" />
         <TabBar />
       </main>
     )

@@ -5,6 +5,7 @@ import { findOrphanPhotos, listVersions, removeAllPhotos, type VersionWithPanels
 import { listGroups, listSites, renameGroup, type Site, type SiteGroup } from '../data/sites.ts'
 import { TabBar } from '../ui/TabBar.tsx'
 import { NameSheet } from './NameSheet.tsx'
+import { ask } from '../ui/ask.ts'
 
 const SiteMap = lazy(() => import('./SiteMap.tsx'))
 
@@ -52,7 +53,7 @@ export function SitesPage() {
     try {
       const paths = await findOrphanPhotos()
       if (paths.length === 0) return setNotice('No hay fotos sin usar.')
-      if (!window.confirm(`Hay ${count(paths.length, 'foto', 'fotos')} sin pared. ¿${paths.length === 1 ? 'Borrarla' : 'Borrarlas'}?`)) return
+      if (!await ask(`¿Borrar ${count(paths.length, 'foto', 'fotos')} sin pared?`, paths.length === 1 ? 'Borrar foto' : 'Borrar fotos')) return
       const left = await removeAllPhotos(paths)
       const done = count(paths.length - left, 'foto borrada', 'fotos borradas')
       setNotice(left > 0 ? `${done}; ${left} no se pudieron eliminar.` : `${done}.`)

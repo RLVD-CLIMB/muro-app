@@ -47,7 +47,8 @@ export function Sheet({ title, onClose, children, x }: Props) {
     return () => leave(backdrop)
   }, [])
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    // Con una hoja sobre otra, solo la de arriba
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && [...document.querySelectorAll('.sheet')].at(-1) === sheet.current) onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])

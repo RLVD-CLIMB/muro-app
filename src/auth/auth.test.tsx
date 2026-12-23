@@ -6,7 +6,7 @@ import { createFakeSupabase, fakeProfile, fakeSession } from '../test/fakeSupaba
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSupabase> | null }))
 vi.mock('../data/supabase.ts', () => ({
   get supabase() {
-    return fake.current!.client
+    return fake.current!.supabase
   },
 }))
 
@@ -456,7 +456,7 @@ describe('unirse al grupo (cuenta sin perfil)', () => {
     await user.type(screen.getByLabelText('Apellido'), 'Gil')
     await user.type(screen.getByLabelText('Nombre de usuario'), 'Nube')
     await user.click(screen.getByRole('button', { name: 'Unirme' }))
-    await waitFor(() => expect(fake.current!.client.from).toHaveBeenCalledWith('profiles'))
+    await waitFor(() => expect(fake.current!.maybeSingle).toHaveBeenCalled())
   })
 
   test('con una cuenta de Google, el nombre viene puesto', async () => {

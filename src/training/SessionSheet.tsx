@@ -7,6 +7,7 @@ import { hueOf, kindLabel, orderWarnings, prescriptionText, SESSION_KINDS, SESSI
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { KindIcon, kindProps } from './kinds.tsx'
+import { ask } from '../ui/ask.ts'
 
 type Props = {
   detail: PlanDetail; blockId: string; week: number | null; weekday: number; sessionId?: string; exercises: Exercise[]
@@ -139,7 +140,7 @@ export function SessionSheet({ detail, blockId, week, weekday, sessionId, exerci
         <button type="submit" form="session-form" disabled={busy}>Guardar sesión</button>
         {session && (
           <button type="button" className="secondary danger" disabled={busy}
-            onClick={() => window.confirm('¿Borrar esta sesión?') && run(async () => { await deleteSession(session.id); await onChanged(); onClose() })}>Borrar sesión</button>
+            onClick={async () => { if (await ask('¿Borrar esta sesión?', 'Borrar sesión')) void run(async () => { await deleteSession(session.id); await onChanged(); onClose() }) }}>Borrar sesión</button>
         )}
         <button type="button" className="link" onClick={onClose}>Cerrar</button>
       </div>

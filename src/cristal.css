@@ -36,7 +36,6 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .seg button[aria-pressed='true'], .training .seg button[aria-pressed='true'] { background: none; box-shadow: none; }
 .seg button::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; background: var(--accent); }
 .seg button[aria-pressed='true']::before { opacity: 1; }
-.training .seg button::before, .client-page .seg button::before { background: var(--surface); }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 
 /* ───── Cristal: todo flota sobre una luz naranja; capas translúcidas y muy redondas ───── */
@@ -64,7 +63,7 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 :root .sheet { border-radius: 36px; margin: 0 8px max(8px, env(safe-area-inset-bottom)); width: calc(100% - 16px); }
 :root main :is(.card, .menu, .grupo, .tiles > div, .menu-link.mi-roco, .plan-card, .detail-data, .rows, .daylist, .reto, .king, .medals li, .chart-box, details.group:not(.menu *), .admin-tiles a, .grade-points li, .generic-new, .gp-frame, .climb-week, .empty, .tool, .grp-card, .hoy-box, .at-list, .conv-list, .cl-list, .at-grp, .all-ok, .plazas, .grupos-link, .site-card, .adm-site, .vis-card, .code-card, .wall-card, .three li, .slide, .showcase li, .cal-week, .cal-month, .actividad a) { background: var(--glass); border: .5px solid var(--edge); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--edge) 60%, transparent); }
 /* Estas usan la sombra interior para marcar su estado: solo cambian de fondo */
-:root main :is(.me-card, .pend, .active-site, .coach-note, .invite-card, .client-card, .today-card, .mark-card, .plan-opt, .answers button, .templates button, .duo button, .tools3 > :not(.main)) { background-color: var(--glass); }
+:root main :is(.me-card, div.pend, .active-site, .coach-note, .invite-card, .client-card, .today-card, .mark-card, .plan-opt, .answers button, .templates button, .duo button, .tools3 > :not(.main)) { background-color: var(--glass); }
 /* Una tarjeta dentro de otra no repite el cristal */
 :root main :is(.climb-week, details.group, .adm-site, .site-card, .generic-new, .card, .grupo) :is(.rows, .climb-day, .chart-box, .wall-card, .grupo) { background: none; border: 0; box-shadow: none; }
 :root .menu .menu-link { border: 0; background: none; box-shadow: none; }
@@ -93,7 +92,7 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .k-site svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
 .home .pcard .card-head { padding: 0 14px 12px; }
 .k-top { display: flex; align-items: center; gap: 12px; min-height: 52px; }
-.k-top .grade { flex: none; min-width: 3.4rem; font-size: 2.1rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--accent); }
+.k-top .grade { flex: none; min-width: 3.4rem; font-size: 2rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--accent); }
 .k-txt { flex: 1; min-width: 0; }
 .k-txt :is(h2, p) { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcard .k-txt h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
@@ -174,3 +173,25 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .detail-title .rey-btn { border: 0; text-decoration: underline dotted; text-underline-offset: 4px; }
 ul.rows.who-list .row > span { flex: none; }
 .training .tools3 > * { align-content: center; gap: 2px; padding: 8px 4px; line-height: 1.3; }
+
+/* ───── Despedida de una pared ───── */
+.bye-head { margin: 4px 0 6px; }
+.bye-head h1 { margin: 0; overflow-wrap: anywhere; }
+.bye-head p { margin: 2px 0 0; font-size: 1.0625rem; }
+.autor .tiles.stats dd small { font-size: .875rem; font-weight: 500; color: var(--muted); }
+.bye-top > li { min-height: 60px; }
+.bye-top .av { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, var(--text) 12%, transparent); font-size: .8125rem; font-weight: 700; }
+.bye-top .txt { flex: 1; min-width: 0; display: grid; }
+.bye-top b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+
+/* ───── Detalles de la revisión ───── */
+.title-row h1 { margin: 0; }
+.sitios form > label { font-size: 1rem; font-weight: 700; color: var(--text); }
+.sitios form > label input { font-weight: 400; }
+.profile > .nav-top:not(.tab-bar) { margin: -8px -8px -10px; }
+.profile .menu button.menu-link.danger { color: var(--error); }
+.profile summary { display: flex; align-items: center; min-height: 44px; }
+main a[href*="privacidad.html"] { display: inline-block; padding: 12px 0; margin: -12px 0; }
+.guest-map .leaflet-top { top: calc(max(16px, env(safe-area-inset-top)) + var(--cabecera, 128px)); }
+main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+.read-only a { color: var(--accent-text); }

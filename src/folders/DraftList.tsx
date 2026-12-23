@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { deleteProblem, listMyDrafts, type MyDraft } from '../data/problems.ts'
+import { ask } from '../ui/ask.ts'
 
 /** La carpeta «Borradores»: todos los propios, de cualquier pared. */
 export function DraftList({ userId, onDeleted }: { userId: string; onDeleted: (id: string) => void }) {
@@ -16,7 +17,7 @@ export function DraftList({ userId, onDeleted }: { userId: string; onDeleted: (i
   }, [userId])
 
   async function remove(d: MyDraft) {
-    if (!window.confirm(`¿Borrar el borrador «${d.name}»? No se puede deshacer.`)) return
+    if (!await ask(`¿Borrar el borrador «${d.name}»? No se puede deshacer.`, 'Borrar borrador')) return
     setError(null)
     try {
       await deleteProblem(d.id)

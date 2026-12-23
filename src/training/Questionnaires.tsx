@@ -8,6 +8,7 @@ import { BackLink } from '../ui/BackLink.tsx'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { QuestionField } from './QuestionField.tsx'
+import { ask } from '../ui/ask.ts'
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Algo ha fallado')
 const day = (at: string) => shortDate(new Date(at).toLocaleDateString('sv-SE'))
@@ -185,14 +186,14 @@ function Editor({ start, folders, saveLabel, onClose, onSaved }: {
             </div>
           ))}
           <button type="button" className="secondary" onClick={() => setBlock(i, { questions: [...b.questions, newQuestion()] })}>+ Añadir pregunta</button>
-          <button type="button" className="link danger" onClick={() => { if (window.confirm(`¿Quitar el bloque ${i + 1} y sus preguntas?`)) setBlocks(blocks.filter((_, n) => n !== i)) }}>Quitar bloque</button>
+          <button type="button" className="link danger" onClick={async () => { if (await ask(`¿Quitar el bloque ${i + 1} y sus preguntas?`, 'Quitar bloque')) setBlocks(blocks.filter((_, n) => n !== i)) }}>Quitar bloque</button>
         </fieldset>
       ))}
       <button type="button" className="secondary" onClick={() => setBlocks([...blocks, { title: '', questions: [newQuestion()] }])}>+ Añadir bloque</button>
       {error && <p role="alert" className="error">{error}</p>}
       <button type="submit" disabled={busy}>{saveLabel ?? 'Guardar'}</button>
       {start.id && <button type="button" className="link danger" disabled={busy}
-        onClick={() => window.confirm(`¿Borrar «${name}»? Lo ya pedido a tus clientes se conserva.`) && run(() => deleteQuestionnaire(start.id!))}>Borrar cuestionario</button>}
+        onClick={async () => { if (await ask(`¿Borrar «${name}»? Lo ya pedido a tus clientes se conserva.`, 'Borrar cuestionario')) void run(() => deleteQuestionnaire(start.id!)) }}>Borrar cuestionario</button>}
     </form>
   )
 }
@@ -226,7 +227,7 @@ export function ClientQuestionnaires({ clientId, name }: { clientId: string; nam
               <dl>{b.questions.map((q) => <div key={q.id}><dt>{q.text}</dt><dd>{answerText(q, r.answers!)}</dd></div>)}</dl>
             </section>
           ))}
-          <button type="button" className="link danger" disabled={busy} onClick={() => window.confirm(`¿Borrar «${r.name}» y sus respuestas?`) && run(() => deleteRequest(r.id))}>Borrar</button>
+          <button type="button" className="link danger" disabled={busy} onClick={async () => { if (await ask(`¿Borrar «${r.name}» y sus respuestas?`, 'Borrar respuestas')) void run(() => deleteRequest(r.id)) }}>Borrar</button>
         </details>
       ))}
       <button type="button" className="today-go" onClick={() => setAsking(true)}>Pedir un cuestionario</button>

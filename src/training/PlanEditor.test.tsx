@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   listExercises: vi.fn(async () => [] as unknown[]),
   listLinks: vi.fn(async () => [{ coach_id: 'k', client_id: 'c', status: 'activo' }]),
   listGroups: vi.fn(async () => [] as unknown[]),
+  clientLevels: vi.fn(async () => new Map()),
   savePlan: vi.fn(async (..._a: unknown[]) => ({ id: 'p2' })),
   saveBlock: vi.fn(async (..._a: unknown[]) => ({ id: 'b2' })),
   saveSession: vi.fn(async (..._a: unknown[]) => ({ id: 's9' })),

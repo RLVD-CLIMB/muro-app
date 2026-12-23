@@ -23,7 +23,7 @@ const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSu
 
 vi.mock('../data/supabase.ts', () => ({
   get supabase() {
-    return fake.current!.client
+    return fake.current!.supabase
   },
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => m.auth }))

@@ -5,11 +5,12 @@ import { useBasic } from '../auth/useBasic.ts'
 import { listProblems } from '../data/problems.ts'
 import { setCurrentSite, siteWalls } from '../data/currentSite.ts'
 import { leaveWalls, listFavoriteSites, listMyAccess, listSites, redeemWallCode, setFavoriteSite, wrongCode, type Site } from '../data/sites.ts'
-import { listPublishedWalls, panelImageUrl, type PublishedWall } from '../data/wallsApi.ts'
+import { listPublishedWalls, panelImageUrl, signPhotos, type PublishedWall } from '../data/wallsApi.ts'
 import { SitesMap, type Place } from '../problems/SitesMap.tsx'
 import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { codeFromPhoto } from './qr.ts'
+import { ask } from '../ui/ask.ts'
 
 /** `/rocodromo`: el mapa para elegir el sitio que se ve, con favoritos, sitios bloqueados y el código de pared */
 export function SitePickerPage() {
@@ -30,7 +31,10 @@ export function SitePickerPage() {
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(() => Promise.all([listSites(), listPublishedWalls(), listMyAccess(userId), listFavoriteSites().catch(() => [] as string[])])
-    .then(([sites, walls, access, favorites]) => { setData({ sites, walls, access }); setFavs(favorites) })
+    .then(async ([sites, walls, access, favorites]) => {
+      await signPhotos(walls.flatMap((w) => (w.is_active ? w.panels ?? [] : []).map((p) => p.image_path)))
+      setData({ sites, walls, access }); setFavs(favorites)
+    })
     .catch(() => setError('No se pudieron cargar los sitios')), [userId])
   useEffect(() => { void reload() }, [reload])
   useEffect(() => {
@@ -86,7 +90,7 @@ export function SitePickerPage() {
   }
 
   async function leave(s: Site) {
-    if (!window.confirm(`¿Quitar «${s.name}» de tus sitios? Para volver te hará falta su código.`)) return
+    if (!await ask(`¿Quitar «${s.name}» de tus sitios? Para volver te hará falta su código.`, 'Quitar sitio')) return
     try {
       await leaveWalls(userId, entered(s))
       await reload()

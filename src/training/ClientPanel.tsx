@@ -15,6 +15,7 @@ import { COACH_TABS, loadTrainingData, plansFor, type TrainingData } from './Tra
 import { currentPlan, initials } from './useCoachBoard.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { phaseOf } from '../lib/training.ts'
+import { ask } from '../ui/ask.ts'
 
 const DAYNAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const toolIcon = (d: string) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
@@ -133,8 +134,8 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
   const last = done[0]
   const thisWeek = current
   const doneCount = inWeek.filter((d) => d.done).length
-  const personalize = () => {
-    if (!plan || !group || !window.confirm(`¿Copiar el plan solo para ${name}? Saldrá del grupo ${group.name}.`)) return
+  const personalize = async () => {
+    if (!plan || !group || !await ask(`¿Copiar el plan solo para ${name}? Saldrá del grupo ${group.name}.`, 'Copiar plan')) return
     copyPlan(plan.id, { client: id })
       .then(async (copy) => { await removeFromGroup(group.id, id); navigate(`/entreno/planes/${copy}`) })
       .catch(() => setError('No se pudo personalizar el plan'))
@@ -194,8 +195,8 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
         <Sheet title={name} onClose={() => setSheet(null)}>
           <div className="choices">
             <button type="button" className="secondary" onClick={() => go('chat')}>Escribirle</button>
-            <button type="button" className="secondary danger" onClick={() => {
-              if (!window.confirm(`¿Dejar de entrenar a ${name}? Saldrá de tus grupos.`)) return
+            <button type="button" className="secondary danger" onClick={async () => {
+              if (!await ask(`¿Dejar de entrenar a ${name}? Saldrá de tus grupos.`, 'Dejar de entrenar')) return
               endCoaching(id).then(() => navigate('/entreno?tab=clientes')).catch(() => setError('No se pudo terminar'))
             }}>{`Dejar de entrenar a ${name}…`}</button>
           </div>

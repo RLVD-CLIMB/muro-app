@@ -5,6 +5,7 @@ import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { KIND_OF, KindIcon, kindProps } from './kinds.tsx'
+import { ask } from '../ui/ask.ts'
 
 const MAX_PHOTO = 5 * 1024 * 1024
 const EMPTY: ExerciseInput = { name: '', category: 'dedos', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false }
@@ -83,7 +84,7 @@ function ExerciseForm({ me, id, input, onClose, onSaved }: {
     }
   }
   async function remove() {
-    if (!id || !window.confirm(`¿Borrar «${v.name}»?`)) return
+    if (!id || !await ask(`¿Borrar «${v.name}»?`, 'Borrar ejercicio')) return
     setBusy(true)
     try {
       await deleteExercise(id)

@@ -8,13 +8,15 @@ export function setCacheOwner(userId: string | null | undefined) {
   owner = userId ?? 'anon'
 }
 
+export const cacheOwner = () => owner
+
 /** Al salir no queda nada de esta persona: ni la copia ni los borradores de Entreno (cuestionarios con datos de salud, sesión a medias). */
 export function clearOfflineCache() {
   const personal = [PREFIX, 'spraywall-cuestionario', 'cuestionario:', 'spraywall-sesion:']
   for (const k of Object.keys(localStorage)) if (personal.some((p) => k.startsWith(p))) localStorage.removeItem(k)
 }
 
-const isNetworkFailure = (e: unknown) =>
+export const isNetworkFailure = (e: unknown) =>
   !navigator.onLine || /failed to fetch|network|load failed/i.test(String((e as { message?: unknown })?.message ?? e))
 
 /** Las copias guardadas de esta cuenta cuya clave empieza por `prefix` (para sacar un dato de una lista guardada). */

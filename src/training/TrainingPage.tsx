@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
-import { listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, type Group, type Link, type Message, type Plan } from '../data/training.ts'
+import { clientLevels, listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, type Group, type Link, type Message, type Plan } from '../data/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { longDate } from './Calendar.tsx'
@@ -28,10 +28,10 @@ import { Today } from './Today.tsx'
 
 export const COACH_TABS: [string, string][] = [['resumen', 'Hoy'], ['clientes', 'Clientes'], ['planes', 'Planes'], ['biblioteca', 'Ejercicios']]
 
-export type TrainingData = { links: Link[]; plans: Plan[]; groups: Group[]; names: Map<string, string>; levels: Map<string, string | null | undefined> }
+export type TrainingData = { links: Link[]; plans: Plan[]; groups: Group[]; names: Map<string, string>; levels: Map<string, string | null> }
 
-export const loadTrainingData = (): Promise<TrainingData> => Promise.all([listLinks(), listPlans(), listGroups(), listMembers()])
-  .then(([links, plans, groups, members]) => ({ links, plans, groups, names: new Map(members.map((m) => [m.id, m.name])), levels: new Map(members.map((m) => [m.id, m.climbLevel])) }))
+export const loadTrainingData = (): Promise<TrainingData> => Promise.all([listLinks(), listPlans(), listGroups(), listMembers(), clientLevels()])
+  .then(([links, plans, groups, members, levels]) => ({ links, plans, groups, names: new Map(members.map((m) => [m.id, m.name])), levels }))
 
 /** Los planes de una persona: los suyos y los de sus grupos. */
 export function plansFor(data: TrainingData, id: string): Plan[] {

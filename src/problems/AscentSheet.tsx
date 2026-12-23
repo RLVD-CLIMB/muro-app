@@ -7,6 +7,7 @@ import { FONT_GRADES } from '../lib/grades.ts'
 import { BoltIcon } from '../ui/BoltIcon.tsx'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { toast } from '../ui/toast.ts'
 import { doneToast } from './doneToast.ts'
 
 type AscentSheetProps = { problemId: string; name?: string; grade: number; isPrivate?: boolean; onClose: () => void; onSaved: (grade: number) => void }
@@ -29,9 +30,10 @@ export function AscentSheet({ problemId, name, grade: initialGrade, isPrivate, o
     setBusy(true)
     setError(null)
     try {
-      await logAscent({ problemId, stars, grade, attempts })
+      const waiting = await logAscent({ problemId, stars, grade, attempts })
       onSaved(grade)
-      if (userId) void doneToast(userId, problemId)
+      if (waiting) toast('Guardado: se enviará al volver la red')
+      else if (userId) void doneToast(userId, problemId)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo apuntar la ascensión')
       setBusy(false)

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listClimbs, listMySets, savePreferences, type Challenges } from '../data/community.ts'
 import { siteWalls } from '../data/currentSite.ts'
 import { listGradePoints } from '../data/gradePoints.ts'
 import { listPublishedWalls } from '../data/wallsApi.ts'
 import { periodRange, ranking, type GroupClimb } from '../lib/community.ts'
+import { daysLeft, daysLeftText, isLeaving } from '../lib/farewell.ts'
 import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
 import { initials } from '../lib/initials.ts'
 import { league, pointsFor, type GradePoints, type LeagueRow } from '../lib/league.ts'
@@ -40,10 +42,17 @@ function Podium({ rows }: { rows: LeagueRow[] }) {
 }
 
 /** Tu puesto y lo que te falta para subir */
-function MyPlace({ rows, userId, table, open, onToggle }: { rows: LeagueRow[]; userId: string; table: GradePoints; open: boolean; onToggle: () => void }) {
+function MyPlace({ rows, userId, hidden, table, open, onToggle }: { rows: LeagueRow[]; userId: string; hidden: boolean; table: GradePoints; open: boolean; onToggle: () => void }) {
   const at = rows.findIndex((r) => r.userId === userId)
   // Sin puesto (oculto o sin ascensiones) la tarjeta sigue sirviendo para abrir el ranking
-  if (at < 0) return <button type="button" className="me-card" aria-expanded={open} onClick={onToggle}>{open ? 'Ocultar el ranking ▴' : 'Ver el ranking ▾'}</button>
+  if (at < 0) {
+    return (
+      <button type="button" className="me-card" aria-expanded={open} onClick={onToggle}>
+        <p className="muted">{hidden ? 'No sales en el ranking: así lo has elegido en tu perfil' : 'Sin puntos este mes: apunta un bloque y entras en el ranking'}</p>
+        <span className="rank-open">{open ? 'Ocultar el ranking ▴' : 'Ver el ranking ▾'}</span>
+      </button>
+    )
+  }
   const mine = rows[at]!
   const goal = at === 0 ? null : rows[Math.min(at - 1, 2)]!
   // El bloque más fácil que basta para pasar a quien va delante
@@ -70,6 +79,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
   const [loaded, setLoaded] = useState<{ month: string; climbs: GroupClimb[] }>()
   const [recent, setRecent] = useState<GroupClimb[]>([])
   const [walls, setWalls] = useState<ReadonlySet<string> | null>(null)
+  const [leaving, setLeaving] = useState<{ id: string; name: string; ends_on: string }[]>([])
   const [table, setTable] = useState<GradePoints | null>(null)
   const [mine, setMine] = useState<{ climbs: GroupClimb[]; sets: string[] }>()
   const [challenges, setChallenges] = useState<Challenges>((profile!.challenges ?? {}) as Challenges)
@@ -80,7 +90,12 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
   useEffect(() => {
     let alive = true
     // Sin paredes o sin tabla se enseña todo con los puntos de partida
-    listPublishedWalls().then((w) => { if (alive) setWalls(new Set(siteWalls(w).map((x) => x.id))) }, () => { if (alive) setWalls(new Set()) })
+    listPublishedWalls().then((w) => {
+      if (!alive) return
+      const here = siteWalls(w)
+      setWalls(new Set(here.map((x) => x.id)))
+      setLeaving(here.flatMap((x) => (isLeaving(x.ends_on, today) ? [{ id: x.id, name: x.name, ends_on: x.ends_on }] : [])))
+    }, () => { if (alive) setWalls(new Set()) })
     listGradePoints().then((t) => { if (alive) setTable(t) }, () => { if (alive) setTable({}) })
     listClimbs({ from: daysBefore(today, 90) }).then((c) => { if (alive) setRecent(c) }, () => {})
     return () => { alive = false }
@@ -117,6 +132,14 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       <ProfileButton />
       {error && <p role="alert" className="error">{error}</p>}
 
+      {leaving.length > 0 && (
+        <ul className="grupo bye" aria-label="Paredes que se despiden">
+          {leaving.map((w) => (
+            <li key={w.id}><Link className="rowlink" to={`/despedida/${w.id}`}><span className="txt"><strong>{daysLeftText(w.ends_on, today)}</strong><small>{daysLeft(w.ends_on, today) >= 0 ? `Despedida de «${w.name}»: lo que te falta por hacer` : `Así ha sido «${w.name}»`}</small></span></Link></li>
+          ))}
+        </ul>
+      )}
+
       <div className="month-nav">
         <button type="button" className="icon-btn" aria-label="Mes anterior" disabled={month <= shiftMonth(current, -11)} onClick={() => setMonth(shiftMonth(month, -1))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
         <strong aria-live="polite">{monthLabel(month, '')}</strong>
@@ -127,7 +150,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       {rows?.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
       {rows && rows.length > 0 && (
         <>
-          <MyPlace rows={rows} userId={userId} table={table ?? {}} open={showRank} onToggle={() => setShowRank(!showRank)} />
+          <MyPlace rows={rows} userId={userId} hidden={Boolean(profile!.hide_ranking)} table={table ?? {}} open={showRank} onToggle={() => setShowRank(!showRank)} />
           <Podium rows={rows} />
           {showRank && (<>
           <ol className="ranking pts" aria-label="Ranking por puntos">

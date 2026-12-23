@@ -6,6 +6,7 @@ import { BADGE_KINDS, badgeName, DEFAULT_BADGES, KINDS, type BadgeDef, type Badg
 import { FONT_GRADES } from '../lib/grades.ts'
 import { TabBar } from '../ui/TabBar.tsx'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
+import { ask } from '../ui/ask.ts'
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
 
@@ -69,7 +70,7 @@ export function BadgesPage() {
   }
 
   async function remove(def: BadgeDef) {
-    if (!window.confirm(`¿Borrar la insignia «${badgeName(def)}»? Dejará de salir a todos.`)) return
+    if (!await ask(`¿Borrar la insignia «${badgeName(def)}»? Dejará de salir a todos.`, 'Borrar insignia')) return
     setBusy(true)
     setError(null)
     try {

@@ -59,13 +59,15 @@ async function fromCache(request, name, max) {
   return res
 }
 
-// Fotos del muro (públicas, en Supabase). Siempre con CORS, para que sirvan a <img> y a <canvas>
-async function photo(request) {
+// Fotos del muro, en Supabase. Siempre con CORS, para que sirvan a <img> y a <canvas>.
+// La dirección temporal cambia cada día: se guardan por la fija, y así sirven también sin conexión
+async function photo(url) {
   const cache = await caches.open(PHOTOS)
-  const hit = await cache.match(request.url)
+  const key = url.origin + url.pathname.replace('/object/sign/', '/object/public/')
+  const hit = await cache.match(key)
   if (hit) return hit
-  const res = await fetch(request.url, { mode: 'cors' })
-  if (usable(res)) { await cache.put(request.url, res.clone()); trim(PHOTOS, 150) }
+  const res = await fetch(url.href, { mode: 'cors' })
+  if (usable(res)) { await cache.put(key, res.clone()); trim(PHOTOS, 150) }
   return res
 }
 
@@ -78,8 +80,8 @@ self.addEventListener('fetch', (event) => {
     else if (url.pathname.startsWith(`${SCOPE.pathname}assets/`) || /\.(png|ico|woff2?|webmanifest)$/.test(url.pathname)) {
       event.respondWith(fromCache(request, CODE, 150))
     }
-  } else if (url.pathname.includes('/storage/v1/object/public/')) {
-    event.respondWith(photo(request))
+  } else if (/\/storage\/v1\/object\/(public|sign\/wall-photos)\//.test(url.pathname)) {
+    event.respondWith(photo(url))
   }
 })
 

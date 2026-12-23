@@ -10,6 +10,7 @@ import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Switch } from '../ui/Switch.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
+import { ask } from '../ui/ask.ts'
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -49,14 +50,14 @@ export function AdminPage() {
 
   async function toggleCode() {
     const next = !needsCode
-    if (!next && !window.confirm('¿Dejar que cualquiera cree una cuenta sin código?')) return
+    if (!next && !await ask('¿Dejar que cualquiera cree una cuenta sin código?', 'Dejar de pedirlo')) return
     setNeedsCode(next)
     setFailed(false)
     try { await setCodeRequired(next) } catch { setNeedsCode(!next); setFailed(true) }
   }
 
   async function renew() {
-    if (!window.confirm('¿Cambiar el código? El código actual dejará de valer para entrar.')) return
+    if (!await ask('¿Cambiar el código? El código actual dejará de valer para entrar.', 'Cambiar código')) return
     try {
       const code = await rotateInviteCode()
       setS((old) => ({ ...old, code }))
@@ -88,7 +89,7 @@ export function AdminPage() {
 
   return (
     <main className="narrow admin-home">
-      <BackLink to="/perfil" label="Perfil" name="Volver al perfil" />
+      <div className="nav-top"><BackLink to="/perfil" label="Perfil" name="Volver al perfil" /></div>
       <h1>Administración</h1>
 
       {pending.length > 0 && (

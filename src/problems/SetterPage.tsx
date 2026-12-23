@@ -36,7 +36,7 @@ function activity(mine: ProblemListItem[], climbs: GroupClimb[], id: string): Ev
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8)
 }
 
-function Thumb({ p, wall }: { p: ProblemListItem; wall: WallData | null }) {
+export function Thumb({ p, wall }: { p: ProblemListItem; wall: WallData | null }) {
   return (
     <span className="thumb-box">
       {wall ? <ProblemThumb wall={wall} roles={p.roles} since={p.created_at} /> : <span className="thumb" />}
@@ -72,7 +72,7 @@ export function SetterPage() {
   const [tab, setTab] = useState<'bloques' | 'actividad'>('bloques')
   useEffect(() => { listClimbs({}).then(setClimbs, () => {}) }, [])
 
-  const back = <BackLink to={from?.back ?? '/'} label={from?.label ?? 'Muro'} />
+  const back = <div className="nav-top"><BackLink to={from?.back ?? '/'} label={from?.label ?? 'Muro'} /></div>
   const mine = (problems ?? []).filter((p) => p.setter_id === id && !p.is_draft).sort((a, b) => b.created_at.localeCompare(a.created_at))
   if (!mine.length) {
     return <main className="narrow autor">{back}<p className="muted" aria-busy={!problems && !failed}>{failed ? 'No se pudo cargar la página' : problems ? 'No tiene bloques en esta pared' : 'Cargando…'}</p><TabBar /></main>

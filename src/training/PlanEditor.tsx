@@ -15,6 +15,7 @@ import { retouchWeek } from './editWeek.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { KindIcon, kindProps } from './kinds.tsx'
 import { SessionSheet } from './SessionSheet.tsx'
+import { ask } from '../ui/ask.ts'
 
 type Targets = { clients: { id: string; name: string }[]; groups: Group[] }
 /** Destino en el menú: '' plantilla, 'c:<id>' cliente (o uno mismo), 'g:<id>' grupo */
@@ -263,7 +264,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
               navigate(`/entreno/planes/${await copyPlan(plan.id, coach ? {} : { client: me })}`)
             })}>Duplicar plan</button>
             <button type="button" className="secondary danger" disabled={busy}
-              onClick={() => window.confirm(`¿Borrar el plan «${plan.name}»?`) && run(async () => { await deletePlan(plan.id); navigate('/entreno?tab=planes', { replace: true }) })}>
+              onClick={async () => { if (await ask(`¿Borrar el plan «${plan.name}»?`, 'Borrar plan')) void run(async () => { await deletePlan(plan.id); navigate('/entreno?tab=planes', { replace: true }) }) }}>
               Borrar plan…
             </button>
           </div>
@@ -284,7 +285,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
           </div>
           <div className="sheet-actions">
             <button type="button" className="link danger" disabled={busy}
-              onClick={() => { if (window.confirm(`¿Borrar el bloque de entrenamiento «${block.name}» y sus sesiones?`)) { setPanel(null); run(() => deleteBlock(block.id)) } }}>Quitar esta fase</button>
+              onClick={async () => { if (await ask(`¿Borrar el bloque de entrenamiento «${block.name}» y sus sesiones?`, 'Borrar fase')) { setPanel(null); run(() => deleteBlock(block.id)) } }}>Quitar esta fase</button>
           </div>
         </Sheet>
       )}

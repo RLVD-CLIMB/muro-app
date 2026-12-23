@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   listLinks: vi.fn(async () => [{ coach_id: 'k', client_id: 'c', status: 'activo', created_at: '' }] as unknown[]),
   listPlans: vi.fn(async () => [] as unknown[]),
   listGroups: vi.fn(async () => [] as unknown[]),
+  clientLevels: vi.fn(async () => new Map([['c', 'intermedio']])),
   listExercises: vi.fn(async () => [] as unknown[]),
   listSessionLogs: vi.fn(async () => [] as unknown[]),
   listExerciseLogs: vi.fn(async () => [] as unknown[]),
@@ -25,7 +26,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../data/questionnaires.ts', () => ({ listRequests: vi.fn(async () => []), listQuestionnaires: vi.fn(async () => []) }))
 vi.mock('../data/training.ts', () => api)
-vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'c', name: 'Clara', climbLevel: 'intermedio' }]) }))
+vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'c', name: 'Clara' }]) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'k', is_coach: true } }) }))
 
 const { ClientPanel } = await import('./ClientPanel.tsx')

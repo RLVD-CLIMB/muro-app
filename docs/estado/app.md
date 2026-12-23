@@ -105,3 +105,10 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - `test_200_registro_y_chat` estaba desfasado (decía que no se podían mandar adjuntos): actualizado y en verde en la base de pruebas.
 - Siguen: apagar GitHub Pages y quitar `MudanzaAviso` el 2026-12-26; fase 8 (administrador de sitio y socios); probar en iPhone.
 - Gráfica de «Mi progreso en detalle» (2026-12-21): siempre sale, con selector Semanal (por defecto, semanas desde el lunes), Mensual y Anual; sustituye a los chips de periodo. `periodProgress(climbs, today, unit)` en `src/lib/progress.ts`.
+
+## Estilo Cristal, bloques reordenados y página de autor (2026-12-23, rama `rediseno`, en la vista previa)
+- Elegidos por el usuario en maqueta: estilo A · Cristal, orden 1 de la pantalla de bloques y página de autor 2. Reglas en `docs/identidad-visual.md`; estilos en `src/cristal.css`.
+- **Bloques:** cabecera en una línea, ficha con dos filas fijas (nombre → detalle, autor → su página, flechas junto a «¡Hecho!»). **Filtros** (`FilterPanel.tsx`): fuera, Grado, Hechos y Orden; en «Más filtros», Estrellas, Autor (texto, desde tres letras, `?creador=`), Pies, Compartir, Repetido y Montaje. Atajos: «Mi nivel ±1», «Para calentar» y «Retos +1 +2».
+- **Página de autor** (`/autor/:id`, `SetterPage.tsx`, solo con cuenta): bloques, repeticiones, nota media y actividad por semanas. No dice qué escala esa persona ni quién repite sus bloques.
+- **Movimiento** entre pantallas y hojas con View Transitions; donde no existen, cambia sin animación.
+- Sin base de datos nueva. Falta: probar en iPhone y publicar en la app principal (solo cuando lo diga el usuario), junto con «Pedir código» y las migraciones `20270111100000`, `20270111110000` y `20270112100000`.

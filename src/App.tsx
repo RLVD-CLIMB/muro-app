@@ -1,11 +1,13 @@
-import { BrowserRouter, Navigate, useLocation } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { AuthProvider, useAuth } from './auth/AuthProvider.tsx'
 import { AppRoutes } from './routes.tsx'
 import { OfflineBanner } from './ui/OfflineBanner.tsx'
 import { MudanzaAviso } from './ui/MudanzaAviso.tsx'
+import { MotionRouter } from './ui/MotionRouter.tsx'
 import { useSwipeBack } from './ui/useSwipeBack.ts'
 import './styles.css'
 import './maquetas.css'
+import './cristal.css'
 
 function Screens() {
   useSwipeBack()
@@ -26,10 +28,10 @@ function Screens() {
 
 export default function App() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <MotionRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
         <Screens />
       </AuthProvider>
-    </BrowserRouter>
+    </MotionRouter>
   )
 }

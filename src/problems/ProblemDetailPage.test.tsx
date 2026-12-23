@@ -116,7 +116,7 @@ test('muestra grado, nombre, estrellas, reglas y datos, con el muro marcado', as
   expect(stat('Autor')).toHaveTextContent('Ana')
   expect(stat('Grado del autor')).toHaveTextContent('6C')
   expect(stat('Grado de la gente')).toHaveTextContent('7A')
-  expect(screen.getByText(/★ 4\.2 · 12 repeticiones/)).toBeInTheDocument()
+  expect(screen.getByText(/★ 4,2 · 12 repeticiones/)).toBeInTheDocument()
   expect(screen.getByRole('list', { name: 'Reglas' })).toHaveTextContent('Pies libres')
   expect(screen.getByText('Sin la arista')).toBeInTheDocument()
   expect(container.querySelector('image[data-layer="color"]')).toBeInTheDocument()
@@ -337,7 +337,7 @@ test('al volver al muro se conservan los filtros y «hechos» cuenta la ascensi�
   m.myAscentIds.mockResolvedValue(new Set(['a']))
   await user.click(screen.getByRole('link', { name: 'Volver al muro' }))
   expect(screen.getByTestId('ruta').textContent).toBe('/?hechos=notMine&bloque=a')
-  expect(await screen.findByText('Ningún bloque con esos filtros')).toBeInTheDocument()
+  expect(await screen.findByText('Ningún bloque')).toBeInTheDocument()
 })
 
 function deferred() {

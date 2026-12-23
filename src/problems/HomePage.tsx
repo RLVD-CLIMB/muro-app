@@ -10,10 +10,11 @@ import { wallBounds } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
 import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
-import { DiceIcon, DoneIcon, FilterIcon, InfoIcon, ListIcon } from '../ui/CardIcons.tsx'
+import { DiceIcon, DoneIcon, FilterIcon, ListIcon } from '../ui/CardIcons.tsx'
 import { gradeLabel } from '../lib/grades.ts'
 import { FeetIcon, HandsIcon } from '../ui/RuleIcons.tsx'
 import { AscentSheet } from './AscentSheet.tsx'
+import { stepIn } from '../ui/motion.ts'
 import { TabBar } from '../ui/TabBar.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { FilterPanel } from './FilterPanel.tsx'
@@ -115,7 +116,10 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
     void navigate(`/bloques/${p.id}${q ? `?${new URLSearchParams({ paredes: q })}` : ''}`)
   }
   // Al llegar al final se da la vuelta: del primero se pasa al último y al revés
-  const step = (d: 1 | -1) => show(list[index < 0 ? (d === 1 ? 0 : list.length - 1) : (index + d + list.length) % list.length])
+  const step = (d: 1 | -1) => {
+    show(list[index < 0 ? (d === 1 ? 0 : list.length - 1) : (index + d + list.length) % list.length])
+    stepIn(d)
+  }
   const change = (patch: Partial<ProblemFilter>) => setParams(withFilter(params, { ...filter, ...patch }), { replace: true })
 
   function setWalls(next: string[]) {
@@ -139,51 +143,46 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
   }
 
   const loading = !failed && (!walls || !problems || !filtered || waitingFolder)
-  const emptyText = loading ? 'Cargando…'
-    : inside && !shownProblems.length ? 'No hay bloques en esta carpeta'
-    : all.some((p) => !p.is_draft) ? 'Ningún bloque con esos filtros'
-    : 'Aún no hay bloques en esta pared'
+  const filteredOut = !loading && !(inside && !shownProblems.length) && all.some((p) => !p.is_draft)
+  const emptyText = loading ? 'Cargando…' : filteredOut ? 'Ningún bloque' : inside ? 'Carpeta vacía' : 'Aún no hay bloques'
 
-  const head = (
-    <div className="card-row">
-      <button type="button" className="secondary arrow" aria-label="Bloque anterior"
-        disabled={list.length < 2} onClick={() => step(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-      <div className="problem-title" aria-live="polite">
-        {current ? (
-          <>
-            <b className="grade">{gradeLabel(problemGrade(current))}</b>
-            <div className="meta"><h2>{current.name}</h2><p>{problemMeta(current)}</p></div>
-          </>
-        ) : <p className="muted">{emptyText}</p>}
-      </div>
-      <button type="button" className="secondary arrow" aria-label="Bloque siguiente"
-        disabled={list.length < 2} onClick={() => step(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
-    </div>
-  )
   const [legend, setLegend] = useState<string | null>(null)
   const [logging, setLogging] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const actions = current && (
-    <div className="problem-actions">
-      {legend === current.id && (
-        <p className="globo" role="status">
-          🦶 {current.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'} · 🤲 {current.no_sharing ? 'Prohibido compartir presa' : 'Se puede compartir presa'}
-        </p>
-      )}
-      <button type="button" className="rule-icons" aria-label="Qué significan los iconos" aria-pressed={legend === current.id}
-        onClick={() => setLegend(legend === current.id ? null : current.id)}>
-        <FeetIcon free={current.feet_rule === 'free'} />
-        <HandsIcon noSharing={Boolean(current.no_sharing)} />
-      </button>
-      <Link to={guest ? withReturn('/login', detailPath) : detailPath} aria-label="Información" title="Información"><InfoIcon /></Link>
-      {/* Solo en la pared activa; en las demás todo es consulta */}
-      {shown?.is_active && (
-        <Link to={donePath} className={done === current.id ? 'done hecho' : 'done'} aria-label="¡Hecho!" title="¡Hecho!"
-          onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
-      )}
-      {/* La clave cierra la hoja si se cambia de bloque */}
-      <SaveButton compact key={current.id} problem={current} folders={folders} returnPath={detailPath} />
-    </div>
+  const arrow = (d: 1 | -1) => (
+    <button type="button" className="k-arrow" aria-label={d < 0 ? 'Bloque anterior' : 'Bloque siguiente'} disabled={list.length < 2} onClick={() => step(d)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg></button>
+  )
+  const save = current ? <SaveButton compact className="k-ico" key={current.id} problem={current} folders={folders} returnPath={detailPath} />
+    : <button type="button" className="k-ico" disabled aria-label="Guardar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.500c0 5.100-7 9.500-7 9.500Z" /></svg></button>
+  const rules = (
+    <button type="button" className="k-rules rule-icons" aria-label="Qué significan los iconos" aria-pressed={legend === current?.id}
+      onClick={() => current && setLegend(legend === current.id ? null : current.id)}>
+      {current && <><FeetIcon free={current.feet_rule === 'free'} /><HandsIcon noSharing={Boolean(current.no_sharing)} /></>}
+    </button>
+  )
+  const doneButton = current && shown?.is_active
+    ? <Link to={donePath} className={done === current.id ? 'k-done hecho' : 'k-done'} onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
+    : <span className="k-done off" aria-disabled="true"><DoneIcon /><span>{current ? 'Solo lectura' : '¡Hecho!'}</span></span>
+  // Siempre las mismas dos filas y del mismo alto, haya bloque o no: al filtrar no se mueve nada
+  const head = (
+    <>
+      <div className="k-top" aria-live="polite">
+        <b className="grade">{current ? gradeLabel(problemGrade(current)) : '–'}</b>
+        <div className="k-txt">
+          <h2>{current ? <Link to={guest ? withReturn('/login', detailPath) : detailPath}>{current.name}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></Link> : emptyText}</h2>
+          <p>{current ? <>{problemMeta({ ...current, setterName: '' })}{current.setterName && <> · {guest ? current.setterName
+            : <Link to={`/autor/${current.setter_id}`} state={{ back: `/?${params}`, label: 'Muro' }}>{current.setterName}</Link>}</>}</> : filteredOut && 'Prueba a quitar algún filtro'}</p>
+        </div>
+        {current && rules}
+      </div>
+      <div className="k-acts">
+        {legend !== null && legend === current?.id && (
+          <p className="globo" role="status">🦶 {current.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'} · 🤲 {current.no_sharing ? 'Prohibido compartir presa' : 'Se puede compartir presa'}</p>
+        )}
+        {arrow(-1)}{doneButton}{save}{arrow(1)}
+      </div>
+    </>
   )
 
   const siteId = walls?.[0]?.site_id
@@ -225,7 +224,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
         {error && <p role="alert" className="error browser-error">{error}</p>}
         {!basic && shown?.is_private && <p role="status" className="muted read-only"><b>Solo lectura.</b> Puedes ver los bloques, pero no apuntar ni crear.</p>}
         {/* Arrastrar hacia arriba abre; otra vez, ya abierta, saca los filtros */}
-        <ProblemCard open={pane !== null} onStep={step} head={<>{head}{actions}</>}
+        <ProblemCard open={pane !== null} onStep={step} head={head}
           onOpen={(open) => setPane(!open ? null : pane === null ? 'menu' : pane === 'menu' ? 'filtros' : pane)}>
           {guest ? (
             <div className="card-list">

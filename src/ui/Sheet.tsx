@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { leave } from './motion.ts'
 
 type Props = {
   title: string
@@ -39,6 +40,11 @@ export function Sheet({ title, onClose, children, x }: Props) {
     const born = el.animate([{ transform: 'scale(0.15)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: SLIDE.duration, easing: SLIDE.easing })
     // En desarrollo React lo ejecuta dos veces: sin cancelar, la segunda mediría la hoja ya encogida
     return () => born?.cancel?.()
+  }, [])
+  // Se vaya como se vaya, sale con el mismo movimiento
+  useLayoutEffect(() => {
+    const backdrop = sheet.current!.parentElement!
+    return () => leave(backdrop)
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }

@@ -24,6 +24,13 @@ describe('applyFilter', () => {
     expect(ids(out).sort()).toEqual(['b', 'c'])
   })
 
+  test('el autor se busca por texto, sin tildes ni mayúsculas, y solo desde tres letras', () => {
+    const r = [row({ id: 'a', setterName: 'María' }), row({ id: 'b', setterName: 'Beto' })]
+    expect(ids(applyFilter(r, { setterText: 'mari', sort: 'newest' }, none))).toEqual(['a'])
+    expect(filterFromParams(new URLSearchParams('creador=ma')).setterText).toBeUndefined()
+    expect(filterFromParams(filterToParams({ setterText: 'mar', sort: 'newest' })).setterText).toBe('mar')
+  })
+
   test('sin ascensiones el grado es el del marcador', () => {
     const r = [row({ id: 'a', setter_grade: 11, consensus_grade: null }), row({ id: 'b', setter_grade: 11, consensus_grade: 13 })]
     expect(ids(applyFilter(r, { gradeMin: 10, gradeMax: 12, sort: 'newest' }, none))).toEqual(['a'])

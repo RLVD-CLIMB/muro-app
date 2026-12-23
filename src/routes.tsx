@@ -1,3 +1,4 @@
+import { SetterPage } from './problems/SetterPage.tsx'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { useAuth } from './auth/AuthProvider.tsx'
@@ -57,6 +58,7 @@ export function AppRoutes() {
       <Route path="/" element={<Home />} />
       <Route path="/bloques" element={<Old ver="lista" />} />
       <Route path="/bloques/:id" element={<ProblemDetailPage />} />
+      <Route path="/autor/:id" element={<RequireMember><SetterPage /></RequireMember>} />
       <Route path="/paredes" element={<Old ver="filtros" />} />
       <Route path="/paredes/:id" element={<Old ver="lista" />} />
       <Route path="/login" element={<LoginPage />} />

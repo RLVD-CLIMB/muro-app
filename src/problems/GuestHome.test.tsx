@@ -35,7 +35,7 @@ test('sin cuenta es la misma pantalla, con su ficha, y se pasa de un bloque a ot
   expect(screen.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/login?crear=1')
   expect(screen.getByRole('list', { name: 'Bloques de muestra' }).children).toHaveLength(2)
   expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveAttribute('href', expect.stringMatching(/^\/login/))
-  expect(screen.getByRole('link', { name: 'Información' })).toHaveAttribute('href', expect.stringMatching(/^\/login/))
+  expect(screen.getByRole('heading', { level: 2 }).querySelector('a')).toHaveAttribute('href', expect.stringMatching(/^\/login/))
 })
 
 test('sin sitio elegido, lo primero es el mapa con los sitios públicos; al tocar uno se ve su muestra', async () => {

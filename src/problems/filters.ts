@@ -6,6 +6,8 @@ export type ProblemFilter = {
   gradeMax?: number
   minStars?: number
   setterId?: string
+  /** Lo que se escribe para buscar a un autor (mínimo tres letras: no sirve para sacar la lista de personas) */
+  setterText?: string
   done?: 'mine' | 'notMine'
   feet?: 'free' | 'marked'
   sharing?: 'allowed' | 'forbidden'
@@ -44,6 +46,8 @@ export function filterFromParams(p: URLSearchParams): ProblemFilter {
   if (gradeMax !== undefined) f.gradeMax = gradeMax
   if (minStars !== undefined) f.minStars = minStars
   if (setterId) f.setterId = setterId
+  const setterText = p.get('creador')?.trim()
+  if (setterText && setterText.length >= 3) f.setterText = setterText
   if (feet === 'libres') f.feet = 'free'
   if (feet === 'marcados') f.feet = 'marked'
   if (sharing === 'si') f.sharing = 'allowed'
@@ -60,6 +64,7 @@ export function filterToParams(f: ProblemFilter): URLSearchParams {
   if (f.gradeMax !== undefined) p.set('gmax', String(f.gradeMax))
   if (f.minStars !== undefined) p.set('stars', String(f.minStars))
   if (f.setterId) p.set('autor', f.setterId)
+  if (f.setterText) p.set('creador', f.setterText)
   if (f.done) p.set('hechos', f.done)
   if (f.feet) p.set('pies', f.feet === 'free' ? 'libres' : 'marcados')
   if (f.sharing) p.set('compartir', f.sharing === 'allowed' ? 'si' : 'no')
@@ -74,17 +79,17 @@ export const problemGrade = (r: Pick<ProblemListItem, 'consensus_grade' | 'sette
 
 /** «7A · ★4.2 · 12 rep.» (sin valoraciones, «★–») */
 export function problemSummary(r: ProblemListItem): string {
-  const stars = r.avg_stars === null ? '–' : Number(r.avg_stars).toFixed(1)
+  const stars = r.avg_stars === null ? '–' : Number(r.avg_stars).toFixed(1).replace('.', ',')
   return `${gradeLabel(problemGrade(r))} · ★${stars} · ${r.repeats} rep.`
 }
 
 /** «★4.2 · 12 rep. · Marta» (sin valoraciones, «★–») */
 export function problemMeta(r: ProblemListItem): string {
-  const stars = r.avg_stars === null ? '–' : Number(r.avg_stars).toFixed(1)
+  const stars = r.avg_stars === null ? '–' : Number(r.avg_stars).toFixed(1).replace('.', ',')
   return `★ ${stars} · ${r.repeats} rep.${r.setterName ? ` · ${r.setterName}` : ''}`
 }
 
-const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'hechos', 'orden', 'pies', 'compartir', 'rep', 'azar']
+const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'creador', 'hechos', 'orden', 'pies', 'compartir', 'rep', 'azar']
 
 /** Cambia los filtros de una URL sin tocar el resto de sus parámetros. */
 export function withFilter(current: URLSearchParams, f: ProblemFilter): URLSearchParams {
@@ -101,6 +106,9 @@ function shuffleKey(seed: number, id: string): number {
   return h >>> 0
 }
 
+/** Sin tildes ni mayúsculas, para buscar un nombre */
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 /** Filtra y ordena la lista. Los borradores nunca entran: la lista pinta los propios aparte. */
 export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents: ReadonlySet<string>): ProblemListItem[] {
   const time = (r: ProblemListItem) => Date.parse(r.created_at)
@@ -113,6 +121,7 @@ export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents
     if (f.minStars !== undefined && (r.avg_stars ?? 0) < f.minStars) return false
     if (f.minRepeats !== undefined && r.repeats < f.minRepeats) return false
     if (f.setterId !== undefined && r.setter_id !== f.setterId) return false
+    if (f.setterText && !plain(r.setterName).includes(plain(f.setterText))) return false
     if (f.done === 'mine' && !myAscents.has(r.id)) return false
     if (f.done === 'notMine' && myAscents.has(r.id)) return false
     if (f.feet && (r.feet_rule === 'free') !== (f.feet === 'free')) return false

@@ -248,8 +248,8 @@ export function ProblemDetailPage() {
         <div>
           <h1>{problem.name}{problem.is_draft && <> <span className="badge">Borrador</span></>}</h1>
           <p className="muted">
-            ★ {problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1)} · {problem.repeats} {problem.repeats === 1 ? 'repetición' : 'repeticiones'}
-            {ruler && <> · <button type="button" className="rey-btn" aria-expanded={crown} aria-label={`Rey del bloque: ${ruler.name}. Qué significa`} onClick={() => setCrown(!crown)}>👑 {ruler.name}</button></>}
+            ★ {problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1).replace('.', ',')} · {problem.repeats} {problem.repeats === 1 ? 'repetición' : 'repeticiones'}
+            {ruler && <button type="button" className="rey-btn" aria-expanded={crown} aria-label={`Rey del bloque: ${ruler.name}. Qué significa`} onClick={() => setCrown(!crown)}>👑 {ruler.name}</button>}
           </p>
         </div>
       </div>
@@ -275,7 +275,7 @@ export function ProblemDetailPage() {
         <li className="pill"><HandsIcon noSharing={Boolean(problem.no_sharing)} decorative />{problem.no_sharing ? 'Prohibido compartir' : 'Se comparte presa'}</li>
       </ul>
       <dl className="detail-data">
-        {problem.setterName && <><dt>Autor</dt><dd>{problem.setterName}</dd></>}
+        {problem.setterName && <><dt>Autor</dt><dd>{profile ? <Link to={`/autor/${problem.setter_id}`} state={{ back: `${location.pathname}${location.search}`, label: 'Bloque' }}>{problem.setterName} ›</Link> : problem.setterName}</dd></>}
         <dt>Grado del autor</dt><dd>{gradeLabel(problem.setter_grade)}</dd>
         <dt>Grado de la gente</dt><dd>{problem.consensus_grade === null ? '–' : `${gradeLabel(problem.consensus_grade)}${voters ? ` (${voters === 1 ? '1 voto' : `${voters} votos`})` : ''}`}</dd>
       </dl>

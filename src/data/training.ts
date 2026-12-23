@@ -160,6 +160,13 @@ export async function getPlan(id: string): Promise<PlanDetail | null> {
   }
 }
 
+/** Las fases de todos los planes que ves: con ellas se sabe cuándo acaba cada uno. */
+export const listPlanBlocks = () => rows<PlanBlock & { plan_id: string }>('plan_blocks', '*', undefined, ['position', 'id'])
+/** Qué se hace cada día en esas fases, para dibujar su semana. */
+export const listWeekKinds = (blocks: string[]) => blocks.length
+  ? rows<{ block_id: string; week: number | null; weekday: number; kind: string }>('plan_sessions', 'block_id,week,weekday,kind', { col: 'block_id', in: blocks }, ['position', 'id'])
+  : Promise.resolve([])
+
 type PlanInput = Pick<Plan, 'name' | 'start_date' | 'client_id' | 'group_id'> & { notes?: string }
 export async function savePlan(input: PlanInput, id?: string): Promise<Plan> {
   const clean = { ...input, name: input.name.trim() }

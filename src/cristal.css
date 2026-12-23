@@ -456,3 +456,16 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .par button:only-child { grid-column: 1 / -1; }
 .sheet .fieldlbl { margin: 14px 0 8px; font-size: 1rem; }
 .sheet:not(.full) > .sheet-actions:has(> button:only-child) { position: sticky; bottom: 0; z-index: 2; margin-inline: -16px; margin-bottom: -12px; padding: 14px 16px 12px; background: linear-gradient(transparent, var(--surface) 14px); box-shadow: 0 40px 0 var(--surface); }
+
+/* Asignar un plan */
+.sheet .fieldlbl { margin: 14px 0 8px; font-size: 1rem; }
+.sheet .cl-list { background: var(--fill); }
+.templates button { min-height: 60px; }
+.templates button > span:first-child { min-width: 0; }
+.elegir button { background: var(--fill); }
+.elegir button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.elegir .mini7 i:not([data-tipo]) { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.chips44 .date-chip { margin: 0; padding: 4px 18px; border: 2px solid transparent; border-radius: 999px; font-size: 1rem; font-weight: 600; color: var(--text); }
+.chips44 .date-chip[data-on] { border-color: var(--accent); color: var(--accent-text); }
+.sheet .warn { margin: 12px 0 0; }
+.warn > span { display: block; }

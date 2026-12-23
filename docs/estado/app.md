@@ -1,11 +1,11 @@
 # Carril: App general (bloques, muro, administración, comunidad)
 
-Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-21.
+Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-23.
 
 El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `rediseno` (carpeta `../muro-rediseno`) sigue enlazada a la base de pruebas `spraywall-pruebas` y su vista previa es `https://rediseno.spraywall-3sg.pages.dev`: sirve para probar lo siguiente antes de publicarlo.
 
 ## Estado
-Todo el código está en `main` y desplegado en Cloudflare (dirección principal) y GitHub Pages (2026-12-19). Migraciones aplicadas en `muro-dev` hasta `20270110100000_paredes_publicas_y_privadas.sql` (2026-12-21).
+Todo el código está en `main` y desplegado en Cloudflare (2026-12-23, `c07513c`). GitHub Pages sigue con la versión del aviso de mudanza hasta el 2026-12-26. Migraciones aplicadas en `muro-dev` hasta `20270112100000_pedir_codigo.sql` (2026-12-23).
 
 ## Publicado (2026-12-19)
 - Contraseña provisional del admin: sale `/restablecer` (dos campos) y al guardar se va al muro.
@@ -106,9 +106,10 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Siguen: apagar GitHub Pages y quitar `MudanzaAviso` el 2026-12-26; fase 8 (administrador de sitio y socios); probar en iPhone.
 - Gráfica de «Mi progreso en detalle» (2026-12-21): siempre sale, con selector Semanal (por defecto, semanas desde el lunes), Mensual y Anual; sustituye a los chips de periodo. `periodProgress(climbs, today, unit)` en `src/lib/progress.ts`.
 
-## Estilo Cristal, bloques reordenados y página de autor (2026-12-23, rama `rediseno`, en la vista previa)
+## Estilo Cristal, bloques reordenados y página de autor (publicado 2026-12-23)
 - Elegidos por el usuario en maqueta: estilo A · Cristal, orden 1 de la pantalla de bloques y página de autor 2. Reglas en `docs/identidad-visual.md`; estilos en `src/cristal.css`.
 - **Bloques:** cabecera en una línea, ficha con dos filas fijas (nombre → detalle, autor → su página, flechas junto a «¡Hecho!»). **Filtros** (`FilterPanel.tsx`): fuera, Grado, Hechos y Orden; en «Más filtros», Estrellas, Autor (texto, desde tres letras, `?creador=`), Pies, Compartir y Pared. Atajos, en su propia fila bajo Grado: «Mi nivel ±1», «Para calentar» y «Retos +1 +2». El filtro de repeticiones (`?rep=`) se quitó. El aviso de pies y manos sale encima de la ficha y se va a los 5 s.
 - **Página de autor** (`/autor/:id`, `SetterPage.tsx`, solo con cuenta): bloques, repeticiones, nota media y actividad por semanas. No dice qué escala esa persona ni quién repite sus bloques.
 - **Movimiento** entre pantallas y hojas con View Transitions; donde no existen, cambia sin animación.
-- Sin base de datos nueva. Falta: probar en iPhone y publicar en la app principal (solo cuando lo diga el usuario), junto con «Pedir código» y las migraciones `20270111100000`, `20270111110000` y `20270112100000`.
+- Publicado con «Pedir código» (encendido; lo cambia solo el administrador principal en Administración), los siete arreglos de la revisión y las migraciones `20270111100000`, `20270111110000` y `20270112100000`. Ensayadas antes en una transacción deshecha; perfiles, bloques, ascensiones y accesos quedaron idénticos, y pasan todos los tests de base.
+- Falta: probar la app publicada en iPhone con una cuenta real.

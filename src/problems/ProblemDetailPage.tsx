@@ -15,7 +15,6 @@ import { king } from '../lib/community.ts'
 import { gradeLabel } from '../lib/grades.ts'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { problemGrade, problemMeta } from './filters.ts'
-import { ProblemThumb } from './ProblemThumb.tsx'
 import { AscentSheet } from './AscentSheet.tsx'
 import { MAX_ATTEMPTS } from '../lib/attempts.ts'
 import { DoneIcon } from '../ui/CardIcons.tsx'
@@ -25,6 +24,8 @@ import { initials } from '../lib/initials.ts'
 /** «2026-11-30» → «30/11/2026», sin pasar por Date para que no cambie de día */
 /** Segundos para arrepentirse antes de que se borre de verdad */
 const UNDO_MS = 6000
+/** Cuánta gente se enseña antes de «Ver los N» */
+const FEW = 3
 
 const dayMonth = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
 
@@ -79,6 +80,7 @@ export function ProblemDetailPage() {
   const [logging, setLogging] = useState(
     Boolean((location.state as { hecho?: boolean } | null)?.hecho) || params.get('hecho') === '1')
   // Lo último que se ha guardado, para decirlo si luego no se puede recargar
+  const [everyone, setEveryone] = useState(false)
   const [saved, setSaved] = useState<'apuntada' | 'borrada' | null>(null)
   const folders = useFolders()
   const mounted = useRef(true)
@@ -234,7 +236,12 @@ export function ProblemDetailPage() {
 
   const who = ascentsResult && 'value' in ascentsResult ? ascentsResult.value.filter((a) => a.id !== undo) : []
 
-  const voters = new Set(who.map((a) => a.userId)).size
+  // Una fila por persona: su última vez, cuántas y en cuántos intentos le salió mejor
+  const people = who.filter((a, i) => who.findIndex((b) => b.userId === a.userId) === i).map((last) => {
+    const all = who.filter((a) => a.userId === last.userId)
+    return { last, times: all.length, attempts: Math.min(...all.map((a) => a.attempts ?? Infinity)) }
+  })
+  const flashes = people.filter((p) => p.attempts === 1).length
 
   return (
     <main className="narrow detail">
@@ -246,15 +253,11 @@ export function ProblemDetailPage() {
         <b className="grade">{gradeLabel(problemGrade(problem))}</b>
         <div>
           <h1>{problem.name}{problem.is_draft && <> <span className="badge">Borrador</span></>}</h1>
-          <p className="muted">
-            ★ {problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1).replace('.', ',')} · {problem.repeats} {problem.repeats === 1 ? 'repetición' : 'repeticiones'}
-            {ruler && <button type="button" className="rey-btn" aria-expanded={crown} aria-label={`Rey del bloque: ${ruler.name}. Qué significa`} onClick={() => setCrown(!crown)}>👑 {ruler.name}</button>}
-          </p>
+          {problem.setterName && <p>de {profile
+            ? <Link to={`/autor/${problem.setter_id}`} state={{ back: `${location.pathname}${location.search}`, label: 'Bloque' }}>{problem.setterName} ›</Link>
+            : <b>{problem.setterName}</b>}</p>}
         </div>
       </div>
-      {ruler && crown && (
-        <p className="globo rey abajo" role="status"><strong>👑 Rey del bloque: {ruler.name}</strong><br />Lo ha repetido más veces que nadie en los últimos 90 días ({ruler.times}). Lo ve todo el mundo; repítelo más que {ruler.name} y la corona pasa a ti.</p>
-      )}
 
       <div className="detail-wall">
         {wall ? <WallViewer data={wall} roles={problem.roles} focus imageUrl={panelImageUrl} />
@@ -263,27 +266,46 @@ export function ProblemDetailPage() {
       </div>
 
       <div className="act-row">
+        <SaveButton className="save-btn" problem={problem} folders={folders} returnPath={`${location.pathname}?${own}`} />
         {canLog && (profile
           ? <button type="button" className="main" onClick={() => setLogging(true)}><DoneIcon />¡Hecho!</button>
           : <Link className="button main" to={withReturn(session ? '/unirse' : '/login', returnPath)}><DoneIcon />¡Hecho!</Link>)}
-        <SaveButton compact className="icon-btn heart-btn" problem={problem} folders={folders} returnPath={`${location.pathname}?${own}`} />
       </div>
 
+      <dl className="figures">
+        <div><dt>nota</dt><dd>★ {problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1).replace('.', ',')}</dd></div>
+        <div><dt>{problem.repeats === 1 ? 'repetición' : 'repeticiones'}</dt><dd>{problem.repeats}</dd></div>
+        {/* Sin cuenta no se ve quién lo ha hecho, ni cómo */}
+        {withAscents && <div><dt>a la primera</dt><dd>{ascentsResult && 'value' in ascentsResult ? flashes : '–'}</dd></div>}
+      </dl>
+
       {problem.description && (
-        <section className="card tight">
-          <h2>Comentario del autor</h2>
-          <p className="detail-description">{problem.description}</p>
+        <section className="info-box quote" aria-label="Comentario del autor">
+          <span className="av" aria-hidden="true">{initials(problem.setterName ?? '')}</span>
+          <div>
+            <small>{problem.setterName ? `${problem.setterName}, que lo ha creado` : 'Quien lo ha creado'}</small>
+            <p className="detail-description">{problem.description}</p>
+          </div>
         </section>
       )}
-      <ul className="pills" aria-label="Reglas">
-        <li className="pill"><FeetIcon free={problem.feet_rule === 'free'} decorative />{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</li>
-        <li className="pill"><HandsIcon noSharing={Boolean(problem.no_sharing)} decorative />{problem.no_sharing ? 'Prohibido compartir' : 'Se comparte presa'}</li>
-      </ul>
-      <dl className="detail-data">
-        {problem.setterName && <><dt>Autor</dt><dd>{profile ? <Link to={`/autor/${problem.setter_id}`} state={{ back: `${location.pathname}${location.search}`, label: 'Bloque' }}>{problem.setterName} ›</Link> : problem.setterName}</dd></>}
-        <dt>Grado del autor</dt><dd>{gradeLabel(problem.setter_grade)}</dd>
-        <dt>Grado de la gente</dt><dd>{problem.consensus_grade === null ? '–' : `${gradeLabel(problem.consensus_grade)}${voters ? ` (${voters === 1 ? '1 voto' : `${voters} votos`})` : ''}`}</dd>
-      </dl>
+      <section className="info-box">
+        <h2 id="reglas">Reglas</h2>
+        <ul className="rules" aria-labelledby="reglas">
+          <li><FeetIcon free={problem.feet_rule === 'free'} decorative />
+            {problem.feet_rule === 'free' ? <div><strong>Pies libres</strong><small>Puedes pisar cualquier presa</small></div>
+              : <div><strong>Solo pies marcados</strong><small>Los que tienen el borde amarillo</small></div>}</li>
+          <li><HandsIcon noSharing={Boolean(problem.no_sharing)} decorative />
+            {problem.no_sharing ? <div><strong>Prohibido compartir</strong><small>No puedes poner las dos manos en la misma</small></div>
+              : <div><strong>Se comparte presa</strong><small>Puedes poner las dos manos en la misma</small></div>}</li>
+        </ul>
+      </section>
+      <section className="info-box">
+        <h2>¿Es un {gradeLabel(problemGrade(problem))}?</h2>
+        <dl className="opinions">
+          <div><dt>dice {problem.setterName || 'el autor'}</dt><dd>{gradeLabel(problem.setter_grade)}</dd></div>
+          <div><dt>dice la gente{people.length > 0 && ` (${people.length === 1 ? '1 voto' : `${people.length} votos`})`}</dt><dd>{problem.consensus_grade === null ? '–' : gradeLabel(problem.consensus_grade)}</dd></div>
+        </dl>
+      </section>
 
       {error && <p role="alert" className="error">{error}</p>}
       {saved && outdated && (
@@ -294,23 +316,31 @@ export function ProblemDetailPage() {
         <p className="undo" role="status">Ascensión borrada <button type="button" className="link" onClick={keep}>Deshacer</button></p>
       )}
       {withAscents && (
-        <section>
-          <div className="sec-head"><h2 id="quien">Quién lo ha hecho{who.length > 0 && ` (${who.length})`}</h2></div>
+        <section className="info-box">
+          <div className="sec-head">
+            <h2 id="quien">Quién lo ha hecho</h2>
+            {people.length > FEW && <button type="button" className="link" aria-expanded={everyone} onClick={() => setEveryone(!everyone)}>{everyone ? 'Ver menos' : `Ver los ${people.length}`}</button>}
+          </div>
+          {ruler && crown && (
+            <p className="globo rey abajo" role="status"><strong>👑 Rey del bloque: {ruler.name}</strong><br />Lo ha repetido más veces que nadie en los últimos 90 días ({ruler.times}). Lo ve todo el mundo; repítelo más que {ruler.name} y la corona pasa a ti.</p>
+          )}
           {!ascentsResult ? <p className="muted" aria-busy="true">Cargando…</p>
             : 'failed' in ascentsResult ? <p role="alert" className="error">No se pudo cargar quién lo ha hecho</p>
-            : who.length === 0 ? <p className="muted">Todavía nadie</p>
+            : people.length === 0 ? <p className="muted">Todavía nadie</p>
             : (
-              <ul className="rows who-list" aria-label="Quién lo ha hecho">
-                {who.map((a) => (
-                  <li key={a.id} className="row">
-                    <span className="av" aria-hidden="true">{initials(a.name)}</span>
-                    <strong>{a.name}</strong>
-                    <span className="muted">{dayMonth(a.climbedOn)}</span>
-                    {a.attempts === 1 ? <span className="tag">⚡ Flash</span>
-                      : a.attempts ? <span className="muted">{a.attempts >= MAX_ATTEMPTS ? `${MAX_ATTEMPTS}+` : a.attempts} int.</span> : null}
-                    {/* La base no deja tocar ascensiones de una pared apagada */}
-                    {active && a.userId === userId && (
-                      <button type="button" className="link danger" aria-label="Borrar" onClick={() => remove(a)}>✕</button>
+              <ul className="who-list" aria-labelledby="quien">
+                {(everyone ? people : people.slice(0, FEW)).map(({ last, times, attempts }) => (
+                  <li key={last.userId} className="info-row">
+                    <span className="av" aria-hidden="true">{initials(last.name)}</span>
+                    <div>
+                      <strong>{last.name}{ruler && ruler.userId === last.userId && <button type="button" className="rey-btn" aria-expanded={crown} aria-label={`Rey del bloque: ${ruler.name}. Qué significa`} onClick={() => setCrown(!crown)}>👑</button>}</strong>
+                      <small>{dayMonth(last.climbedOn)}{times > 1 && ` · lo ha hecho ${times} veces`}</small>
+                    </div>
+                    {attempts === 1 ? <span className="end flash">⚡ Flash</span>
+                      : attempts < Infinity && <span className="end">{attempts >= MAX_ATTEMPTS ? `${MAX_ATTEMPTS}+` : attempts} intentos</span>}
+                    {/* La base no deja tocar ascensiones de una pared apagada. Con varias, se borra la última */}
+                    {active && last.userId === userId && (
+                      <button type="button" className="link danger" aria-label={times > 1 ? 'Borrar la última' : 'Borrar'} onClick={() => remove(last)}>✕</button>
                     )}
                   </li>
                 ))}
@@ -321,28 +351,26 @@ export function ProblemDetailPage() {
 
       {parent && <p className="muted">Variante de <Link to={`/bloques/${parent.id}`}>{parent.name}</Link></p>}
       {(variants.length > 0 || (profile && !problem.is_draft && !problem.parent_id && active)) && (
-        <section className="variants" aria-label="Variantes">
+        <section className="info-box" aria-label="Variantes">
           <div className="sec-head">
             <h2>Variantes ({variants.length})</h2>
             {profile && !problem.is_draft && !problem.parent_id && active
-              && <Link to={`/bloques/nuevo?variante=${problem.id}`}>+ Crear variante</Link>}
+              && <Link to={`/bloques/nuevo?variante=${problem.id}`} aria-label="Crear variante">+ Crear</Link>}
           </div>
-          <ul className="problem-list vista-filas">
+          {variants.length > 0 && <ul>
             {variants.map((v) => {
               const item = items.find((p) => p.id === v.id)
               return (
                 <li key={v.id}>
-                  <Link className="problem-item" to={`/bloques/${v.id}`}>
-                    <span className="thumb-box">
-                      {item && wall ? <ProblemThumb wall={wall} roles={item.roles} since={item.created_at} /> : <span className="thumb" />}
-                      <b className="g">{gradeLabel(item ? problemGrade(item) : v.setter_grade)}</b>
-                    </span>
-                    <span className="info"><strong>{v.name}</strong>{item && <span className="muted">{problemMeta(item)}</span>}</span>
+                  <Link className="info-row" to={`/bloques/${v.id}`}>
+                    <span className="av sq">{gradeLabel(item ? problemGrade(item) : v.setter_grade)}</span>
+                    <div><strong>{v.name}</strong>{item && <small>{problemMeta(item)}</small>}</div>
+                    <span className="end" aria-hidden="true">›</span>
                   </Link>
                 </li>
               )
             })}
-          </ul>
+          </ul>}
         </section>
       )}
 

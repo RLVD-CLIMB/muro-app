@@ -30,7 +30,7 @@ export function SaveButton({ problem, folders, returnPath, compact, className = 
   if (!profile) {
     return (
       <Link className={className} to={withReturn(session ? '/unirse' : '/login', returnPath)} {...label}>
-        {compact ? <HeartIcon /> : '♡ Guardar'}
+        <HeartIcon />{!compact && 'Guardar'}
       </Link>
     )
   }
@@ -38,7 +38,7 @@ export function SaveButton({ problem, folders, returnPath, compact, className = 
   return (
     <>
       <button type="button" className={className} aria-pressed={Boolean(saved)} onClick={() => setOpen(true)} {...label}>
-        {compact ? <HeartIcon /> : <><span aria-hidden="true">{saved ? '♥' : '♡'}</span> Guardar</>}
+        <HeartIcon />{!compact && 'Guardar'}
       </button>
       {/* Al body: dentro de la tarjeta, la hoja se quedaba encerrada en ella */}
       {open && createPortal(<SaveSheet problem={problem} folders={folders} onClose={() => setOpen(false)} />, document.body)}

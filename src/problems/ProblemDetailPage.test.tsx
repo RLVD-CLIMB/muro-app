@@ -112,12 +112,13 @@ afterEach(() => vi.restoreAllMocks())
 test('muestra grado, nombre, estrellas, reglas y datos, con el muro marcado', async () => {
   const { container } = renderAt()
   await ready()
-  expect(stat('Autor')).toHaveTextContent('Ana')
-  expect(stat('Grado del autor')).toHaveTextContent('6C')
-  expect(stat('Grado de la gente')).toHaveTextContent('7A')
-  expect(screen.getByText(/★ 4,2 · 12 repeticiones/)).toBeInTheDocument()
+  expect(screen.getByText('Ana', { selector: 'b' })).toBeInTheDocument()
+  expect(stat('dice Ana')).toHaveTextContent('6C')
+  expect(stat('dice la gente')).toHaveTextContent('7A')
+  expect(stat('nota')).toHaveTextContent('★ 4,2')
+  expect(stat('repeticiones')).toHaveTextContent('12')
   expect(screen.getByRole('list', { name: 'Reglas' })).toHaveTextContent('Pies libres')
-  expect(screen.getByRole('heading', { name: 'Comentario del autor' }).nextSibling).toHaveTextContent('Sin la arista')
+  expect(screen.getByRole('region', { name: 'Comentario del autor' })).toHaveTextContent('Sin la arista')
   expect(container.querySelector('image[data-layer="color"]')).toBeInTheDocument()
   expect(m.loadProblem).toHaveBeenCalledWith('a')
   expect(m.loadVersion).toHaveBeenCalledWith('v1')
@@ -127,8 +128,9 @@ test('sin valoraciones ni consenso lo dice con un guion', async () => {
   m.loadProblem.mockResolvedValue({ ...problem, consensus_grade: null, avg_stars: null, repeats: 0, feet_rule: 'marked' })
   renderAt()
   await ready()
-  expect(stat('Grado de la gente')).toHaveTextContent('–')
-  expect(screen.getByText(/★ – · 0 repeticiones/)).toBeInTheDocument()
+  expect(stat('dice la gente')).toHaveTextContent('–')
+  expect(stat('nota')).toHaveTextContent('★ –')
+  expect(stat('repeticiones')).toHaveTextContent('0')
   expect(screen.getByRole('list', { name: 'Reglas' })).toHaveTextContent('Solo pies marcados')
 })
 
@@ -160,7 +162,7 @@ test('un miembro ve quién lo ha hecho, con fecha e intentos', async () => {
   expect(other).toHaveTextContent('Blas')
   expect(other).toHaveTextContent(/2 nov$/)
   expect(within(mine!).getByRole('button', { name: 'Borrar' })).toBeInTheDocument()
-  expect(within(other!).queryByRole('button')).not.toBeInTheDocument()
+  expect(within(other!).queryByRole('button', { name: /Borrar/ })).not.toBeInTheDocument()
 })
 
 test('¡Hecho!: el grado empieza en el consenso; 4 estrellas y 7A llegan a logAscent y se refresca', async () => {
@@ -180,7 +182,7 @@ test('¡Hecho!: el grado empieza en el consenso; 4 estrellas y 7A llegan a logAs
   expect(await screen.findByRole('dialog', { name: 'Apuntado' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Volver al bloque' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(await screen.findByText(/13 repeticiones/)).toBeInTheDocument()
+  await vi.waitFor(() => expect(stat('repeticiones')).toHaveTextContent('13'))
   // Al abrir, al refrescar y para saber de quién es la corona
   expect(m.listAscents).toHaveBeenCalledTimes(3)
 })
@@ -454,6 +456,21 @@ test('enseña el rey del bloque entre quienes no se ocultan', async () => {
   const crown = await screen.findByRole('button', { name: 'Rey del bloque: Ana. Qué significa' })
   await userEvent.click(crown)
   expect(screen.getByText(/90 días \(2\)/)).toBeInTheDocument()
+})
+
+test('una fila por persona: cuántas veces y su mejor intento; de entrada, tres', async () => {
+  signIn()
+  const a = (id: string, userId: string, attempts: number | null, climbedOn = '2026-11-02') =>
+    ({ id, userId, name: userId, hidden: false, createdAt: id, climbedOn, stars: 3, grade: 10, attempts })
+  m.listAscents.mockResolvedValue([a('5', 'Ana', 4, '2026-11-30'), a('4', 'Bea', 2), a('3', 'Ana', 1), a('2', 'Cris', 10), a('1', 'Dani', null)])
+  renderAt()
+  const list = await screen.findByRole('list', { name: 'Quién lo ha hecho' })
+  const rows = () => within(list).getAllByRole('listitem').map((li) => li.textContent)
+  expect(rows()).toHaveLength(3)
+  expect(rows()[0]).toMatch(/30 nov · lo ha hecho 2 veces.*Flash/)
+  expect(stat('a la primera')).toHaveTextContent('1')
+  await userEvent.click(screen.getByRole('button', { name: 'Ver los 4' }))
+  expect(rows()).toHaveLength(4)
 })
 
 test('un miembro no ve Borrar bloque en el de otro', async () => {

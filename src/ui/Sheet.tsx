@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { leave } from './motion.ts'
+import { useCloseWatcher } from './useCloseWatcher.ts'
 
 type Props = {
   title: string
@@ -56,16 +57,7 @@ export function Sheet({ title, onClose, children, x, full }: Props) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-  // Android: el «atrás» (botón o gesto) cierra la hoja en vez de salir de la pantalla
-  const close = useRef(onClose)
-  useEffect(() => { close.current = onClose })
-  useEffect(() => {
-    const Ctor = (window as unknown as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher
-    if (!Ctor) return
-    const w = new Ctor()
-    w.onclose = () => close.current()
-    return () => w.destroy()
-  }, [])
+  useCloseWatcher(onClose)
   // Si todo cabe, la hoja no se desplaza por dentro: si no, el texto se movería aparte de la hoja
   useEffect(() => {
     const el = sheet.current!

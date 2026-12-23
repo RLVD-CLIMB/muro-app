@@ -7,6 +7,16 @@ El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `red
 ## Estado
 Todo el código está en `main` y desplegado en Cloudflare (2026-12-23, `ad2dae6`). Migraciones aplicadas en `muro-dev` hasta `20270115130000_sitios_sin_paredes.sql` (2026-12-23). GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
 
+## Hecho sin publicar (2026-12-23, rama `rediseno`): la guía por pantallas
+Plan: `docs/superpowers/plans/2026-12-23-guia-por-pantallas.md`. **Falta el permiso del usuario para publicar.**
+- **Qué es:** la primera vez que alguien con cuenta entra en Bloques, Crear, Comunidad, Perfil, Entreno (como deportista y como entrenador) o la carpeta de su rocódromo, la app ilumina sus botones uno a uno. 22 avisos; textos y a qué apuntan, en `src/lib/guide.ts`.
+- **Para añadir un aviso:** una entrada en `GUIDE` con un `id` nuevo y un `data-guia` en el botón. Quien ya vio los demás verá solo ese. No cambiar un `id`: volvería a salir a todos.
+- **Cuándo sale** (`src/ui/Guide.tsx`): con la pantalla quieta, con cobertura y sin nada más abierto. Un botón que no está no se explica; su aviso espera a otra visita.
+- **Lo visto** va en `profiles.guides_seen` (`20270116100000_guia.sql`, aplicada **solo en la base de pruebas**). «Ver la guía otra vez», en Perfil, lo vacía.
+- **Sustituye** a la hoja «Cómo crear un bloque».
+- **Comparada con la maqueta:** a 390 px, 21 de 22 avisos iguales. El de «Lee el bloque» rodea el bloque entero, y la maqueta cortaba el pie de la salida. A 320 px la app sube la página para no tapar lo que explica, y la maqueta lo tapaba.
+- **Pendiente menor:** en una pantalla de 320 × 568 con la letra al máximo, el aviso de «Prepárame un plan» tapa casi todo el botón. Sin probar en iPhone.
+
 ## Publicado (2026-12-23, tercera tanda): administrador de sitio
 Plan: `docs/superpowers/plans/2026-12-23-administrador-de-sitio.md`. **Falta que el usuario lo pruebe con cuentas reales y en iPhone.**
 - **Dos carriles separados:** llevar un rocódromo (`site_admins`) y tener la suscripción «Administrador de sitio» (`subscriptions.plans`). Para gestionar hacen falta los dos (`private.manages_site`, `manages_wall`, `manages_panel`, `manages_photo`); el administrador general puede siempre.

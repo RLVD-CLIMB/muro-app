@@ -48,13 +48,13 @@
 
 **Produce:** `profiles.guides_seen text[] not null default '{}'`, legible solo por su dueño a través de `my_profile()`.
 
-- [ ] Prueba pgTAP, con filas del fixture:
+- [x] Prueba pgTAP, con filas del fixture:
   - B guarda `{muro-bloque,muro-pasar}` en su perfil y `my_profile()` lo devuelve.
   - B no cambia el de C (0 filas) y C no puede leer la columna de B (`42501`).
   - Se rechazan (`23514`) un texto con espacios o mayúsculas y una lista de más de 1.000 caracteres.
   - Una cuenta que ya existía tiene `{}`.
-- [ ] Ejecutarla en transacción deshecha contra la base de pruebas. Esperado: falla porque la columna no existe.
-- [ ] Migración:
+- [x] Ejecutarla en transacción deshecha contra la base de pruebas. Esperado: falla porque la columna no existe.
+- [x] Migración:
 
 ```sql
 -- Qué avisos de la guía ha visto cada uno. Solo lo lee su dueño, con my_profile().
@@ -64,8 +64,8 @@ alter table public.profiles
 grant update (guides_seen) on public.profiles to authenticated;
 ```
 
-- [ ] Repetir la prueba. Esperado: pasa, y también las 050, 160 y las del perfil.
-- [ ] Aplicar en la base de pruebas, `npm run db:types`, `npx tsc -b`. Commit.
+- [x] Repetir la prueba. Esperado: pasa, y también las 050, 160 y las del perfil.
+- [x] Aplicar en la base de pruebas, `npm run db:types`, `npx tsc -b`. Commit.
 
 ### Tarea 2: textos y colocación
 
@@ -82,14 +82,14 @@ export type Box = { x: number; y: number; w: number; h: number }
 export function placeGuide(target: Box, noteH: number, view: { w: number; top: number; bottom: number }): { light: Box; noteTop: number; below: boolean; arrow: number }
 ```
 
-- [ ] Pruebas:
+- [x] Pruebas:
   - los 22 `id` no se repiten y cumplen `^[a-z0-9-]+$`; todos juntos ocupan menos de 1.000 caracteres;
   - botón en la mitad de abajo → aviso encima (`below: false`); en la mitad de arriba → debajo;
   - zona de 500 px de alto en pantalla de 640 con aviso de 190 → `light.h` se recorta y no se pisan (22 px entre los dos);
   - el aviso nunca sale por encima de `view.top + 14` ni por debajo de `view.bottom - 14`;
   - la zona se corta a 6 px de los bordes de la pantalla (la fila de coronas sigue por la derecha);
   - la flecha queda entre 46 px y `w - 46`.
-- [ ] Verlas fallar, pasar `pinta` de `captura.mjs` a `placeGuide` con los mismos márgenes (5 de luz, 22 de separación, 14 de borde) y verlas pasar. Commit.
+- [x] Verlas fallar, pasar `pinta` de `captura.mjs` a `placeGuide` con los mismos márgenes (5 de luz, 22 de separación, 14 de borde) y verlas pasar. Commit.
 
 ### Tarea 3: el componente
 
@@ -97,14 +97,14 @@ export function placeGuide(target: Box, noteH: number, view: { w: number; top: n
 
 **Consume:** `GUIDE`, `placeGuide`, `profile.guides_seen`. **Produce:** `<Guide screen={GuideScreen} />` y `saveGuide(userId: string, seen: string[]): Promise<void>` (lanza si no se guarda).
 
-- [ ] Pruebas (`Guide.test.tsx`, con relojes falsos y los botones puestos a mano en la página):
+- [x] Pruebas (`Guide.test.tsx`, con relojes falsos y los botones puestos a mano en la página):
   - sale el primer aviso con «1 de 3», «Saltar» y «Siguiente»; el último tiene «Entendido» y no «Saltar»;
   - al terminar guarda los `id` enseñados junto a los que ya había; «Saltar», todos los de la pantalla;
   - si falta un botón, su aviso no sale, la cuenta es «de 2» y no se guarda como visto;
   - no sale con `guides_seen` sin definir, sin perfil, sin conexión, con `.intro` o `.sheet-backdrop` en la página, ni mientras haya `aria-busy="true"`; al cerrarse la hoja, sale;
   - desmontar y volver a montar antes de que termine de guardarse no la repite;
   - Escape equivale a «Saltar»; el foco va al botón principal y al cerrar vuelve a donde estaba.
-- [ ] Verlas fallar e implementar:
+- [x] Verlas fallar e implementar:
   - Va en `document.body` con `createPortal`: `.guia` (fija, a toda pantalla, `touch-action: none`, bloquea lo de detrás), `.g-luz` y `.g-nota` con `role="dialog"`, `aria-modal`, título y texto enlazados. CSS de `guia.css`, solo lo de la forma A.
   - Una comprobación cada 250 ms. Antes de abrir: los mismos botones presentes tres veces seguidas; si en 10 s no hay ninguno, se deja para otra visita. Abierta: vuelve a medir y recoloca si algo se ha movido.
   - Cada aviso lleva su botón al centro de la pantalla; al cerrar, la página vuelve a donde estaba.
@@ -112,45 +112,45 @@ export function placeGuide(target: Box, noteH: number, view: { w: number; top: n
   - La luz se desliza de un botón a otro en 280 ms y el aviso aparece con un fundido; con «reducir movimiento», sin deslizar.
   - Lo visto en este rato se apunta en un `Set` del módulo con `usuario:aviso`, y cuenta como visto antes de que conteste la base.
   - Si no se puede guardar, no se dice nada: saldrá otra vez.
-- [ ] Añadir `.guia` a `OPEN_SHEET`, para que deslizar desde el borde la salte en vez de salir de la pantalla. Android: el «atrás» la salta, como en `Sheet`.
-- [ ] Verlas pasar. Commit.
+- [x] Añadir `.guia` a `OPEN_SHEET`, para que deslizar desde el borde la salte en vez de salir de la pantalla. Android: el «atrás» la salta, como en `Sheet`.
+- [x] Verlas pasar. Commit.
 
 ### Tarea 4: muro y Crear
 
 **Archivos:** modificar `HomePage.tsx`, `ProblemEditorPage.tsx`, `styles.css` y sus pruebas.
 
-- [ ] Prueba en `HomePage`: con `guides_seen: []` sale «Lee el bloque»; con la tarjeta abierta o sin cuenta, no; en solo lectura el botón de «¡Hecho!» no lleva marca.
-- [ ] Muro: `<Guide screen="muro" />` si `pane === null`. Dianas: `[data-hold]` (las presas del bloque), y `data-guia` en la flecha de la derecha, `.grip` y «¡Hecho!».
-- [ ] Prueba en `ProblemEditorPage`: en `/bloques/nuevo` sale «Di qué presa es» y no la hoja antigua; en `/bloques/:id/editar` no sale nada.
-- [ ] Crear: quitar la hoja «Cómo crear un bloque», su casilla, `HIDE_HELP_KEY`, sus dos pruebas (las sustituyen las de arriba y las de la tarea 3) y `.check-row`. Dianas: los cuatro botones de tipo de presa, un cuadrado de 150 px sobre el muro y «Guardar».
-- [ ] Pruebas en verde. Commit.
+- [x] Prueba en `HomePage`: con `guides_seen: []` sale «Lee el bloque»; con la tarjeta abierta o sin cuenta, no; en solo lectura el botón de «¡Hecho!» no lleva marca.
+- [x] Muro: `<Guide screen="muro" />` si `pane === null`. Dianas: `[data-hold]` (las presas del bloque), y `data-guia` en la flecha de la derecha, `.grip` y «¡Hecho!».
+- [x] Prueba en `ProblemEditorPage`: en `/bloques/nuevo` sale «Di qué presa es» y no la hoja antigua; en `/bloques/:id/editar` no sale nada.
+- [x] Crear: quitar la hoja «Cómo crear un bloque», su casilla, `HIDE_HELP_KEY`, sus dos pruebas (las sustituyen las de arriba y las de la tarea 3) y `.check-row`. Dianas: los cuatro botones de tipo de presa, un cuadrado de 150 px sobre el muro y «Guardar».
+- [x] Pruebas en verde. Commit.
 
 ### Tarea 5: Comunidad y Perfil
 
 **Archivos:** modificar `CommunityPage.tsx`, `Challenges.tsx`, `CommunityExtras.tsx`, `ProfilePage.tsx` y sus pruebas.
 
-- [ ] Pruebas: en Perfil sin ascensiones, «Tu progreso» ilumina «Tu primera ascensión»; «Ver la guía otra vez» guarda `[]` y abre la guía de Perfil al momento; si falla, «No se pudo guardar». En Comunidad sin reyes salen dos avisos.
-- [ ] Comunidad: dianas en `.me-card`, el reto (el «+ Nuevo reto» o, si ya están todos puestos, el primero) y la fila de coronas, hasta el borde de la pantalla.
-- [ ] Perfil: dianas en «Mi rocódromo», «Mi progreso» o la tarjeta vacía, y la fila nueva «Ver la guía otra vez · Las explicaciones de cada pantalla», debajo de «Mi cuenta», con el icono de la maqueta.
-- [ ] Pruebas en verde. Commit.
+- [x] Pruebas: en Perfil sin ascensiones, «Tu progreso» ilumina «Tu primera ascensión»; «Ver la guía otra vez» guarda `[]` y abre la guía de Perfil al momento; si falla, «No se pudo guardar». En Comunidad sin reyes salen dos avisos.
+- [x] Comunidad: dianas en `.me-card`, el reto (el «+ Nuevo reto» o, si ya están todos puestos, el primero) y la fila de coronas, hasta el borde de la pantalla.
+- [x] Perfil: dianas en «Mi rocódromo», «Mi progreso» o la tarjeta vacía, y la fila nueva «Ver la guía otra vez · Las explicaciones de cada pantalla», debajo de «Mi cuenta», con el icono de la maqueta.
+- [x] Pruebas en verde. Commit.
 
 ### Tarea 6: Entreno y rocódromo
 
 **Archivos:** modificar `TrainingPage.tsx`, `Onboarding.tsx`, `CoachHome.tsx`, `TabBar.tsx`, `VersionsPage.tsx` y sus pruebas.
 
-- [ ] Pruebas: sin Entreno activado no sale; con el permiso de datos abierto espera y sale al contestarlo; con entrenador y sin plan propio salen dos avisos; un entrenador ve la suya en «Hoy» de clientes, y si además entrena, cada una en su lado. En la carpeta sin paredes sale un aviso; con una privada activa, los tres.
-- [ ] Entreno: `<Guide key={…} screen="atleta" />` cuando el apartado es «Hoy» de quien entrena y `"entrenador"` cuando es «Hoy» de clientes. Dianas: «Prepárame un plan», las cuatro cajas de «Hoy» juntas y los apartados de la barra (`data-guia={id}` en `TrainingBar`).
-- [ ] Rocódromo: dianas en «+ Pared nueva» y en los apartados Acceso y Personas.
-- [ ] Pruebas en verde. Commit.
+- [x] Pruebas: sin Entreno activado no sale; con el permiso de datos abierto espera y sale al contestarlo; con entrenador y sin plan propio salen dos avisos; un entrenador ve la suya en «Hoy» de clientes, y si además entrena, cada una en su lado. En la carpeta sin paredes sale un aviso; con una privada activa, los tres.
+- [x] Entreno: `<Guide key={…} screen="atleta" />` cuando el apartado es «Hoy» de quien entrena y `"entrenador"` cuando es «Hoy» de clientes. Dianas: «Prepárame un plan», las cuatro cajas de «Hoy» juntas y los apartados de la barra (`data-guia={id}` en `TrainingBar`).
+- [x] Rocódromo: dianas en «+ Pared nueva» y en los apartados Acceso y Personas.
+- [x] Pruebas en verde. Commit.
 
 ### Tarea 7: comparar, repasar y documentar
 
-- [ ] Copia local de pruebas (5191): perfiles con `guides_seen: []`.
-- [ ] Capturar en la app los 22 avisos en claro y oscuro, a 390 y 320 px, y ponerlos al lado de la maqueta (`pantallas.mjs`). Corregir y repetir hasta que coincidan; anotar lo que no pueda ser igual y por qué.
-- [ ] Capturar lo que la maqueta no tiene: cuenta nueva en las siete pantallas, letra al máximo, móvil girado y «Ver la guía otra vez».
-- [ ] `public/privacidad.html`: una línea, «Qué explicaciones de la app has visto, para no repetirlas».
-- [ ] `npm test`, `npx tsc -b`, `npm run lint`, `npm run build` y las pruebas de la base. Esperado: todo en verde.
-- [ ] Repasar el cambio entero, actualizar `docs/estado/app.md` y subir la rama `rediseno`.
+- [x] Copia local de pruebas (5191): perfiles con `guides_seen: []`.
+- [x] Capturar en la app los 22 avisos en claro y oscuro, a 390 y 320 px, y ponerlos al lado de la maqueta (`pantallas.mjs`). Corregir y repetir hasta que coincidan; anotar lo que no pueda ser igual y por qué.
+- [x] Capturar lo que la maqueta no tiene: cuenta nueva en las siete pantallas, letra al máximo, móvil girado y «Ver la guía otra vez».
+- [x] `public/privacidad.html`: una línea, «Qué explicaciones de la app has visto, para no repetirlas».
+- [x] `npm test`, `npx tsc -b`, `npm run lint`, `npm run build` y las pruebas de la base. Esperado: todo en verde.
+- [x] Repasar el cambio entero, actualizar `docs/estado/app.md` y subir la rama `rediseno`.
 
 ## Publicar (con permiso aparte)
 

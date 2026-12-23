@@ -197,6 +197,12 @@ function release() {
   stage = null
   void old?.then((s) => { drop(s.model.root); s.renderer.dispose(); s.renderer.forceContextLoss() }).catch(() => {})
 }
+/** El móvil puede tirar el contexto WebGL en cualquier momento, también sin ficha abierta: esa escena ya no sirve */
+function newStage() {
+  const made = buildStage()
+  made.then((s) => s.renderer.domElement.addEventListener('webglcontextlost', () => { if (stage === made) release() })).catch(() => {})
+  return made
+}
 /** Cierra una ficha: si no queda ninguna, al rato se suelta la memoria */
 function leave() {
   open--
@@ -227,8 +233,7 @@ export async function play(host: HTMLElement, id: string, signal: AbortSignal, {
   const url = CLIPS[`./clips/${id}.bin`]
   if (!url) throw new Error(`Sin figura para ${id}`)
   open++
-  stage ??= buildStage()
-  const mine = stage
+  const mine = (stage ??= newStage())
   let s: Stage, clip: Clip
   try {
     [s, clip] = await Promise.all([mine.catch((e) => { if (stage === mine) stage = null; throw e }), gunzip(url).then(parseClip)])
@@ -297,7 +302,7 @@ export async function play(host: HTMLElement, id: string, signal: AbortSignal, {
     if (still || !seen) draw()
   }
   const up = () => { from = null }
-  const lost = (e: Event) => { e.preventDefault(); if (stage === mine) release(); onLost() }
+  const lost = () => { stop(); onLost() }
 
   host.append(canvas)
   const end = new AbortController(), on = { signal: end.signal }
@@ -310,16 +315,16 @@ export async function play(host: HTMLElement, id: string, signal: AbortSignal, {
   const watch = new ResizeObserver(fit), look = new IntersectionObserver(([x]) => { seen = Boolean(x?.isIntersecting); run() })
   watch.observe(host)
   look.observe(host)
-  fit()
-  return {
-    stop() {
-      end.abort()
-      cancelAnimationFrame(raf)
-      watch.disconnect()
-      look.disconnect()
-      drop(props.group)
-      if (canvas.parentElement === host) canvas.remove()
-      leave()
-    },
+  function stop() {
+    if (end.signal.aborted) return
+    end.abort()
+    cancelAnimationFrame(raf)
+    watch.disconnect()
+    look.disconnect()
+    drop(props.group)
+    if (canvas.parentElement === host) canvas.remove()
+    leave()
   }
+  fit()
+  return { stop }
 }

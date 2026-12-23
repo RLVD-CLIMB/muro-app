@@ -57,6 +57,10 @@ describe('animaciones de ejercicios', () => {
   it('cada ejercicio tiene la figura 3D que le toca', () => {
     expect(LIBRARY.map(([n, c]) => [n, figureFor(n, c)])).toEqual(LIBRARY.map(([n, , id]) => [n, id]))
   })
+  it('un ejercicio propio parecido no coge la figura de otro', () => {
+    const own = [['Flexiones explosivas', 'empuje', 'flexion'], ['Dominadas agarre ancho', 'tiron', 'dominada'], ['Estiramiento de pectorales', 'movilidad', 'gato']] as const
+    for (const [n, c, id] of own) expect(figureFor(n, c), n).toBe(id)
+  })
   it('todas las figuras existen y todas se usan', () => {
     const files = Object.keys(import.meta.glob('./figure/clips/*.bin')).map((f) => f.split('/').pop()!.replace('.bin', ''))
     expect([...new Set(LIBRARY.map(([, , id]) => id))].sort()).toEqual(files.sort())

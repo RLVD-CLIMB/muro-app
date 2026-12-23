@@ -70,5 +70,8 @@ test('un gesto de lado no mueve la hoja (gira la figura 3D) y hacia arriba se pu
   fireEvent.pointerUp(sheet, { clientX: 200, clientY: 450 })
   expect(onClose).not.toHaveBeenCalled()
   fireEvent.pointerDown(sheet, { clientX: 100, clientY: 300 })
-  expect(fireEvent.touchMove(sheet, { touches: [{ clientX: 100, clientY: 280 }] })).toBe(true)
+  const up = () => fireEvent.touchMove(sheet, { touches: [{ clientX: 100, clientY: 280 }] })
+  expect(up()).toBe(false) // todo cabe: Safari no debe rebotar
+  Object.defineProperty(sheet, 'scrollHeight', { value: 900 })
+  expect(up()).toBe(true)
 })

@@ -70,10 +70,14 @@ export function Sheet({ title, onClose, children, x }: Props) {
     el.style.touchAction = scrolls ? 'pan-y' : 'none'
     el.style.overflowY = scrolls ? 'auto' : 'hidden'
   })
-  // Safari desplaza o rebota aunque se pida que no: mientras se arrastra hacia abajo, se le para (hacia arriba desplaza la hoja)
+  // Safari desplaza o rebota aunque se pida que no: mientras se arrastra, se le para, salvo hacia arriba si la hoja tiene más que enseñar
   useEffect(() => {
     const el = sheet.current!
-    const stop = (e: TouchEvent) => { if (from.current !== null && e.touches[0]!.clientY >= from.current) e.preventDefault() }
+    const stop = (e: TouchEvent) => {
+      if (from.current === null) return
+      const scrollsUp = el.scrollHeight > el.clientHeight && e.touches[0]!.clientY < from.current
+      if (!scrollsUp) e.preventDefault()
+    }
     el.addEventListener('touchmove', stop, { passive: false })
     return () => el.removeEventListener('touchmove', stop)
   }, [])

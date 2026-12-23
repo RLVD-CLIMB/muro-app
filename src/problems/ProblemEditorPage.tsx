@@ -207,7 +207,7 @@ export function ProblemEditorPage() {
     return (
       <main className="narrow">
         <h1>Crear está en pausa</h1>
-        <p>Tu cuenta está en solo lectura. Tus bloques y tus marcas siguen guardados.</p>
+        <p>Para crear bloques hace falta la Básica. Tus bloques y tus marcas siguen guardados.</p>
         <BackLink to="/" label="Muro" name="Volver al muro" />
         <TabBar />
       </main>

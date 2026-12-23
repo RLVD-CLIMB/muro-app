@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { INVALID_CODE_MESSAGE, joinGroup, JoinError, NICKNAME_TAKEN, nicknameTaken } from '../data/profiles.ts'
+import { INVALID_CODE_MESSAGE, joinGroup, JoinError, NICKNAME_TAKEN, nicknameTaken, openAccount } from '../data/profiles.ts'
+import { PrivacyNote } from './PrivacyNote.tsx'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { PasswordField } from './PasswordField.tsx'
@@ -88,10 +89,11 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
     setBusy(false)
   }
 
-  /** Une al grupo con el código y el nombre del formulario (si se vino de «entrar» no los hay: lo hace /unirse) */
+  /** Une al grupo con el código o, sin él, abre la cuenta gratuita, con el nombre del formulario (si se vino de «entrar» no los hay: lo hace /unirse) */
   async function finishJoin() {
     try {
-      if (code.trim() && name.trim()) await joinGroup(code.trim(), name.trim(), { last_name: lastName.trim(), nickname: nickname.trim() })
+      const extra = { last_name: lastName.trim(), nickname: nickname.trim() }
+      if (name.trim()) await (code.trim() ? joinGroup(code.trim(), name.trim(), extra) : openAccount(name.trim(), extra))
       await refreshProfile()
     } catch (err) {
       // Con un código que no vale la cuenta ya existe: el efecto de arriba la lleva a /unirse para meter otro
@@ -217,7 +219,10 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
               </label>
               <p className="muted">Te lo da quien administra el muro. Sirve para una persona.</p>
               <button type="submit">Siguiente</button>
+              <button type="button" className="secondary" onClick={() => { setCode(''); setStep(2) }}>No tengo código</button>
+              <p className="muted">Sin código la cuenta es gratuita: ves los muros públicos y apuntas en ellos.</p>
               <GoogleButton onClick={google} />
+              <PrivacyNote />
             </form>
           )}
           {step === 2 && (

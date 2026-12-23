@@ -8,8 +8,10 @@ export function setCacheOwner(userId: string | null | undefined) {
   owner = userId ?? 'anon'
 }
 
+/** Al salir no queda nada de esta persona: ni la copia ni los borradores de Entreno (cuestionarios con datos de salud, sesión a medias). */
 export function clearOfflineCache() {
-  for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX)) localStorage.removeItem(k)
+  const personal = [PREFIX, 'spraywall-cuestionario', 'cuestionario:', 'spraywall-sesion:']
+  for (const k of Object.keys(localStorage)) if (personal.some((p) => k.startsWith(p))) localStorage.removeItem(k)
 }
 
 const isNetworkFailure = (e: unknown) =>

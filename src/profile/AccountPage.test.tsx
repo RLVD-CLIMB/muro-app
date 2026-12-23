@@ -6,11 +6,12 @@ import { createFakeSupabase } from '../test/fakeSupabase.ts'
 const m = vi.hoisted(() => ({
   auth: { profile: null as null | { id: string; display_name: string; is_admin: boolean }, session: null as null | object, refreshProfile: vi.fn(async () => {}) },
   updateNames: vi.fn(async (_id: string, _names: unknown) => {}),
+  deleteMyAccount: vi.fn(async (_id: string) => {}),
 }))
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSupabase> | null }))
 vi.mock('../data/supabase.ts', () => ({ get supabase() { return fake.current!.client } }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => m.auth }))
-vi.mock('../data/profiles.ts', () => ({ updateNames: m.updateNames }))
+vi.mock('../data/profiles.ts', () => ({ updateNames: m.updateNames, deleteMyAccount: m.deleteMyAccount }))
 vi.mock('../data/subscriptions.ts', () => ({ getPlans: vi.fn(async () => ['basica']) }))
 
 const { AccountPage } = await import('./AccountPage.tsx')
@@ -39,6 +40,44 @@ test('de entrada no sale ningún campo; la suscripción se ve arriba y dice qué
   await abrir(user, /Tu suscripción/)
   const hoja = screen.getByRole('dialog', { name: 'Tu suscripción' })
   expect(within(hoja).getByText('Entrenamiento').closest('li')).toHaveTextContent('no incluida')
+})
+
+describe('borrar mi cuenta', () => {
+  test('pide escribir BORRAR, la borra y cierra la sesión', async () => {
+    const user = userEvent.setup()
+    const signOut = vi.fn(async () => {})
+    asMember()
+    Object.assign(m.auth, { signOut })
+    renderPage()
+    await abrir(user, /Borrar mi cuenta/)
+    const hoja = screen.getByRole('dialog', { name: '¿Borrar tu cuenta?' })
+    const boton = within(hoja).getByRole('button', { name: 'Borrar mi cuenta' })
+    expect(boton).toBeDisabled()
+    await user.type(within(hoja).getByRole('textbox'), 'borrar')
+    await user.click(boton)
+    expect(m.deleteMyAccount).toHaveBeenCalledWith('u1')
+    expect(signOut).toHaveBeenCalled()
+  })
+
+  test('si falla, lo dice y no cierra la sesión', async () => {
+    const user = userEvent.setup()
+    const signOut = vi.fn(async () => {})
+    asMember()
+    Object.assign(m.auth, { signOut })
+    m.deleteMyAccount.mockRejectedValueOnce(new Error('No se pudo borrar la cuenta. Inténtalo de nuevo.'))
+    renderPage()
+    await abrir(user, /Borrar mi cuenta/)
+    await user.type(screen.getByRole('textbox'), 'BORRAR')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Borrar mi cuenta' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar')
+    expect(signOut).not.toHaveBeenCalled()
+  })
+
+  test('un administrador no la puede borrar', () => {
+    m.auth.profile = { id: 'u1', display_name: 'Ana', is_admin: true }
+    renderPage()
+    expect(screen.queryByRole('button', { name: /Borrar mi cuenta/ })).toBeNull()
+  })
 })
 
 describe('nombre', () => {

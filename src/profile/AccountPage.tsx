@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { PasswordField } from '../auth/PasswordField.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '../auth/password.ts'
-import { updateNames } from '../data/profiles.ts'
+import { deleteMyAccount, updateNames } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { getPlans } from '../data/subscriptions.ts'
 import { PLANS, planSummary, type Plan } from '../lib/plans.ts'
@@ -145,17 +146,58 @@ function PasswordForm({ onChanged }: { onChanged: () => Promise<void> }) {
   )
 }
 
-function Row({ label, value, onClick }: { label: string; value?: string; onClick?: () => void }) {
+const CONFIRM = 'BORRAR'
+
+function DeleteForm({ userId, coach, onCancel }: { userId: string; coach: boolean; onCancel: () => void }) {
+  const { signOut } = useAuth()
+  const navigate = useNavigate()
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function erase(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteMyAccount(userId)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo borrar la cuenta')
+      setBusy(false)
+      return
+    }
+    await signOut()
+    navigate('/', { replace: true })
+  }
+
+  return (
+    <form onSubmit={erase} className="profile-form">
+      <p>Se borra para siempre, con tus ascensiones, carpetas, borradores, entrenos y mensajes. No se puede deshacer.</p>
+      <p className="muted">Tus bloques publicados se quedan en el muro, a nombre de «Escalador anónimo».{coach && ' Tus clientes pierden los planes que les has hecho.'}</p>
+      <label>
+        Escribe {CONFIRM} para confirmar
+        <input type="text" autoComplete="off" autoCapitalize="characters" value={typed} onChange={(e) => setTyped(e.target.value)} />
+      </label>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="sheet-actions">
+        <button type="submit" className="danger-full" disabled={busy || typed.trim().toUpperCase() !== CONFIRM}>Borrar mi cuenta</button>
+        <button type="button" className="link" disabled={busy} onClick={onCancel}>Cancelar</button>
+      </div>
+    </form>
+  )
+}
+
+function Row({ label, value, danger, onClick }: { label: string; value?: string; danger?: boolean; onClick?: () => void }) {
   return (
     <li>
       {onClick
-        ? <button type="button" className="rowlink" onClick={onClick}><span className="txt">{label}</span><span className="val">{value}</span></button>
+        ? <button type="button" className={danger ? 'rowlink danger' : 'rowlink'} onClick={onClick}><span className="txt">{label}</span><span className="val">{value}</span></button>
         : <span className="rowlink noarrow"><span className="txt">{label}</span><span className="val">{value}</span></span>}
     </li>
   )
 }
 
-const TITLES = { name: 'Nombre', nick: 'Nombre de usuario', password: 'Cambiar contraseña', plan: 'Tu suscripción' }
+const TITLES = { name: 'Nombre', nick: 'Nombre de usuario', password: 'Cambiar contraseña', plan: 'Tu suscripción', erase: '¿Borrar tu cuenta?' }
 
 /** `/perfil/cuenta`: el plan arriba y cada dato en su fila; al tocarla sale solo ese campo. */
 export function AccountPage() {
@@ -199,12 +241,15 @@ export function AccountPage() {
         <Row label="Contraseña" value={providers.includes('email') ? '••••••••' : 'Sin poner'} onClick={() => open('password')} />
       </ul>
       <p className="muted">Entras con {ways}.</p>
+      {/* Un administrador no puede: antes tiene que dejar de serlo */}
+      {!profile.is_admin && <ul className="grupo"><Row danger label="Borrar mi cuenta" onClick={() => open('erase')} /></ul>}
 
       {sheet && (
         <Sheet title={TITLES[sheet]} onClose={() => setSheet(null)}>
           {sheet === 'name' && names('name')}
           {sheet === 'nick' && names('nick')}
           {sheet === 'password' && <PasswordForm onChanged={refreshProfile} />}
+          {sheet === 'erase' && <DeleteForm userId={profile.id} coach={Boolean(profile.is_coach)} onCancel={() => setSheet(null)} />}
           {sheet === 'plan' && (
             <>
               <p className="sub">De momento no se cobra nada. La gestiona quien administra la app.</p>

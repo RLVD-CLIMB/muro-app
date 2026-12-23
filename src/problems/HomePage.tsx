@@ -223,7 +223,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
           )}
         </div>
         {error && <p role="alert" className="error browser-error">{error}</p>}
-        {!basic && <p role="status" className="muted read-only"><b>Solo lectura.</b> Puedes ver los bloques, pero no apuntar ni crear.</p>}
+        {!basic && shown?.is_private && <p role="status" className="muted read-only"><b>Solo lectura.</b> Puedes ver los bloques, pero no apuntar ni crear.</p>}
         {/* Arrastrar hacia arriba abre; otra vez, ya abierta, saca los filtros */}
         <ProblemCard open={pane !== null} onStep={step} head={<>{head}{actions}</>}
           onOpen={(open) => setPane(!open ? null : pane === null ? 'menu' : pane === 'menu' ? 'filtros' : pane)}>
@@ -276,7 +276,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
         </ProblemCard>
       </div>
       {logging && current?.id === logging && profile && (
-        <AscentSheet problemId={current.id} name={current.name} grade={problemGrade(current)}
+        <AscentSheet problemId={current.id} name={current.name} grade={problemGrade(current)} isPrivate={shown?.is_private}
           onClose={() => setLogging(null)} onSaved={() => { setDone(current.id); setLogging(null) }} />
       )}
       <TabBar />

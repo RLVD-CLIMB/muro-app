@@ -906,7 +906,10 @@ main:has(> .bulk) > .generic-new { margin-bottom: 90px; }
 .guest-map > * + * { margin-top: 0; }
 .guest-map .map { position: absolute; inset: 0 0 222px 0; height: auto; border-radius: 0 0 24px 24px; }
 .guest-map .locate { position: absolute; z-index: 3; right: 16px; bottom: 238px; width: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 50%; font-size: 1.25rem; background: rgba(40,40,44,0.86); color: #fff; }
-.gm-title { position: absolute; z-index: 3; left: 16px; right: 16px; top: max(16px, env(safe-area-inset-top)); padding: 12px 16px; border-radius: 16px; background: rgba(40,40,44,0.72); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); border: 0.5px solid rgba(255,255,255,0.2); }
+.gm-title { position: absolute; z-index: 3; left: 16px; right: 16px; top: max(16px, env(safe-area-inset-top)); padding: 12px 16px; border-radius: 16px; color: #fff; background: rgba(40,40,44,0.92); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); border: 0.5px solid rgba(255,255,255,0.2); }
+.gm-title .muted { color: rgba(255,255,255,0.85); }
+.gm-title .back-nav { color: #ff7a3d; }
+.guest-map .leaflet-top { top: calc(max(16px, env(safe-area-inset-top)) + 128px); } /* el zoom, debajo de la cabecera */
 .gm-title h1 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
 .gm-title p { margin: 2px 0 0; }
 .gm-bottom { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; display: grid; gap: 16px; padding: 0 0 max(16px, env(safe-area-inset-bottom)); }

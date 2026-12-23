@@ -6,7 +6,7 @@
 create function tests.test_20_visitante_ve_lo_publicado() returns setof text language plpgsql as $$
 begin
   perform tests.as_anon();
-  -- Los bloques solo los ve por guest_sample (270-cuentas-abiertas)
+  -- Los bloques solo los ve por guest_site_wall (320-muestra-por-sitio)
   return next is((select count(*)::int from public.problems where id = tests.id('PR1')), 0, 'no lee bloques de la tabla');
   return next is((select count(*)::int from public.wall_versions where id in (tests.id('V1'), tests.id('V2'))), 1, 've solo la versión publicada');
   return next is((select count(*)::int from public.panels where id in (tests.id('P1'), tests.id('P2'))), 1, 'no ve paneles de borradores');
@@ -18,7 +18,7 @@ create function tests.test_21_visitante_ve_el_autor() returns setof text languag
 begin
   perform tests.as_anon();
   return next is((select display_name from public.profiles where id = tests.uid('B')), null,
-    'no ve perfiles: el autor se lo da guest_sample');
+    'no ve perfiles: el autor se lo da guest_site_wall');
   return next is((select count(*)::int from public.profiles where id in (tests.uid('A'), tests.uid('B'), tests.uid('C'))), 0, 'ninguno');
   return next throws_ok($q$ select is_admin from public.profiles $q$, '42501', null,
     'no ve quién es admin');

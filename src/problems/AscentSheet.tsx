@@ -9,10 +9,10 @@ import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { doneToast } from './doneToast.ts'
 
-type AscentSheetProps = { problemId: string; name?: string; grade: number; onClose: () => void; onSaved: (grade: number) => void }
+type AscentSheetProps = { problemId: string; name?: string; grade: number; isPrivate?: boolean; onClose: () => void; onSaved: (grade: number) => void }
 
 /** Apuntar una ascensión: estrellas, intentos y el grado que propone quien la hace. */
-export function AscentSheet({ problemId, name, grade: initialGrade, onClose, onSaved }: AscentSheetProps) {
+export function AscentSheet({ problemId, name, grade: initialGrade, isPrivate, onClose, onSaved }: AscentSheetProps) {
   const [stars, setStars] = useState(0)
   const [grade, setGrade] = useState(initialGrade)
   const [attempts, setAttempts] = useState(0)
@@ -41,11 +41,11 @@ export function AscentSheet({ problemId, name, grade: initialGrade, onClose, onS
   // Mientras guarda no se cierra: reabrirla permitiría apuntar lo mismo dos veces
   const close = () => { if (!busy) onClose() }
 
-  // Avisar al abrir, no después de rellenarlo (la base lo rechaza igualmente)
-  if (!basic) {
+  // Sin Básica solo se apunta en paredes públicas. Avisar al abrir, no después de rellenarlo (la base lo rechaza igualmente)
+  if (!basic && isPrivate) {
     return (
       <Sheet title="¡Hecho!" onClose={onClose}>
-        <p>Tu cuenta está en solo lectura: puedes ver los bloques, pero no apuntar.</p>
+        <p>Esta pared es privada: puedes ver los bloques, pero para apuntar hace falta la Básica.</p>
         <div className="sheet-actions"><button type="button" onClick={onClose}>Entendido</button></div>
       </Sheet>
     )

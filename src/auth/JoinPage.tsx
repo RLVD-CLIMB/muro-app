@@ -3,6 +3,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useState, type FormEvent } from 'react'
 import { joinGroup, openAccount, JoinError } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
+import { PrivacyNote } from './PrivacyNote.tsx'
 
 function googleName(session: Session | null): string {
   const meta = session?.user.user_metadata ?? {}
@@ -60,6 +61,7 @@ export function JoinPage() {
       </form>
       <p className="muted">Ya tienes cuenta. Con el código del grupo (6 cifras) entras en sus paredes; sin él, la cuenta es gratuita: muros públicos.</p>
       {error && <p role="alert" className="error">{error}</p>}
+      <PrivacyNote />
       <button type="button" className="link" onClick={signOut}>Usar otro email</button>
       <TabBar />
     </main>

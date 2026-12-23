@@ -366,7 +366,7 @@ export function ProblemDetailPage() {
         </Sheet>
       )}
       {logging && canLog && profile && (
-        <AscentSheet problemId={problem.id} name={problem.name} grade={problemGrade(problem)} onClose={closeForm} onSaved={logged} />
+        <AscentSheet problemId={problem.id} name={problem.name} grade={problemGrade(problem)} isPrivate={wall?.version.is_private} onClose={closeForm} onSaved={logged} />
       )}
       <TabBar />
     </main>

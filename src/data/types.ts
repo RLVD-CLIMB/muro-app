@@ -1264,6 +1264,7 @@ export type Database = {
         Returns: string
       }
       create_generic_user: { Args: { name: string }; Returns: string }
+      delete_my_account: { Args: never; Returns: undefined }
       delete_problem: { Args: { p: string }; Returns: undefined }
       delete_user: { Args: { heir?: string; u: string }; Returns: undefined }
       delete_wall: { Args: { v: string }; Returns: string[] }
@@ -1298,14 +1299,9 @@ export type Database = {
       }
       redeem_wall_code: { Args: { code: string }; Returns: Json }
       rotate_wall_code: { Args: { v: string }; Returns: string }
-      guest_wall: {
-        Args: never
-        Returns: Json
-      }
       guest_locked_sites: { Args: never; Returns: { id: string; kind: string; lat: number; lng: number; name: string }[] }
       guest_site_photos: { Args: never; Returns: { image_path: string; site: string }[] }
       guest_site_wall: { Args: { site: string }; Returns: Json }
-      guest_sample: { Args: { lat: number; lng: number }; Returns: Json }
       open_account: {
         Args: { name: string }
         Returns: { id: string }

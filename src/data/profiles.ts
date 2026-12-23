@@ -1,3 +1,4 @@
+import { allRows } from './allRows.ts'
 import { cached } from './offlineCache.ts'
 import { wrongCode } from './sites.ts'
 import { supabase, type Profile } from './supabase.ts'
@@ -53,12 +54,28 @@ export async function joinGroup(code: string, name: string, extra?: { last_name:
 export async function openAccount(name: string, extra?: { last_name: string; nickname: string }): Promise<Profile> {
   if (await nicknameTaken(extra?.nickname ?? '')) throw new JoinError(NICKNAME_TAKEN)
   const { data, error } = await supabase.rpc('open_account', { name })
-  if (error || !data) throw toJoinError(error?.message ?? '')
+  if (error?.message.includes('Confirma tu email')) throw toJoinError(error.message)
+  if (error || !data) throw new JoinError('No se pudo crear la cuenta. Inténtalo de nuevo.')
   const profile = data as Profile
   if (extra && (extra.last_name || extra.nickname)) {
     await updateNames(profile.id, { first_name: name, ...extra }).catch(() => undefined)
   }
   return profile
+}
+
+/** Borra la cuenta de quien la pide: primero sus fotos y vídeos, que la base no puede borrar, y luego todo lo demás. */
+export async function deleteMyAccount(userId: string): Promise<void> {
+  const fail = () => new Error('No se pudo borrar la cuenta. Inténtalo de nuevo.')
+  const sent = await allRows((from, to) => supabase.from('messages').select('attachments').eq('sender_id', userId).order('id').range(from, to))
+  const mine = await allRows((from, to) => supabase.from('exercises').select('photo_path').eq('owner_id', userId).order('id').range(from, to))
+  const files = {
+    'chat-media': sent.flatMap((m) => ((m.attachments ?? []) as { path: string }[]).map((a) => a.path)),
+    'exercise-photos': mine.flatMap((e) => (e.photo_path ? [e.photo_path] : [])),
+  }
+  for (const [bucket, paths] of Object.entries(files)) {
+    if (paths.length && (await supabase.storage.from(bucket).remove(paths)).error) throw fail()
+  }
+  if ((await supabase.rpc('delete_my_account')).error) throw fail()
 }
 
 export type Names = { first_name: string; last_name: string; nickname: string }

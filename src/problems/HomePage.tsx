@@ -8,7 +8,6 @@ import { withReturn } from '../auth/LoginPage.tsx'
 import type { ProblemListItem } from '../data/problems.ts'
 import { wallBounds } from '../data/walls.ts'
 import { panelImageUrl } from '../data/wallsApi.ts'
-import { SaveButton } from '../folders/SaveButton.tsx'
 import { useFolders } from '../folders/useFolders.ts'
 import { DiceIcon, DoneIcon, FilterIcon, ListIcon } from '../ui/CardIcons.tsx'
 import { gradeLabel } from '../lib/grades.ts'
@@ -160,8 +159,6 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
     <button type="button" className="k-arrow" aria-label={d < 0 ? 'Bloque anterior' : 'Bloque siguiente'} disabled={list.length < 2} onClick={() => step(d)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg></button>
   )
-  const save = current ? <SaveButton compact className="k-ico" key={current.id} problem={current} folders={folders} returnPath={detailPath} />
-    : <button type="button" className="k-ico" disabled aria-label="Guardar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.500c0 5.100-7 9.500-7 9.500Z" /></svg></button>
   const rules = (
     <button type="button" className="k-rules rule-icons" aria-label="Qué significan los iconos" aria-pressed={legend === current?.id}
       onClick={() => current && setLegend(legend === current.id ? null : current.id)}>
@@ -177,13 +174,15 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
       <div className="k-top" aria-live="polite">
         <b className="grade">{current ? gradeLabel(problemGrade(current)) : '–'}</b>
         <div className="k-txt">
-          <h2>{current ? <Link to={guest ? withReturn('/login', detailPath) : detailPath}>{current.name}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></Link> : emptyText}</h2>
-          <p>{current ? <>{problemMeta({ ...current, setterName: '' })}{current.setterName && <> · {guest ? current.setterName
+          <h2>{current ? <Link to={guest ? withReturn('/login', detailPath) : detailPath}><span>{current.name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></Link> : emptyText}</h2>
+          <div className="k-line">
+            <p>{current ? <><span className="st">★</span>{problemMeta({ ...current, setterName: '' }).slice(1)}{current.setterName && <> · {guest ? current.setterName
             : <Link to={`/autor/${current.setter_id}`} state={{ back: `/?${params}`, label: 'Muro' }}>{current.setterName}</Link>}</>}</> : filteredOut && 'Prueba a quitar algún filtro'}</p>
+            {current && rules}
+          </div>
         </div>
-        {current && rules}
       </div>
-      <div className="k-acts">{arrow(-1)}{doneButton}{save}{arrow(1)}</div>
+      <div className="k-acts">{arrow(-1)}{doneButton}{arrow(1)}</div>
       {legend !== null && legend === current?.id && (
         <p className="globo" role="status">🦶 {current.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'} · 🤲 {current.no_sharing ? 'Prohibido compartir presa' : 'Se puede compartir presa'}</p>
       )}

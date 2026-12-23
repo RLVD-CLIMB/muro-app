@@ -14,31 +14,28 @@ type Props = {
   folders: Folders
   /** Adonde volver si antes hay que entrar o unirse */
   returnPath: string
-  /** En la ficha: solo el corazón */
-  compact?: boolean
   className?: string
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo guardar')
 
-/** «♡ Guardar» (o solo el corazón): en qué carpetas está el bloque. Los borradores no se guardan. */
-export function SaveButton({ problem, folders, returnPath, compact, className = 'save' }: Props) {
+/** «♡ Guardar»: en qué carpetas está el bloque. Los borradores no se guardan. */
+export function SaveButton({ problem, folders, returnPath, className = 'save' }: Props) {
   const { session, profile } = useAuth()
   const [open, setOpen] = useState(false)
   if (problem.is_draft) return null
-  const label = compact ? { 'aria-label': 'Guardar', title: 'Guardar' } : {}
   if (!profile) {
     return (
-      <Link className={className} to={withReturn(session ? '/unirse' : '/login', returnPath)} {...label}>
-        <HeartIcon />{!compact && 'Guardar'}
+      <Link className={className} to={withReturn(session ? '/unirse' : '/login', returnPath)}>
+        <HeartIcon />Guardar
       </Link>
     )
   }
   const saved = folders.folders?.some((f) => f.problemIds.includes(problem.id))
   return (
     <>
-      <button type="button" className={className} aria-pressed={Boolean(saved)} onClick={() => setOpen(true)} {...label}>
-        <HeartIcon />{!compact && 'Guardar'}
+      <button type="button" className={className} aria-pressed={Boolean(saved)} onClick={() => setOpen(true)}>
+        <HeartIcon />Guardar
       </button>
       {/* Al body: dentro de la tarjeta, la hoja se quedaba encerrada en ella */}
       {open && createPortal(<SaveSheet problem={problem} folders={folders} onClose={() => setOpen(false)} />, document.body)}

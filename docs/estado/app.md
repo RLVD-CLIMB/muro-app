@@ -10,7 +10,8 @@ Todo el código está en `main` y desplegado en Cloudflare (2026-12-23, `c07513c
 ## En pruebas (rama `rediseno`, 2026-12-23): sin publicar
 - **«¡Hecho!» sin cobertura:** `src/data/pendingAscents.ts` lo guarda en el móvil (por cuenta) y lo envía al volver la red; el id nace en el móvil para que no se duplique. Avisa `OfflineBanner`.
 - **«¡Hecho!» a pantalla completa** (maqueta 3): `AscentSheet.tsx` con `Sheet full`; intentos y nota obligatorios; al guardar enseña puntos, puesto y corona (`doneResult.ts`). `onSaved` se llama al guardar y `onClose` al cerrar.
-- **Información del bloque por apartados** (maqueta 1): `ProblemDetailPage.tsx`, con «Guardar» junto a «¡Hecho!» y una fila por persona. Falta quitar el corazón de la tarjeta: va con la variante de tarjeta que se elija.
+- **Información del bloque por apartados** (maqueta 1): `ProblemDetailPage.tsx`, con «Guardar» junto a «¡Hecho!» y una fila por persona.
+- **Tarjeta del bloque** (opción A): nivel grande sin recuadro, todo centrado, datos en una línea, flechas anchas (`.k-arrow`) y sin corazón. El nombre largo se corta con puntos suspensivos.
 - **Fotos de paredes privadas:** el bucket `wall-photos` deja de ser público (`20270114100000`); la app pide enlaces firmados de 24 h (`signPhotos`).
 - **Despedida del muro:** último día **opcional** (`wall_versions.ends_on`, `20270114090000`) en Paredes → ⋯; aviso en Comunidad dos semanas antes y dos después, página `/despedida/:id`. No apaga la pared.
 - **Detalles de la revisión:** confirmaciones en hoja propia (`src/ui/ask.ts`; no usar `window.confirm`), datos internos del perfil ajeno cerrados (`20270114110000`, `my_profile()` y `client_levels()`), tamaños de letra y redondeos unificados, pestañas naranjas también en Entreno.

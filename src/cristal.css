@@ -91,31 +91,33 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .k-site span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k-site svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
 .home .pcard .card-head { padding: 0 14px 12px; }
-.k-top { display: flex; align-items: center; gap: 12px; min-height: 52px; }
-.k-top .grade { flex: none; min-width: 3.4rem; font-size: 2rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--accent); }
-.k-txt { flex: 1; min-width: 0; }
-.k-txt :is(h2, p) { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pcard .k-txt h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
-.k-txt h2 a { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; color: var(--text); text-decoration: none; position: relative; }
+/* Nivel, nombre y datos, juntos y centrados en la tarjeta */
+.k-top { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 46px; }
+.k-top .grade { flex: none; font-size: 2.125rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--accent-text, var(--accent)); }
+.k-txt { min-width: 0; }
+.k-txt :is(h2, p, h2 span) { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard .k-txt h2 { font-size: 1.25rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.25; }
+.k-txt h2 a { display: flex; align-items: center; gap: 3px; color: var(--text); text-decoration: none; position: relative; }
 .k-txt h2 a::after { content: ''; position: absolute; inset: -12px -8px -2px; }
 .k-txt h2 svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.k-txt p { min-height: 1.4em; font-size: .875rem; line-height: 1.4; color: var(--muted); }
+.k-line { display: flex; align-items: center; gap: 6px; }
+.k-txt p { min-width: 0; min-height: 1.4em; font-size: .9375rem; line-height: 1.4; color: var(--muted); }
 .k-txt p a { position: relative; color: var(--accent-text, var(--accent)); font-weight: 600; text-decoration: none; }
-.k-txt p a::after { content: ''; position: absolute; inset: -4px -10px -14px; }
-.pcard .k-rules { flex: none; gap: 4px; min-width: 60px; min-height: 44px; justify-content: flex-end; }
-.pcard .k-rules .rule-icon { width: 26px; height: 26px; }
+.k-txt p a::after { content: ''; position: absolute; inset: -4px -4px -12px -8px; }
+.pcard .k-rules { flex: none; position: relative; color: var(--muted); gap: 6px; width: auto; min-width: 0; min-height: 0; margin: 0; padding: 0; }
+.k-rules::after { content: ''; position: absolute; inset: -12px -14px -12px -2px; }
+.pcard .k-rules .rule-icon { width: 20px; height: 20px; }
 /* Qué significan los iconos: encima de la ficha, y se va solo */
-.pcard .globo { left: auto; right: 0; max-width: 100%; white-space: normal; pointer-events: none; animation: aviso 5s linear both; }
-.pcard .globo::after { left: auto; right: 34px; }
+.pcard .globo { left: 0; right: 0; width: fit-content; max-width: 100%; margin-inline: auto; white-space: normal; pointer-events: none; animation: aviso 5s linear both; }
+.pcard .globo::after { display: none; }
 @keyframes aviso { 0%, 100% { opacity: 0; } 4%, 88% { opacity: 1; } }
 /* Con la lista abierta la ficha llega arriba del todo: el aviso sale debajo de los botones */
-.pcard.open:has(.card-list) .globo { bottom: auto; top: 136px; }
-.pcard.open:has(.card-list) .globo::after { display: none; }
-.k-acts { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.k-arrow, .pcard .k-ico { flex: none; display: grid; place-items: center; width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); }
-.k-arrow svg, .k-ico svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.pcard .k-ico[aria-pressed='true'] svg { fill: #ef4444; stroke: #ef4444; }
-.k-done { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 1.0625rem; text-decoration: none; }
+.pcard.open:has(.card-list) .globo { bottom: auto; top: 142px; }
+.k-acts { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+/* Anchas, para no fallar con el dedo; se encogen antes de apretar «¡Hecho!» */
+.k-arrow { flex: none; display: grid; place-items: center; width: clamp(64px, calc(37.7vw - 59px), 88px); height: 56px; min-height: 56px; padding: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); }
+.k-arrow svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.k-done { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 56px; white-space: nowrap; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 1.0625rem; text-decoration: none; }
 .k-done .card-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; }
 .k-done.hecho { background: var(--ok); color: #04210d; }
 .k-done.off { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted); }
@@ -259,7 +261,7 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .figures > div, .opinions > div { display: flex; flex-direction: column-reverse; gap: 1px; }
 .figures > div { padding: 14px 4px 12px; }
 .figures dd, .opinions dd { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
-.figures .st { color: #facc15; } @media (prefers-color-scheme: light) { .figures .st { color: #b07a00; } }
+.st { color: #facc15; } @media (prefers-color-scheme: light) { .st { color: #b07a00; } }
 .figures dt { font-size: .8125rem; color: var(--muted); }
 .info-box { margin: 0 0 12px; padding: 16px; }
 :root .info-box h2 { margin: 0 0 10px; font-size: 1.0625rem; font-weight: 700; }

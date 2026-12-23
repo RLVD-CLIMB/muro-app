@@ -100,7 +100,7 @@ test('la tarjeta cerrada resume el bloque, el muro está en foco y las pestañas
   await found(/Travesía/)
   expect(container.querySelector('.k-top')).toHaveTextContent(/★ 4,2 · 12 rep/)
   await vi.waitFor(() => expect(container.querySelector('.wall-viewer')).toBeInTheDocument())
-  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Entrar', 'Travesía', 'Ana', '¡Hecho!', 'Guardar', 'Bloques', 'Crear', 'Comunidad', 'Entreno'])
+  expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['Entrar', 'Travesía', 'Ana', '¡Hecho!', 'Bloques', 'Crear', 'Comunidad', 'Entreno'])
   expect(screen.getByRole('link', { name: 'Ana' })).toHaveAttribute('href', expect.stringMatching(/^\/autor\//))
   expect(screen.getByRole('link', { name: '¡Hecho!' })).toHaveTextContent('¡Hecho!')
   expect(screen.queryByRole('button', { name: 'Filtros' })).not.toBeInTheDocument()
@@ -343,63 +343,10 @@ test('Borradores lista todos los propios: se editan los de la pared actual y se 
   expect(screen.queryByText('A medias')).not.toBeInTheDocument()
 })
 
-test('sin cuenta, Guardar lleva a entrar y no hay carpetas', async () => {
+test('sin cuenta no hay carpetas', async () => {
   renderAt('/?ver=lista')
   await found(/Travesía/)
-  expect(screen.getByRole('link', { name: 'Guardar' })).toHaveAttribute('href', `/login?volver=${encodeURIComponent('/bloques/a')}`)
   expect(screen.queryByRole('group', { name: 'Carpetas' })).not.toBeInTheDocument()
-})
-
-test('guardar en Favoritos la crea la primera vez, y desmarcar quita', async () => {
-  const user = userEvent.setup()
-  m.profile = me
-  f.createFavorites.mockResolvedValue(folder('fav', 'Favoritos', [], true))
-  renderAt()
-  await found(/Travesía/)
-  await user.click(button(/Guardar/))
-  const box = await screen.findByRole('button', { name: 'Favoritos' })
-  await user.click(box)
-  expect(f.createFavorites).toHaveBeenCalled()
-  expect(f.addToFolder).toHaveBeenCalledWith('fav', 'a')
-  expect(box).toHaveAttribute('aria-pressed', 'true')
-  await user.click(box)
-  expect(f.removeFromFolder).toHaveBeenCalledWith('fav', 'a')
-  expect(box).toHaveAttribute('aria-pressed', 'false')
-})
-
-test('si guardar falla, la casilla vuelve atrás y lo dice', async () => {
-  const user = userEvent.setup()
-  m.profile = me
-  f.listFolders.mockResolvedValue([folder('x', 'Calentar')])
-  f.addToFolder.mockRejectedValueOnce(new Error('No se pudo guardar'))
-  renderAt()
-  await found(/Travesía/)
-  await user.click(button(/Guardar/))
-  const box = await screen.findByRole('button', { name: 'Calentar' })
-  await user.click(box)
-  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
-  expect(box).toHaveAttribute('aria-pressed', 'false')
-})
-
-test('carpeta nueva desde Guardar mete el bloque; un nombre repetido no llega a la base', async () => {
-  const user = userEvent.setup()
-  m.profile = me
-  f.listFolders.mockResolvedValue([folder('x', 'Calentar')])
-  f.createFolder.mockResolvedValue(folder('y', 'Proyectos'))
-  renderAt()
-  await found(/Travesía/)
-  await user.click(button(/Guardar/))
-  await user.click(await screen.findByRole('button', { name: 'Carpeta nueva' }))
-  const input = screen.getByLabelText('Nombre de la carpeta')
-  await user.type(input, 'calentar')
-  await user.click(button('Crear'))
-  expect(screen.getByRole('alert')).toHaveTextContent('Ya tienes una carpeta con ese nombre')
-  expect(f.createFolder).not.toHaveBeenCalled()
-  await user.clear(input)
-  await user.type(input, 'Proyectos')
-  await user.click(button('Crear'))
-  expect(f.createFolder).toHaveBeenCalledWith('Proyectos')
-  expect(f.addToFolder).toHaveBeenCalledWith('y', 'a')
 })
 
 test('elegir una carpeta deja solo sus bloques; una que no existe muestra todo', async () => {

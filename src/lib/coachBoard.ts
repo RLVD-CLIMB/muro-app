@@ -10,9 +10,15 @@ export type Alert = { client: string; ref: string; text: string; date?: string }
 export type Dot = 'ok' | 'skip' | 'pend' | ''
 export type ClientRow = { week: Dot[]; done: number; of: number; attention?: { text: string; tone: 'bad' | 'acc' | 'warn' } }
 
-const HURTS = /molest|dolor|doler|dol[ií]|duel[ea]|lesi[oó]n|pinchazo/i
+const HURTS = /molest|dolor|doler|dol[ií]|duel[ea]|lesi[oó]n|pinchazo|un tir[oó]n|tirones/i
+// Al acabar se pregunta por las molestias: a veces se contesta solo con el sitio («el codo derecho»)
+const PLACE = /\b(codos?|hombros?|muñecas?|rodillas?|espalda|cuello|antebrazos?|el dedo)\b/i
+const FINE = /\b(bien|mejor|buen[ao]?s?|genial|perfect[ao])\b/i
 /** ¿El comentario habla de una molestia? «Sin molestias» no cuenta. */
-export const hurts = (comment: string) => HURTS.test(comment.replace(/\b(sin|ning[uú]na?)\s+(molestias?|dolor(es)?)\b/gi, ''))
+export const hurts = (comment: string) => {
+  const text = comment.replace(/\b(sin|ning[uú]na?)\s+(molestias?|dolor(es)?)\b/gi, '')
+  return HURTS.test(text) || (PLACE.test(text) && !FINE.test(text))
+}
 const DAY = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 const listed = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l.at(-1)}`)
 const capital = (t: string) => t[0]!.toUpperCase() + t.slice(1)

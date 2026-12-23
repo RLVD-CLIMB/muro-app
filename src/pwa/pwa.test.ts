@@ -22,8 +22,8 @@ describe('manifest de la PWA', () => {
     expect(manifest.scope).toBe('./')
   })
 
-  test('colores tomados de src/styles.css', () => {
-    const styles = read('src/styles.css')
+  test('colores tomados de src/cristal.css, que es el fondo que se ve', () => {
+    const styles = read('src/cristal.css')
     const bg = /--bg:\s*(#[0-9a-fA-F]{6})/.exec(styles)?.[1]
     expect(bg).toBeDefined()
     expect(manifest.background_color).toBe(bg)

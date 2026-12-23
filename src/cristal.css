@@ -42,19 +42,24 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 /* ───── Cristal: todo flota sobre una luz naranja; capas translúcidas y muy redondas ───── */
 :root { --radius: 24px; --bg: #0b0807; --glass: rgba(58,50,48,.46); --edge: rgba(255,255,255,.2); --glow: color-mix(in srgb, #ff7a3d 34%, transparent); --glow2: color-mix(in srgb, #c2348a 24%, transparent); }
 /* El brillo de las esquinas va en una capa fija, no con background-attachment: en iPhone eso se mueve con la página */
-:root { --brillo: radial-gradient(90% 38% at 88% -4%, var(--glow), transparent 72%), radial-gradient(90% 40% at 0% 104%, var(--glow2), transparent 72%); }
+/* La web instalada empieza debajo de la barra del iPhone, y esa franja la pinta iOS lisa: el brillo de arriba es redondo y se apaga antes de llegar al borde, para que no se vea el corte */
+:root { --brillo: radial-gradient(86% 150px at 100% 150px, color-mix(in srgb, var(--glow) 82%, transparent), color-mix(in srgb, var(--glow) 58%, transparent) 30%, color-mix(in srgb, var(--glow) 22%, transparent) 66%, transparent), radial-gradient(90% 40% at 0% 104%, var(--glow2), transparent 72%); }
 :root body { background: var(--bg); }
 :root body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--brillo); }
-:root .home .stage { background: var(--brillo), var(--bg); }
 /* El difuminado sobre las pestañas lleva el mismo brillo: si no, lo tapa */
 :root .narrow:has(.tab-bar)::after { background: var(--bg); background-image: var(--brillo); background-size: 100vw 100dvh; background-position: 0 100%; -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px); }
 :root main { background: none; }
-:root .home .stage { background-color: #0b0807; }
+/* El muro va siempre sobre oscuro. En oscuro deja ver el brillo de toda la app; en claro lleva el suyo, medido con la pantalla entera para que no haya dos */
+:root .home .stage { background: none; }
 :root .home .wall-viewer { background: none; }
 :root .wall-header h1 img { -webkit-mask-image: radial-gradient(50% 42%, #000 78%, transparent); mask-image: radial-gradient(50% 42%, #000 78%, transparent); }
 @media (prefers-color-scheme: dark) { :root .detail-wall .wall-viewer { background: none; } }
 :root :is(.tab-bar, .pcard) { background: var(--glass); -webkit-backdrop-filter: blur(30px) saturate(190%); backdrop-filter: blur(30px) saturate(190%); border: .5px solid var(--edge); box-shadow: inset 0 1px 0 var(--edge), 0 14px 40px rgba(0,0,0,.36); }
 :root .pcard { border-radius: 34px; }
+/* Sin avivar el color de detrás: el brillo de abajo se ve igual que en las demás pantallas */
+:root .pcard:not(.open) { -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+/* Lo que se desplaza se funde con el borde, sin esquinas cortadas */
+:root .pcard.open .card-more { border-top: 0; padding-bottom: 32px; -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 32px), transparent); }
 :root .pcard.open, :root .sheet { background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%); }
 :root .sheet { border-radius: 36px; margin: 0 8px max(8px, env(safe-area-inset-bottom)); width: calc(100% - 16px); }
 :root main :is(.card, .menu, .grupo, .tiles > div, .menu-link.mi-roco, .plan-card, .detail-data, .rows, .daylist, .reto, .king, .medals li, .chart-box, details.group:not(.menu *), .admin-tiles a, .grade-points li, .generic-new, .gp-frame, .climb-week, .empty, .tool, .grp-card, .hoy-box, .at-list, .conv-list, .cl-list, .at-grp, .all-ok, .plazas, .grupos-link, .site-card, .adm-site, .vis-card, .code-card, .wall-card, .three li, .slide, .showcase li, .cal-week, .cal-month, .actividad a) { background: var(--glass); border: .5px solid var(--edge); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--edge) 60%, transparent); }
@@ -69,22 +74,23 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 
 @media (prefers-color-scheme: light) {
   :root { --bg: #f6f1ee; --glass: rgba(255,255,255,.58); --edge: rgba(255,255,255,.9); --glow: color-mix(in srgb, #ff7a3d 38%, transparent); --glow2: color-mix(in srgb, #ff9ac0 34%, transparent); }
+  :root .home .stage { background: var(--brillo), #0b0807; background-size: 100% 100dvh; background-repeat: no-repeat; }
   :root .home .pcard:not(.open) { background: rgba(255,250,247,.88); }
 }
 @media (prefers-reduced-transparency: reduce) { :root :is(.tab-bar, .pcard, .sheet) { background: var(--surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
 
 /* ───── Pantalla de bloques ───── */
 .wall-header { gap: 8px; padding-left: 12px; }
-.wall-header h1 { flex: none; gap: 2px; font-size: 1.25rem; font-weight: 800; letter-spacing: -.04em; }
+.wall-header h1 { flex: none; gap: 2px; font-size: 1.5rem; font-weight: 800; letter-spacing: -.04em; }
 .wall-header h1 img { width: 38px; height: 38px; }
 /* En móviles estrechos manda el nombre del rocódromo: sobra el dibujo */
 @media (max-width: 379px) { .wall-header h1 img { display: none; } }
 .wall-header:has(.profile-button) { padding-right: 68px; }
 .wall-header .enter-btn { flex: none; }
 /* El rocódromo, en la misma línea que el nombre de la app y pegado a la foto */
-.wall-header .k-site { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; align-items: center; gap: 2px; width: auto; min-height: 44px; padding: 0 6px 0 12px; border: 0; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font-size: .875rem; letter-spacing: -.01em; font-weight: 600; text-decoration: none; }
+.wall-header .k-site.k-site { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; align-items: center; gap: 2px; width: auto; min-height: 44px; padding: 0 6px 0 12px; border: 0; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font-size: .8125rem; font-weight: 600; text-decoration: none; }
 .k-site span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.k-site svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
+.k-site svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
 .home .pcard .card-head { padding: 0 14px 12px; }
 .k-top { display: flex; align-items: center; gap: 12px; min-height: 52px; }
 .k-top .grade { flex: none; min-width: 3.4rem; font-size: 2.1rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--accent); }
@@ -99,7 +105,14 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .k-txt p a::after { content: ''; position: absolute; inset: -4px -10px -14px; }
 .pcard .k-rules { flex: none; gap: 4px; min-width: 60px; min-height: 44px; justify-content: flex-end; }
 .pcard .k-rules .rule-icon { width: 26px; height: 26px; }
-.k-acts { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+/* Qué significan los iconos: encima de la ficha, y se va solo */
+.pcard .globo { left: auto; right: 0; max-width: 100%; white-space: normal; pointer-events: none; animation: aviso 5s linear both; }
+.pcard .globo::after { left: auto; right: 34px; }
+@keyframes aviso { 0%, 100% { opacity: 0; } 4%, 88% { opacity: 1; } }
+/* Con la lista abierta la ficha llega arriba del todo: el aviso sale debajo de los botones */
+.pcard.open:has(.card-list) .globo { bottom: auto; top: 136px; }
+.pcard.open:has(.card-list) .globo::after { display: none; }
+.k-acts { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .k-arrow, .pcard .k-ico { flex: none; display: grid; place-items: center; width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); }
 .k-arrow svg, .k-ico svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .pcard .k-ico[aria-pressed='true'] svg { fill: #ef4444; stroke: #ef4444; }
@@ -119,8 +132,8 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 .t-card .grade-range { min-height: 44px; }
 .t-card .grade-end { min-width: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .t-card .grade-end:last-child { text-align: right; }
-.t-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-.pcard .t-quick button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; border-radius: 16px; border: 2px solid transparent; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font-size: .8125rem; font-weight: 600; line-height: 1.25; }
+.t-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pcard .t-quick button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 56px; padding: 4px 2px; border-radius: 20px; border: 2px solid transparent; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font-size: .8125rem; font-weight: 600; line-height: 1.25; }
 .t-quick small { font-size: .75rem; font-weight: 500; color: var(--muted); }
 .pcard .t-quick button[aria-pressed='true'] { border-color: var(--accent); }
 .t-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 56px; }

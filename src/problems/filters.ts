@@ -12,7 +12,6 @@ export type ProblemFilter = {
   feet?: 'free' | 'marked'
   sharing?: 'allowed' | 'forbidden'
   sort: 'newest' | 'popular' | 'grade' | 'gradeDesc'
-  minRepeats?: number
   /** Semilla del modo aleatorio: manda sobre `sort` */
   random?: number
 }
@@ -38,9 +37,7 @@ export function filterFromParams(p: URLSearchParams): ProblemFilter {
   const sort = p.get('orden')
   const feet = p.get('pies')
   const sharing = p.get('compartir')
-  const minRepeats = parseInteger(p.get('rep'), 1, 1_000_000)
   const random = parseInteger(p.get('azar'), 1, 1_000_000)
-  if (minRepeats !== undefined) f.minRepeats = minRepeats
   if (random !== undefined) f.random = random
   if (gradeMin !== undefined) f.gradeMin = gradeMin
   if (gradeMax !== undefined) f.gradeMax = gradeMax
@@ -69,7 +66,6 @@ export function filterToParams(f: ProblemFilter): URLSearchParams {
   if (f.feet) p.set('pies', f.feet === 'free' ? 'libres' : 'marcados')
   if (f.sharing) p.set('compartir', f.sharing === 'allowed' ? 'si' : 'no')
   if (f.sort !== 'newest') p.set('orden', f.sort)
-  if (f.minRepeats !== undefined) p.set('rep', String(f.minRepeats))
   if (f.random !== undefined) p.set('azar', String(f.random))
   return p
 }
@@ -89,7 +85,7 @@ export function problemMeta(r: ProblemListItem): string {
   return `★ ${stars} · ${r.repeats} rep.${r.setterName ? ` · ${r.setterName}` : ''}`
 }
 
-const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'creador', 'hechos', 'orden', 'pies', 'compartir', 'rep', 'azar']
+const FILTER_KEYS = ['gmin', 'gmax', 'stars', 'autor', 'creador', 'hechos', 'orden', 'pies', 'compartir', 'azar']
 
 /** Cambia los filtros de una URL sin tocar el resto de sus parámetros. */
 export function withFilter(current: URLSearchParams, f: ProblemFilter): URLSearchParams {
@@ -119,7 +115,6 @@ export function applyFilter(rows: ProblemListItem[], f: ProblemFilter, myAscents
     if (f.gradeMin !== undefined && problemGrade(r) < f.gradeMin) return false
     if (f.gradeMax !== undefined && problemGrade(r) > f.gradeMax) return false
     if (f.minStars !== undefined && (r.avg_stars ?? 0) < f.minStars) return false
-    if (f.minRepeats !== undefined && r.repeats < f.minRepeats) return false
     if (f.setterId !== undefined && r.setter_id !== f.setterId) return false
     if (f.setterText && !plain(r.setterName).includes(plain(f.setterText))) return false
     if (f.done === 'mine' && !myAscents.has(r.id)) return false

@@ -108,7 +108,7 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 
 ## Estilo Cristal, bloques reordenados y página de autor (2026-12-23, rama `rediseno`, en la vista previa)
 - Elegidos por el usuario en maqueta: estilo A · Cristal, orden 1 de la pantalla de bloques y página de autor 2. Reglas en `docs/identidad-visual.md`; estilos en `src/cristal.css`.
-- **Bloques:** cabecera en una línea, ficha con dos filas fijas (nombre → detalle, autor → su página, flechas junto a «¡Hecho!»). **Filtros** (`FilterPanel.tsx`): fuera, Grado, Hechos y Orden; en «Más filtros», Estrellas, Autor (texto, desde tres letras, `?creador=`), Pies, Compartir, Repetido y Montaje. Atajos: «Mi nivel ±1», «Para calentar» y «Retos +1 +2».
+- **Bloques:** cabecera en una línea, ficha con dos filas fijas (nombre → detalle, autor → su página, flechas junto a «¡Hecho!»). **Filtros** (`FilterPanel.tsx`): fuera, Grado, Hechos y Orden; en «Más filtros», Estrellas, Autor (texto, desde tres letras, `?creador=`), Pies, Compartir y Pared. Atajos, en su propia fila bajo Grado: «Mi nivel ±1», «Para calentar» y «Retos +1 +2». El filtro de repeticiones (`?rep=`) se quitó. El aviso de pies y manos sale encima de la ficha y se va a los 5 s.
 - **Página de autor** (`/autor/:id`, `SetterPage.tsx`, solo con cuenta): bloques, repeticiones, nota media y actividad por semanas. No dice qué escala esa persona ni quién repite sus bloques.
 - **Movimiento** entre pantallas y hojas con View Transitions; donde no existen, cambia sin animación.
 - Sin base de datos nueva. Falta: probar en iPhone y publicar en la app principal (solo cuando lo diga el usuario), junto con «Pedir código» y las migraciones `20270111100000`, `20270111110000` y `20270112100000`.

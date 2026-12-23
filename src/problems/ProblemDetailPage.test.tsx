@@ -118,7 +118,7 @@ test('muestra grado, nombre, estrellas, reglas y datos, con el muro marcado', as
   expect(stat('Grado de la gente')).toHaveTextContent('7A')
   expect(screen.getByText(/★ 4,2 · 12 repeticiones/)).toBeInTheDocument()
   expect(screen.getByRole('list', { name: 'Reglas' })).toHaveTextContent('Pies libres')
-  expect(screen.getByText('Sin la arista')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Comentario del autor' }).nextSibling).toHaveTextContent('Sin la arista')
   expect(container.querySelector('image[data-layer="color"]')).toBeInTheDocument()
   expect(m.loadProblem).toHaveBeenCalledWith('a')
   expect(m.loadVersion).toHaveBeenCalledWith('v1')

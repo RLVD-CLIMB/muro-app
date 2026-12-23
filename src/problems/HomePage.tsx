@@ -31,6 +31,8 @@ import { wallGap } from './wallGap.ts'
 type Pane = null | 'menu' | 'filtros' | 'lista'
 
 const NONE: ProblemListItem[] = []
+/** Lo que dura el aviso de pies y manos; el fundido de `.globo` en cristal.css dura lo mismo */
+const LEGEND_MS = 5000
 
 /** La principal: el muro con un bloque pintado, y la tarjeta para elegirlo. `guest` es lo que se ve sin cuenta. */
 export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChangeSite?: () => void }) {
@@ -147,6 +149,11 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
   const emptyText = loading ? 'Cargando…' : filteredOut ? 'Ningún bloque' : inside ? 'Carpeta vacía' : 'Aún no hay bloques'
 
   const [legend, setLegend] = useState<string | null>(null)
+  useEffect(() => {
+    if (legend === null) return
+    const timer = setTimeout(() => setLegend(null), LEGEND_MS)
+    return () => clearTimeout(timer)
+  }, [legend])
   const [logging, setLogging] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const arrow = (d: 1 | -1) => (
@@ -176,12 +183,10 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
         </div>
         {current && rules}
       </div>
-      <div className="k-acts">
-        {legend !== null && legend === current?.id && (
-          <p className="globo" role="status">🦶 {current.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'} · 🤲 {current.no_sharing ? 'Prohibido compartir presa' : 'Se puede compartir presa'}</p>
-        )}
-        {arrow(-1)}{doneButton}{save}{arrow(1)}
-      </div>
+      <div className="k-acts">{arrow(-1)}{doneButton}{save}{arrow(1)}</div>
+      {legend !== null && legend === current?.id && (
+        <p className="globo" role="status">🦶 {current.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'} · 🤲 {current.no_sharing ? 'Prohibido compartir presa' : 'Se puede compartir presa'}</p>
+      )}
     </>
   )
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import type { ProblemListItem } from '../data/problems.ts'
@@ -147,7 +147,7 @@ test('un segundo arrastre hacia arriba abre Filtros; el botón sigue funcionando
   const user = userEvent.setup()
   renderAt()
   await found(/Travesía/)
-  const filters = () => screen.queryByRole('group', { name: 'Montaje' })
+  const filters = () => screen.queryByRole('group', { name: 'Pared' })
   swipeCard('up')
   expect(button('Filtros')).toHaveAttribute('aria-pressed', 'false')
   expect(filters()).not.toBeInTheDocument()
@@ -170,7 +170,7 @@ test('el segundo arrastre vale también empezando en la fila de botones', async 
   swipeCard('up')
   fireEvent.pointerDown(button('Aleatorio'), { clientX: 100, clientY: 300 })
   fireEvent.pointerUp(button('Aleatorio'), { clientX: 100, clientY: 240 })
-  expect(screen.getByRole('group', { name: 'Montaje' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'Pared' })).toBeInTheDocument()
 })
 
 test('arrastrar hacia arriba abre; hacia abajo o tocar el asa cierra', async () => {
@@ -231,7 +231,7 @@ test('marcar otra pared suma sus bloques, todos con miniatura; uno de una pared 
   await found(/Travesía/)
   expect(m.listProblems).toHaveBeenCalledTimes(1)
   await openCard(user, 'Filtros')
-  const walls = screen.getByRole('group', { name: 'Montaje' })
+  const walls = screen.getByRole('group', { name: 'Pared' })
   expect(within(walls).getByRole('button', { name: 'Noviembre' })).toBeInTheDocument()
   await user.click(within(walls).getByRole('button', { name: 'Noviembre' }))
   expect(screen.getByRole('button', { name: 'Noviembre', pressed: true })).toBeInTheDocument()
@@ -262,7 +262,7 @@ test('la última pared marcada no se puede desmarcar', async () => {
   renderAt()
   await found(/Travesía/)
   await openCard(user, 'Filtros')
-  const walls = screen.getByRole('group', { name: 'Montaje' })
+  const walls = screen.getByRole('group', { name: 'Pared' })
   await user.click(within(walls).getByRole('button', { name: 'Noviembre' }))
   await user.click(screen.getByRole('button', { name: 'Noviembre', pressed: true }))
   expect(ruta()).toBe('/')
@@ -284,13 +284,27 @@ test('Aleatorio baraja, cierra la tarjeta y al tocarlo otra vez vuelve al orden 
   expect(ruta()).toBe('/')
 })
 
+test('el aviso de pies y manos se va solo a los cinco segundos', async () => {
+  renderAt()
+  await found(/./)
+  const icons = await screen.findByRole('button', { name: 'Qué significan los iconos' })
+  vi.useFakeTimers()
+  try {
+    fireEvent.click(icons)
+    expect(screen.getByText(/Solo pies marcados/)).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(4900) })
+    expect(screen.getByText(/Solo pies marcados/)).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.queryByText(/Solo pies marcados/)).not.toBeInTheDocument()
+  } finally { vi.useRealTimers() }
+})
+
 test('los filtros se aplican al muro y «Quitar filtros» conserva la pared', async () => {
   const user = userEvent.setup()
   renderAt('/?paredes=v0')
   await found(/Diedro/)
   await openCard(user, 'Filtros')
-  await user.click(within(screen.getByRole('group', { name: 'Repeticiones' })).getByRole('button', { name: 'Da igual' }))
-  await user.click(screen.getByRole('button', { name: '5 veces o más' }))
+  await user.click(within(screen.getByRole('group', { name: 'Estrellas' })).getByRole('button', { name: '5' }))
   expect(title()).toHaveTextContent('Ningún bloque')
   expect(screen.getByText('Prueba a quitar algún filtro')).toBeInTheDocument()
   await user.click(button('Quitar filtros (1)'))

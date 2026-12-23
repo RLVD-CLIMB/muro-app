@@ -49,7 +49,7 @@ export function FilterPanel({ filter, onChange, onClear, count, walls, selected,
     { label: 'Para calentar', patch: range(warm[0], warm[1]) },
     { label: 'Retos +1 +2', patch: range(now + 1, now + 2) },
   ]
-  const active = [filter.gradeMin ?? filter.gradeMax, filter.minStars, filter.setterId ?? filter.setterText, filter.done, filter.feet, filter.sharing, filter.minRepeats].filter((x) => x !== undefined).length
+  const active = [filter.gradeMin ?? filter.gradeMax, filter.minStars, filter.setterId ?? filter.setterText, filter.done, filter.feet, filter.sharing].filter((x) => x !== undefined).length
   const [author, setAuthor] = useState(filter.setterText ?? '')
   const chosenAuthor = filter.setterId && problems.find((p) => p.setter_id === filter.setterId)?.setterName
 
@@ -63,19 +63,19 @@ export function FilterPanel({ filter, onChange, onClear, count, walls, selected,
       <section className="t-card">
         <h3>Grado</h3>
         <GradeRange min={filter.gradeMin} max={filter.gradeMax} onChange={onChange} />
-        {quick.length > 0 && (
-          <div className="t-quick" role="group" aria-label="Atajos de grado">
-            {quick.map(({ label, patch }) => {
-              const on = filter.gradeMin === patch.gradeMin && filter.gradeMax === patch.gradeMax
-              return (
-                <button key={label} type="button" aria-pressed={on} onClick={() => onChange(on ? { gradeMin: undefined, gradeMax: undefined } : patch)}>
-                  {label}<small>{gradeLabel(patch.gradeMin)}{patch.gradeMax !== patch.gradeMin && `–${gradeLabel(patch.gradeMax)}`}</small>
-                </button>
-              )
-            })}
-          </div>
-        )}
       </section>
+      {quick.length > 0 && (
+        <div className="t-quick" role="group" aria-label="Atajos de grado">
+          {quick.map(({ label, patch }) => {
+            const on = filter.gradeMin === patch.gradeMin && filter.gradeMax === patch.gradeMax
+            return (
+              <button key={label} type="button" aria-pressed={on} onClick={() => onChange(on ? { gradeMin: undefined, gradeMax: undefined } : patch)}>
+                {label}<small>{gradeLabel(patch.gradeMin)}{patch.gradeMax !== patch.gradeMin && `–${gradeLabel(patch.gradeMax)}`}</small>
+              </button>
+            )
+          })}
+        </div>
+      )}
       <section className="t-card">
         {profile && <div className="t-row"><h3>Hechos</h3><Seg label="Hechos" value={filter.done} onPick={(done) => onChange({ done })} options={[[undefined, 'Todos'], ['notMine', 'Sin hacer'], ['mine', 'Hechos']] as const} /></div>}
         <div className="t-row"><h3>Orden</h3><MenuSelect label="Orden" chosen={[filter.sort]} onChange={([v]) => onChange({ sort: v as ProblemFilter['sort'], random: undefined })}
@@ -91,9 +91,7 @@ export function FilterPanel({ filter, onChange, onClear, count, walls, selected,
         </div>
         <div className="t-row"><h3>Pies</h3><Seg label="Pies" value={filter.feet} onPick={(feet) => onChange({ feet })} options={[[undefined, 'Todos'], ['free', 'Libres'], ['marked', 'Marcados']] as const} /></div>
         <div className="t-row"><h3>Compartir</h3><Seg label="Compartir presa" value={filter.sharing} onPick={(sharing) => onChange({ sharing })} options={[[undefined, 'Todos'], ['allowed', 'Sí'], ['forbidden', 'No']] as const} /></div>
-        <div className="t-row"><h3>Repetido</h3><MenuSelect label="Repeticiones" chosen={[String(filter.minRepeats ?? '')]} onChange={([v]) => onChange({ minRepeats: v ? Number(v) : undefined })}
-          options={[{ value: '', label: 'Da igual' }, ...[1, 3, 5, 10, 20].map((n) => ({ value: String(n), label: n === 1 ? '1 vez o más' : `${n} veces o más` }))]} /></div>
-        <div className="t-row"><h3>Montaje</h3><MenuSelect label="Montaje" multiple options={walls.map((w) => ({ value: w.id, label: w.name }))} chosen={selected.map((w) => w.id)} onChange={onWalls} /></div>
+        <div className="t-row"><h3>Pared</h3><MenuSelect label="Pared" multiple options={walls.map((w) => ({ value: w.id, label: w.name }))} chosen={selected.map((w) => w.id)} onChange={onWalls} /></div>
       </details>
     </div>
   )

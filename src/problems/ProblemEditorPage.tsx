@@ -329,7 +329,7 @@ export function ProblemEditorPage() {
               <button type="button" role="switch" className="switch" aria-checked={noSharing} aria-label="Prohibido compartir presa" onClick={() => setNoSharing(!noSharing)} />
             </label>
             <label>
-              Descripción (opcional)
+              Comentario (opcional)
               <textarea maxLength={500} rows={6} value={description} onChange={(e) => setDescription(e.target.value)} />
             </label>
           </div>

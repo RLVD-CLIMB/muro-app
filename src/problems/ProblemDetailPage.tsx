@@ -270,6 +270,12 @@ export function ProblemDetailPage() {
         <SaveButton compact className="icon-btn heart-btn" problem={problem} folders={folders} returnPath={`${location.pathname}?${own}`} />
       </div>
 
+      {problem.description && (
+        <section className="card tight">
+          <h2>Comentario del autor</h2>
+          <p className="detail-description">{problem.description}</p>
+        </section>
+      )}
       <ul className="pills" aria-label="Reglas">
         <li className="pill"><FeetIcon free={problem.feet_rule === 'free'} decorative />{problem.feet_rule === 'free' ? 'Pies libres' : 'Solo pies marcados'}</li>
         <li className="pill"><HandsIcon noSharing={Boolean(problem.no_sharing)} decorative />{problem.no_sharing ? 'Prohibido compartir' : 'Se comparte presa'}</li>
@@ -279,7 +285,6 @@ export function ProblemDetailPage() {
         <dt>Grado del autor</dt><dd>{gradeLabel(problem.setter_grade)}</dd>
         <dt>Grado de la gente</dt><dd>{problem.consensus_grade === null ? '–' : `${gradeLabel(problem.consensus_grade)}${voters ? ` (${voters === 1 ? '1 voto' : `${voters} votos`})` : ''}`}</dd>
       </dl>
-      {problem.description && <p className="detail-description">{problem.description}</p>}
 
       {error && <p role="alert" className="error">{error}</p>}
       {saved && outdated && (

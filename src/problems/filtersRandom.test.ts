@@ -8,12 +8,6 @@ const p = (id: string, repeats: number) => ({
 const rows = Array.from({ length: 12 }, (_, i) => p(`p${i}`, i))
 const ids = (q: string) => applyFilter(rows, filterFromParams(new URLSearchParams(q)), new Set()).map((r) => r.id)
 
-test('rep= deja los que tienen al menos esas repeticiones', () => {
-  expect(ids('rep=10').sort()).toEqual(['p10', 'p11'])
-  expect(ids('rep=0')).toHaveLength(12)
-  expect(filterToParams({ sort: 'newest', minRepeats: 3 }).toString()).toBe('rep=3')
-})
-
 test('azar= baraja todos sin repetir, igual con la misma semilla y distinto con otra', () => {
   expect(ids('azar=7')).toEqual(ids('azar=7'))
   expect([...ids('azar=7')].sort()).toEqual(rows.map((r) => r.id).sort())
@@ -21,8 +15,8 @@ test('azar= baraja todos sin repetir, igual con la misma semilla y distinto con 
   expect(ids('azar=7')).not.toEqual(ids(''))
 })
 
-test('quitar el azar y las repeticiones no toca la pared ni la carpeta', () => {
-  const next = withFilter(new URLSearchParams('paredes=v1&carpeta=x&azar=3&rep=2'), { sort: 'newest' })
+test('quitar el azar no toca la pared ni la carpeta', () => {
+  const next = withFilter(new URLSearchParams('paredes=v1&carpeta=x&azar=3'), { sort: 'newest' })
   expect(next.toString()).toBe('paredes=v1&carpeta=x')
 })
 

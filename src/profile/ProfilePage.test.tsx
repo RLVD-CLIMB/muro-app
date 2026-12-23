@@ -5,7 +5,7 @@ import { createFakeSupabase } from '../test/fakeSupabase.ts'
 
 const m = vi.hoisted(() => ({
   auth: {
-    profile: null as null | { id: string; display_name: string; is_admin: boolean },
+    profile: null as null | { id: string; display_name: string; is_admin: boolean; guides_seen?: string[] },
     session: null as null | object,
     loading: false,
     refreshProfile: vi.fn(async () => {}),
@@ -33,6 +33,8 @@ vi.mock('../data/profiles.ts', () => ({
 vi.mock('../data/ascents.ts', () => ({ listMyAscents: m.listMyAscents }))
 vi.mock('../data/badges.ts', () => ({ listBadgeDefs: m.listBadgeDefs }))
 vi.mock('../data/community.ts', () => ({ listClimbs: m.listClimbs, listMySets: m.listMySets, savePreferences: m.savePreferences }))
+const restartGuide = vi.hoisted(() => vi.fn(async (_id: string) => {}))
+vi.mock('../data/guide.ts', async (original) => ({ ...(await original<object>()), restartGuide }))
 const listMySites = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
 vi.mock('../data/siteAdmin.ts', () => ({ listMySites }))
 const myRequest = vi.hoisted(() => vi.fn(async () => null as unknown))
@@ -246,4 +248,35 @@ test('el administrador general no la tiene: crea los sitios desde Administració
   renderPage()
   expect(await screen.findByRole('link', { name: /Administración/ })).toBeInTheDocument()
   expect(screen.queryByText('¿Llevas un rocódromo?')).toBeNull()
+})
+
+describe('la guía', () => {
+  const newcomer = () => { m.auth.profile = { id: 'nueva', display_name: 'Ana', is_admin: false, guides_seen: [] } }
+  const notice = (name: string) => screen.findByRole('dialog', { name }, { timeout: 3000 })
+
+  test('sin ascensiones, «Tu progreso» señala la tarjeta de la primera', async () => {
+    newcomer()
+    renderPage()
+    expect(await notice('Tu rocódromo')).toHaveTextContent('1 de 3')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(await notice('Tu progreso')).toBeInTheDocument()
+    expect(document.querySelector('[data-guia="progreso"]')).toHaveTextContent('Tu primera ascensión')
+  })
+
+  test('«Ver la guía otra vez» la abre al momento', async () => {
+    m.auth.profile = { id: 'vista', display_name: 'Ana', is_admin: false, guides_seen: ['perfil-sitio', 'perfil-progreso', 'perfil-guia'] }
+    m.auth.refreshProfile.mockImplementation(async () => { m.auth.profile = { ...m.auth.profile!, guides_seen: [] } })
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: /Ver la guía otra vez/ }))
+    expect(await notice('Tu rocódromo')).toHaveTextContent('1 de 3')
+    expect(restartGuide).toHaveBeenCalledExactlyOnceWith('vista')
+  })
+
+  test('si no se puede guardar, lo dice', async () => {
+    asMember()
+    restartGuide.mockRejectedValueOnce(new Error('No se pudo guardar'))
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: /Ver la guía otra vez/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
+  })
 })

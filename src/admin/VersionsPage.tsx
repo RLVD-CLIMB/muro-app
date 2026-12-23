@@ -19,6 +19,7 @@ import { loadVersion, panelImageUrl } from '../data/wallsApi.ts'
 import { HoldEditor } from './HoldEditor.tsx'
 import { LayoutEditor } from './LayoutEditor.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
+import { Guide } from '../ui/Guide.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { nextPosition } from './rectification.ts'
 import { ask } from '../ui/ask.ts'
@@ -311,7 +312,7 @@ export function VersionsPage() {
       {priv && coded.length > 0 && (
         <div className="seg" role="group" aria-label="Apartados">
           {([['paredes', 'Paredes'], ['acceso', 'Acceso'], ['personas', 'Personas']] as const).map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={shown === key} onClick={() => setTab(key)}>{label}</button>
+            <button key={key} type="button" data-guia={key} aria-pressed={shown === key} onClick={() => setTab(key)}>{label}</button>
           ))}
         </div>
       )}
@@ -356,6 +357,8 @@ export function VersionsPage() {
           {versions !== null && <button type="button" className="secondary add-muro" onClick={() => setCreating(true)}>+ Pared nueva</button>}
         </>
       )}
+
+      <Guide screen="sitio" />
 
       {menu && (
         <Sheet title={menu.name} onClose={() => setMenuId(null)}>

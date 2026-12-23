@@ -27,7 +27,7 @@ export function ChallengeSet({ challenges, onChange, mine, sets, today, points }
       <div className="sec-head"><h2 id="retos-titulo">Mis retos</h2></div>
       {active.length === 0 && <p className="muted">Todavía no tienes retos activos: pulsa «+ Nuevo reto» para añadir uno.</p>}
       <ul className="hscroll">
-        {active.map((period) => {
+        {active.map((period, i) => {
           const p = props(period)
           const done = progressOf(p)
           const { metric, target } = p.challenge!
@@ -36,7 +36,7 @@ export function ChallengeSet({ challenges, onChange, mine, sets, today, points }
           const percent = done === null || !target ? 0 : Math.min(100, Math.round(done / target * 100))
           return (
             <li key={period} aria-label={`Reto ${PERIOD_NAME[period].toLowerCase()}`}>
-              <button type="button" className="reto" onClick={() => setEditing(period)} aria-label={`Reto ${PERIOD_NAME[period].toLowerCase()}: ${statusText(p)}`}>
+              <button type="button" className="reto" data-guia={!inactive.length && i === 0 ? 'reto' : undefined} onClick={() => setEditing(period)} aria-label={`Reto ${PERIOD_NAME[period].toLowerCase()}: ${statusText(p)}`}>
                 <span className="ringc" style={{ '--p': percent, ...(percent === 100 && { '--rc': 'var(--ok)' }) } as React.CSSProperties}><span>{done === null ? '…' : `${done}/${target}`}</span></span>
                 <strong>{name}</strong>
                 <small>{target} {METRICS[metric].unit}</small>
@@ -44,7 +44,7 @@ export function ChallengeSet({ challenges, onChange, mine, sets, today, points }
             </li>
           )
         })}
-        {inactive.length > 0 && <li><button type="button" className="reto add" aria-label="Añadir reto" onClick={() => setAdding(true)}>+ Nuevo reto</button></li>}
+        {inactive.length > 0 && <li><button type="button" className="reto add" data-guia="reto" aria-label="Añadir reto" onClick={() => setAdding(true)}>+ Nuevo reto</button></li>}
       </ul>
       {adding && (
         <Sheet title="Añadir un reto" onClose={() => setAdding(false)}>

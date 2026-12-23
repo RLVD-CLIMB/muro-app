@@ -574,3 +574,21 @@ describe('Quién lo lleva', () => {
     me.profile = { is_owner: true, is_admin: true }
   })
 })
+
+describe('la guía de quien lleva un rocódromo', () => {
+  const open = () => screen.findByRole('dialog', { name: 'Monta tus paredes' }, { timeout: 3000 })
+  beforeEach(() => { me.profile = { is_owner: false, is_admin: false, guides_seen: [] } as typeof me.profile })
+  afterEach(() => { me.profile = { is_owner: true, is_admin: true } })
+
+  test('sin paredes solo explica cómo montarlas', async () => {
+    api.listVersions.mockResolvedValue([])
+    render(<VersionsPage />)
+    expect(await open()).toHaveTextContent('1 de 1')
+  })
+
+  test('con una pared privada, también el código y las personas', async () => {
+    api.listVersions.mockResolvedValue([{ id: 'v2', site_id: 's1', name: 'Muro de noviembre', created_at: '', published_at: '2026-11-01', is_active: true, is_private: true, ends_on: null, panels: [panel('a', 1)] }])
+    render(<VersionsPage />)
+    expect(await open()).toHaveTextContent('1 de 3')
+  })
+})

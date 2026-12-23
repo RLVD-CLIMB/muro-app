@@ -46,7 +46,7 @@ export function Onboarding({ me, today, onDone, onCancel }: { me: string; today:
       <span className="welcome-icon"><KindIcon kind="dedos" size={44} /></span>
       <h2>¿Empezamos?</h2>
       <p className="muted">Contesta unas preguntas y te preparo un plan que luego puedes cambiar.</p>
-      <button type="button" className="today-go" onClick={() => setStep(0)}>Prepárame un plan</button>
+      <button type="button" className="today-go" data-guia="empezar" onClick={() => setStep(0)}>Prepárame un plan</button>
       <button type="button" className="link" onClick={() => setStep('own')}>Crear mi propio plan</button>
       <button type="button" className="link" onClick={() => setStep('coach')}>Ya tengo entrenador</button>
     </section>

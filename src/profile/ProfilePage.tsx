@@ -1,4 +1,5 @@
 import { BackLink } from '../ui/BackLink.tsx'
+import { Guide } from '../ui/Guide.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -8,6 +9,7 @@ import { listBadgeDefs } from '../data/badges.ts'
 import { listClimbs, listMySets, savePreferences } from '../data/community.ts'
 import { siteWalls } from '../data/currentSite.ts'
 import { listGradePoints } from '../data/gradePoints.ts'
+import { restartGuide } from '../data/guide.ts'
 import { listSites } from '../data/sites.ts'
 import { listPublishedWalls } from '../data/wallsApi.ts'
 import { gradeLabel } from '../lib/grades.ts'
@@ -33,6 +35,7 @@ const ICONS = {
   shield: <><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>,
   exit: <><path d="M14 4H6v16h8M10 12h11M17.5 8.5 21 12l-3.5 3.5" /></>,
   list: <><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></>,
+  help: <path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5h.01M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19Z" />,
   chart: <><path d="M4 4v16h16M7.5 15l4-4.5 3 2.5 4.5-6" /></>,
 }
 type IconName = keyof typeof ICONS
@@ -115,6 +118,8 @@ export function ProfilePage() {
   const [hidden, setHidden] = useState(Boolean(profile?.hide_ranking))
   const [rankInfo, setRankInfo] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Cuántas veces se ha pedido ver la guía otra vez: cada una la abre de nuevo */
+  const [again, setAgain] = useState(0)
 
   if (!profile) return null
 
@@ -123,6 +128,17 @@ export function ProfilePage() {
     setHidden(!hidden)
     savePreferences(profile!.id, { hide_ranking: !hidden }).then(refreshProfile)
       .catch(() => { setHidden(hidden); setError('No se pudo guardar') })
+  }
+
+  async function repeatGuide() {
+    setError(null)
+    try {
+      await restartGuide(profile!.id)
+      await refreshProfile()
+      setAgain(again + 1)
+    } catch {
+      setError('No se pudo guardar')
+    }
   }
 
   async function leave() {
@@ -148,7 +164,7 @@ export function ProfilePage() {
       {!mine.rows && !mine.failed && <p className="muted" aria-busy="true">Cargando…</p>}
       {mine.failed && <p role="alert" className="error">No se pudieron cargar tus ascensiones</p>}
       {empty && (
-        <div className="empty">
+        <div className="empty" data-guia="progreso">
           <h2>Tu primera ascensión</h2>
           <p>Cuando hagas tu primer bloque verás aquí tu nivel, tus grados y tus insignias.</p>
           <Link className="button" to="/">Ir al muro</Link>
@@ -161,7 +177,7 @@ export function ProfilePage() {
             <div><dt>Grado máximo</dt><dd>{mine.top}</dd></div>
             <div><dt>Bloques</dt><dd>{mine.blocks}</dd></div>
           </dl>
-          <section aria-label="Mi progreso"><Progress ascents={mine.rows} part="main" /></section>
+          <section aria-label="Mi progreso" data-guia="progreso"><Progress ascents={mine.rows} part="main" /></section>
         </>
       )}
       {mine.badges && <Badges list={mine.badges} />}
@@ -179,6 +195,7 @@ export function ProfilePage() {
       <h2 className="grupo-titulo">Ajustes</h2>
       <div className="menu">
         <Link className="menu-link" to="/perfil/cuenta"><Ico name="user" /><span className="txt">Mi cuenta<small>Datos, contraseña y suscripción</small></span><b className="chev" aria-hidden="true">›</b></Link>
+        <button type="button" className="menu-link" data-guia="otra-vez" onClick={repeatGuide}><Ico name="help" /><span className="txt">Ver la guía otra vez<small>Las explicaciones de cada pantalla</small></span><b className="chev" aria-hidden="true">›</b></button>
         <Group icon="type" title="Tamaño de la letra">
           <SizeSlider />
         </Group>
@@ -210,6 +227,7 @@ export function ProfilePage() {
         </section>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
+      <Guide key={again} screen="perfil" />
       <TabBar />
     </main>
   )

@@ -63,7 +63,7 @@ export function TrainingBar({ items, current, onChange, badges }: {
       <Link to="/" className="back-wall"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Muro</Link>
       <div role="tablist" style={{ flexGrow: items.length }}>
         {items.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={current === id} aria-current={current === id ? 'page' : undefined} onClick={() => onChange(id)}>
+          <button key={id} type="button" role="tab" data-guia={id} aria-selected={current === id} aria-current={current === id ? 'page' : undefined} onClick={() => onChange(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SECTION_ICONS[id]} /></svg>
             {label}
             <Badge n={badges?.[id]} />

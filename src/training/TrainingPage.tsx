@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
 import { clientLevels, copyPlan, listGroups, listLinks, listPlans, listUnread, markRead, respondInvite, type Group, type Link, type Message, type Plan } from '../data/training.ts'
+import { Guide } from '../ui/Guide.tsx'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { longDate } from './Calendar.tsx'
@@ -231,6 +232,8 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
         </>
       )}
       {data && current === 'biblioteca' && <Library me={me} />}
+      {data && current === 'hoy' && <Guide key="atleta" screen="atleta" />}
+      {data && current === 'resumen' && !view && <Guide key="entrenador" screen="entrenador" />}
       {data && current ? <TrainingBar items={bar} current={editing ? 'plan' : current} onChange={go} badges={badges} /> : <TabBar />}
     </main>
   )

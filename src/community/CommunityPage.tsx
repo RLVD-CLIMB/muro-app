@@ -10,6 +10,7 @@ import { daysLeft, daysLeftText, isLeaving } from '../lib/farewell.ts'
 import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
 import { initials } from '../lib/initials.ts'
 import { league, pointsFor, type GradePoints, type LeagueRow } from '../lib/league.ts'
+import { Guide } from '../ui/Guide.tsx'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
@@ -191,6 +192,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
           <div className="sheet-actions"><button type="button" onClick={() => setExplain(false)}>Entendido</button></div>
         </Sheet>
       )}
+      <Guide screen="comunidad" />
       <TabBar />
     </main>
   )

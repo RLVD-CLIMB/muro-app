@@ -876,3 +876,43 @@ test('el gesto de atrás en los ejercicios de hoy vuelve a Hoy', async () => {
   expect(screen.queryByRole('list', { name: 'Ejercicios' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Gimnasio' })).toBeInTheDocument()
 })
+
+describe('la guía de Entreno', () => {
+  const first = (name: string) => screen.findByRole('dialog', { name }, { timeout: 3000 })
+  const pause = () => new Promise((done) => setTimeout(done, 1100))
+  beforeEach(() => { api.listLinks.mockResolvedValue([]); api.listPlans.mockResolvedValue([]) })
+
+  test('sin Entreno activado no sale', async () => {
+    auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: false, guides_seen: [] }
+    renderPage()
+    await screen.findByRole('heading', { name: 'Entrena con un plan' })
+    await pause()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  test('primero el permiso de datos y, al contestarlo, la guía', async () => {
+    const user = userEvent.setup()
+    auth.profile = { ...sinRespuesta, is_self_coached: true, guides_seen: [] }
+    renderPage()
+    const banner = await screen.findByRole('dialog', { name: 'Tus datos de entreno' })
+    await pause()
+    expect(screen.getAllByRole('dialog')).toEqual([banner])
+    await user.click(within(banner).getByRole('button', { name: 'Aceptar' }))
+    expect(await first('Empieza por aquí')).toHaveTextContent('1 de 3')
+  })
+
+  test('con entrenador no habla de pedir un plan', async () => {
+    api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
+    auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: false, guides_seen: [] }
+    renderPage()
+    expect(await first('Tu semana')).toHaveTextContent('1 de 2')
+  })
+
+  test('un entrenador que también entrena tiene una guía en cada lado', async () => {
+    const user = userEvent.setup()
+    auth.profile = { id: 'u1', display_name: 'Yo', is_coach: true, is_self_coached: true, guides_seen: ['atleta-empezar', 'atleta-plan', 'atleta-marcas'] }
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Mis clientes' }))
+    expect(await first('Lo que te espera')).toHaveTextContent('1 de 3')
+  })
+})

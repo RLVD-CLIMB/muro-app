@@ -162,3 +162,31 @@ test('una pared con fecha fin cercana avisa de su despedida; sin fecha, no', asy
   expect(screen.getAllByRole('link', { name: /Despedida de/ })).toHaveLength(1)
   walls.list = []
 })
+
+describe('la guía', () => {
+  const walk = async (user: ReturnType<typeof userEvent.setup>) => {
+    const seen: string[] = []
+    await screen.findByRole('button', { name: 'Saltar' }, { timeout: 3000 })
+    for (;;) {
+      seen.push(document.querySelector('.g-nota strong')!.textContent!)
+      const end = screen.queryByRole('button', { name: 'Entendido' })
+      await user.click(end ?? screen.getByRole('button', { name: 'Siguiente' }))
+      if (end) return seen
+    }
+  }
+  beforeEach(() => { auth.profile = { id: 'u1', display_name: 'Yo', hide_ranking: false, challenges: {}, guides_seen: [] } })
+
+  test('explica tu mes, los retos y los reyes', async () => {
+    renderPage()
+    expect(await walk(userEvent.setup())).toEqual(['Tu mes', 'Ponte un reto', 'Los reyes'])
+  })
+
+  test('sin nadie en el muro solo explica los retos; con todos puestos señala el primero', async () => {
+    auth.profile.id = 'u2'
+    api.listClimbs.mockResolvedValue([])
+    const one = { metric: 'bloques', target: 5 }
+    auth.profile.challenges = { week: one, month: one, year: one }
+    renderPage()
+    expect(await screen.findByRole('dialog', { name: 'Ponte un reto' }, { timeout: 3000 })).toHaveTextContent('1 de 1')
+  })
+})

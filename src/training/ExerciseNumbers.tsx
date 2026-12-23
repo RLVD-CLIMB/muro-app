@@ -85,7 +85,7 @@ export function ExerciseNumbers({ value, exercise, exercises, weeks, phase, pers
   const loadStep = v.load_step ?? 0
   const rises = weeks && weeks.length > 1 && (v.load_kg ?? v.load_pct) != null && (
     <>
-      <Stepper className="sube" name="cada semana" label={loadStep > 0 ? 'sube cada semana' : loadStep < 0 ? 'baja cada semana' : 'cada semana'}
+      <Stepper className={loadStep ? 'sube' : 'igual'} name="cada semana" label={loadStep > 0 ? 'sube cada semana' : loadStep < 0 ? 'baja cada semana' : 'cada semana'}
         text={loadStep ? `${loadStep > 0 ? '+' : '−'}${byTest ? `${String(Math.abs(loadStep)).replace('.', ',')} %` : kilos(Math.abs(loadStep))}` : 'Igual'}
         onStep={(dir) => setV({ ...v, load_step: Math.max(-50, Math.min(50, bump('load', loadStep, dir, exercise.category)!)) || null })} />
       {loadStep !== 0 && (

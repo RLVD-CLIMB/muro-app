@@ -1,8 +1,8 @@
 import type { SessionExercise } from '../data/training.ts'
 
-/** Lo que se puede decir de un ejercicio en una sesión. `load`: el peso, en kilos o en % de un test. */
-export const FIELDS = ['sets', 'reps', 'work_s', 'rest_s', 'grade_min', 'grade_max', 'load', 'set_rest_s', 'problem_ids',
-  'sets_max', 'reps_max', 'ce_max', 'rpe_target', 'section', 'notes'] as const
+/** Lo que se puede decir de un ejercicio en una sesión, en el orden de «Más opciones». `load`: el peso, en kilos o en % de un test. */
+export const FIELDS = ['sets_max', 'reps_max', 'ce_max', 'rpe_target', 'section', 'notes',
+  'sets', 'reps', 'work_s', 'rest_s', 'grade_min', 'grade_max', 'load', 'set_rest_s', 'problem_ids'] as const
 export type Field = (typeof FIELDS)[number]
 export type NumberField = Exclude<Field, 'problem_ids' | 'section' | 'notes'>
 type Kind = { measure: string; category: string }

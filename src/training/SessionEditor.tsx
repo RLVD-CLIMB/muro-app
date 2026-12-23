@@ -202,7 +202,7 @@ export function SessionEditor({ detail, block, sessionId, me, exercises, person,
           })}
         </ol>
       )}
-      <button type="button" className="big-button" onClick={() => { setError(null); openSheet('anadir') }}><span aria-hidden="true">+</span> Añadir ejercicio</button>
+      <button type="button" className="big-button" aria-label="Añadir ejercicio" onClick={() => { setError(null); openSheet('anadir') }}>+ Añadir ejercicio</button>
       {list.length > 0 && (
         <div className="par">
           <button type="button" className="secondary" onClick={() => openSheet('copiar')}><Icon name="copia" />Copiar a otro día</button>

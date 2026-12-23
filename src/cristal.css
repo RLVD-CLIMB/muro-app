@@ -416,14 +416,14 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .sheet .stepper button { flex: none; width: 60px; height: 52px; min-height: 0; margin: 0; border-radius: 16px; }
 .sheet .stepper output { min-width: 0; font-size: 1.5rem; line-height: 1.1; white-space: nowrap; }
 .sheet .stepper output small { white-space: normal; line-height: 1.2; }
-.stepper output label { display: flex; justify-content: center; align-items: baseline; margin: 0; font: inherit; }
-.stepper output input { min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: center; }
+:root .stepper output label { display: flex; justify-content: center; align-items: baseline; gap: 0; margin: 0; font: inherit; color: inherit; }
+:root .stepper output input[inputmode][aria-label] { height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: center; }
 .stepper output input::placeholder { color: inherit; opacity: 1; }
 .peso .seg { margin: 0 0 8px; }
 .peso .menu-select, .peso [role='group']:not(.seg, .stepper) { margin-top: 8px; }
 .centro { display: block; margin-inline: auto; text-align: center; }
 .peso .centro { margin: 6px 0 0; font-size: .9375rem; }
-.stepper.sube { margin-top: 10px; }
+.stepper:is(.sube, .igual) { margin-top: 10px; }
 .stepper.sube output { color: var(--accent-text, var(--accent)); }
 .semanas { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 4px 0 0; padding: 0; text-align: center; }
 .semanas small { display: block; color: var(--muted); font-size: .75rem; white-space: nowrap; }
@@ -442,7 +442,8 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 /* La sesión: tocar la fila la cambia, el asa la mueve */
 .daylist .dos { display: grid; min-width: 0; }
 .daylist .dos b { font-weight: 600; overflow-wrap: anywhere; }
-.daylist .dos small { color: var(--muted); font-size: .8125rem; }
+.daylist .dos small { color: var(--muted); font-size: .8125rem; white-space: nowrap; }
+@media (max-width: 350px) { .plan-editor .daylist .dos small { font-size: .75rem; letter-spacing: -.01em; } }
 .training .daylist > li { min-height: 60px; }
 .preview .for-row { margin: 0; }
 .preview .saved { color: var(--muted); font-size: .875rem; font-weight: 400; margin-top: -8px; }

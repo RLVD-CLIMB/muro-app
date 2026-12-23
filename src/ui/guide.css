@@ -1,13 +1,14 @@
 .guia { position: fixed; inset: 0; z-index: 60; touch-action: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 .g-luz { position: fixed; pointer-events: none; box-shadow: 0 0 0 2.5px var(--accent), 0 0 0 200vmax rgba(8,5,4,.74); }
-.g-nota { position: fixed; left: 16px; right: 16px; max-width: 420px; padding: 16px 16px 12px; border-radius: var(--radius); outline: none; background: var(--surface); border: .5px solid var(--edge); box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.g-nota { position: fixed; left: 16px; right: 16px; max-width: 420px; padding: 16px 16px 12px; border-radius: var(--radius); background: var(--surface); border: .5px solid var(--edge); box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.g-nota:focus-visible { outline: none; }
 .g-nota::after { content: ''; position: absolute; left: var(--x); width: 16px; height: 16px; margin-left: -8px; background: var(--surface); transform: rotate(45deg); border-radius: 3px; }
 .g-nota.sobre::after { bottom: -7px; }
 .g-nota.bajo::after { top: -7px; }
 .g-nota strong { display: block; font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
 .g-nota p { margin: 6px 0 0; font-size: 1rem; line-height: 1.4; color: var(--muted); }
-.g-pie { display: flex; align-items: center; gap: 4px; margin-top: 12px; }
-.g-pie span { flex: 1; color: var(--muted); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.g-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 12px; }
+.g-pie span { flex: 1; white-space: nowrap; color: var(--muted); font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .g-pie button { width: auto; min-height: 44px; margin: 0; }
 .g-pie .link { padding: 0 14px; }
 .g-pie button:not(.link) { padding: 0 22px; border-radius: 999px; font-weight: 700; }

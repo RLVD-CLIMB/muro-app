@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { markSeen, seenSteps } from '../data/guide.ts'
-import { GUIDE, placeGuide, type GuideScreen, type GuideStep } from '../lib/guide.ts'
+import { GUIDE, LIGHT, placeGuide, type GuideScreen, type GuideStep } from '../lib/guide.ts'
 import { useCloseWatcher } from './useCloseWatcher.ts'
 import './guide.css'
 
@@ -16,13 +16,18 @@ const BUSY = '.intro, [role="dialog"], .select-options, [aria-busy="true"]'
 
 const find = (step: GuideStep) => [...document.querySelectorAll(step.at)].filter((el) => el.checkVisibility?.() !== false)
 
-/** Lo que hay que iluminar, en la pantalla: el conjunto de sus elementos o el cuadrado del centro */
+/** Lo que hay que iluminar, en la pantalla: el conjunto de sus elementos o el cuadrado */
 function area(step: GuideStep) {
   const rects = find(step).map((el) => el.getBoundingClientRect())
   if (!rects.length) return null
   const x = Math.min(...rects.map((r) => r.left)), y = Math.min(...rects.map((r) => r.top))
   const w = Math.max(...rects.map((r) => r.right)) - x, h = Math.max(...rects.map((r) => r.bottom)) - y
-  return step.box ? { x: x + (w - step.box) / 2, y: y + (h - step.box) / 2, w: step.box, h: step.box } : { x, y, w, h }
+  if (step.box) {
+    const [side, dx, dy] = step.box
+    return { x: x + (w - side) / 2 + dx, y: y + (h - side) / 2 + dy, w: side, h: side }
+  }
+  const pad = step.pad ?? 0
+  return { x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad }
 }
 
 /** La primera vez que alguien entra en una pantalla: ilumina sus botones uno a uno y dice para qué sirven. */
@@ -66,31 +71,39 @@ export function Guide({ screen }: { screen: GuideScreen }) {
   useLayoutEffect(() => {
     if (!step) return
     const el = find(step)[0]
-    if (el instanceof HTMLElement && !step.box) el.scrollIntoView?.({ block: 'center' })
+    const moves = el instanceof HTMLElement && !step.box
+    if (moves) el.scrollIntoView?.({ block: 'center' })
+    /** Coloca la luz y el aviso; devuelve cuánto hay que subir la página si el botón no cabe entero encima del aviso */
     const read = () => {
       const target = area(step)
-      if (!target || !root.current || !note.current) return
+      if (!target || !root.current || !note.current) return 0
       const pad = getComputedStyle(root.current)
-      const next = placeGuide(target, note.current.offsetHeight, {
+      const top = parseFloat(pad.paddingTop) || 0
+      const next = placeGuide(target, note.current.getBoundingClientRect().height, {
         w: root.current.offsetWidth || innerWidth,
-        top: parseFloat(pad.paddingTop) || 0,
+        top,
         bottom: (root.current.offsetHeight || innerHeight) - (parseFloat(pad.paddingBottom) || 0),
       })
       setPlace((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next))
+      return next.below ? Math.min(Math.floor(target.y + target.h - next.light.y - next.light.h + LIGHT), target.y - top - 12) : 0
     }
-    read()
+    const up = read()
+    if (moves && up > 0) { window.scrollBy(0, up); read() }
     const timer = setInterval(read, TICK_MS)
     return () => clearInterval(timer)
   }, [step])
 
-  // Al abrir, el foco entra en el aviso; al cerrar, todo vuelve a donde estaba
+  // Al abrir, el foco entra en el aviso y no sale a la página; al cerrar, todo vuelve a donde estaba
   const open = Boolean(step)
   useLayoutEffect(() => {
     if (!open) return
     const before = document.activeElement
     const scroll = window.scrollY
+    const page = document.getElementById('root')
+    if (page) page.inert = true
     note.current?.focus({ preventScroll: true })
     return () => {
+      if (page) page.inert = false
       if (before instanceof HTMLElement) before.focus({ preventScroll: true })
       if (window.scrollY !== scroll) window.scrollTo(0, scroll)
     }

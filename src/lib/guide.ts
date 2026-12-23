@@ -1,21 +1,21 @@
 // La guía de cada pantalla: qué dice cada aviso, a qué apunta y dónde se coloca.
 
 export type GuideScreen = 'muro' | 'crear' | 'comunidad' | 'perfil' | 'atleta' | 'entrenador' | 'sitio'
-/** `at`: a qué apunta (si hay varios, al conjunto). `box`: solo un cuadrado de ese lado en el centro. */
-export type GuideStep = { id: string; at: string; round: number; box?: number; title: string; text: string }
+/** `at`: a qué apunta (si hay varios, al conjunto). `pad`: aire alrededor. `box`: solo un cuadrado, con su lado y lo que se aparta del centro. */
+export type GuideStep = { id: string; at: string; round: number; pad?: number; box?: [side: number, dx: number, dy: number]; title: string; text: string }
 
 const g = (name: string) => `[data-guia="${name}"]`
 
 export const GUIDE: Record<GuideScreen, GuideStep[]> = {
   muro: [
-    { id: 'muro-bloque', at: '.browser-wall [data-hold]', round: 22, title: 'Lee el bloque', text: 'Sales en la S verde y acabas en la T roja. Azul, para las manos; amarillo a rayas, para los pies.' },
+    { id: 'muro-bloque', at: '.browser-wall [data-hold]', pad: 24, round: 22, title: 'Lee el bloque', text: 'Sales en la S verde y acabas en la T roja. Azul, para las manos; amarillo a rayas, para los pies.' },
     { id: 'muro-pasar', at: g('pasar'), round: 32, title: 'Pasa de bloque', text: 'Con las flechas o deslizando la ficha a los lados. Toca el nombre para verlo entero.' },
     { id: 'muro-buscar', at: '.pcard .grip', round: 14, title: 'Busca el tuyo', text: 'Sube la ficha para filtrar por grado, ver la lista o pedir uno al azar.' },
     { id: 'muro-hecho', at: g('hecho'), round: 32, title: 'Apúntalo', text: 'Cuando lo hagas, toca aquí. Suma puntos y queda en tu progreso.' },
   ],
   crear: [
     { id: 'crear-tipo', at: '.role-bar button', round: 16, title: 'Di qué presa es', text: 'Elige Salida, Mano, Pie o Top antes de tocar el muro.' },
-    { id: 'crear-tocar', at: '.editor .wall-viewer', box: 150, round: 28, title: 'Tócala en el muro', text: 'Otro toque la quita. Pellizca para ampliar y mantén el dedo para ver la lupa.' },
+    { id: 'crear-tocar', at: '.editor .wall-viewer', box: [150, -24, 8], round: 28, title: 'Tócala en el muro', text: 'Otro toque la quita. Pellizca para ampliar y mantén el dedo para ver la lupa.' },
     { id: 'crear-guardar', at: g('guardar'), round: 24, title: 'Guárdalo', text: 'Con una salida y un top ya puedes ponerle nombre y grado.' },
   ],
   comunidad: [
@@ -50,7 +50,8 @@ export type Box = { x: number; y: number; w: number; h: number }
 export type View = { w: number; top: number; bottom: number }
 
 /** Borde de la luz, hueco hasta el aviso, margen del aviso y de lo iluminado con la pantalla */
-const LIGHT = 5, GAP = 22, EDGE = 14, CUT = 6, SIDE = 16, MAX_W = 420
+export const LIGHT = 5
+const GAP = 22, EDGE = 14, CUT = 6, SIDE = 16, MAX_W = 420
 
 /** Dónde va la luz y dónde el aviso: debajo de lo que explica, o encima si está en la mitad de abajo o no cabe. */
 export function placeGuide(target: Box, noteH: number, view: View): { light: Box; noteTop: number; noteLeft: number; noteW: number; below: boolean; arrow: number } {

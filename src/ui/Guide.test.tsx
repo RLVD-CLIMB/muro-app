@@ -126,6 +126,18 @@ test('Escape la salta, y el foco entra en el aviso y vuelve a donde estaba', () 
   expect(screen.getByRole('button', { name: 'Antes' })).toHaveFocus()
 })
 
+test('con el aviso abierto, el teclado no llega a la página de detrás', () => {
+  const app = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'root' }))
+  const { unmount } = render(<Page />, { container: app })
+  expect(app.inert).toBeFalsy()
+  wait()
+  expect(app.inert).toBe(true)
+  press('Saltar')
+  expect(app.inert).toBe(false)
+  unmount()
+  app.remove()
+})
+
 test('si el botón se mueve, la luz lo sigue', () => {
   render(<Page />)
   const card = document.querySelector('.me-card')!
@@ -136,6 +148,34 @@ test('si el botón se mueve, la luz lo sigue', () => {
   at(200)
   wait(300)
   expect(document.querySelector<HTMLElement>('.g-luz')!.style.top).toBe('195px')
+})
+
+test('en el muro, la luz deja aire alrededor del bloque entero; en Crear, es un cuadrado sobre las presas', () => {
+  const put = (el: Element, x: number, y: number, w: number, h: number) => vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(x, y, w, h))
+  const light = () => { const s = document.querySelector<HTMLElement>('.g-luz')!.style; return [s.left, s.top, s.width, s.height].map(parseFloat) }
+  const { unmount } = render(<><div className="browser-wall"><i data-hold="a" /><i data-hold="b" /></div><Guide screen="muro" /></>)
+  const [a, b] = document.querySelectorAll('[data-hold]')
+  put(a!, 100, 200, 20, 20)
+  put(b!, 160, 300, 40, 30)
+  wait()
+  expect(light()).toEqual([100 - 24 - 5, 200 - 24 - 5, 100 + 48 + 10, 130 + 48 + 10])
+  unmount()
+
+  render(<><div className="editor"><div className="wall-viewer" /></div><Guide screen="crear" /></>)
+  put(document.querySelector('.wall-viewer')!, 0, 100, 400, 500)
+  wait()
+  expect(light()).toEqual([200 - 75 - 24 - 5, 350 - 75 + 8 - 5, 160, 160])
+})
+
+test.each([['lo que falta', 80, 48], ['hasta que su principio toca arriba, si es más alto que el hueco', 600, 288]])('si el aviso no deja ver el botón entero, la página sube %s', (_, height, moved) => {
+  const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return this.matches('.g-nota') ? new DOMRect(0, 0, 358, 400) : new DOMRect(20, 300, 300, height)
+  })
+  render(<Page />)
+  wait()
+  // 768 de alto: bajo el principio del botón quedan 768 − 14 − 400 − 22 − 300 = 32
+  expect(scroll).toHaveBeenCalledExactlyOnceWith(0, moved)
 })
 
 test('si no se puede guardar, no molesta: ya saldrá otra vez', () => {

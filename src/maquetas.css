@@ -728,7 +728,8 @@ ul.grupo.feed { padding-left: 0; }
 .profile .menu summary .txt, .profile .menu .menu-link .txt, .profile .menu .ranking-row > span:nth-child(2) { flex: 1; min-width: 0; text-align: left; }
 .profile .menu summary small, .profile .menu .ranking-row small { display: block; color: var(--muted); font-weight: 400; font-size: 0.8125rem; }
 .profile .menu summary .val { color: var(--muted); font-weight: 400; }
-.profile .menu button.menu-link { width: 100%; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; }
+.profile .menu button.menu-link { width: 100%; background: none; border: 0; color: var(--text); font: inherit; font-weight: 600; letter-spacing: inherit; }
+.profile .menu button.menu-link:not(.danger) .ico { color: var(--muted); }
 .profile .menu button.menu-link.danger { color: var(--danger, #ff453a); }
 .profile .menu .ico { flex: 0 0 auto; }
 .profile > section[aria-label='Cuenta'] { margin: 0; }
@@ -881,7 +882,7 @@ div.pend .button { display: grid; place-items: center; min-height: 44px; padding
 .ico2 { width: 36px; height: 36px; border-radius: 12px; background: var(--fill); display: grid; place-content: center; color: var(--accent); flex: none; }
 .ico2 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .profile .menu > * + * { border-top: 0.5px solid var(--sep); }
-.profile .menu a.menu-link { padding: 6px 0; }
+.profile .menu a.menu-link, .profile .menu button.menu-link { padding: 6px 0; }
 .info-btn { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--muted); font-size: 1.25rem; }
 /* Tu rocódromo: cada pared con su foto */
 .site-card .muro-opt { padding: 6px 14px; min-height: 68px; gap: 12px; }

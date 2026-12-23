@@ -12,7 +12,7 @@ vi.mock('../data/sites.ts', () => ({ listSites: async () => [{ id: 's1', name: '
 vi.mock('../data/adminApi.ts', () => ({ createVersion: m.createVersion }))
 vi.mock('../data/members.ts', () => ({ listMembers: async () => [{ id: 'u1', name: 'Nerea', joinedAt: '2026-12-02T10:00:00Z' }] }))
 vi.mock('../data/subscriptions.ts', () => ({ listSubscriptions: async () => new Map([['u1', ['basica']]]), setSubscription: m.setSubscription }))
-vi.mock('./SiteMap.tsx', () => ({ default: (p: { markers: { lat: number }[] }) => <p>Mapa en {p.markers[0]!.lat}</p> }))
+vi.mock('./SiteMap.tsx', () => ({ default: (p: { picked: { lat: number } }) => <p>Mapa en {p.picked.lat}</p> }))
 vi.mock('./PanelWizard.tsx', () => ({
   PanelWizard: (p: { versionId: string; startPosition: number; initialFiles: File[]; onDone: () => void }) => (
     <div>Asistente para {p.versionId} con {p.initialFiles.map((f) => f.name).join(', ')}<button type="button" onClick={p.onDone}>Terminar</button></div>
@@ -45,6 +45,7 @@ test('enseña las fotos, dónde está y quién lo pide', async () => {
   expect(screen.getByText('Rocódromo · enviado el 23 dic')).toBeInTheDocument()
   expect(await screen.findByText('Mapa en 43.3')).toBeInTheDocument()
   expect(screen.getByRole('list', { name: 'Quién lo pide' })).toHaveTextContent('NereaDesde el 2 dic · Básica')
+  expect(screen.getByText('NE')).toBeInTheDocument()
   const big = screen.getByRole('button', { name: 'Ampliar la foto 1' })
   expect(big).toHaveTextContent('1 de 3')
   await user.click(screen.getByRole('button', { name: 'Foto 3' }))

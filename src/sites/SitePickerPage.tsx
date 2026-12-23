@@ -153,8 +153,8 @@ export function SitePickerPage() {
             <form onSubmit={submit}>
               <label htmlFor="wall-code">Código de la pared</label>
               <div className="pw">
-                <input id="wall-code" inputMode="numeric" autoComplete="off" required maxLength={6} pattern="[0-9]{6}" placeholder="6 cifras"
-                  value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+                <input id="wall-code" inputMode="numeric" autoComplete="off" required maxLength={7} pattern="[0-9]{6}" placeholder="6 cifras"
+                  value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
                 <button type="button" className="pw-eye" aria-label="Hacer una foto al QR" onClick={() => camera.current?.click()}>
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4ZM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" /></svg>
                 </button>

@@ -2,7 +2,7 @@ import { BackLink } from '../ui/BackLink.tsx'
 import qrcode from 'qrcode-generator'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { listSites, listWallCodes } from '../data/sites.ts'
+import { listSites, listWallCodes, spacedCode } from '../data/sites.ts'
 import { listVersions } from '../data/adminApi.ts'
 
 /** Lo que abre el QR: «Tu rocódromo» con el código ya puesto */
@@ -45,7 +45,7 @@ export default function PosterPage() {
             <h1>{state.site}</h1>
             <p>Con la Básica, abre Spraywall, toca «Tengo un código» y escanea o escribe:</p>
             <img src={qrImage(codeUrl(state.code))} alt="Código QR de la pared" width="240" height="240" />
-            <p className="wall-code">{state.code}</p>
+            <p className="wall-code">{spacedCode(state.code)}</p>
             <p>Código de esta pared · cambia cuando se monte una nueva</p>
           </article>
           <button type="button" className="no-print" onClick={() => window.print()}>Imprimir o guardar PDF</button>

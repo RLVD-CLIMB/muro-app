@@ -1,4 +1,5 @@
 import { allRows } from './allRows.ts'
+import { clearRequestPhotos } from './siteRequests.ts'
 import { supabase } from './supabase.ts'
 
 export type Member = {
@@ -53,6 +54,8 @@ function check(error: { message: string } | null, otherwise: string) {
 export async function deleteUser(id: string, heir: string | null): Promise<void> {
   const { error } = await supabase.rpc('delete_user', heir ? { u: id, heir } : { u: id })
   check(error, 'No se pudo eliminar el usuario')
+  // La base no puede borrar archivos: las fotos del rocódromo que pidió se quitan aparte
+  await clearRequestPhotos(id)
 }
 
 /** Un autor sin cuenta: nadie entra con él, solo guarda bloques. */

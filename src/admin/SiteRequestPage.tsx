@@ -5,6 +5,7 @@ import { listMembers, type Member } from '../data/members.ts'
 import { approveRequest, askPhotos, getRequest, rejectRequest, requestFiles, type SiteRequest } from '../data/siteRequests.ts'
 import { listSites, type Site } from '../data/sites.ts'
 import { listSubscriptions } from '../data/subscriptions.ts'
+import { initials } from '../lib/initials.ts'
 import { planSummary, type Plan } from '../lib/plans.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { PhotoGrid } from '../ui/PhotoGrid.tsx'
@@ -93,13 +94,15 @@ export function SiteRequestPage() {
           {site && site.lat !== null && site.lng !== null && (
             <>
               <h2 className="grupo-titulo">Dónde está</h2>
-              <Suspense fallback={<p className="muted" aria-busy="true">Cargando el mapa…</p>}><SiteMap markers={[{ lat: site.lat, lng: site.lng, label: site.name }]} /></Suspense>
+              <Suspense fallback={<p className="muted" aria-busy="true">Cargando el mapa…</p>}><SiteMap picked={{ lat: site.lat, lng: site.lng }} /></Suspense>
             </>
           )}
           {who?.member && (
             <>
               <h2 className="grupo-titulo" id="quien">Quién lo pide</h2>
-              <ul className="grupo" aria-labelledby="quien"><li><span className="switch-row"><span className="txt">{who.member.name}<small>Desde el {day(who.member.joinedAt)} · {planSummary(who.plans)}</small></span></span></li></ul>
+              <ul className="rows ulist" aria-labelledby="quien">
+                <li><span className="sel"><span className="av" aria-hidden="true">{initials(who.member.name)}</span><span><strong>{who.member.name}</strong><small>Desde el {day(who.member.joinedAt)} · {planSummary(who.plans)}</small></span></span></li>
+              </ul>
             </>
           )}
           {open_ && (
@@ -107,8 +110,10 @@ export function SiteRequestPage() {
               <p className="muted">Aprobarlo no cambia su suscripción: eso va aparte, en Usuarios.</p>
               {error && !sheet && <p role="alert" className="error">{error}</p>}
               <button type="button" className="ancho" disabled={busy} onClick={async () => { if (await run(() => approveRequest(id))) navigate(folder) }}>Aprobar rocódromo</button>
-              <button type="button" className="secondary ancho" disabled={busy} onClick={() => open('otras')}>Pedir otras fotos</button>
-              <button type="button" className="link danger ancho" disabled={busy} onClick={() => open('rechazar')}>Rechazar</button>
+              <div className="dual-actions">
+                <button type="button" className="secondary" disabled={busy} onClick={() => open('otras')}>Pedir otras fotos</button>
+                <button type="button" className="secondary danger" disabled={busy} onClick={() => open('rechazar')}>Rechazar</button>
+              </div>
             </>
           )}
         </>

@@ -111,8 +111,8 @@ export function MySitePage() {
                 </label>
               ))}
               {error && <p role="alert" className="error">{error}</p>}
-              <button type="button" className={bad.length ? 'link ancho' : 'secondary ancho'} disabled={busy}
-                onClick={async () => { if (await ask('¿Retirar la solicitud? Se borran también las fotos.', 'Retirar')) void run(() => withdrawRequest(request.id)) }}>Retirar solicitud</button>
+              {bad.length === 0 && <button type="button" className="secondary ancho" disabled={busy}
+                onClick={async () => { if (await ask('¿Retirar la solicitud? Se borran también las fotos.', 'Retirar')) void run(() => withdrawRequest(request.id)) }}>Retirar solicitud</button>}
             </>
           )}
         </>

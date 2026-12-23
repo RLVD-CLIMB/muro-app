@@ -12,6 +12,8 @@ const mock = vi.hoisted(() => {
   return { tables, from, rpc: vi.fn() }
 })
 vi.mock('./supabase.ts', () => ({ supabase: { from: mock.from, rpc: mock.rpc } }))
+const photos = vi.hoisted(() => ({ clearRequestPhotos: vi.fn(async () => true) }))
+vi.mock('./siteRequests.ts', () => photos)
 
 const { listMembers, deleteUser, createGenericUser, setAdmin, setTrainingRoles } = await import('./members.ts')
 
@@ -31,6 +33,7 @@ test('eliminar, crear genéricos y dar permisos usan sus funciones', async () =>
   mock.rpc.mockResolvedValue({ error: null })
   await deleteUser('z', 'g')
   expect(mock.rpc).toHaveBeenCalledWith('delete_user', { u: 'z', heir: 'g' })
+  expect(photos.clearRequestPhotos).toHaveBeenCalledWith('z')
   await deleteUser('z', null)
   expect(mock.rpc).toHaveBeenCalledWith('delete_user', { u: 'z' })
   await createGenericUser(' Antiguos ')

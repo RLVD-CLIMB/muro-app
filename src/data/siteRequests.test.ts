@@ -2,7 +2,7 @@ const m = vi.hoisted(() => ({
   upload: vi.fn(), remove: vi.fn(async () => ({ data: [], error: null })), list: vi.fn(async () => ({ data: [] as { name: string }[], error: null })), rpc: vi.fn(),
 }))
 vi.mock('./supabase.ts', () => ({ supabase: { rpc: m.rpc, storage: { from: (b: string) => { expect(b).toBe('site-requests'); return m } } } }))
-const { sendSiteRequest } = await import('./siteRequests.ts')
+const { sendSiteRequest, clearRequestPhotos } = await import('./siteRequests.ts')
 
 const blob = (t: string) => new Blob([t], { type: 'image/jpeg' })
 const draft = () => ({ id: 'r1', userId: 'u1', name: ' Roco ', kind: 'rocodromo' as const, lat: 1, lng: 2, photos: [{ id: 'a', blob: blob('a') }, { id: 'b', blob: blob('b') }] })
@@ -35,6 +35,16 @@ test('los avisos de la base llegan tal cual; los técnicos, no', async () => {
   await expect(sendSiteRequest(draft())).rejects.toThrow('Ya tienes una solicitud en marcha')
   m.rpc.mockResolvedValueOnce({ data: null, error: { code: '23514', message: 'violates check constraint' } })
   await expect(sendSiteRequest(draft())).rejects.toThrow('No se pudo enviar. Vuelve a intentarlo')
+})
+
+test('al borrar la cuenta se quitan todas las fotos, y avisa si alguna no se deja', async () => {
+  const stored = () => m.list.mockResolvedValueOnce({ data: [{ name: 'r1' }], error: null }).mockResolvedValueOnce({ data: [{ name: 'x.jpg' }, { name: 'y.jpg' }], error: null })
+  stored()
+  expect(await clearRequestPhotos('u1')).toBe(true)
+  expect(m.remove).toHaveBeenCalledWith(['u1/r1/x.jpg', 'u1/r1/y.jpg'])
+  stored()
+  m.remove.mockResolvedValueOnce({ data: [], error: { message: 'red' } } as never)
+  expect(await clearRequestPhotos('u1')).toBe(false)
 })
 
 export {}

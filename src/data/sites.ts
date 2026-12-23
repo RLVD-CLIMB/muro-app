@@ -81,6 +81,9 @@ export async function listMyAccess(userId: string): Promise<string[]> {
 export type Redeemed = { wall_id: string; wall: string; site_id: string; site: string }
 
 /** null: el código no es de ninguna pared */
+/** «482 913»: se lee y se dicta mejor */
+export const spacedCode = (code: string) => code.replace(/^(\d{3})(\d{3})$/, '$1 $2')
+
 export async function redeemWallCode(code: string): Promise<Redeemed | null> {
   const { data, error } = await supabase.rpc('redeem_wall_code', { code })
   fail(error, error?.message.includes('Demasiados intentos') ? BLOCKED_MESSAGE : error?.message || 'No se pudo comprobar el código')

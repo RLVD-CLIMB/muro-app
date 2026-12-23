@@ -19,6 +19,7 @@ const sites = vi.hoisted(() => ({
   listSites: vi.fn(async () => [{ id: 's1', name: 'Muro del grupo', kind: 'rocodromo', is_private: true, lat: null, lng: null, status: 'aprobado', group_id: null }]),
   updateSite: vi.fn(async () => {}),
   renameWall: vi.fn(async () => {}),
+  spacedCode: (c: string) => c.replace(/(...)/, '$1 '),
   listWallCodes: vi.fn(async () => [{ version_id: 'v2', code: '123456' }]),
   rotateWallCode: vi.fn(async () => {}),
 }))
@@ -437,7 +438,7 @@ describe('VersionsPage: acceso', () => {
     render(<VersionsPage />)
     await user.click(await screen.findByRole('button', { name: 'Acceso' }))
     const acceso = screen.getByRole('region', { name: 'Acceso' })
-    expect(acceso).toHaveTextContent('123456')
+    expect(acceso).toHaveTextContent('123 456')
     expect(within(acceso).getByRole('link', { name: 'Cartel de Muro de noviembre' })).toHaveAttribute('href', '/admin/paredes/cartel/v2')
     await user.click(within(acceso).getByRole('button', { name: 'Cambiar el código de Muro de noviembre' }))
     expect(sites.rotateWallCode).toHaveBeenCalledWith('v2')

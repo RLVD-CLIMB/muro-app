@@ -1,5 +1,6 @@
 import { allRows } from './allRows.ts'
 import { cached } from './offlineCache.ts'
+import { clearRequestPhotos } from './siteRequests.ts'
 import { wrongCode } from './sites.ts'
 import { supabase, type Profile } from './supabase.ts'
 import { BLOCKED_MESSAGE } from '../auth/tries.ts'
@@ -80,6 +81,7 @@ export async function deleteMyAccount(userId: string): Promise<void> {
   for (const [bucket, paths] of Object.entries(files)) {
     if (paths.length && (await supabase.storage.from(bucket).remove(paths)).error) throw fail()
   }
+  if (!(await clearRequestPhotos(userId))) throw fail()
   if ((await supabase.rpc('delete_my_account')).error) throw fail()
 }
 

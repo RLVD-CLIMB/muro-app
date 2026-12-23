@@ -26,13 +26,15 @@ const fail = (error: { code?: string; message: string } | null, message: string)
   if (error) throw new Error(error.code === 'P0001' ? error.message : message)
 }
 
-/** Fotos subidas en envíos que no llegaron a salir: ocupan el tope de cada persona */
-async function clearLeftovers(userId: string, keep: string) {
-  const { data } = await files().list(userId)
+/** Quita del almacén las fotos que subió esa persona, salvo las de la solicitud `keep`. Dice si se han ido todas. */
+export async function clearRequestPhotos(userId: string, keep?: string): Promise<boolean> {
+  const { data, error } = await files().list(userId)
+  let done = !error
   for (const folder of (data ?? []).filter((f) => f.name !== keep)) {
     const { data: old } = await files().list(`${userId}/${folder.name}`)
-    if (old?.length) await files().remove(old.map((f) => `${userId}/${folder.name}/${f.name}`))
+    if (old?.length && (await files().remove(old.map((f) => `${userId}/${folder.name}/${f.name}`))).error) done = false
   }
+  return done
 }
 
 async function upload(path: string, blob: Blob, message: string) {
@@ -43,7 +45,8 @@ async function upload(path: string, blob: Blob, message: string) {
 
 /** Sube las fotos y luego crea la solicitud de una vez. Repetirlo tras un corte no duplica nada. */
 export async function sendSiteRequest(d: RequestDraft): Promise<void> {
-  await clearLeftovers(d.userId, d.id)
+  // Las de envíos que no llegaron a salir ocupan el tope de cada persona
+  await clearRequestPhotos(d.userId, d.id)
   const paths = d.photos.map((p) => `${d.userId}/${d.id}/${p.id}.jpg`)
   for (const [i, p] of d.photos.entries()) await upload(paths[i]!, p.blob, `No se pudo subir la foto ${i + 1}. Vuelve a intentarlo`)
   const { error } = await supabase.rpc('request_site', { id: d.id, name: d.name.trim(), kind: d.kind, lat: d.lat, lng: d.lng, photos: paths })

@@ -6,7 +6,7 @@ import {
   createVersion, deletePanel, deleteVersion, deleteWall, listVersions, publishVersion, saveHolds, setVersionActive, setWallEnd, setWallPrivacy,
   updatePanelOffsets, wallDeletionSummary, type VersionWithPanels, type WallDeletionSummary,
 } from '../data/adminApi.ts'
-import { listSites, listWallCodes, renameWall, rotateWallCode, updateSite, type Site } from '../data/sites.ts'
+import { listSites, listWallCodes, renameWall, rotateWallCode, spacedCode, updateSite, type Site } from '../data/sites.ts'
 import { renameSite } from '../data/siteAdmin.ts'
 import { requestOfSite, type RequestState } from '../data/siteRequests.ts'
 import { SitePeople } from './SitePeople.tsx'
@@ -323,7 +323,7 @@ export function VersionsPage() {
           {coded.map((v) => (
             <div key={v.id} className="code-card">
               <span className="cc-head">{v.panels[0] && <img className="w-mini" src={panelImageUrl(v.panels[0])} alt="" />}<span><strong>{v.name}</strong><small>Código de esta pared</small></span></span>
-              <b className="code wall-code">{codes.get(v.id)}</b>
+              <b className="code wall-code">{spacedCode(codes.get(v.id)!)}</b>
               <div className="dual-actions">
                 <Link className="button" to={`/admin/paredes/cartel/${v.id}`} aria-label={`Cartel de ${v.name}`}>Imprimir cartel</Link>
                 <button type="button" className="secondary" disabled={busy} aria-label={`Cambiar el código de ${v.name}`}

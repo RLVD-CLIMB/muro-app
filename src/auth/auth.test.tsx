@@ -549,3 +549,98 @@ test('un enlace directo a una página de miembros no acaba en la portada', async
   await act(async () => replies[1]!({ data: fakeProfile(), error: null }))
   expect(ruta()).toBe('/perfil')
 })
+
+describe('invitación para llevar un rocódromo', () => {
+  const TOKEN = 'a'.repeat(64)
+  const LINK = `/llevar-rocodromo#${TOKEN}`
+  const session = (meta: object = {}) => { const s = fakeSession(); return { ...s, user: { ...s.user, user_metadata: meta } } as typeof s }
+  const accept = (result: { data: unknown; error: null | { code?: string; message: string } }) => fake.current!.client.rpc.mockImplementation(async (fn: string) => fn === 'accept_site_invite' ? result : { data: null, error: null })
+
+  test('sin cuenta, ofrece crearla o entrar, y quita el enlace de la dirección', async () => {
+    renderAt(LINK)
+    expect(await screen.findByRole('heading', { name: 'Vas a llevar un rocódromo' })).toBeInTheDocument()
+    expect(ruta()).toBe('/llevar-rocodromo')
+    expect(screen.getByRole('link', { name: 'Crear mi cuenta' })).toHaveAttribute('href', '/login?crear&volver=%2Fllevar-rocodromo')
+    expect(screen.getByRole('link', { name: 'Ya tengo cuenta' })).toHaveAttribute('href', '/login?volver=%2Fllevar-rocodromo')
+  })
+
+  test('crea la cuenta sin pedir el código de invitación y vuelve para aceptar con su nombre puesto', async () => {
+    const user = userEvent.setup()
+    fake.current!.client.auth.signUp.mockImplementation(async (a) => {
+      const s = session((a as unknown as { options: { data: object } }).options.data)
+      fake.current!.emitAuth('SIGNED_IN', s)
+      return { data: { session: s }, error: null }
+    })
+    accept({ data: { site: 's1', active: false }, error: null })
+    renderAt(LINK)
+    await user.click(await screen.findByRole('link', { name: 'Crear mi cuenta' }))
+    expect(screen.queryByLabelText('Código de invitación')).toBeNull()
+    expect(screen.getByText('Paso 1 de 2 · Tus datos')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Tu nombre'), ' Olga ')
+    await user.type(screen.getByLabelText('Email'), 'olga@test.invalid')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.type(screen.getByLabelText('Contraseña'), 'Secreta123!')
+    await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+    expect(await screen.findByLabelText('Tu nombre')).toHaveValue('Olga')
+    expect(fake.current!.client.rpc).not.toHaveBeenCalledWith('open_account', expect.anything())
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('accept_site_invite', { token: TOKEN, name: 'Olga' })
+  })
+
+  test('con cuenta dice con cuál y no acepta hasta tocar el botón', async () => {
+    const user = userEvent.setup()
+    fake.current!.state.session = fakeSession()
+    fake.current!.state.profile = fakeProfile()
+    accept({ data: { site: 's1', active: false }, error: null })
+    renderAt(LINK)
+    expect(await screen.findByText(/Quedará a nombre de/)).toHaveTextContent('Yo')
+    expect(fake.current!.client.rpc).not.toHaveBeenCalledWith('accept_site_invite', expect.anything())
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+    await waitFor(() => expect(ruta()).toBe('/mi-rocodromo'))
+    expect(localStorage.getItem('invitacion-rocodromo')).toBeNull()
+  })
+
+  test('si no vale lo dice y no se queda atrapado', async () => {
+    const user = userEvent.setup()
+    fake.current!.state.session = fakeSession()
+    accept({ data: null, error: { code: 'P0001', message: 'Este enlace ya no vale. Pide otro a quien te lo mandó' } })
+    renderAt(LINK)
+    await user.type(await screen.findByLabelText('Tu nombre'), 'Olga')
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este enlace ya no vale')
+    expect(localStorage.getItem('invitacion-rocodromo')).toBeNull()
+    await user.click(screen.getByRole('link', { name: 'Ir a la app' }))
+    expect(ruta()).not.toBe('/llevar-rocodromo')
+  })
+
+  test('sin conexión conserva el enlace para reintentar', async () => {
+    const user = userEvent.setup()
+    fake.current!.state.session = fakeSession()
+    fake.current!.state.profile = fakeProfile()
+    accept({ data: null, error: { message: 'Failed to fetch' } })
+    renderAt(LINK)
+    await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo aceptar. Vuelve a intentarlo')
+    expect(localStorage.getItem('invitacion-rocodromo')).toBe(TOKEN)
+  })
+
+  test('confirmó el correo y volvió por otro lado: se retoma en vez de pedirle un código', async () => {
+    localStorage.setItem('invitacion-rocodromo', TOKEN)
+    fake.current!.state.session = fakeSession()
+    renderAt('/unirse')
+    await waitFor(() => expect(ruta()).toBe('/llevar-rocodromo'))
+  })
+
+  test('el administrador que prueba su propio enlace no lo gasta', async () => {
+    fake.current!.state.session = fakeSession()
+    fake.current!.state.profile = fakeProfile({ is_admin: true })
+    renderAt(LINK)
+    expect(await screen.findByText(/Este enlace es para otra persona/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aceptar' })).toBeNull()
+  })
+
+  test('un enlace cortado lo dice', async () => {
+    renderAt('/llevar-rocodromo#abc')
+    expect(await screen.findByText(/El enlace no está completo/)).toBeInTheDocument()
+  })
+})

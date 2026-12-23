@@ -8,6 +8,7 @@ import { JoinPage } from './auth/JoinPage.tsx'
 import { CommunityPage } from './community/CommunityPage.tsx'
 import { FarewellPage } from './community/FarewellPage.tsx'
 import { LoginPage } from './auth/LoginPage.tsx'
+import { SiteInvitePage } from './auth/SiteInvitePage.tsx'
 import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
 import { ProblemDetailPage } from './problems/ProblemDetailPage.tsx'
@@ -67,6 +68,7 @@ export function AppRoutes() {
       <Route path="/paredes" element={<Old ver="filtros" />} />
       <Route path="/paredes/:id" element={<Old ver="lista" />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/llevar-rocodromo" element={<SiteInvitePage />} />
       <Route path="/restablecer" element={<ResetPasswordPage />} />
       {/* Cuenta sin unirse todavía al grupo */}
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />

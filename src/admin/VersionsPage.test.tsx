@@ -24,6 +24,8 @@ const sites = vi.hoisted(() => ({
 }))
 vi.mock('../data/sites.ts', () => sites)
 const siteAdmin = vi.hoisted(() => ({
+  listAdminsOf: vi.fn(async () => [] as { id: string; name: string }[]),
+  removeSiteAdmin: vi.fn(async (..._a: unknown[]) => {}),
   renameSite: vi.fn(async (..._a: unknown[]) => {}),
   listSitePeople: vi.fn(async () => [
     { id: 'u1', name: 'Nerea', walls: ['Muro de noviembre'], since: '2026-01-12T10:00:00Z' },
@@ -34,6 +36,8 @@ const siteAdmin = vi.hoisted(() => ({
 vi.mock('../data/siteAdmin.ts', () => siteAdmin)
 const requestOfSite = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => null as unknown))
 vi.mock('../data/siteRequests.ts', () => ({ requestOfSite }))
+const createInviteLink = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => 'https://app.test/llevar-rocodromo#abc'))
+vi.mock('../data/siteInvites.ts', () => ({ createInviteLink }))
 const me = vi.hoisted(() => ({ profile: { is_owner: true, is_admin: true } }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => me }))
 const walls = vi.hoisted(() => ({ loadVersion: vi.fn() }))
@@ -505,5 +509,59 @@ describe('Un sitio que alguien ha pedido', () => {
     requestOfSite.mockResolvedValue({ id: 'r1', state: 'aprobado' })
     render(<VersionsPage />)
     expect(await screen.findByRole('link', { name: 'Montarla con las fotos de la solicitud' })).toHaveAttribute('href', '/admin/solicitudes/r1')
+  })
+})
+
+describe('Quién lo lleva', () => {
+  const share = vi.fn(async (_d: { url: string }) => {})
+  beforeEach(() => { Object.defineProperty(navigator, 'share', { value: share, configurable: true }) })
+  afterEach(() => { Reflect.deleteProperty(navigator, 'share') })
+
+  test('sin nadie, invita con un enlace: con la suscripción o sin ella', async () => {
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: /Quién lo lleva.*Nadie todavía/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Invitar a quien lo lleva' })
+    const plan = within(sheet).getByRole('switch', { name: 'Activar su suscripción' })
+    expect(plan).toHaveAttribute('aria-checked', 'true')
+    await user.click(plan)
+    await user.click(within(sheet).getByRole('button', { name: 'Compartir enlace' }))
+    expect(createInviteLink).toHaveBeenCalledWith('s1', false)
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://app.test/llevar-rocodromo#abc' }))
+    // Volver a tocar comparte el mismo: no crea otro
+    await user.click(within(sheet).getByRole('button', { name: 'Compartir enlace' }))
+    expect(createInviteLink).toHaveBeenCalledTimes(1)
+    expect(share).toHaveBeenCalledTimes(2)
+  })
+
+  test('sin menú de compartir, lo copia', async () => {
+    Reflect.deleteProperty(navigator, 'share')
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: /Quién lo lleva/ }))
+    await user.click(screen.getByRole('button', { name: 'Compartir enlace' }))
+    expect(await screen.findByText('Enlace copiado')).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe('https://app.test/llevar-rocodromo#abc')
+  })
+
+  test('con alguien, lo enseña y se puede quitar', async () => {
+    siteAdmin.listAdminsOf.mockResolvedValueOnce([{ id: 'u1', name: 'Nerea' }])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: /Quién lo lleva.*Nerea/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Quién lo lleva' })
+    await user.click(within(sheet).getByRole('button', { name: 'Quitar a Nerea' }))
+    expect(siteAdmin.removeSiteAdmin).toHaveBeenCalledWith('s1', 'u1')
+    expect(await screen.findByRole('button', { name: /Quién lo lleva.*Nadie todavía/ })).toBeInTheDocument()
+  })
+
+  test('quien lleva el rocódromo no lo ve: nombrar a alguien es cosa del principal', async () => {
+    me.profile = { is_owner: false, is_admin: false }
+    render(<VersionsPage />)
+    await screen.findByRole('heading', { level: 1 })
+    await waitFor(() => expect(api.listVersions).toHaveBeenCalled())
+    expect(screen.queryByText('Quién lo lleva')).toBeNull()
+    me.profile = { is_owner: true, is_admin: true }
   })
 })

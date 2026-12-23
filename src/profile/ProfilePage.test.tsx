@@ -225,12 +225,14 @@ test.each([
   [null, '¿Llevas un rocódromo?Pide que lo añadamos a la app'],
   [{ name: 'Roco', state: 'pendiente' }, 'RocoEn revisión'],
   [{ name: 'Roco', state: 'cambios' }, 'RocoHacen falta otras fotos'],
-  [{ name: 'Roco', state: 'aprobado' }, 'RocoAprobado: falta tu suscripción'],
+  [{ name: 'Roco', state: 'aprobado', siteId: 's1' }, 'RocoAprobado: falta tu suscripción'],
+  [{ name: 'Roco', state: 'aprobado', siteId: 'otro' }, '¿Llevas un rocódromo?Pide que lo añadamos a la app'],
   [{ name: 'Roco', state: 'rechazado' }, '¿Llevas un rocódromo?Tu solicitud no se aprobó'],
 ])('la fila del rocódromo dice cómo va la solicitud (%#)', async (request, text) => {
   asMember()
   m.listMyAscents.mockResolvedValue([])
   myRequest.mockResolvedValueOnce(request)
+  listMySites.mockResolvedValueOnce((request as { siteId?: string } | null)?.siteId === 's1' ? [{ id: 's1', name: 'Roco', active: false }] : [])
   renderPage()
   const hint = text.slice(text.search(/[a-zó?][A-Z]/) + 1)
   const link = (await screen.findByText(hint)).closest('a')!

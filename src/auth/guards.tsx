@@ -4,6 +4,7 @@ import { useAuth } from './AuthProvider.tsx'
 import { GuestPreview, type PreviewKind } from './GuestPreview.tsx'
 import { safeReturnPath, withReturn } from './LoginPage.tsx'
 import { useMySites } from './useMySites.ts'
+import { INVITE_PATH, keptInvite } from '../data/siteInvites.ts'
 
 export function Loading() {
   return <p className="center muted" aria-busy="true">Cargando…</p>
@@ -72,6 +73,8 @@ export function RequireNotMember({ children }: { children: ReactNode }) {
   if (loading) return <Loading />
   if (!session) return <Navigate to={withReturn('/login', volver)} replace />
   if (!profile && profileFailed) return <ProfileFailed />
+  // Le invitaron a llevar un rocódromo: con eso no hace falta el código
+  if (!profile && keptInvite()) return <Navigate to={INVITE_PATH} replace />
   // También al terminar de unirse: se vuelve adonde se iba
   if (profile) return <Navigate to={volver} replace />
   return children

@@ -10,6 +10,7 @@ import { listSites, listWallCodes, renameWall, rotateWallCode, updateSite, type 
 import { renameSite } from '../data/siteAdmin.ts'
 import { requestOfSite, type RequestState } from '../data/siteRequests.ts'
 import { SitePeople } from './SitePeople.tsx'
+import { SiteAdmins } from './SiteAdmins.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { NameSheet } from './NameSheet.tsx'
 import { WallEndSheet } from './WallEndSheet.tsx'
@@ -304,6 +305,7 @@ export function VersionsPage() {
               </div>
             )}
           </div>
+          {owner && site.status === 'aprobado' && <SiteAdmins key={site.id} site={site} />}
         </>
       )}
       {priv && coded.length > 0 && (

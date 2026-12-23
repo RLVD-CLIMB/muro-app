@@ -8,7 +8,7 @@ const STATE: Partial<Record<RequestState, string>> = { pendiente: 'En revisión'
 /** La fila del Perfil para quien lleva un rocódromo, lo ha pedido o quiere pedirlo */
 export function MySiteRow({ userId }: { userId: string }) {
   const { sites } = useMySites()
-  const [request, setRequest] = useState<{ name: string; state: RequestState } | null>(null)
+  const [request, setRequest] = useState<{ name: string; state: RequestState; siteId: string | null } | null>(null)
   useEffect(() => {
     let alive = true
     myRequest(userId).then((r) => { if (alive) setRequest(r) }, () => {})
@@ -16,7 +16,8 @@ export function MySiteRow({ userId }: { userId: string }) {
   }, [userId])
 
   const active = sites?.filter((s) => s.active) ?? []
-  const waiting = request && STATE[request.state] ? { name: request.name, hint: STATE[request.state]! } : sites?.[0] ? { name: sites[0].name, hint: STATE.aprobado! } : null
+  const lost = request?.state === 'aprobado' && !sites?.some((s) => s.id === request.siteId)
+  const waiting = request && STATE[request.state] && !lost ? { name: request.name, hint: STATE[request.state]! } : sites?.[0] ? { name: sites[0].name, hint: STATE.aprobado! } : null
   const rows = active.length ? active.map((s) => ({ to: `/admin/paredes/${s.id}`, name: s.name, hint: 'Paredes, códigos y personas' }))
     : [{ to: '/mi-rocodromo', ...(waiting ?? { name: '¿Llevas un rocódromo?', hint: request?.state === 'rechazado' ? 'Tu solicitud no se aprobó' : 'Pide que lo añadamos a la app' }) }]
   return rows.map((r) => (

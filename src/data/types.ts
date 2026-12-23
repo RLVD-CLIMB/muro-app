@@ -1329,6 +1329,9 @@ export type Database = {
       approve_site_request: { Args: { r: string }; Returns: undefined }
       ask_request_photos: { Args: { r: string; issues: Json; note?: string }; Returns: undefined }
       reject_site_request: { Args: { r: string; note: string }; Returns: string[] }
+      create_site_invite: { Args: { s: string; with_plan: boolean }; Returns: string }
+      accept_site_invite: { Args: { token: string; name?: string }; Returns: Json }
+      remove_site_admin: { Args: { s: string; u: string }; Returns: undefined }
       rename_site: { Args: { s: string; name: string }; Returns: undefined }
       site_people: { Args: { s: string }; Returns: { user_id: string; name: string; walls: string[]; since: string }[] }
       remove_from_site: { Args: { s: string; u: string }; Returns: undefined }

@@ -5,7 +5,8 @@ import { codeRequired, joinGroup, openAccount, JoinError } from '../data/profile
 import { useAuth } from './AuthProvider.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
 
-function googleName(session: Session | null): string {
+/** El nombre que ya trae la cuenta: el de Google, o el que se escribió al crearla con una invitación */
+export function googleName(session: Session | null): string {
   const meta = session?.user.user_metadata ?? {}
   const raw = [meta.given_name, meta.name, meta.full_name].find((v) => typeof v === 'string' && v.trim())
   return typeof raw === 'string' ? raw.trim().slice(0, 40) : ''

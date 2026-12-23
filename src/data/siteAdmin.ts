@@ -39,3 +39,18 @@ export async function listSiteAdmins(): Promise<{ siteId: string; userId: string
   if (error) throw new Error('No se pudo cargar quién lleva cada rocódromo')
   return data.map((r) => ({ siteId: r.site_id, userId: r.user_id }))
 }
+
+export async function listAdminsOf(siteId: string): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await supabase.from('site_admins').select('user_id').eq('site_id', siteId)
+  if (error) throw new Error('No se pudo cargar quién lo lleva')
+  if (data.length === 0) return []
+  const people = await supabase.from('profiles').select('id, display_name').in('id', data.map((d) => d.user_id)).order('display_name')
+  if (people.error) throw new Error('No se pudo cargar quién lo lleva')
+  return people.data.map((p) => ({ id: p.id, name: p.display_name }))
+}
+
+/** Deja de llevarlo; su suscripción va aparte y sigue igual */
+export async function removeSiteAdmin(siteId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_site_admin', { s: siteId, u: userId })
+  if (error) throw new Error('No se pudo quitar')
+}

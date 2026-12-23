@@ -51,7 +51,9 @@ export function MySitePage() {
   const active = data?.sites.find((s) => s.active)
   if (active) return <Navigate to={`/admin/paredes/${active.id}`} replace />
 
-  const request = data?.request ?? null
+  // Aprobada, pero ya no lo lleva (o se borró el sitio): puede volver a pedir
+  const last = data?.request ?? null
+  const request = last?.state === 'aprobado' && !data!.sites.some((s) => s.id === last.siteId) ? null : last
   // Quien entró con un enlace lleva el rocódromo sin haberlo pedido
   const given = request?.state === 'pendiente' || request?.state === 'cambios' ? undefined : data?.sites[0]
   const rejected = request?.state === 'rechazado' && !given && !again

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { codeRequired, INVALID_CODE_MESSAGE, joinGroup, JoinError, NICKNAME_TAKEN, nicknameTaken, openAccount } from '../data/profiles.ts'
 import { PrivacyNote } from './PrivacyNote.tsx'
+import { INVITE_PATH } from '../data/siteInvites.ts'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { PasswordField } from './PasswordField.tsx'
@@ -41,8 +42,12 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   const { session, profile, loading, refreshProfile } = useAuth()
   const navigate = useNavigate()
 
+  /** Viene con un enlace para llevar un rocódromo: sin código, y el alta se completa allí */
+  const invited = volver === INVITE_PATH
+  const first = invited ? 2 : 1
+
   const [mode, setMode] = useState<Mode>(initial)
-  const [step, setStep] = useState(1)
+  const [step, setStep] = useState(first)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -59,12 +64,12 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   // Con sesión: a la pantalla de origen si ya es miembro, o a unirse si no
   useEffect(() => {
     if (loading || busy || !session) return
-    navigate(profile ? volver : withReturn('/unirse', volver), { replace: true })
-  }, [loading, busy, session, profile, volver, navigate])
+    navigate(profile || invited ? volver : withReturn('/unirse', volver), { replace: true })
+  }, [loading, busy, session, profile, invited, volver, navigate])
 
   function switchMode(m: Mode) {
     setMode(m)
-    setStep(1)
+    setStep(first)
     setError(null)
     setNotice(null)
   }
@@ -95,7 +100,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   async function finishJoin() {
     try {
       const extra = { last_name: lastName.trim(), nickname: nickname.trim() }
-      if (name.trim()) await (code.trim() ? joinGroup(code.trim(), name.trim(), extra) : openAccount(name.trim(), extra))
+      if (name.trim() && !invited) await (code.trim() ? joinGroup(code.trim(), name.trim(), extra) : openAccount(name.trim(), extra))
       await refreshProfile()
     } catch (err) {
       // Con un código que no vale la cuenta ya existe: el efecto de arriba la lleva a /unirse para meter otro
@@ -115,7 +120,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
     try {
       if (await nicknameTaken(nickname)) return setError(NICKNAME_TAKEN)
       // 1) Crear la cuenta (el código se comprueba al unirse: sin cuenta no se puede probar); Supabase manda un código al email y no da sesión hasta confirmarlo
-      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password })
+      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, ...(invited && { options: { data: { given_name: name.trim() } } }) })
       if (error) {
         setError(weakPasswordMessage(error) ?? (/already|registered|exists/i.test(error.message)
           ? 'Ya existe una cuenta con ese email. Entra con tu contraseña.'
@@ -187,8 +192,8 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
     <>
       {mode === 'crear' && (
         <div className="nav-top">
-          <button type="button" className="back-nav" onClick={() => (step > 1 ? setStep(step - 1) : switchMode('entrar'))}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{step > 1 ? 'Atrás' : 'Entrar'}
+          <button type="button" className="back-nav" onClick={() => (step > first ? setStep(step - 1) : switchMode('entrar'))}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{step > first ? 'Atrás' : 'Entrar'}
           </button>
         </div>
       )}
@@ -210,8 +215,8 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
 
       {mode === 'crear' && (
         <>
-          <div className="steps" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}</div>
-          <p className="muted">Paso {step} de 3 · {STEPS[step - 1]}</p>
+          <div className="steps" aria-hidden="true">{[1, 2, 3].filter((n) => n >= first).map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}</div>
+          <p className="muted">Paso {step - first + 1} de {4 - first} · {STEPS[step - 1]}</p>
           {step === 1 && (
             <form className="pasos" onSubmit={(e) => { e.preventDefault(); setStep(2) }}>
               <label>
@@ -237,16 +242,21 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
                 Tu nombre
                 <input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
               </label>
-              <label>
-                <span>Apellido <span className="opt">(opcional)</span></span>
-                <input autoComplete="family-name" maxLength={40} value={lastName} onChange={(e) => setLastName(e.target.value)} />
-              </label>
-              <label>
-                <span>Nombre de usuario <span className="opt">(opcional)</span></span>
-                <input autoComplete="nickname" maxLength={40} placeholder="Así te verán en el ranking" value={nickname} onChange={(e) => setNickname(e.target.value)} />
-              </label>
+              {!invited && (
+                <>
+                  <label>
+                    <span>Apellido <span className="opt">(opcional)</span></span>
+                    <input autoComplete="family-name" maxLength={40} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                  </label>
+                  <label>
+                    <span>Nombre de usuario <span className="opt">(opcional)</span></span>
+                    <input autoComplete="nickname" maxLength={40} placeholder="Así te verán en el ranking" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+                  </label>
+                </>
+              )}
               <EmailField value={email} onChange={setEmail} />
               <button type="submit">Siguiente</button>
+              {invited && <><GoogleButton onClick={google} /><PrivacyNote /></>}
             </form>
           )}
           {step === 3 && (

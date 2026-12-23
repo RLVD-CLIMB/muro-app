@@ -400,3 +400,41 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .busca svg { position: absolute; left: 14px; top: 50%; translate: 0 -50%; width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .busca input { width: 100%; min-height: 50px; margin: 0; padding-left: 44px; border-radius: 999px; }
 .busca + .scroll-chips { margin-bottom: 12px; }
+
+/* Los números de un ejercicio */
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; }
+.par button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; margin: 0; padding: 0 10px; border-radius: 999px; font-size: .9375rem; line-height: 1.15; }
+.par svg { flex: none; }
+.sheet:has(> .ej-cab) > h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ej-cab { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; }
+.ej-cab .ex-thumb.fig { flex: none; width: 84px; height: 84px; border-radius: 20px; }
+.ej-cab p { min-width: 0; margin: 0; display: grid; gap: 2px; }
+.ej-cab b { font-size: 1.25rem; letter-spacing: -.01em; line-height: 1.15; }
+.ej-cab small { color: var(--muted); font-size: 1rem; }
+.numeros { display: grid; gap: 8px; }
+.sheet .stepper { border-radius: 20px; padding: 5px; }
+.sheet .stepper button { flex: none; width: 60px; height: 52px; min-height: 0; margin: 0; border-radius: 16px; }
+.sheet .stepper output { min-width: 0; font-size: 1.5rem; line-height: 1.1; white-space: nowrap; }
+.sheet .stepper output small { white-space: normal; line-height: 1.2; }
+.stepper output label { display: flex; justify-content: center; align-items: baseline; margin: 0; font: inherit; }
+.stepper output input { min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: center; }
+.stepper output input::placeholder { color: inherit; opacity: 1; }
+.peso .seg { margin: 0 0 8px; }
+.peso .menu-select, .peso [role='group']:not(.seg, .stepper) { margin-top: 8px; }
+.centro { display: block; margin-inline: auto; text-align: center; }
+.peso .centro { margin: 6px 0 0; font-size: .9375rem; }
+.stepper.sube { margin-top: 10px; }
+.stepper.sube output { color: var(--accent-text, var(--accent)); }
+.semanas { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 4px 0 0; padding: 0; text-align: center; }
+.semanas small { display: block; color: var(--muted); font-size: .75rem; white-space: nowrap; }
+.semanas b { font-size: 1.25rem; font-weight: 800; }
+.semanas ~ .centro { margin: -8px 0 4px; font-size: .875rem; }
+.sheet .grupo.ops { margin: 12px 0; }
+.ops .val { max-width: 58%; margin-left: auto; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ops .abierta { padding: 8px 14px 8px 0; }
+.ops .abierta > * { flex: 1; min-width: 0; }
+.nota textarea { width: 100%; margin-top: 6px; }
+.row-buttons.centro { display: flex; justify-content: center; }
+.link.centro { width: auto; }
+/* Los botones de una hoja larga, siempre a la vista */
+.fin2 { position: sticky; bottom: 0; z-index: 2; margin: 6px -16px -12px; padding: 14px 16px 12px; background: linear-gradient(transparent, var(--surface) 14px); box-shadow: 0 40px 0 var(--surface); }

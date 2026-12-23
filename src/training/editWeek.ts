@@ -20,6 +20,15 @@ export async function copySession(detail: PlanDetail, from: Pick<Session, 'weekd
   return copy
 }
 
+/** El hueco siguiente de un día: lo que llega va detrás de lo que ya hay. */
+export const nextSpot = (detail: PlanDetail, block_id: string, week: number | null, weekday: number) =>
+  Math.max(-1, ...detail.sessions.filter((s) => s.block_id === block_id && s.week === week && s.weekday === weekday).map((s) => s.position)) + 1
+
+/** Copia una sesión a varios días. */
+export async function copyTo(detail: PlanDetail, session: Session, days: number[], block: PlanBlock, week: number | null) {
+  for (const weekday of days) await copySession(detail, { ...session, weekday, position: nextSpot(detail, block.id, week, weekday) }, block.id, week)
+}
+
 /** Copia la semana tipo a la semana `n` para poder cambiarla solo ahí. Devuelve sus sesiones. */
 export async function retouchWeek(detail: PlanDetail, block: PlanBlock, n: number): Promise<{ id: string; weekday: number }[]> {
   const copies = []

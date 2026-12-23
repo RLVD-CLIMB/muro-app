@@ -6,15 +6,17 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMembers } from '../data/members.ts'
 import {
-  copyPlan, deleteBlock, deletePlan, deleteSession, getPlan, listExercises, listGroups, listLinks, removeFromGroup, saveBlock, savePlan,
+  copyPlan, deleteBlock, deletePlan, deleteSession, getPlan, listExercises, listGroups, listLinks, removeFromGroup, saveBlock, savePlan, saveSession,
   type Exercise, type Group, type PlanDetail,
 } from '../data/training.ts'
-import { addDays, BLOCK_GOALS, mondayOf, type PlanBlock, kindLabel, phaseOf, planEnd, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
+import { addDays, BLOCK_GOALS, mondayOf, type PlanBlock, kindLabel, phaseOf, planEnd, sessionLine, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
-import { retouchWeek } from './editWeek.ts'
+import { useBackable } from '../ui/useBackable.ts'
+import { AddSession } from './AddSession.tsx'
+import { copySession, nextSpot, retouchWeek } from './editWeek.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { KindIcon, kindProps } from './kinds.tsx'
-import { SessionSheet } from './SessionSheet.tsx'
+import { SessionEditor } from './SessionEditor.tsx'
 import { ask } from '../ui/ask.ts'
 
 type Targets = { clients: { id: string; name: string }[]; groups: Group[] }
@@ -37,7 +39,8 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   const [saved, setSaved] = useState(false)
   const [blockId, setBlockId] = useState<string>()
   const [week, setWeek] = useState<number | null>(null)
-  const [sheet, setSheet] = useState<{ id?: string; weekday: number } | null>(null)
+  const [adding, setAdding] = useState<number | null>(null) // el día al que se añade una sesión
+  const [openId, openSession] = useBackable('sesion')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -56,6 +59,11 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
       setTargets({ clients, groups: groups.filter((g) => g.coach_id === me) })
     }).catch(() => {})
   }, [id, me])
+
+  // Si la sesión abierta ya no está (se ha borrado), se vuelve al plan
+  const open = detail?.sessions.find((s) => s.id === openId)
+  const gone = Boolean(detail && openId && !open)
+  useEffect(() => { if (gone) openSession(null) }, [gone]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!profile!.is_coach && !profile!.is_self_coached) return <Navigate to="/entreno" replace />
 
@@ -138,6 +146,18 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
     await saveBlock({ custom_weeks: b.custom_weeks.filter((w) => w !== n) }, b.id)
   })
 
+  /** Una sesión más en un día: copia de otra del plan o nueva, que se abre para llenarla. */
+  const addSession = async (weekday: number, from: PlanDetail['sessions'][number] | null) => {
+    let created = ''
+    const place = { weekday, position: nextSpot(detail, block!.id, custom ? week : null, weekday) }
+    await run(async () => {
+      if (from) await copySession(detail, { ...from, ...place }, block!.id, custom ? week : null)
+      else created = (await saveSession({ block_id: block!.id, week: custom ? week : null, ...place, kind: 'gimnasio', title: 'Gimnasio', notes: '' })).id
+      setAdding(null)
+    })
+    if (created) openSession(created)
+  }
+
   /** Cambiar un dato del plan lo guarda al momento. */
   const change = (patch: Partial<typeof form>) => {
     const next = { ...form, ...patch }
@@ -148,6 +168,18 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
       await savePlan({ name: next.name.trim(), start_date: next.start_date, ...fromTarget(next.target) }, plan.id)
       setSaved(true)
     })
+  }
+
+  const bar = coach && <TrainingBar items={COACH_TABS} current="planes" onChange={(t) => navigate(`/entreno?tab=${t}`)} />
+  if (open) {
+    return (
+      <main className="narrow training">
+        <SessionEditor key={open.id} detail={detail} block={blocks.find((b) => b.id === open.block_id)!} sessionId={open.id} me={me} exercises={exercises}
+          person={plan.client_id ? { id: plan.client_id, name: plan.client_id === me ? null : targets.clients.find((c) => c.id === plan.client_id)?.name ?? 'Tu cliente' } : null}
+          onBack={() => openSession(null)} onExercise={(x) => setExercises((l) => [...l, x])} onChanged={reload} />
+        {bar}
+      </main>
+    )
   }
 
   return (
@@ -215,14 +247,15 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
                       <span aria-label={day}>{day === 'Miércoles' ? 'X' : day[0]}</span>
                       <div>
                         {on.map((s) => (
-                          <button key={s.id} type="button" title={kindLabel(s.kind)} onClick={() => setSheet({ id: s.id, weekday: wd })}>
-                            <span className="ex-thumb" {...kindProps(s.kind)} aria-hidden="true"><KindIcon kind={s.kind} /></span>{s.title}
+                          <button key={s.id} type="button" title={kindLabel(s.kind)} onClick={() => openSession(s.id)}>
+                            <span className="ex-thumb" {...kindProps(s.kind)} aria-hidden="true"><KindIcon kind={s.kind} /></span>
+                            <span className="dos"><b>{s.title}</b><small>{sessionLine(detail.exercises.filter((e) => e.session_id === s.id))}</small></span>
                           </button>
                         ))}
                         {on.length === 0 && <small className="muted">Descanso</small>}
                       </div>
-                      <button type="button" className="add" aria-label={`Añadir sesión el ${day.toLowerCase()}`} disabled={busy}
-                        onClick={() => setSheet({ weekday: wd })}>+</button>
+                      <button type="button" className="add" aria-label={`Añadir al ${day.toLowerCase()}`} disabled={busy}
+                        onClick={() => (sessions.length ? setAdding(wd) : void addSession(wd, null))}>+</button>
                     </li>
                   )
                 })}
@@ -290,12 +323,11 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
         </Sheet>
       )}
 
-      {sheet && block && (
-        <SessionSheet key={sheet.id ?? 'nueva'} detail={detail} blockId={block.id} week={custom ? week : null} weekday={sheet.weekday}
-          sessionId={sheet.id} exercises={exercises} onClose={() => setSheet(null)}
-          onChanged={(newId) => { if (newId) setSheet({ id: newId, weekday: sheet.weekday }); return reload() }} />
+      {adding !== null && block && (
+        <AddSession detail={detail} block={block} week={custom ? week : null} weekday={adding} busy={busy}
+          onCopy={(s) => void addSession(adding, s)} onNew={() => void addSession(adding, null)} onClose={() => setAdding(null)} />
       )}
-      {coach && <TrainingBar items={COACH_TABS} current="planes" onChange={(t) => navigate(`/entreno?tab=${t}`)} />}
+      {bar}
     </main>
   )
 }

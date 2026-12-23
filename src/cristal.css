@@ -438,3 +438,20 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .link.centro { width: auto; }
 /* Los botones de una hoja larga, siempre a la vista */
 .fin2 { position: sticky; bottom: 0; z-index: 2; margin: 6px -16px -12px; padding: 14px 16px 12px; background: linear-gradient(transparent, var(--surface) 14px); box-shadow: 0 40px 0 var(--surface); }
+
+/* La sesión: tocar la fila la cambia, el asa la mueve */
+.daylist .dos { display: grid; min-width: 0; }
+.daylist .dos b { font-weight: 600; overflow-wrap: anywhere; }
+.daylist .dos small { color: var(--muted); font-size: .8125rem; }
+.training .daylist > li { min-height: 60px; }
+.preview .for-row { margin: 0; }
+.preview .saved { color: var(--muted); font-size: .875rem; font-weight: 400; margin-top: -8px; }
+.editar > li { gap: 0; }
+.editar .row { padding-right: 0; min-width: 0; }
+.training .asa { flex: 0 0 48px; width: 48px; align-self: stretch; min-height: 44px; margin: 0; padding: 0; display: grid; place-items: center; background: none; color: var(--muted); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.training .asa:disabled { visibility: hidden; }
+.moviendo > li { transition: transform .18s; }
+.moviendo > .cogida { position: relative; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+.par button:only-child { grid-column: 1 / -1; }
+.sheet .fieldlbl { margin: 14px 0 8px; font-size: 1rem; }
+.sheet:not(.full) > .sheet-actions:has(> button:only-child) { position: sticky; bottom: 0; z-index: 2; margin-inline: -16px; margin-bottom: -12px; padding: 14px 16px 12px; background: linear-gradient(transparent, var(--surface) 14px); box-shadow: 0 40px 0 var(--surface); }

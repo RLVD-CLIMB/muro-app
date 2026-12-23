@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest'
-import { topExercises, inWeek, exercisesOf, sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { placeAt, sessionLine, topExercises, inWeek, exercisesOf, sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -155,6 +155,25 @@ describe('el peso de cada semana', () => {
 it('los ejercicios más usados, de más a menos', () => {
   expect(topExercises(['a', 'b', 'b', 'c', 'c', 'c'], 2)).toEqual(['c', 'b'])
   expect(topExercises([])).toEqual([])
+})
+
+describe('cambiar un ejercicio de sitio', () => {
+  const e = (id: string, position: number, section = 'principal') => ({ id, position, section })
+  it('del tercero al primero cambia tres posiciones; al mismo sitio, ninguna', () => {
+    const list = [e('a', 0), e('b', 1), e('c', 2), e('d', 3)]
+    expect(placeAt(list, 2, 0)).toEqual([e('c', 0), e('a', 1), e('b', 2)])
+    expect(placeAt(list, 1, 1)).toEqual([])
+    expect(placeAt(list, 3, 4)).toEqual([]) // no hay más abajo
+  })
+  it('al soltarlo en otra parte de la sesión, toma esa parte', () => {
+    expect(placeAt([e('a', 0, 'calentamiento'), e('b', 1), e('c', 2)], 2, 0)).toEqual([e('c', 0, 'calentamiento'), e('a', 1, 'calentamiento'), e('b', 2)])
+    expect(placeAt([e('a', 0, 'calentamiento'), e('b', 0)], 0, 1)).toEqual([e('a', 1)]) // posiciones repetidas entre partes
+  })
+})
+
+it('una sesión en una línea', () => {
+  expect(sessionLine([])).toBe('Sin ejercicios')
+  expect(sessionLine([{ sets: 3, reps: 8, work_s: null, rest_s: null, set_rest_s: 120 }])).toMatch(/^1 ejercicio · \d+ min$/)
 })
 
 describe('muro', () => {

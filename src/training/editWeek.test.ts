@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   listExercises: vi.fn(async () => []), saveAthlete: vi.fn(),
 }))
 vi.mock('../data/training.ts', () => api)
-const { copySession, retouchWeek } = await import('./editWeek.ts')
+const { copySession, copyTo, retouchWeek } = await import('./editWeek.ts')
 const { moveDays } = await import('./replacePlan.ts')
 
 const press = { id: 'e1', session_id: 's1', position: 0, exercise_id: 'x', section: 'principal', sets: 3, reps: 8, work_s: null, rest_s: null, set_rest_s: 120,
@@ -46,4 +46,14 @@ test('si falla un ejercicio a mitad de copia, la sesión a medias se borra', asy
   api.saveSessionExercise.mockRejectedValueOnce(new Error('sin red'))
   await expect(copySession(detail, session, 'b', null)).rejects.toThrow('sin red')
   expect(api.deleteSession).toHaveBeenCalledWith('copia')
+})
+
+test('copiar a martes y viernes crea dos sesiones con sus ejercicios; en un día ocupado va detrás', async () => {
+  const busy = { ...detail, sessions: [session, { ...session, id: 's2', weekday: 4, position: 2 }, { ...session, id: 's3', weekday: 1, week: 2 }] }
+  await copyTo(busy, session, [1, 4], block, null)
+  expect(api.saveSession.mock.calls.map(([v]) => v)).toEqual([
+    expect.objectContaining({ block_id: 'b', week: null, weekday: 1, position: 0, title: 'Gimnasio' }),
+    expect.objectContaining({ block_id: 'b', week: null, weekday: 4, position: 3 }),
+  ])
+  expect(api.saveSessionExercise).toHaveBeenCalledTimes(2)
 })

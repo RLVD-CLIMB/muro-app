@@ -159,6 +159,19 @@ export function sortBySection<T extends { section?: string; position: number }>(
   return [...list].sort((a, b) => at(a) - at(b) || a.position - b.position)
 }
 
+/**
+ * Lleva un ejercicio de un sitio a otro de la lista, que viene en el orden de la sesión. Toma la parte de donde cae.
+ * Solo devuelve lo que hay que guardar.
+ */
+export function placeAt<T extends { id: string; section?: string; position: number }>(list: T[], from: number, to: number): { id: string; position: number; section: string }[] {
+  const it = list[from], there = list[to]
+  if (!it || !there || from === to) return []
+  const partOf = (e: T) => (e === it ? there : e).section ?? 'principal'
+  const next = list.filter((e) => e !== it)
+  next.splice(to, 0, it)
+  return next.flatMap((e, position) => (e.position === position && (e.section ?? 'principal') === partOf(e) ? [] : [{ id: e.id, position, section: partOf(e) }]))
+}
+
 /** Los ejercicios de un día del plan, en orden y con la carga que toca esa semana. */
 export const exercisesOf = <T extends Prescription & { session_id: string; section?: string; position: number }>(list: T[], day: PlannedDay): T[] =>
   sortBySection(list.filter((e) => e.session_id === day.session.id)).map((e) => inWeek(e, day.blockWeek))
@@ -333,6 +346,12 @@ export function sessionSummary(list: Pick<Prescription, 'sets' | 'sets_max' | 'r
     seconds += 150 + (steps.length ? steps.reduce((t, s) => t + (s.seconds ?? 45), 0) : 600)
   }
   return { exercises: list.length, sets, minutes: Math.round(seconds / 300) * 5 }
+}
+
+/** «3 ejercicios · 30 min», para las listas del entrenador. */
+export function sessionLine(list: Parameters<typeof sessionSummary>[0]): string {
+  const { exercises, minutes } = sessionSummary(list)
+  return exercises ? `${exercises} ${exercises === 1 ? 'ejercicio' : 'ejercicios'} · ${minutes} min` : 'Sin ejercicios'
 }
 
 export type Read = { coach_id: string; client_id: string; read_at: string }

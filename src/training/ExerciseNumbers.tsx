@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { listWallProblems, type Exercise, type ExerciseLog, type SessionExercise } from '../data/training.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
 import { bump, clock, fieldsFor, LIMITS, tap, tidy, type Field, type NumberField } from '../lib/numbers.ts'
@@ -7,6 +7,7 @@ import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Miniature } from './anim/Miniature.tsx'
 import { Stepper } from './Stepper.tsx'
+import { useLeaving } from './useLeaving.ts'
 
 /** Qué hacer después de guardar. */
 export type Next = 'cerrar' | 'otro' | 'subir' | 'bajar' | 'quitar'
@@ -22,34 +23,43 @@ const MORE: Partial<Record<Field, [title: string, empty: string]>> = {
 }
 
 /** Los números de un ejercicio dentro de una sesión. Al salir, por donde sea, se guarda. */
-export function ExerciseNumbers({ value, exercise, exercises, weeks, phase, person, onDone }: {
+export function ExerciseNumbers({ value, exercise, exercises, weeks, phase, person, again, onDone, onLost }: {
   value: SessionExercise; exercise: Exercise; exercises: Exercise[]
   /** Las semanas de la fase, para ver cómo sube el peso (`own`: retocada, lleva el suyo). Null si no puede subir */
   weeks: { n: number; own: boolean }[] | null; phase: string
   /** De quién es el plan, para decir sus kilos. Null si es una plantilla o de un grupo; sin nombre, uno mismo */
   person: { name: string | null; marks: ExerciseLog[] } | null
+  /** Lo que no se pudo guardar al irse con el gesto de volver, para seguir por ahí */
+  again?: { value: SessionExercise; error: string } | null
   /** Recibe el mismo objeto si no se ha tocado nada. Si falla, la hoja sigue abierta */
   onDone: (v: SessionExercise, next: Next) => Promise<void>
+  /** Se fue con el gesto de volver y no se pudo guardar */
+  onLost?: (v: SessionExercise, error: string) => void
 }) {
-  const [v, setV] = useState(value)
+  const [v, setV] = useState(again?.value ?? value)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(again?.error ?? null)
   const [all, setAll] = useState(Boolean(value.sets_max || value.reps_max || value.ce_max || value.rpe_target || (value.notes && exercise.measure !== 'libre')))
   const [open, setOpen] = useState<Field[]>([]) // filas de «Más opciones» ya desplegadas
   // Lo que va a la vista se decide al abrir: si no, un número cambiaría de sitio al tocarlo
   const [{ main, more }] = useState(() => fieldsFor(exercise, value))
 
+  const out = useRef(false) // ya se está guardando: al irse no hay que repetirlo
+  const why = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo guardar')
   async function done(next: Next) {
-    if (busy) return
+    if (out.current) return
+    out.current = true
     setBusy(true)
     setError(null)
     try {
       await onDone(v === value ? value : tidy(v), next)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo guardar')
+      setError(why(e))
+      out.current = false
     }
     setBusy(false)
   }
+  useLeaving(() => { if (!out.current && v !== value) onDone(tidy(v), 'cerrar').catch((e) => onLost?.(tidy(v), why(e))) })
 
   const step = (f: NumberField) => (dir: 1 | -1) => setV(tap(v, f, dir, exercise.category))
   const typed = (f: 'sets' | 'reps' | 'sets_max' | 'reps_max' | 'load') => (n: number | null) => {

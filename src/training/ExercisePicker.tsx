@@ -9,11 +9,11 @@ import { EMPTY_EXERCISE, ExerciseForm } from './Library.tsx'
 const HABITUAL = 'habituales'
 
 /** Elegir un ejercicio para la sesión: con buscador, por categorías y, primero, los que más usa el entrenador. */
-export function ExercisePicker({ me, exercises, habitual, busy, onPick, onCreated, onClose }: {
+export function ExercisePicker({ me, exercises, habitual, busy, error, onPick, onCreated, onClose }: {
   me: string; exercises: Exercise[]
   /** Los de sus planes, uno por cada vez que salen */
   habitual: string[]
-  busy: boolean; onPick: (x: Exercise) => void; onCreated: (x: Exercise) => void; onClose: () => void
+  busy: boolean; error?: string | null; onPick: (x: Exercise) => void; onCreated: (x: Exercise) => void; onClose: () => void
 }) {
   const usual = topExercises(habitual).flatMap((id) => exercises.find((x) => x.id === id) ?? [])
   const [search, setSearch] = useState('')
@@ -31,6 +31,7 @@ export function ExercisePicker({ me, exercises, habitual, busy, onPick, onCreate
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.5 4.5" /></svg>
           <input type="search" aria-label="Buscar ejercicio" placeholder="Buscar ejercicio" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
+        {error && <p role="alert" className="error">{error}</p>}
         <div className="scroll-chips" role="group" aria-label="Categoría">
           {[...(usual.length ? [[HABITUAL, 'Habituales']] : []), ['', 'Todos'], ...Object.entries(EXERCISE_CATEGORIES)].map(([k, label]) => (
             <button key={k} type="button" aria-pressed={on === k} onClick={() => { setSearch(''); setTab(k!) }}>{label}</button>
@@ -55,7 +56,7 @@ export function ExercisePicker({ me, exercises, habitual, busy, onPick, onCreate
           </div>
         )}
       </Sheet>
-      {creating && <ExerciseForm me={me} input={{ ...EMPTY_EXERCISE, name: name.slice(0, 60) }} onClose={() => setCreating(false)} onSaved={(x) => { if (x) onCreated(x) }} />}
+      {creating && <ExerciseForm me={me} input={{ ...EMPTY_EXERCISE, name: name.slice(0, 60) }} onClose={() => setCreating(false)} onSaved={(x) => { setCreating(false); if (x) onCreated(x) }} />}
     </>
   )
 }

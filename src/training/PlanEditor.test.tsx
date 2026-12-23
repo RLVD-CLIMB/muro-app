@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { choose } from '../test/menu.ts'
@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   saveSessionExercise: vi.fn(async (..._a: unknown[]) => ({})),
   removeFromGroup: vi.fn(async (..._a: unknown[]) => {}),
   deleteBlock: vi.fn(), deletePlan: vi.fn(), deleteSession: vi.fn(), deleteSessionExercise: vi.fn(), copyPlan: vi.fn(),
+  listUsedExercises: vi.fn(async () => []), listExerciseLogs: vi.fn(async () => []), listWallProblems: vi.fn(async () => []), saveExercise: vi.fn(),
 }))
 vi.mock('../data/training.ts', () => api)
 vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'c', name: 'Clara' }]) }))
@@ -61,7 +62,7 @@ test('la línea de tiempo, la semana tipo y retocar una semana', async () => {
   expect(screen.getByText(/4 semanas · del 11 ene 2027 al 7 feb 2027/)).toBeInTheDocument()
 
   const days = screen.getByRole('list', { name: 'Días' })
-  expect(within(days).getAllByRole('listitem')[0]).toHaveTextContent('LDedos máx')
+  expect(within(days).getAllByRole('listitem')[0]).toHaveTextContent('LDedos máx1 ejercicio')
 
   await user.click(screen.getByRole('button', { name: 'Añadir bloque de entrenamiento' }))
   expect(api.saveBlock).toHaveBeenCalledWith({ plan_id: 'p', position: 1, name: 'Bloque 2', goal: 'base', weeks: 4 })
@@ -74,31 +75,58 @@ test('la línea de tiempo, la semana tipo y retocar una semana', async () => {
   expect(api.saveBlock).toHaveBeenLastCalledWith({ custom_weeks: [4] }, 'b')
 })
 
-test('añadir una sesión a un día de la semana tipo', async () => {
+const lib = [{ id: 'x', owner_id: null, name: 'Suspensión', category: 'dedos', description: '', photo_path: null, video_url: null, measure: 'segundos', is_test: false, evidence: '', min_level: null },
+  { id: 't', owner_id: null, name: 'Test', category: 'dedos', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: true, evidence: '', min_level: null }]
+
+test('«+» en un día copia una sesión del plan, con sus ejercicios', async () => {
   const user = userEvent.setup()
   renderAt('/entreno/planes/p')
-  await user.click(await screen.findByRole('button', { name: 'Añadir sesión el miércoles' }))
-  const sheet = screen.getByRole('dialog', { name: 'Nueva sesión' })
-  await user.type(within(sheet).getByLabelText('Título'), 'Pesas')
-  await user.click(within(sheet).getByRole('button', { name: 'Guardar sesión' }))
-  expect(api.saveSession).toHaveBeenCalledWith({ title: 'Pesas', kind: 'dedos', weekday: 2, notes: '', block_id: 'b', week: null, position: 0 }, undefined)
+  await user.click(await screen.findByRole('button', { name: 'Añadir al miércoles' }))
+  const sheet = screen.getByRole('dialog', { name: 'Añadir al miércoles' })
+  await user.click(within(sheet).getByRole('button', { name: /Dedos máx.*1 ejercicio/ }))
+  expect(api.saveSession).toHaveBeenCalledWith({ block_id: 'b', week: null, weekday: 2, position: 0, kind: 'dedos', title: 'Dedos máx', notes: '' })
+  expect(api.saveSessionExercise).toHaveBeenCalledWith(expect.objectContaining({ session_id: 's9', sets: 5, load_pct: 85 }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
-test('la prescripción guarda rangos, carácter de esfuerzo y sección', async () => {
+test('una sesión nueva se crea y se abre, y desde ella se vuelve al plan', async () => {
   const user = userEvent.setup()
-  api.listExercises.mockResolvedValue([{ id: 'x', owner_id: null, name: 'Suspensión', category: 'dedos', description: '', photo_path: null, video_url: null,
-    measure: 'segundos', is_test: false, evidence: '', min_level: null }, { id: 't', owner_id: null, name: 'Test', category: 'dedos', description: '', photo_path: null,
-    video_url: null, measure: 'kg', is_test: true, evidence: '', min_level: null }])
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: 'Añadir al miércoles' }))
+  api.getPlan.mockResolvedValue({ ...detail, sessions: [...detail.sessions, { id: 's9', block_id: 'b', week: null, weekday: 2, position: 0, kind: 'gimnasio', title: 'Gimnasio', notes: '' }] })
+  await user.click(screen.getByRole('button', { name: 'Sesión nueva' }))
+  expect(api.saveSession).toHaveBeenCalledWith({ block_id: 'b', week: null, weekday: 2, position: 0, kind: 'gimnasio', title: 'Gimnasio', notes: '' })
+  expect(await screen.findByRole('heading', { name: 'Gimnasio' })).toBeInTheDocument()
+  expect(screen.getByText('Esta sesión aún no tiene ejercicios.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Plan' }))
+  expect(await screen.findByRole('heading', { name: 'Temporada' })).toBeInTheDocument()
+})
+
+test('en un plan sin sesiones, «+» crea la primera sin preguntar', async () => {
+  const user = userEvent.setup()
+  api.getPlan.mockResolvedValue({ ...detail, sessions: [], exercises: [] })
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: 'Añadir al lunes' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(api.saveSession).toHaveBeenCalledTimes(1)
+})
+
+test('los números de un ejercicio guardan rangos, cuántas podría hacer y la parte de la sesión', async () => {
+  const user = userEvent.setup()
+  api.listExercises.mockResolvedValue(lib)
   renderAt('/entreno/planes/p')
   await user.click(await screen.findByRole('button', { name: /Dedos máx/ }))
-  const sheet = screen.getByRole('dialog', { name: 'Dedos máx' })
-  await user.click(within(sheet).getByRole('button', { name: 'Editar' }))
-  const form = screen.getByRole('dialog', { name: 'Suspensión' })
-  await user.type(within(form).getByLabelText('Series hasta (opcional)'), '6')
-  await user.type(within(form).getByLabelText('Esfuerzo CE: máximo posible'), '13')
-  await choose(user, 'Sección de la sesión', 'Compensatorio')
-  await user.click(within(form).getByRole('button', { name: 'Guardar' }))
-  expect(api.saveSessionExercise).toHaveBeenCalledWith(expect.objectContaining({ sets: 5, sets_max: 6, work_s: 10, ce_max: 13, section: 'compensatorio' }), 'e1')
+  await user.click(await screen.findByRole('button', { name: /Suspensión.*85 %/ }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Suspensión' }))
+  await user.click(sheet.getByRole('button', { name: 'Más opciones' }))
+  await user.click(sheet.getByRole('button', { name: 'Series, hasta Sin tope' }))
+  await user.click(sheet.getByRole('button', { name: 'Más series, hasta' }))
+  await user.click(sheet.getByRole('button', { name: 'Cuántas podría hacer Sin decir' }))
+  await user.click(sheet.getByRole('button', { name: 'Más podría hacer' }))
+  await user.click(sheet.getByRole('button', { name: 'Parte de la sesión Parte principal' }))
+  await user.click(sheet.getByRole('button', { name: 'Compensatorio' }))
+  await user.click(sheet.getByRole('button', { name: 'Listo' }))
+  expect(api.saveSessionExercise).toHaveBeenCalledWith({ sets_max: 6, ce_max: 11, section: 'compensatorio' }, 'e1')
 })
 
 test('personalizar para alguien copia el plan y lo saca del grupo, para que no vea dos', async () => {
@@ -111,24 +139,6 @@ test('personalizar para alguien copia el plan y lo saca del grupo, para que no v
   await choose(user, 'Personalizar para', 'Clara')
   expect(api.copyPlan).toHaveBeenCalledWith('p', { client: 'c' })
   expect(api.removeFromGroup).toHaveBeenCalledWith('g', 'c')
-})
-
-test('una sesión nueva se crea con sus ejercicios en la misma pantalla, con Guardar al final', async () => {
-  const user = userEvent.setup()
-  api.listExercises.mockResolvedValue([{ id: 'x', owner_id: null, name: 'Suspensión', category: 'dedos', description: '', photo_path: null, video_url: null,
-    measure: 'segundos', is_test: false, evidence: '', min_level: null }])
-  renderAt('/entreno/planes/p')
-  await user.click(await screen.findByRole('button', { name: 'Añadir sesión el miércoles' }))
-  const sheet = screen.getByRole('dialog', { name: 'Nueva sesión' })
-  await user.type(within(sheet).getByLabelText('Título'), 'Pesas')
-  await choose(user, 'Añadir ejercicio', 'Suspensión')
-  await user.click(within(screen.getByRole('dialog', { name: 'Suspensión' })).getByRole('button', { name: 'Guardar' }))
-  expect(api.saveSession).not.toHaveBeenCalled()
-  const save = within(screen.getByRole('dialog', { name: 'Nueva sesión' })).getByRole('button', { name: 'Guardar sesión' })
-  const list = screen.getByRole('list', { name: 'Ejercicios de la sesión' })
-  expect(list.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  await user.click(save)
-  expect(api.saveSessionExercise).toHaveBeenCalledWith(expect.objectContaining({ session_id: 's9', exercise_id: 'x', position: 0 }))
 })
 
 test('editar la fase: las semanas se pueden borrar y reescribir, el nombre sigue al objetivo y hay un solo «Guardar»', async () => {

@@ -24,11 +24,10 @@ La app solo reproduce. Los movimientos se hacen en el taller (`dev-demo/personaj
 El taller vive fuera del repo, en el ordenador del usuario: skill personal `personaje-3d` (método, referencia y copia completa que arranca con `arranca.sh`).
 
 ## Decidido por el usuario (no reabrir)
-Cuerpo atlético sin rasgos en la cara; cabeza A; ropa A «Bosque» con pantalón suelto que se mueve; camiseta teja de tirantes en todos; los 111 ejercicios aprobados.
+Cuerpo atlético sin rasgos en la cara; cabeza A; ropa A «Bosque» con pantalón suelto que se mueve; camiseta teja de tirantes en todos; los 111 ejercicios aprobados; proporciones del cuerpo como están (2026-12-23).
 
 ## Pendiente
 - Probar en iPhone: que vaya fluido (30 imágenes por segundo o más) y que abrir y cerrar 20 fichas no recargue la página.
-- Comparar las proporciones del cuerpo con las figuras de otras apps que sirvieron de referencia. Estaba previsto antes de publicar y no se hizo. Cambiarlas es tocar `forma.json`, volver a sacar el modelo y todos los movimientos.
 
 ## Licencia
 Cuerpo: MPFB, CC0 ([licencia](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md)). three.js: MIT. Cabeza, pelo, ropa, zapatillas, material y movimientos: propios.

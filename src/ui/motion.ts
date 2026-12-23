@@ -39,6 +39,12 @@ export function leave(backdrop: HTMLElement) {
   if (typeof sheet.animate !== 'function' || calm() || sheet.getBoundingClientRect().top >= innerHeight - 4) return
   const ghost = backdrop.cloneNode(true) as HTMLElement
   const scroll = sheet.scrollTop
+  // cloneNode no copia lo dibujado: la figura 3D se repinta y se calca en la copia
+  const drawn = backdrop.querySelectorAll('canvas')
+  ghost.querySelectorAll('canvas').forEach((c, i) => {
+    drawn[i]!.dispatchEvent(new Event('copia'))
+    c.getContext('2d')?.drawImage(drawn[i]!, 0, 0)
+  })
   const parent = backdrop.parentElement!
   queueMicrotask(() => {
     if (backdrop.isConnected || !parent.isConnected) return

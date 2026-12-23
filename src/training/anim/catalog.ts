@@ -235,54 +235,133 @@ const run = (dur: number): Anim => {
   return { view: 'side', dur, cue: 'Alterna andar y correr a ritmo cómodo; si duelen las rodillas, solo anda.', keys: cyc([0, A], [0.25, B], [0.5, C], [0.75, D], [1, A]), props: [floor] }
 }
 
-const RULES: [RegExp, () => Anim][] = [
-  [/activaci[oó]n antes/, () => pull({ dur: 2.5, cue: 'Una repetición rápida y explosiva antes del máximo; descansa y empieza.' })],
-  [/calentamiento de dedos|suspensiones progresivas|suspensi[oó]n de calentamiento/, assist],
-  [/calentamiento general|circuito de fuerza general/, jack],
-  [/kako|cardio suave/, () => run(1)],
-  [/c[ií]rculos de hombro|movilidad de hombros/, shoulderCircles],
-  [/elevaciones de tal[oó]n/, heel], [/extensi[oó]n de rodilla/, kneeExt], [/gato/, catcow], [/puente de gl/, bridge],
-  [/retracci[oó]n y protracci/, scap], [/sentadilla a caja/, () => squat({ box: true, cue: 'Baja hasta tocar la caja a 90° con control y sube sin dolor de rodilla.' })],
-  [/zancada hacia atr/, lunge], [/zancada baja con rotaci/, lungeRot],
-  [/hollow/, hollow], [/plancha/, plank], [/rueda abdominal/, wheel], [/elevaciones de piernas|feet forward/, legRaise],
-  [/levantamiento de bloque/, () => deadlift(true)],
-  [/intermitentes|7"\/3"|7\\"\/3\\"/, intermittent],
-  [/a una mano/, () => hang({ one: true, cue: 'Cuelga de una mano con el hombro activo; la otra ayuda lo justo.' })],
-  [/suspensi[oó]n.*con lastre/, () => hang({ plate: true, cue: 'Cuelga con peso añadido en la cadera y aguanta el tiempo indicado.' })],
-  [/suspensi[oó]n|test de dedos|test m[aá]ximo de dedos|regleta de 14/, () => hang({ cue: 'Cuelga con los brazos activos (hombros abajo) y aguanta sin soltar.' })],
-  [/flexiones|fuerza-hipertrofia/, pushup], [/fondos/, dips], [/press banca/, bench], [/press militar/, ohp], [/rotaci[oó]n externa/, extRot],
-  [/campus/, campus],
-  [/pass-through/, passThrough], [/wall slides/, wallSlides], [/colgado pasivo/, passive], [/ni[ñn]o/, childPose], [/tor[aá]cicas/, thoracic],
-  [/90\/90/, n9090], [/rana|frog/, frog], [/pich[oó]n/, pigeon], [/c[ií]rculos de cadera|altura de pie lateral/, hipCircles],
-  [/antebrazos/, forearm], [/pecho y trapecio/, chest], [/profunda/, deepSquat],
-  [/peso muerto/, () => deadlift()], [/a una pierna/, pistol], [/saltos a caja/, boxJump], [/sentadilla/, () => squat({ cue: 'Baja con la espalda recta y los talones apoyados; sube empujando el suelo.' })],
-  [/bloqueos m[aá]ximos|5rm|con cargas|test m[aá]ximo de dominada|dominadas con lastre/, () => pull({ plate: true, cue: 'Dominada con peso: sube hasta pasar la barbilla y baja controlando.' })],
-  [/bloqueos/, () => pull({ mode: 'lock', cue: 'Sube y mantén el brazo a 90° sin balancearte.' })],
-  [/exc[eé]ntricas/, () => pull({ mode: 'ecc', cue: 'Sube rápido (o con salto) y baja muy despacio, unos 4-5 segundos.' })],
-  [/dominadas/, () => pull({ cue: 'Sube hasta pasar la barbilla de la barra y baja con control.' })],
-  [/front lever/, lever], [/remo/, row],
-  [/4×4|circuito de resistencia|oclusi[oó]n|continua|intermitente|intervalos|travesías|travesia|vuelta a la calma en traves/, () => traverse()],
-  [/t[eé]cnica de pies/, () => climb({ feet: true, dur: 8, cue: 'Mira dónde pones el pie, colócalo en silencio y sin reajustar.' })],
-  [/de fuerza \(pasos largos/, () => climb({ power: true, cue: 'Pasos largos: cadera pegada a la pared y empuja con las piernas.' })],
-  [/bloque|escalada/, () => climb({ cue: 'Sube con los pies precisos y baja destrepando con control.' })],
+/** La misma animación 2D con otro texto (y, si se aguanta la postura, sin contar repeticiones) */
+const as = (base: Anim, cue: string, hold = false): Anim => ({ ...base, cue, hold })
+const HOLD = true
+const arms = () => hang({ cue: '' }), wall = () => climb({ cue: '' }), legs = () => squat({ cue: '' })
+
+/** Nombre del ejercicio → animación 2D (reserva) y figura 3D (`figure/clips/<id>.bin`). Lo concreto va antes que lo general. */
+const RULES: [RegExp, () => Anim, string][] = [
+  // Los que tienen figura 3D propia
+  [/mano abierta/, () => as(arms(), 'Dedos estirados sobre la regleta, sin cerrar el pulgar; hombros activos.', HOLD), 'mano_abierta'],
+  [/suspensi[oó]n con pies/, assist, 'asistida'],
+  [/extensi[oó]n de mu[ñn]eca/, () => as(forearm(), 'Antebrazo apoyado: sube el dorso de la mano despacio y baja controlando.'), 'muneca'],
+  [/escapular(es)? colgad/, () => as(scap(), 'Colgado con los codos rectos: baja los hombros y sube el pecho sin doblar los brazos.'), 'escapular'],
+  [/retracci[oó]n escapular|retracci[oó]n y protracci/, () => as(scap(), 'Junta los omóplatos sin subir los hombros, aguanta un momento y suelta.'), 'retraccion'],
+  [/supina/, () => pull({ cue: 'Palmas hacia ti: sube hasta pasar la barbilla y baja con control.' }), 'dominada_supina'],
+  [/explosiva/, () => pull({ dur: 2.5, cue: 'Tira lo más rápido que puedas y baja con control.' }), 'dominada_salto'],
+  [/front lever con rodillas/, () => as(lever(), 'Rodillas al pecho y espalda paralela al suelo: aguanta con los brazos rectos.', HOLD), 'lever_rodillas'],
+  [/front lever a una pierna/, () => as(lever(), 'Una pierna estirada y la otra recogida, con la espalda paralela al suelo.', HOLD), 'lever_pierna'],
+  [/front lever con piernas abiertas/, () => as(lever(), 'Piernas estiradas y separadas, cuerpo paralelo al suelo.', HOLD), 'lever_abierta'],
+  [/remo con mancuernas/, () => as(row(), 'Espalda recta e inclinada: lleva las mancuernas hacia la cadera y baja despacio.'), 'remo'],
+  [/remo a una mano/, () => as(row(), 'Rodilla y mano apoyadas: sube el codo pegado al cuerpo sin girar la espalda.'), 'remo_banco'],
+  [/agarre ancho/, () => as(row(), 'Manos separadas: lleva la barra al pecho con los codos abiertos.'), 'remo_ancho'],
+  [/remo.*polea/, () => as(row(), 'Sentado y con la espalda recta, lleva el agarre al abdomen y vuelve despacio.'), 'remo_polea'],
+  [/face pull/, () => as(row(), 'Lleva la goma hacia la cara con los codos altos y junta los omóplatos.'), 'face_pull'],
+  [/curl de b[ií]ceps/, () => as(row(), 'Codos pegados al cuerpo: sube el peso sin balancearte y baja despacio.'), 'curl'],
+  [/campus.*list[oó]n a list[oó]n/, () => as(campus(), 'Sube un listón con cada mano y júntalas en el mismo antes de seguir.'), 'campus_junta'],
+  [/campus.*escalera/, () => as(campus(), 'Una mano por listón, alternando, sin pararte.'), 'campus_alterna'],
+  [/campus.*saltando/, () => as(campus(), 'Sáltate un listón con cada mano y mantén los hombros activos.'), 'campus_salta'],
+  [/campus.*m[aá]xima/, () => as(campus(), 'Bloquea abajo y llega con la otra mano al listón más alto que puedas.'), 'campus_max'],
+  [/campus.*dobles/, () => as(campus(), 'Las dos manos saltan a la vez al listón de arriba y vuelven con control.'), 'campus_doble'],
+  [/^campus board/, campus, 'campus_alterna'],
+  [/pie alto/, () => as(wall(), 'Sube el pie a la altura de la cadera, pasa el peso encima y levántate con esa pierna.'), 'pie_alto'],
+  [/^pasos largos/, () => as(wall(), 'Cadera pegada a la pared: empuja con las piernas antes de alargar el brazo.'), 'paso_largo'],
+  [/lanzamiento/, () => climb({ power: true, cue: 'Coge impulso con las piernas y agarra la presa justo cuando dejas de subir.' }), 'dinamico'],
+  [/flexiones plus/, () => as(pushup(), 'Al llegar arriba, empuja un poco más para separar los omóplatos.'), 'flexion_plus'],
+  [/fondos plus/, () => as(dips(), 'Al llegar arriba, empuja un poco más y baja los hombros.'), 'fondos_plus'],
+  [/fondos en silla/, () => as(dips(), 'Manos en el borde: baja con los codos hacia atrás y sube empujando.'), 'fondos_banco'],
+  [/press inclinado/, () => as(bench(), 'Banco inclinado: sube las mancuernas juntándolas arriba y baja despacio.'), 'press_inclinado'],
+  [/press militar con barra/, () => as(ohp(), 'Abdomen firme: sube la barra recta por delante de la cara y baja al pecho.'), 'press_barra'],
+  [/pectorales/, () => as(bench(), 'Junta los brazos delante del pecho con los codos algo doblados y abre despacio.'), 'pec_maquina'],
+  [/elevaciones laterales/, () => as(ohp(), 'Sube los brazos por los lados hasta la altura del hombro y baja despacio.'), 'lateral'],
+  [/rotaci[oó]n externa tumbad/, () => as(extRot(), 'De lado, con el codo pegado al cuerpo: sube la mano y baja despacio.'), 'rotacion_lado'],
+  [/plancha con brazos/, () => as(plank(), 'Manos bajo los hombros y cuerpo recto de la cabeza a los pies.', HOLD), 'plancha_manos'],
+  [/plancha con rodillas/, () => as(plank(), 'Rodillas apoyadas: recto de la cabeza a las rodillas, sin hundir la cadera.', HOLD), 'plancha_rodillas'],
+  [/plancha a un pie/, () => as(plank(), 'Levanta un pie sin mover la cadera; cambia de pierna.', HOLD), 'plancha_pie'],
+  [/plancha lateral/, () => as(plank(), 'Codo bajo el hombro y cadera arriba, en línea con el cuerpo.', HOLD), 'plancha_lateral'],
+  [/superm[aá]n/, () => as(catcow(), 'Estira un brazo y la pierna contraria sin girar la cadera; cambia de lado.'), 'superman'],
+  [/pallof/, () => as(row(), 'Estira los brazos delante del pecho sin dejar que la goma te gire.'), 'pallof'],
+  [/correas/, () => as(wheel(), 'Déjate caer hacia delante con el cuerpo recto y vuelve apretando el abdomen.'), 'trx'],
+  [/granjero/, () => as(run(2), 'Camina erguido con un peso en cada mano y los hombros quietos.', HOLD), 'granjero'],
+  [/rodillas a los codos/, () => as(legRaise(), 'Colgado: sube las rodillas hasta los codos y baja sin balancearte.'), 'rodillas_codos'],
+  [/pies a la barra/, () => as(legRaise(), 'Colgado: lleva los pies hasta la barra y baja sin balancearte.'), 'pies_barra'],
+  [/sentadilla sin peso/, () => as(legs(), 'Baja con la espalda recta y los talones apoyados; sube empujando el suelo.'), 'sentadilla'],
+  [/b[uú]lgara/, () => as(lunge(), 'Pie de atrás apoyado en alto: baja recto y sube con la pierna de delante.'), 'bulgara'],
+  [/rumano/, () => as(deadlift(), 'Rodillas casi quietas: lleva la cadera atrás con la espalda recta y vuelve.'), 'rumano'],
+  [/pesa rusa/, () => as(deadlift(), 'El impulso sale de la cadera: la pesa sube sola hasta el pecho.'), 'balanceo'],
+  [/subidas? al (caj|escal)[oó]n/, () => as(lunge(), 'Pisa con todo el pie y sube empujando con la pierna de arriba.'), 'subida'],
+  [/gemelos en/, () => as(heel(), 'Baja el talón por debajo del borde y sube de puntillas del todo.'), 'gemelos'],
+  [/s[oó]leo/, () => as(heel(), 'Sentado con peso en las rodillas: sube los talones y baja despacio.'), 'soleo'],
+  [/n[oó]rdico/, () => as(wheel(), 'De rodillas y con los pies sujetos: baja recto y despacio; ayúdate con las manos.'), 'nordico'],
+  [/bisagra de rodillas/, () => as(wheel(), 'De rodillas y con los pies sujetos: cadera atrás, inclínate y vuelve recto.'), 'razor'],
+  [/tijera/, jack, 'saltos'],
+  [/bici/, () => as(run(1), 'Pedalea a ritmo cómodo, con la espalda larga y los hombros sueltos.', HOLD), 'bici'],
+  [/aperturas? con (goma|banda)/, () => as(passThrough(), 'Brazos rectos delante: abre la goma hasta el pecho juntando los omóplatos.'), 'apertura_banda'],
+  [/enhebrar/, () => as(thoracic(), 'Pasa un brazo por debajo del pecho hasta apoyar el hombro y respira.'), 'aguja'],
+  [/espalda en silla/, () => as(childPose(), 'Manos en el respaldo: cadera atrás y deja caer el pecho entre los brazos.', HOLD), 'dorsal_silla'],
+  [/estiramiento de tr[ií]ceps/, () => as(chest(), 'Codo arriba y mano a la espalda: empuja el codo con la otra mano, sin forzar.', HOLD), 'triceps'],
+  [/cuello/, () => as(chest(), 'Lleva la oreja hacia el hombro con ayuda de la mano, sin subir el otro hombro.', HOLD), 'trapecio'],
+  [/isquios/, () => as(legRaise(), 'Tumbado, sube la pierna recta con ayuda de la goma y aguanta.', HOLD), 'isquios'],
+  [/estiramiento de gemelo/, () => as(chest(), 'Manos en la pared, pierna de atrás recta y talón en el suelo.', HOLD), 'gemelo_pared'],
+  [/tobillo/, () => as(lunge(), 'Lleva la rodilla hacia delante, por encima del pie, sin levantar el talón.'), 'tobillo'],
+  [/rodillo en la espalda/, () => as(bridge(), 'Rueda despacio por la parte alta de la espalda, sin llegar a la lumbar.', HOLD), 'rodillo_espalda'],
+  [/rodillo en el gemelo/, () => as(bridge(), 'Cadera en el aire: rueda despacio del tobillo a la rodilla.', HOLD), 'rodillo_gemelo'],
+
+  [/activaci[oó]n antes/, () => pull({ dur: 2.5, cue: 'Una repetición rápida y explosiva antes del máximo; descansa y empieza.' }), 'dominada_salto'],
+  [/calentamiento de dedos|suspensiones progresivas|suspensi[oó]n de calentamiento/, assist, 'asistida'],
+  [/calentamiento general|circuito de fuerza general/, jack, 'saltos'],
+  [/kako|cardio suave|^correr/, () => run(1), 'correr'],
+  [/movilidad de hombros/, () => as(passThrough(), 'Con un palo o una goma y los brazos rectos, pásalo por encima de la cabeza hasta la espalda.'), 'disloca'],
+  [/c[ií]rculos de hombro/, shoulderCircles, 'circulos'],
+  [/elevaciones de tal[oó]n/, heel, 'talones'], [/extensi[oó](n|nes) de rodilla/, kneeExt, 'rodillas'], [/gato/, catcow, 'gato'], [/puente de gl/, bridge, 'puente'],
+  [/sentadilla a caja/, () => squat({ box: true, cue: 'Baja hasta tocar la caja a 90° con control y sube sin dolor de rodilla.' }), 'sentadilla_caja'],
+  [/zancada baja con rotaci/, lungeRot, 'zancada_rot'], [/zancada/, lunge, 'zancada'],
+  [/hollow/, hollow, 'hollow'], [/plancha/, plank, 'plancha'], [/rueda abdominal/, wheel, 'rueda'], [/elevaciones de piernas/, legRaise, 'piernas'],
+  [/feet forward/, () => as(wall(), 'Toca con el pie la presa a la que va a ir la mano, sin soltar tensión en el abdomen.'), 'pie_alto'],
+  [/levantamiento de bloque/, () => deadlift(true), 'bloque'],
+  [/suspensiones intermitentes|7"\/3"|7\\"\/3\\"/, intermittent, 'intermitente'],
+  [/a una mano/, () => hang({ one: true, cue: 'Cuelga de una mano con el hombro activo; la otra ayuda lo justo.' }), 'una_mano'],
+  [/suspensi[oó]n (.*con lastre|m[aá]xima)|test (m[aá]ximo )?de dedos/, () => hang({ plate: true, cue: 'Cuelga con peso añadido en la cadera y aguanta el tiempo indicado.' }), 'suspension_lastre'],
+  [/suspensi[oó]n|regleta de 14/, () => hang({ cue: 'Cuelga con los brazos activos (hombros abajo) y aguanta sin soltar.' }), 'suspension'],
+  [/flexiones|fuerza-hipertrofia/, pushup, 'flexion'], [/fondos/, dips, 'fondos'], [/press (de )?banca/, bench, 'banca'], [/press militar/, ohp, 'press'], [/rotaci[oó]n externa/, extRot, 'rotacion'],
+  [/campus/, campus, 'campus_salta'],
+  [/pass-through|dislocaci/, passThrough, 'disloca'], [/wall slides|deslizamientos en pared/, wallSlides, 'deslizar'], [/colgado pasivo/, passive, 'pasivo'], [/ni[ñn]o/, childPose, 'nino'], [/tor[aá]cica/, thoracic, 'toracica'],
+  [/90\/90/, n9090, 'noventa'], [/rana|frog/, frog, 'rana'], [/pich[oó]n/, pigeon, 'pichon'], [/c[ií]rculos de cadera|altura de pie lateral/, hipCircles, 'cadera'],
+  [/antebrazos/, forearm, 'antebrazo'], [/estiramiento de pecho|pecho y trapecio/, chest, 'pecho'], [/profunda/, deepSquat, 'profunda'],
+  [/peso muerto/, () => deadlift(), 'muerto'], [/a una pierna/, pistol, 'pistola'], [/saltos (a caja|al caj[oó]n)/, boxJump, 'salto_cajon'],
+  [/sentadilla/, () => squat({ cue: 'Baja con la espalda recta y los talones apoyados; sube empujando el suelo.' }), 'sentadilla_barra'],
+  [/5rm|con cargas|test m[aá]ximo de dominada|dominadas con lastre/, () => pull({ plate: true, cue: 'Dominada con peso: sube hasta pasar la barbilla y baja controlando.' }), 'dominada_lastre'],
+  [/bloqueos/, () => pull({ mode: 'lock', cue: 'Sube y mantén el brazo a 90° sin balancearte.' }), 'bloqueo'],
+  [/exc[eé]ntricas/, () => pull({ mode: 'ecc', cue: 'Sube rápido (o con salto) y baja muy despacio, unos 4-5 segundos.' }), 'excentrica'],
+  [/dominadas/, () => pull({ cue: 'Sube hasta pasar la barbilla de la barra y baja con control.' }), 'dominada'],
+  [/front lever/, lever, 'front_lever'], [/remo/, row, 'remo_barra'],
+  [/4×4/, () => climb({ cue: 'Encadena los bloques sin bajar el ritmo y descansa entre rondas.' }), 'escalada'],
+  [/circuito de resistencia|oclusi[oó]n|continua|intermitente|intervalos|travesías|travesia|vuelta a la calma en traves/, () => traverse(), 'travesia'],
+  [/t[eé]cnica de pies/, () => climb({ feet: true, dur: 8, cue: 'Mira dónde pones el pie, colócalo en silencio y sin reajustar.' }), 'tecnica_pies'],
+  [/de fuerza \(pasos largos/, () => climb({ power: true, cue: 'Pasos largos: cadera pegada a la pared y empuja con las piernas.' }), 'paso_largo'],
+  [/bloque|escalada/, () => climb({ cue: 'Sube con los pies precisos y baja destrepando con control.' }), 'escalada'],
 ]
-const BY_CATEGORY: Record<string, () => Anim> = {
-  dedos: () => hang({ cue: 'Cuelga con los brazos activos y aguanta el tiempo indicado.' }), tiron: () => pull({ cue: 'Sube hasta pasar la barbilla de la barra y baja con control.' }),
-  empuje: pushup, core: plank, piernas: () => squat({ cue: 'Baja con la espalda recta y sube empujando el suelo.' }), escalada: () => climb({ cue: 'Sube con los pies precisos y baja destrepando con control.' }),
-  movilidad: catcow, calentamiento: jack,
+const BY_CATEGORY: Record<string, [() => Anim, string]> = {
+  dedos: [() => hang({ cue: 'Cuelga con los brazos activos y aguanta el tiempo indicado.' }), 'suspension'], tiron: [() => pull({ cue: 'Sube hasta pasar la barbilla de la barra y baja con control.' }), 'dominada'],
+  empuje: [pushup, 'flexion'], core: [plank, 'plancha'], piernas: [() => squat({ cue: 'Baja con la espalda recta y sube empujando el suelo.' }), 'sentadilla'],
+  escalada: [() => climb({ cue: 'Sube con los pies precisos y baja destrepando con control.' }), 'escalada'],
+  movilidad: [catcow, 'gato'], calentamiento: [jack, 'saltos'],
 }
 const norm = (s: string) => s.toLowerCase()
 const cache = new Map<string, Anim>()
-/** Animación que corresponde a un ejercicio por su nombre; si no se reconoce, la de su categoría. */
+const ruleFor = (name: string) => RULES.find(([re]) => re.test(norm(name)))
+const fallback = (category: string) => BY_CATEGORY[category] ?? BY_CATEGORY.calentamiento!
+/** Animación 2D que corresponde a un ejercicio por su nombre; si no se reconoce, la de su categoría. */
 export function animationFor(name: string, category: string): Anim {
   const key = `${category}|${name}`
   const hit = cache.get(key)
   if (hit) return hit
-  const n = norm(name)
-  const rule = RULES.find(([re]) => re.test(n))
-  const anim = (rule ? rule[1] : BY_CATEGORY[category] ?? jack)()
+  const anim = (ruleFor(name)?.[1] ?? fallback(category)[0])()
   cache.set(key, anim)
   return anim
 }
+/** Figura 3D del mismo ejercicio: nombre del archivo de `figure/clips`. */
+export const figureFor = (name: string, category: string): string => ruleFor(name)?.[2] ?? fallback(category)[1]
 /** Solo para pruebas: nombres que no coinciden con ninguna regla concreta. */
-export const hasSpecificAnimation = (name: string) => RULES.some(([re]) => re.test(norm(name)))
+export const hasSpecificAnimation = (name: string) => Boolean(ruleFor(name))

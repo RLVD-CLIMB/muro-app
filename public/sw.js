@@ -2,7 +2,8 @@
 // Los datos (bloques, muro) los guarda la propia app (src/data/offlineCache.ts); aquí no se toca ninguna API.
 const CODE = 'codigo-v1'
 const PHOTOS = 'fotos-v1'
-const KEEP = [CODE, PHOTOS]
+const FIGURE = 'figura-v1' // personaje 3D y sus ejercicios: aparte, para que no echen al código de su copia
+const KEEP = [CODE, PHOTOS, FIGURE]
 const SCOPE = new URL(self.registration.scope)
 const INDEX = SCOPE.href
 
@@ -75,6 +76,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin === SCOPE.origin) {
     if (request.mode === 'navigate') event.respondWith(page(request))
+    else if (/\/assets\/[^/]+\.bin$/.test(url.pathname)) event.respondWith(fromCache(request, FIGURE, 130))
     else if (url.pathname.startsWith(`${SCOPE.pathname}assets/`) || /\.(png|ico|woff2?|webmanifest)$/.test(url.pathname)) {
       event.respondWith(fromCache(request, CODE, 150))
     }

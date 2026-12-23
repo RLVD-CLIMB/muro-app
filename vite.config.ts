@@ -40,14 +40,14 @@ function spaFallbackFor404(base: string): Plugin {
 /**
  * Lista de ficheros que el service worker guarda al instalarse, para que todas las pantallas abran sin conexión
  * (los trozos de código de cada ruta solo se piden al entrar en ella). Quedan fuera los pesados que solo usa el admin:
- * conversión de fotos HEIC y los workers de detección.
+ * conversión de fotos HEIC y los workers de detección. También la figura 3D: se guarda al abrir el primer ejercicio.
  */
 function precacheList(): Plugin {
   return {
     name: 'muro-precache-list',
     apply: 'build',
     writeBundle(options, bundle) {
-      const files = Object.keys(bundle).filter((f) => /^assets\/.*\.(js|css|woff2)$/.test(f) && !/heic-to|\.worker-/.test(f))
+      const files = Object.keys(bundle).filter((f) => /^assets\/.*\.(js|css|woff2)$/.test(f) && !/heic-to|\.worker-|\/figure-/.test(f))
       writeFileSync(join(options.dir ?? 'dist', 'precache.json'), JSON.stringify(files))
     },
   }

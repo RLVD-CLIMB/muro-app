@@ -390,3 +390,13 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
   .sheet.full:has(.fin) .won .ex-thumb { flex-basis: 40px; width: 40px; height: 40px; border-radius: 12px; }
   .sheet.full .fin { margin-top: 12px; gap: 10px; }
 }
+
+/* ── Entreno, editor del entrenador: buscar un ejercicio */
+:root .sheet.full:has(> .busca) { padding-top: 22px; }
+.sheet.full:has(> .busca) > h2 { text-align: left; font-size: 1.625rem; padding-right: 56px; }
+.sheet .empty h2 { font-size: 1.125rem; letter-spacing: -.01em; font-weight: 700; }
+:is(.sheet, .training) .empty .big-button { width: 100%; margin: 12px 0 0; }
+.busca { position: relative; display: block; margin: 14px 0 10px; }
+.busca svg { position: absolute; left: 14px; top: 50%; translate: 0 -50%; width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.busca input { width: 100%; min-height: 50px; margin: 0; padding-left: 44px; border-radius: 999px; }
+.busca + .scroll-chips { margin-bottom: 12px; }

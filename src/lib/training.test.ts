@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest'
-import { inWeek, exercisesOf, sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { topExercises, inWeek, exercisesOf, sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -150,6 +150,11 @@ describe('el peso de cada semana', () => {
     const list = [{ ...row, id: 'b', position: 1, load_kg: 40, load_step: 2.5 }, { ...row, id: 'a', position: 0 }, { ...row, id: 'z', position: 0, session_id: 'otra' }]
     expect(exercisesOf(list, second!).map((e) => [e.id, e.load_kg])).toEqual([['a', null], ['b', 42.5]])
   })
+})
+
+it('los ejercicios más usados, de más a menos', () => {
+  expect(topExercises(['a', 'b', 'b', 'c', 'c', 'c'], 2)).toEqual(['c', 'b'])
+  expect(topExercises([])).toEqual([])
 })
 
 describe('muro', () => {

@@ -32,6 +32,13 @@ export const EXERCISE_CATEGORIES = {
 } as const
 export type ExerciseCategory = keyof typeof EXERCISE_CATEGORIES
 
+/** Los ejercicios que más salen, de más a menos. `ids`: uno por cada vez. */
+export function topExercises(ids: string[], n = 12): string[] {
+  const times = new Map<string, number>()
+  for (const id of ids) times.set(id, (times.get(id) ?? 0) + 1)
+  return [...times].sort((a, b) => b[1] - a[1]).slice(0, n).map(([id]) => id)
+}
+
 export const MEASURES = { kg: 'kg', segundos: 'segundos', reps: 'repeticiones', grado: 'grado', libre: 'libre' } as const
 export type Measure = keyof typeof MEASURES
 

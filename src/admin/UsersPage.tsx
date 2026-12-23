@@ -1,11 +1,12 @@
 import { BackLink } from '../ui/BackLink.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listCharged, listSubscriptions, setCharge, setSubscription } from '../data/subscriptions.ts'
 import { PLANS, planSummary, type Plan } from '../lib/plans.ts'
 import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, setTrainingRoles, type Member } from '../data/members.ts'
+import { listSiteAdmins } from '../data/siteAdmin.ts'
 import { PASSWORD_HINT, passwordProblem } from '../auth/password.ts'
 import { initials } from '../lib/initials.ts'
 import { Sheet } from '../ui/Sheet.tsx'
@@ -37,12 +38,14 @@ const people = (n: number) => `${n} ${n === 1 ? 'usuario' : 'usuarios'}`
 export function UsersPage() {
   const { profile } = useAuth()
   const owner = Boolean(profile?.is_owner)
+  // Desde «Por hacer» se llega con la persona ya elegida
+  const asked = useSearchParams()[0].get('usuario')
   const [members, setMembers] = useState<Member[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** A quién se está a punto de eliminar (uno o varios) */
   const [removing, setRemoving] = useState<Member[]>([])
   /** Sobre quién está abierta la hoja de opciones: una persona (⋯) o las seleccionadas */
-  const [target, setTarget] = useState<{ ids: string[]; bulk: boolean } | null>(null)
+  const [target, setTarget] = useState<{ ids: string[]; bulk: boolean } | null>(asked ? { ids: [asked], bulk: false } : null)
   const [charged, setCharged] = useState<Set<string>>(new Set())
   const navigate = useNavigate()
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -57,12 +60,14 @@ export function UsersPage() {
   const [password, setPassword] = useState('')
   const [plans, setPlans] = useState<Map<string, Plan[]>>(new Map())
   const [notice, setNotice] = useState<string | null>(null)
+  const [runsSite, setRunsSite] = useState<ReadonlySet<string>>(new Set())
 
   const reload = useCallback(
     () => Promise.all([
       listMembers().then(setMembers),
       listSubscriptions().then(setPlans),
       listCharged().then(setCharged),
+      listSiteAdmins().then((a) => setRunsSite(new Set(a.map((x) => x.userId)))),
     ]).then(() => {}, () => setError('No se pudieron cargar los usuarios')),
     [],
   )
@@ -180,6 +185,7 @@ export function UsersPage() {
       `${m.problems} ${m.problems === 1 ? 'bloque' : 'bloques'}`,
       kind(m),
       !m.isGeneric && `${planSummary(mine)}${mine.length && !charged.has(m.id) ? ' gratis' : ''}`,
+      runsSite.has(m.id) && 'Rocódromo aprobado',
     ].filter(Boolean).join(' · ')
   }
 

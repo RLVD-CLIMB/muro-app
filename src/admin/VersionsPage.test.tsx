@@ -32,6 +32,8 @@ const siteAdmin = vi.hoisted(() => ({
   removeFromSite: vi.fn(async (..._a: unknown[]) => {}),
 }))
 vi.mock('../data/siteAdmin.ts', () => siteAdmin)
+const requestOfSite = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => null as unknown))
+vi.mock('../data/siteRequests.ts', () => ({ requestOfSite }))
 const me = vi.hoisted(() => ({ profile: { is_owner: true, is_admin: true } }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => me }))
 const walls = vi.hoisted(() => ({ loadVersion: vi.fn() }))
@@ -485,5 +487,23 @@ describe('Personas del rocódromo', () => {
     await waitFor(() => expect(api.deleteWall).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('Un sitio que alguien ha pedido', () => {
+  const site = (status: string) => sites.listSites.mockResolvedValueOnce([{ id: 's1', name: 'Roco nuevo', kind: 'rocodromo', is_private: true, lat: null, lng: null, status, group_id: null }])
+  test('en revisión, se decide desde la solicitud, no con «Aprobar»', async () => {
+    site('pendiente')
+    requestOfSite.mockResolvedValue({ id: 'r1', state: 'pendiente' })
+    render(<VersionsPage />)
+    expect(await screen.findByRole('link', { name: 'Revisar la solicitud' })).toHaveAttribute('href', '/admin/solicitudes/r1')
+    expect(screen.queryByRole('button', { name: 'Aprobar' })).toBeNull()
+  })
+  test('aprobado y sin paredes, ofrece montarla con las fotos que mandaron', async () => {
+    site('aprobado')
+    api.listVersions.mockResolvedValue([])
+    requestOfSite.mockResolvedValue({ id: 'r1', state: 'aprobado' })
+    render(<VersionsPage />)
+    expect(await screen.findByRole('link', { name: 'Montarla con las fotos de la solicitud' })).toHaveAttribute('href', '/admin/solicitudes/r1')
   })
 })

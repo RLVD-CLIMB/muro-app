@@ -26,6 +26,8 @@ type Props = {
   startPosition: number
   /** Paneles que ya tiene la pared: los nuevos se colocan a su derecha, separados */
   existingPanels?: Panel[]
+  /** Fotos ya elegidas: empieza por el contorno de la primera */
+  initialFiles?: File[]
   /** Al terminar la cola, con los paneles guardados */
   onDone: (saved: Panel[]) => void
   onCancel: () => void
@@ -49,13 +51,13 @@ export function PhotoGuide() {
   )
 }
 
-export function PanelWizard({ versionId, startPosition, existingPanels = [], onDone, onCancel }: Props) {
-  const [step, setStep] = useState<Step>('fotos')
+export function PanelWizard({ versionId, startPosition, existingPanels = [], initialFiles, onDone, onCancel }: Props) {
+  const [step, setStep] = useState<Step>(initialFiles?.length ? 'contorno' : 'fotos')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // Cola de fotos y paneles ya guardados en esta sesión
-  const [queue, setQueue] = useState<File[]>([])
+  const [queue, setQueue] = useState<File[]>(initialFiles ?? [])
   const [index, setIndex] = useState(0)
   const [saved, setSaved] = useState<Panel[]>([])
 
@@ -124,6 +126,13 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (initialFiles?.length) void openPhoto(initialFiles, 0, 0)
+    // Solo al abrir el asistente
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Con fotos elegidas hay trabajo a medias; un panel a medias no se puede guardar, solo descartar
   const guard = useLeaveGuard(queue.length > 0)
@@ -299,6 +308,7 @@ export function PanelWizard({ versionId, startPosition, existingPanels = [], onD
         </div>
       )}
 
+      {step === 'contorno' && busy && !bitmap && <p className="muted" aria-busy="true">Abriendo la foto…</p>}
       {step === 'contorno' && bitmap && photoUrl && (
         <>
           <p className="wizard-hint">

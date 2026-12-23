@@ -14,6 +14,11 @@ vi.mock('../data/badges.ts', () => ({ listBadgeDefs: api.listBadgeDefs }))
 vi.mock('../data/members.ts', () => ({ listMembers: api.listMembers }))
 vi.mock('../data/profiles.ts', () => ({ loadInviteCode: api.loadInviteCode, rotateInviteCode: api.rotateInviteCode, codeRequired: api.codeRequired, setCodeRequired: api.setCodeRequired }))
 
+const requests = vi.hoisted(() => ({ listOpenRequests: vi.fn(async () => [] as unknown[]), listSiteAdmins: vi.fn(async () => [] as unknown[]), listSubscriptions: vi.fn(async () => new Map<string, string[]>()) }))
+vi.mock('../data/siteRequests.ts', () => ({ listOpenRequests: requests.listOpenRequests }))
+vi.mock('../data/siteAdmin.ts', () => ({ listSiteAdmins: requests.listSiteAdmins }))
+vi.mock('../data/subscriptions.ts', () => ({ listSubscriptions: requests.listSubscriptions }))
+
 const { AdminPage } = await import('./AdminPage.tsx')
 const page = () => render(<MemoryRouter><AdminPage /></MemoryRouter>)
 
@@ -109,5 +114,36 @@ describe('AdminPage', () => {
     page()
     expect(await screen.findByText('K7M2Q9XB')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Usuarios/ })).toBeInTheDocument()
+  })
+})
+
+describe('Los dos carriles de un rocódromo', () => {
+  beforeEach(() => {
+    api.listMembers.mockResolvedValue([{ id: 'u1', name: 'Nerea' }, { id: 'u2', name: 'Iker' }])
+    requests.listOpenRequests.mockResolvedValue([
+      { id: 'r1', siteId: 's2', userId: 'u1', name: 'Nuevo', state: 'pendiente', photos: [{}, {}, {}] },
+      { id: 'r2', siteId: 's3', userId: 'u2', name: 'Otro', state: 'cambios', photos: [{}] },
+    ])
+    requests.listSiteAdmins.mockResolvedValue([{ siteId: 's1', userId: 'u2' }, { siteId: 's1', userId: 'u1' }])
+    requests.listSubscriptions.mockResolvedValue(new Map([['u1', ['basica', 'sitio']], ['u2', ['basica']]]))
+  })
+
+  test('la solicitud se revisa y la suscripción se activa, cada una por su lado', async () => {
+    page()
+    const todo = await screen.findByRole('region', { name: 'Por hacer' })
+    expect(await within(todo).findByText('Lo pide Nerea · 3 fotos')).toBeInTheDocument()
+    expect(within(todo).getByRole('link', { name: 'Revisar Nuevo' })).toHaveAttribute('href', '/admin/solicitudes/r1')
+    expect(within(todo).getByText('Esperando otras fotos de Iker')).toBeInTheDocument()
+    expect(await within(todo).findByText('Rocódromo aprobado, sin suscripción')).toBeInTheDocument()
+    expect(within(todo).getByRole('link', { name: 'Activar la suscripción de Iker' })).toHaveAttribute('href', '/admin/usuarios?usuario=u2')
+    expect(within(todo).queryByRole('link', { name: /suscripción de Nerea/ })).toBeNull()
+  })
+
+  test('otro administrador no ve las solicitudes ni activa nada', async () => {
+    auth.profile.is_owner = false
+    page()
+    await screen.findByRole('region', { name: 'Por hacer' })
+    expect(requests.listOpenRequests).not.toHaveBeenCalled()
+    expect(requests.listSiteAdmins).not.toHaveBeenCalled()
   })
 })

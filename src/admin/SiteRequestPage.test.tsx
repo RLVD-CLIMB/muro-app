@@ -1,0 +1,151 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+
+const m = vi.hoisted(() => ({
+  getRequest: vi.fn(), approveRequest: vi.fn(), askPhotos: vi.fn(), rejectRequest: vi.fn(), requestFiles: vi.fn(),
+  createVersion: vi.fn(), setSubscription: vi.fn(), owner: true,
+}))
+vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'a', is_admin: true, is_owner: m.owner } }) }))
+vi.mock('../data/siteRequests.ts', () => ({ getRequest: m.getRequest, approveRequest: m.approveRequest, askPhotos: m.askPhotos, rejectRequest: m.rejectRequest, requestFiles: m.requestFiles }))
+vi.mock('../data/sites.ts', () => ({ listSites: async () => [{ id: 's1', name: 'Roco nuevo', kind: 'rocodromo', is_private: true, lat: 43.3, lng: -2.9, status: 'pendiente', group_id: null }] }))
+vi.mock('../data/adminApi.ts', () => ({ createVersion: m.createVersion }))
+vi.mock('../data/members.ts', () => ({ listMembers: async () => [{ id: 'u1', name: 'Nerea', joinedAt: '2026-12-02T10:00:00Z' }] }))
+vi.mock('../data/subscriptions.ts', () => ({ listSubscriptions: async () => new Map([['u1', ['basica']]]), setSubscription: m.setSubscription }))
+vi.mock('./SiteMap.tsx', () => ({ default: (p: { markers: { lat: number }[] }) => <p>Mapa en {p.markers[0]!.lat}</p> }))
+vi.mock('./PanelWizard.tsx', () => ({
+  PanelWizard: (p: { versionId: string; startPosition: number; initialFiles: File[]; onDone: () => void }) => (
+    <div>Asistente para {p.versionId} con {p.initialFiles.map((f) => f.name).join(', ')}<button type="button" onClick={p.onDone}>Terminar</button></div>
+  ),
+}))
+vi.mock('../ui/TabBar.tsx', () => ({ TabBar: () => null }))
+const { SiteRequestPage } = await import('./SiteRequestPage.tsx')
+
+const Where = () => <output data-testid="ruta">{useLocation().pathname}</output>
+const open = () => render(
+  <MemoryRouter initialEntries={['/admin/solicitudes/r1']}>
+    <Routes><Route path="/admin/solicitudes/:id" element={<SiteRequestPage />} /><Route path="*" element={null} /></Routes><Where />
+  </MemoryRouter>,
+)
+const photo = (n: number, issue: string | null = null) => ({ path: `u1/r1/${n}.jpg`, position: n, issue, url: `https://f.test/${n}` })
+const request = (over: object = {}) => ({ id: 'r1', siteId: 's1', userId: 'u1', name: 'Roco nuevo', kind: 'rocodromo', state: 'pendiente', note: null, createdAt: '2026-12-23T10:00:00Z', decidedAt: null, photos: [photo(1), photo(2), photo(3)], ...over })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  m.getRequest.mockResolvedValue(request())
+  for (const f of [m.approveRequest, m.askPhotos, m.rejectRequest]) f.mockResolvedValue(undefined)
+  m.requestFiles.mockImplementation(async (paths: string[]) => paths.map((p) => new File(['x'], p.split('/').pop()!)))
+  m.createVersion.mockResolvedValue({ id: 'v9' })
+})
+
+test('enseña las fotos, dónde está y quién lo pide', async () => {
+  const user = userEvent.setup()
+  open()
+  expect(await screen.findByRole('heading', { name: 'Roco nuevo' })).toBeInTheDocument()
+  expect(screen.getByText('Rocódromo · enviado el 23 dic')).toBeInTheDocument()
+  expect(await screen.findByText('Mapa en 43.3')).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'Quién lo pide' })).toHaveTextContent('NereaDesde el 2 dic · Básica')
+  const big = screen.getByRole('button', { name: 'Ampliar la foto 1' })
+  expect(big).toHaveTextContent('1 de 3')
+  await user.click(screen.getByRole('button', { name: 'Foto 3' }))
+  await user.click(screen.getByRole('button', { name: 'Ampliar la foto 3' }))
+  expect(within(screen.getByRole('dialog')).getByRole('img')).toHaveAttribute('src', 'https://f.test/3')
+})
+
+test('aprobar no toca la suscripción y lleva a la carpeta del rocódromo', async () => {
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('button', { name: 'Aprobar rocódromo' }))
+  expect(m.approveRequest).toHaveBeenCalledWith('r1')
+  expect(m.setSubscription).not.toHaveBeenCalled()
+  await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/admin/paredes/s1'))
+})
+
+test('pedir otras fotos: hay que marcar cuál y qué le pasa', async () => {
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('button', { name: 'Pedir otras fotos' }))
+  const sheet = screen.getByRole('dialog')
+  expect(sheet).toHaveTextContent('Le llegará a Nerea en su solicitud.')
+  const send = within(sheet).getByRole('button', { name: 'Pedir otras fotos' })
+  expect(send).toBeDisabled()
+  await user.click(within(sheet).getByRole('button', { name: 'Foto 3' }))
+  expect(send).toBeDisabled()
+  await user.click(within(sheet).getByRole('button', { name: 'Movida' }))
+  await user.type(within(sheet).getByLabelText('Algo más (opcional)'), 'Ponte más lejos')
+  m.getRequest.mockResolvedValue(request({ state: 'cambios', photos: [photo(1), photo(2), photo(3, 'Movida')] }))
+  await user.click(send)
+  expect(m.askPhotos).toHaveBeenCalledWith('r1', { 'u1/r1/3.jpg': 'Movida' }, 'Ponte más lejos')
+  expect(await screen.findByText('Esperando otra foto 3.')).toBeInTheDocument()
+})
+
+test('rechazar exige un motivo', async () => {
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
+  const sheet = screen.getByRole('dialog')
+  const send = within(sheet).getByRole('button', { name: 'Rechazar solicitud' })
+  expect(send).toBeDisabled()
+  await user.type(within(sheet).getByLabelText('Motivo'), 'No es un rocódromo')
+  await user.click(send)
+  expect(m.rejectRequest).toHaveBeenCalledWith('r1', 'No es un rocódromo')
+  await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/admin'))
+})
+
+test('un aviso de la base se enseña en la hoja y no la cierra', async () => {
+  m.rejectRequest.mockRejectedValue(new Error('Borra antes la pared que has montado'))
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
+  await user.type(screen.getByLabelText('Motivo'), 'No')
+  await user.click(screen.getByRole('button', { name: 'Rechazar solicitud' }))
+  expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Borra antes la pared')
+})
+
+describe('montar la pared', () => {
+  test('crea una sola pared en ese sitio y abre el asistente con las fotos elegidas', async () => {
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Montar la pared con estas fotos' }))
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).getByRole('button', { name: 'Empezar con 3 fotos' })).toBeEnabled()
+    await user.click(within(sheet).getByRole('button', { name: 'Foto 2' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Empezar con 2 fotos' }))
+    expect(await screen.findByText(/Asistente para v9 con 1.jpg, 3.jpg/)).toBeInTheDocument()
+    expect(m.createVersion).toHaveBeenCalledTimes(1)
+    expect(m.createVersion).toHaveBeenCalledWith('Pared principal', 's1', true)
+    await user.click(screen.getByRole('button', { name: 'Terminar' }))
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/admin/paredes/s1'))
+  })
+
+  test('si no se pueden bajar las fotos, no deja una pared vacía', async () => {
+    m.requestFiles.mockRejectedValue(new Error('No se pudieron descargar las fotos. Vuelve a intentarlo'))
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Montar la pared con estas fotos' }))
+    await user.click(screen.getByRole('button', { name: 'Empezar con 3 fotos' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron descargar')
+    expect(m.createVersion).not.toHaveBeenCalled()
+  })
+
+  test('las que hay que repetir empiezan sin marcar', async () => {
+    m.getRequest.mockResolvedValue(request({ state: 'cambios', photos: [photo(1), photo(2, 'Oscura')] }))
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Montar la pared con estas fotos' }))
+    expect(screen.getByRole('button', { name: 'Empezar con 1 foto' })).toBeEnabled()
+  })
+})
+
+test('aprobada: ya no se decide, pero se puede montar la pared', async () => {
+  m.getRequest.mockResolvedValue(request({ state: 'aprobado', decidedAt: '2026-12-26T10:00:00Z' }))
+  open()
+  expect(await screen.findByRole('button', { name: 'Montar la pared con estas fotos' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Aprobar rocódromo' })).toBeNull()
+})
+
+test('si ya no está, lo dice', async () => {
+  m.getRequest.mockResolvedValue(null)
+  open()
+  expect(await screen.findByText('Esta solicitud ya no está: se retiró o ya se resolvió.')).toBeInTheDocument()
+})

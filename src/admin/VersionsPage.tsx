@@ -8,6 +8,7 @@ import {
 } from '../data/adminApi.ts'
 import { listSites, listWallCodes, renameWall, rotateWallCode, updateSite, type Site } from '../data/sites.ts'
 import { renameSite } from '../data/siteAdmin.ts'
+import { requestOfSite, type RequestState } from '../data/siteRequests.ts'
 import { SitePeople } from './SitePeople.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { NameSheet } from './NameSheet.tsx'
@@ -71,6 +72,9 @@ export function VersionsPage() {
   const owner = Boolean(profile?.is_owner)
   const admin = Boolean(profile?.is_admin)
   const [site, setSite] = useState<Site | null>(null)
+  /** De qué solicitud salió este sitio (undefined: aún no se sabe); solo le sirve al principal */
+  const [request, setRequest] = useState<{ id: string; state: RequestState } | null | undefined>(undefined)
+  useEffect(() => { if (owner) requestOfSite(siteId).then(setRequest, () => {}) }, [owner, siteId])
   const [codes, setCodes] = useState<ReadonlyMap<string, string>>(new Map())
   const [renaming, setRenaming] = useState<{ title: string; name: string; save: (name: string) => Promise<void> } | null>(null)
   /** Activar habiendo otra activa: se pregunta si la sustituye */
@@ -295,7 +299,8 @@ export function VersionsPage() {
             {site.status !== 'aprobado' && (
               <div className="review">
                 <p><strong>En revisión</strong><small className="muted">Todavía no lo ve nadie más.</small></p>
-                {owner && <button type="button" disabled={busy} onClick={() => run(() => updateSite(site.id, { status: 'aprobado' }))}>Aprobar</button>}
+                {owner && request !== undefined && (request ? <Link className="button" to={`/admin/solicitudes/${request.id}`} aria-label="Revisar la solicitud">Revisar</Link>
+                  : <button type="button" disabled={busy} onClick={() => run(() => updateSite(site.id, { status: 'aprobado' }))}>Aprobar</button>)}
               </div>
             )}
           </div>
@@ -328,6 +333,7 @@ export function VersionsPage() {
       ) : (
         <>
           {versions?.length === 0 && <p className="muted no-walls">Aún no hay ninguna pared. Crea la primera y sube una foto de cada cara.</p>}
+          {versions?.length === 0 && request && <Link className="button ancho" to={`/admin/solicitudes/${request.id}`}>Montarla con las fotos de la solicitud</Link>}
           {versions !== null && versions.length > 0 && published.length + drafts.length === 0 && <p className="muted no-walls">No hay paredes {priv ? 'privadas' : 'públicas'} en este sitio.</p>}
           {published.length > 0 && (
             <section aria-label="Paredes publicadas">

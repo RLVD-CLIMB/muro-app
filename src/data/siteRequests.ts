@@ -108,6 +108,13 @@ export async function getRequest(id: string): Promise<SiteRequest | null> {
   return (await withPhotos(data, true))[0] ?? null
 }
 
+/** La solicitud de la que salió un sitio, si alguien lo pidió. Solo la lee el administrador principal. */
+export async function requestOfSite(siteId: string): Promise<{ id: string; state: RequestState } | null> {
+  const { data, error } = await supabase.from('site_requests').select('id, state').eq('site_id', siteId)
+  if (error) throw new Error('No se pudo comprobar la solicitud')
+  return data[0] ? { id: data[0].id, state: data[0].state as RequestState } : null
+}
+
 /** No toca la suscripción de quien lo pide: ese carril va aparte, en Usuarios */
 export async function approveRequest(id: string): Promise<void> {
   const { error } = await supabase.rpc('approve_site_request', { r: id })

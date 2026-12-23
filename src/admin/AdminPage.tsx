@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { listVersions, type VersionWithPanels } from '../data/adminApi.ts'
 import { listBadgeDefs } from '../data/badges.ts'
-import { listMembers } from '../data/members.ts'
+import { listMembers, type Member } from '../data/members.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { codeRequired, loadInviteCode, rotateInviteCode, setCodeRequired } from '../data/profiles.ts'
+import { listSiteAdmins } from '../data/siteAdmin.ts'
+import { listOpenRequests, type SiteRequest } from '../data/siteRequests.ts'
 import { listSites, type Site } from '../data/sites.ts'
+import { listSubscriptions } from '../data/subscriptions.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Switch } from '../ui/Switch.tsx'
@@ -26,7 +29,7 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   <span className="ico2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg></span>
 )
 
-type Status = { versions?: VersionWithPanels[]; sites?: Site[]; members?: number; badges?: number; code?: string }
+type Status = { versions?: VersionWithPanels[]; sites?: Site[]; members?: Pick<Member, 'id' | 'name'>[]; requests?: SiteRequest[]; unpaid?: string[]; badges?: number; code?: string }
 
 /** La portada de Administración: primero lo que espera algo del administrador y debajo lo que se gestiona. */
 export function AdminPage() {
@@ -42,11 +45,16 @@ export function AdminPage() {
     const patch = (p: Status) => setS((old) => ({ ...old, ...p }))
     listVersions().then((versions) => patch({ versions })).catch(() => {})
     listSites().then((sites) => patch({ sites })).catch(() => {})
-    listMembers().then((m) => patch({ members: m.length })).catch(() => {})
+    listMembers().then((m) => patch({ members: m })).catch(() => {})
     listBadgeDefs().then((b) => patch({ badges: b.length })).catch(() => {})
     loadInviteCode().then((code) => patch({ code })).catch(() => {})
     codeRequired().then(setNeedsCode).catch(() => {})
-  }, [])
+    if (!owner) return
+    listOpenRequests().then((requests) => patch({ requests })).catch(() => {})
+    // El otro carril: llevan un rocódromo aprobado y les falta la suscripción
+    Promise.all([listSiteAdmins(), listSubscriptions()]).then(([admins, plans]) =>
+      patch({ unpaid: [...new Set(admins.map((a) => a.userId))].filter((u) => !plans.get(u)?.includes('sitio')) })).catch(() => {})
+  }, [owner])
 
   async function toggleCode() {
     const next = !needsCode
@@ -76,13 +84,18 @@ export function AdminPage() {
     }
   }
 
+  const nameOf = (id: string) => s.members?.find((m) => m.id === id)?.name ?? 'alguien'
+  const asked = new Set(s.requests?.map((r) => r.siteId))
+  const review = (name: string) => ({ name, action: 'Revisar', label: `Revisar ${name}` })
   const pending = [
-    ...(s.sites ?? []).filter((x) => x.status !== 'aprobado').map((x) => ({ key: x.id, site: x.id, name: x.name, why: 'Espera aprobación' })),
-    ...(s.versions ?? []).filter((v) => !v.published_at).map((v) => ({ key: v.id, site: v.site_id, name: v.name, why: 'Pared sin publicar' })),
+    ...(s.requests ?? []).map((r) => ({ key: r.id, to: `/admin/solicitudes/${r.id}`, ...review(r.name), why: r.state === 'cambios' ? `Esperando otras fotos de ${nameOf(r.userId)}` : `Lo pide ${nameOf(r.userId)} · ${count(r.photos.length, 'foto', 'fotos')}` })),
+    ...(s.unpaid ?? []).map((u) => ({ key: u, to: `/admin/usuarios?usuario=${u}`, name: nameOf(u), why: 'Rocódromo aprobado, sin suscripción', action: 'Activar', label: `Activar la suscripción de ${nameOf(u)}` })),
+    ...(s.sites ?? []).filter((x) => x.status !== 'aprobado' && !asked.has(x.id)).map((x) => ({ key: x.id, to: `/admin/paredes/${x.id}`, ...review(x.name), why: 'Espera aprobación' })),
+    ...(s.versions ?? []).filter((v) => !v.published_at).map((v) => ({ key: v.id, to: `/admin/paredes/${v.site_id}`, ...review(v.name), why: 'Pared sin publicar' })),
   ]
   const tiles = [
     { to: '/admin/paredes', icon: 'sitios', name: 'Sitios y paredes', value: [s.sites && count(s.sites.length, 'sitio', 'sitios'), s.versions && count(s.versions.length, 'pared', 'paredes')].filter(Boolean).join(' · ') },
-    { to: '/admin/usuarios', icon: 'usuarios', name: 'Usuarios', value: s.members !== undefined ? count(s.members, 'persona', 'personas') : '' },
+    { to: '/admin/usuarios', icon: 'usuarios', name: 'Usuarios', value: s.members ? count(s.members.length, 'persona', 'personas') : '' },
     { to: '/admin/insignias', icon: 'insignias', name: 'Insignias', value: s.badges !== undefined ? count(s.badges, 'creada', 'creadas') : '' },
     { to: '/admin/puntos', icon: 'puntos', name: 'Puntos de la liga', value: 'Por grado' },
   ] as const
@@ -98,7 +111,7 @@ export function AdminPage() {
           {pending.map((p) => (
             <div key={p.key} className="pend">
               <span><strong>{p.name}</strong><small>{p.why}</small></span>
-              <Link className="button" to={`/admin/paredes/${p.site}`} aria-label={`Revisar ${p.name}`}>Revisar</Link>
+              <Link className="button" to={p.to} aria-label={p.label}>{p.action}</Link>
             </div>
           ))}
         </section>

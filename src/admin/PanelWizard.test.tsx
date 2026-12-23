@@ -466,3 +466,12 @@ describe('PanelWizard', () => {
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   })
 })
+
+test('con las fotos ya elegidas empieza en el contorno de la primera', async () => {
+  const files = [photo('a.jpg'), photo('b.jpg')]
+  render(<MemoryRouter><PanelWizard versionId="v1" startPosition={1} initialFiles={files} onDone={vi.fn()} onCancel={vi.fn()} /></MemoryRouter>)
+  expect(await screen.findByText(/Panel 1 de 2/)).toBeInTheDocument()
+  expect(mocks.loadImageForRectify).toHaveBeenCalledTimes(1)
+  expect(mocks.loadImageForRectify).toHaveBeenCalledWith(files[0])
+  expect(screen.queryByLabelText('Fotos de los paneles')).toBeNull()
+})

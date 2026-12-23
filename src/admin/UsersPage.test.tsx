@@ -22,6 +22,9 @@ vi.mock('../data/subscriptions.ts', () => subs)
 const auth = vi.hoisted(() => ({ profile: { id: 'a', is_owner: true } }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
+const listSiteAdmins = vi.hoisted(() => vi.fn(async () => [] as { siteId: string; userId: string }[]))
+vi.mock('../data/siteAdmin.ts', () => ({ listSiteAdmins }))
+
 const { UsersPage } = await import('./UsersPage.tsx')
 
 const member = (id: string, name: string, over: object = {}) =>
@@ -335,4 +338,12 @@ test('un admin que no es el principal solo cambia los de entrenamiento, y un gen
   expect(within(zoe).getAllByRole('switch').map((b) => b.getAttribute('aria-label'))).toEqual(['Entrenamiento: Zoe', 'Entrenador: Zoe'])
   await user.click(within(zoe).getByRole('button', { name: 'Listo' }))
   expect(within(await acciones(user, 'Antiguos')).queryByRole('switch')).not.toBeInTheDocument()
+})
+
+test('desde «Por hacer» se abre directamente su hoja, y dice que su rocódromo está aprobado', async () => {
+  listSiteAdmins.mockResolvedValueOnce([{ siteId: 's1', userId: 'z' }])
+  render(<MemoryRouter initialEntries={['/admin/usuarios?usuario=z']}><UsersPage /></MemoryRouter>)
+  const sheet = await screen.findByRole('dialog', { name: 'Zoe' })
+  await within(sheet).findByText(/Básica gratis · Rocódromo aprobado/)
+  expect(within(sheet).getByRole('switch', { name: 'Administrador de sitio: Zoe' })).toHaveAttribute('aria-checked', 'false')
 })

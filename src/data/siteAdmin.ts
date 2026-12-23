@@ -32,3 +32,10 @@ export async function renameSite(siteId: string, name: string): Promise<void> {
   const { error } = await supabase.rpc('rename_site', { s: siteId, name })
   if (error) throw new Error('No se pudo cambiar el nombre')
 }
+
+/** Quién lleva cada rocódromo: lo lee el administrador general */
+export async function listSiteAdmins(): Promise<{ siteId: string; userId: string }[]> {
+  const { data, error } = await supabase.from('site_admins').select('site_id, user_id').order('created_at')
+  if (error) throw new Error('No se pudo cargar quién lleva cada rocódromo')
+  return data.map((r) => ({ siteId: r.site_id, userId: r.user_id }))
+}

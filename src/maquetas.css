@@ -957,6 +957,8 @@ div.pend .button { display: grid; place-items: center; min-height: 44px; padding
 /* ── Administrador de sitio ── */
 .quitar { flex: none; min-height: 44px; padding: 0 14px; font-weight: 600; }
 .ancho { width: 100%; }
+.ancho + .ancho { margin-top: 10px; }
+.vis-card + .grupo { margin-top: 12px; }
 label.ancho { position: relative; display: grid; grid-template-columns: auto; place-content: center; min-height: 50px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 600; cursor: pointer; }
 label.ancho[aria-disabled] { opacity: 0.5; }
 main:is(.mi-sitio, .solicitud) .map { height: 240px; }

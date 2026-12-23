@@ -335,7 +335,7 @@ export function VersionsPage() {
       ) : (
         <>
           {versions?.length === 0 && <p className="muted no-walls">Aún no hay ninguna pared. Crea la primera y sube una foto de cada cara.</p>}
-          {versions?.length === 0 && request && <Link className="button ancho" to={`/admin/solicitudes/${request.id}`}>Montarla con las fotos de la solicitud</Link>}
+          {versions?.every((v) => v.panels.length === 0) && request && <Link className="button ancho" to={`/admin/solicitudes/${request.id}`}>Montarla con las fotos de la solicitud</Link>}
           {versions !== null && versions.length > 0 && published.length + drafts.length === 0 && <p className="muted no-walls">No hay paredes {priv ? 'privadas' : 'públicas'} en este sitio.</p>}
           {published.length > 0 && (
             <section aria-label="Paredes publicadas">

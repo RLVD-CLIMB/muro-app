@@ -511,6 +511,14 @@ describe('Un sitio que alguien ha pedido', () => {
     render(<VersionsPage />)
     expect(await screen.findByRole('link', { name: 'Montarla con las fotos de la solicitud' })).toHaveAttribute('href', '/admin/solicitudes/r1')
   })
+  test('lo sigue ofreciendo si se dejó a medias y la pared está sin fotos', async () => {
+    site('aprobado')
+    api.listVersions.mockResolvedValue([{ id: 'v9', name: 'A medias', site_id: 's1', is_private: true, is_active: false, published_at: null, ends_on: null, created_at: '2026-12-23T10:00:00Z', panels: [] }] as never)
+    requestOfSite.mockResolvedValue({ id: 'r1', state: 'aprobado' })
+    render(<VersionsPage />)
+    expect(await screen.findByText('A medias')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Montarla con las fotos de la solicitud' })).toBeInTheDocument()
+  })
 })
 
 describe('Quién lo lleva', () => {

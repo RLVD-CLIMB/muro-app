@@ -900,6 +900,7 @@ export type Database = {
           created_at: string
           display_name: string
           first_name: string | null
+          guides_seen: string[]
           hide_ranking: boolean
           id: string
           is_admin: boolean
@@ -920,6 +921,7 @@ export type Database = {
           created_at?: string
           display_name: string
           first_name?: string | null
+          guides_seen?: string[]
           hide_ranking?: boolean
           id: string
           is_admin?: boolean
@@ -939,6 +941,7 @@ export type Database = {
           created_at?: string
           display_name?: string
           first_name?: string | null
+          guides_seen?: string[]
           hide_ranking?: boolean
           id?: string
           is_admin?: boolean
@@ -1301,6 +1304,7 @@ export type Database = {
           created_at: string
           display_name: string
           first_name: string | null
+          guides_seen: string[]
           hide_ranking: boolean
           id: string
           is_admin: boolean
@@ -1378,6 +1382,7 @@ export type Database = {
           created_at: string
           display_name: string
           first_name: string | null
+          guides_seen: string[]
           hide_ranking: boolean
           id: string
           is_admin: boolean

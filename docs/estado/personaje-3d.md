@@ -1,10 +1,10 @@
 # Personaje 3D de Entreno
 
-Actualizado: 2026-12-23. **En la app de pruebas** (rama `rediseno`, base `spraywall-pruebas`). Falta el visto bueno del usuario en su iPhone para llevarlo a la app principal. Plan: `docs/superpowers/plans/2026-12-23-personaje-3d-app.md`.
+Actualizado: 2026-12-23. **Publicada en la app principal** el 2026-12-23. Plan: `docs/superpowers/plans/2026-12-23-personaje-3d-app.md`.
 
 ## Qué hay
 - La ficha de un ejercicio enseña una figura 3D que se gira arrastrando de lado. Si el móvil no puede con ella o falla la descarga, sale el monigote 2D de siempre.
-- 111 movimientos. La biblioteca base pasa de 57 a 141 ejercicios: los 84 que tenían figura y no estaban (migración `20270113100000_ejercicios_con_figura.sql`). **Aplicada solo en pruebas; en `muro-dev` no.**
+- 111 movimientos. La biblioteca base pasa de 57 a 141 ejercicios: los 84 que tenían figura y no estaban (migración `20270113100000_ejercicios_con_figura.sql`). Aplicada en las dos bases.
 
 ## Dónde está
 | Archivo | Qué hace |
@@ -21,14 +21,14 @@ Actualizado: 2026-12-23. **En la app de pruebas** (rama `rediseno`, base `sprayw
 
 ## Añadir o cambiar un ejercicio
 La app solo reproduce. Los movimientos se hacen en el taller (`dev-demo/personaje-3d/`, fuera de git): se toca `ejercicios.js`, se genera con `hornea.mjs` y se copia el `.bin`. Luego, una regla en `catalog.ts` (lo concreto antes que lo general) y una fila en `catalog.test.ts`, que avisa si falta el archivo o la figura no es la que toca. Si cambia el modelo, `empaqueta.mjs`.
-El taller está solo en el ordenador del usuario, con copia en las notas compartidas. Subirlo limpio a `herramientas/personaje/` está pendiente.
+El taller vive fuera del repo, en el ordenador del usuario: skill personal `personaje-3d` (método, referencia y copia completa que arranca con `arranca.sh`).
 
 ## Decidido por el usuario (no reabrir)
 Cuerpo atlético sin rasgos en la cara; cabeza A; ropa A «Bosque» con pantalón suelto que se mueve; camiseta teja de tirantes en todos; los 111 ejercicios aprobados.
 
 ## Pendiente
 - Probar en iPhone: que vaya fluido (30 imágenes por segundo o más) y que abrir y cerrar 20 fichas no recargue la página.
-- Antes de la app principal: comparar las proporciones del cuerpo con las figuras de otras apps que sirvieron de referencia, y mirar si en `muro-dev` hay ejercicios propios con el mismo nombre que los nuevos.
+- Comparar las proporciones del cuerpo con las figuras de otras apps que sirvieron de referencia. Estaba previsto antes de publicar y no se hizo. Cambiarlas es tocar `forma.json`, volver a sacar el modelo y todos los movimientos.
 
 ## Licencia
 Cuerpo: MPFB, CC0 ([licencia](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md)). three.js: MIT. Cabeza, pelo, ropa, zapatillas, material y movimientos: propios.

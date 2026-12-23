@@ -56,3 +56,20 @@ Lo que costó descubrir y no debe repetirse. Cada línea es un hecho comprobado,
 - `scripts/test-db.mjs` corre cada fichero por separado; juntarlos en una consulta choca por funciones auxiliares repetidas.
 - Lo publicado se comprueba en el código que sirve la web, no solo con el estado del workflow (puede quedarse en cola varios minutos).
 
+## Publicar por pasos y cerrar datos (2026-12-23)
+- Lo que añade a la base va antes que la app; lo que cierra o quita, después. Mientras tanto la app entiende los dos modos (`PGRST202` = la función aún no existe).
+- Al cerrar un almacén público, los enlaces fijos siguen vivos en la red de reparto hasta que caduca su copia (una hora). Probar con `?v=<número>`.
+- Comprobar permisos por tipo de persona en una transacción deshecha: `set_config('request.jwt.claims', …)` + `set local role authenticated`.
+- `select('*')` sobre una tabla con permisos por columna falla entero: las versiones antiguas de la app dejan de cargar el perfil.
+- Al ofrecer una publicación, decir ya qué cambia en la base real y qué deja de funcionar: así basta un solo permiso.
+
+## Pantallas (2026-12-23)
+- Maqueta dibujada con el CSS real sobre una captura de la app: construirla después es casi copiar, y coincide a la primera.
+- Nombres de clase comunes (`.steps`, `.stepper`) chocan entre pantallas: buscar antes de crear.
+- Si un botón se muda de pantalla, sus pruebas se mudan con él.
+- Un elemento con brillo propio lleva el brillo como hijo suyo, no en el fondo de la pantalla: así se mueven juntos.
+
+## Figura 3D (2026-12-23)
+- El móvil solo reproduce movimientos ya calculados. Calcularlos en vivo costaba hasta 12 ms por fotograma en un ordenador.
+- Medir no basta: con todas las medidas en verde había manos lejos de su apoyo y cuerpos flotando. Mirar fotogramas seguidos y medir también lo que falta para tocar.
+- El arrastre lateral es para girar la figura; la hoja solo se arrastra en vertical.

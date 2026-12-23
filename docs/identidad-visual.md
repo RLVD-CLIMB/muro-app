@@ -25,6 +25,10 @@ Reglas para que cada pantalla nueva encaje en la app. Los valores mandan desde `
 - **Lo que se desplaza dentro de una ficha** se funde con el borde: nunca una tarjeta cortada con esquinas rectas.
 - **Pies en el muro:** amarillo con rayas cortas (2,4 px y hueco de 2), del mismo grosor que las manos: hasta el pie más pequeño se tiene que ver discontinuo.
 - **Comentario del autor:** tarjeta propia en el bloque, justo debajo de «¡Hecho!».
+- **Tarjeta del bloque:** nivel grande (34 px, 800) sin recuadro; nivel, nombre y datos juntos y centrados; los datos en una sola línea y el nombre largo con puntos suspensivos. Flechas de 88 × 56 px (64 en móviles estrechos) a los lados de «¡Hecho!».
+- **Información del bloque:** «Guardar» junto a «¡Hecho!»; cifras centradas en su recuadro con el icono en la etiqueta (`.figures`); una persona por fila.
+- **«¡Hecho!»:** pantalla completa (`Sheet full`), círculo a media altura con su brillo y sin moverse al guardar. El botón dice qué falta.
+- **A la primera** se escribe siempre «Flash» con `BoltIcon`.
 - **Lo que se filtra no mueve la pantalla:** la ficha y el contador miden lo mismo haya o no bloques.
 - **Personas:** ninguna pantalla lista a todos los usuarios ni enseña qué grado escala alguien. A la página de un autor se llega tocando su nombre.
 

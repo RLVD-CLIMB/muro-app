@@ -161,7 +161,7 @@ export function Calendar({ plans, data, today, start = today, coach, level }: { 
         onMonth={(by) => setDate(`${shiftMonth(date.slice(0, 7), by)}-01`)} onDay={(d) => go(d)} />}
 
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
-      {running && <SessionRun day={running} detail={detail} exercises={exercises} marks={marks} log={logOf(running)} today={today}
+      {running && <SessionRun day={running} days={data.allDays} detail={detail} exercises={exercises} marks={marks} log={logOf(running)} today={today}
         onClose={() => setRunning(null)} onSaved={() => { setRunning(null); reload() }} />}
     </section>
   )

@@ -1,3 +1,4 @@
+import { readdirSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { animationFor, figureFor, hasSpecificAnimation } from './catalog.ts'
 import { joints, poseAt } from './engine.ts'
@@ -56,6 +57,11 @@ describe('animaciones de ejercicios', () => {
   })
   it('cada ejercicio tiene la figura 3D que le toca', () => {
     expect(LIBRARY.map(([n, c]) => [n, figureFor(n, c)])).toEqual(LIBRARY.map(([n, , id]) => [n, id]))
+  })
+  it('cada figura tiene su miniatura, y entre todas no pasan de 600 KB', () => {
+    const list = (dir: string) => readdirSync(`src/training/anim/figure/${dir}`)
+    expect(list('mini').map((f) => f.replace('.webp', '')).sort()).toEqual(list('clips').map((f) => f.replace('.bin', '')).sort())
+    expect(list('mini').reduce((n, f) => n + statSync(`src/training/anim/figure/mini/${f}`).size, 0)).toBeLessThan(600 * 1024)
   })
   it('un ejercicio propio parecido no coge la figura de otro', () => {
     const own = [['Flexiones explosivas', 'empuje', 'flexion'], ['Dominadas agarre ancho', 'tiron', 'dominada'], ['Estiramiento de pectorales', 'movilidad', 'gato']] as const

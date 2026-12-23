@@ -16,12 +16,15 @@ export function sessionEffort(rpes: (number | null)[]): number | null {
 type Mark = { exercise_id: string; date: string; value: number | null; edge_mm?: number | null }
 type Measured = { id: string; name: string; measure: string; is_test: boolean }
 
-/** Los kilos que ya salen puestos al acabar: los que tocan hoy o, si el plan no pide, los de la última vez. En un test, nada: sería inventar la marca. */
-export function kilosFor(ask: Pick<Prescription, 'load_kg' | 'load_pct'> & { test_exercise_id: string | null }, x: Measured, marks: Mark[], tip?: number | null): number | null {
-  if (x.is_test || x.measure !== 'kg') return null
+type Load = Pick<Prescription, 'load_kg' | 'load_pct'> & { test_exercise_id: string | null }
+/** El peso que toca hoy: lo que la app sugiere en el plan propio, el % del último test o el que puso el plan. */
+export function loadFor(ask: Load, marks: Mark[], tip?: number | null): number | null {
   const test = ask.load_pct != null && ask.test_exercise_id ? latestMark(marks, ask.test_exercise_id) : null
-  return tip ?? (test ? loadFromTest(ask.load_pct!, test.value) : ask.load_kg) ?? latestMark(marks, x.id)?.value ?? null
+  return tip ?? (test ? loadFromTest(ask.load_pct!, test.value) : ask.load_kg)
 }
+/** Los kilos que ya salen puestos al acabar: los que tocaban o, si el plan no pide, los de la última vez. En un test, nada: sería inventar la marca. */
+export const kilosFor = (ask: Load, x: Measured, marks: Mark[], tip?: number | null): number | null =>
+  x.is_test || x.measure !== 'kg' ? null : loadFor(ask, marks, tip) ?? latestMark(marks, x.id)?.value ?? null
 
 /** Una cantidad con su unidad y sin que se parta en dos líneas: «12,5 kg», «6 min», «6B+». */
 export function amount(measure: string, v: number, diff = false): string {
@@ -29,6 +32,13 @@ export function amount(measure: string, v: number, diff = false): string {
   if (measure === 'grado') return diff ? `${n}\u00a0${v === 1 ? 'grado' : 'grados'}` : gradeLabel(v)
   if (measure === 'segundos') return v >= 120 ? `${Math.floor(v / 60)}\u00a0min${v % 60 ? ` ${v % 60}\u00a0s` : ''}` : `${n}\u00a0s`
   return measure === 'kg' || measure === 'reps' ? `${n}\u00a0${measure}` : n
+}
+
+/** Lo que toca en un ejercicio, dicho en una línea: «10 kg · 5 repeticiones», «45 segundos». */
+export function askedFor(p: Pick<Prescription, 'reps' | 'reps_max' | 'work_s' | 'rest_s'>, kg: number | null): string {
+  const what = p.work_s ? (p.rest_s ? `${p.work_s} s y descanso de ${p.rest_s} s` : p.work_s < 120 ? `${p.work_s} segundos` : amount('segundos', p.work_s))
+    : p.reps ? `${p.reps}${p.reps_max && p.reps_max !== p.reps ? `–${p.reps_max}` : ''} ${p.reps === 1 && !p.reps_max ? 'repetición' : 'repeticiones'}` : ''
+  return [kg != null && amount('kg', kg), what].filter(Boolean).join(' · ')
 }
 
 export type Win = { id: string; name: string; text: string; plus: string | null }
@@ -62,6 +72,12 @@ export function sessionWins(today: { exercise: Measured; value: number | null; e
 }
 
 export const missedKey = (d: PlannedDay) => `${d.session.id}|${d.planWeek}`
+
+/** Cuántas llevas esta semana contando la que acabas de hacer, aunque fuera de otra. */
+export function weekCount(days: PlannedDay[], day: PlannedDay, today: string) {
+  const others = days.filter((d) => mondayOf(d.date) === mondayOf(today) && missedKey(d) !== missedKey(day))
+  return { done: others.filter((d) => d.done).length + 1, of: others.length + 1 }
+}
 
 /**
  * La última sesión de esta semana que se quedó sin hacer y el día libre al que puede pasar (null si no queda ninguno).

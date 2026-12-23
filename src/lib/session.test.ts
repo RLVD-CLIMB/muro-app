@@ -1,5 +1,5 @@
 import { expect, it, describe } from 'vitest'
-import { kilosFor, missedSession, sessionEffort, sessionWins } from './session.ts'
+import { askedFor, kilosFor, missedSession, sessionEffort, sessionWins, weekCount } from './session.ts'
 import type { PlannedDay } from './training.ts'
 
 describe('esfuerzo de la sesión', () => {
@@ -24,6 +24,15 @@ describe('kilos ya puestos', () => {
   it('si no hay nada, vacío', () => expect(kilosFor(ask, DOM, [])).toBeNull())
   it('en un test no se inventa la marca', () => expect(kilosFor({ ...ask, load_kg: 40 }, TEST, marks)).toBeNull())
   it('solo en lo que se mide en kilos', () => expect(kilosFor({ ...ask, load_kg: 5 }, PLA, marks)).toBeNull())
+})
+
+describe('lo que toca, en una línea', () => {
+  const p = { sets: 4, sets_max: null, reps: null, reps_max: null, work_s: null, rest_s: null }
+  it.each([[{ reps: 5 }, 10, '10\u00a0kg · 5 repeticiones'], [{ reps: 1 }, null, '1 repetición'], [{ reps: 3, reps_max: 5 }, null, '3–5 repeticiones'],
+    [{ work_s: 45 }, null, '45 segundos'], [{ work_s: 1200 }, null, '20\u00a0min'], [{ work_s: 10, rest_s: 5, reps: 6 }, null, '10 s y descanso de 5 s'],
+    [{}, null, '']])('%j con %s kg → %s', (patch, kg, text) => {
+    expect(askedFor({ ...p, ...patch }, kg)).toBe(text)
+  })
 })
 
 describe('lo que has mejorado', () => {
@@ -68,13 +77,20 @@ describe('lo que has mejorado', () => {
   })
 })
 
+// Semana del lunes 21 al domingo 27
+const day = (date: string, id: string, kind = 'gimnasio', more = {}): PlannedDay => ({
+  date, scheduledDate: date, planWeek: 1, blockWeek: 1, moved: false, done: false,
+  session: { id, kind, title: id, block_id: 'b', week: null, weekday: 0, position: 0 },
+  block: { id: 'b', position: 0, name: 'Base', goal: 'base', weeks: 4, custom_weeks: [] }, ...more,
+})
+
+it('lo que llevas esta semana cuenta la de hoy, también si era de otra', () => {
+  const week = [day('2026-12-21', 'a', 'gimnasio', { done: true }), day('2026-12-23', 'b'), day('2026-12-26', 'c'), day('2026-12-30', 'd')]
+  expect(weekCount(week, week[1]!, '2026-12-23')).toEqual({ done: 2, of: 3 })
+  expect(weekCount(week, week[3]!, '2026-12-23')).toEqual({ done: 2, of: 4 })
+})
+
 describe('sesión saltada', () => {
-  // Semana del lunes 21 al domingo 27
-  const day = (date: string, id: string, kind = 'gimnasio', more = {}): PlannedDay => ({
-    date, scheduledDate: date, planWeek: 1, blockWeek: 1, moved: false, done: false,
-    session: { id, kind, title: id, block_id: 'b', week: null, weekday: 0, position: 0 },
-    block: { id: 'b', position: 0, name: 'Base', goal: 'base', weeks: 4, custom_weeks: [] }, ...more,
-  })
   const none = new Set<string>()
   it('hoy libre: propone hoy', () => {
     expect(missedSession([day('2026-12-21', 'a'), day('2026-12-23', 'b')], '2026-12-22', none)).toMatchObject({ day: { session: { id: 'a' } }, to: '2026-12-22' })

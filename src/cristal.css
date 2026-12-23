@@ -294,3 +294,84 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .info-row .danger { width: 44px; min-height: 44px; margin: 0 -14px 0 -8px; padding: 0; }
 .info-box .globo.rey { margin: 10px 0 4px; }
 .info-box .globo::after { display: none; }
+
+/* ── Entreno: la figura en pequeño, en las listas y en el final */
+.rows .row > .ex-thumb.fig, .ex-thumb.fig { flex: 0 0 60px; width: 60px; height: 60px; border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.ex-thumb.fig img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rows .row:has(.fig) { padding-block: 9px; }
+
+/* ── La sesión: nombre arriba, escenario en medio, serie debajo. Nada cambia de sitio, y lo que encoge es la figura */
+.session-run > section, .session-run .pl { min-height: 0; }
+.session-run > header { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+.session-run .round { width: 44px; height: 44px; min-height: 44px; }
+.session-run > header small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ej { text-align: center; }
+.ej h2 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -.025em; line-height: 1.1; }
+.ej small { display: block; margin-top: 4px; font-size: 1.0625rem; opacity: .9; }
+.pl .ex-wall { min-height: 44px; margin: 10px 0 0; padding: 0 20px; border-radius: 999px; background: rgba(255,255,255,.16); color: inherit; font-weight: 700; }
+.session-run:has(.pl.prep) .ej .ex-wall { background: rgba(120,120,128,.3); }
+.run-sheet .ex-wall { margin: 0; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); }
+.esc { position: relative; flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; }
+.esc > * { grid-area: 1 / 1; }
+.fig3 { position: relative; height: min(100%, 340px); aspect-ratio: 1; max-width: 100%; border-radius: 26px; background: rgba(0,0,0,.26); overflow: hidden; }
+.session-run:has(.pl.work) .fig3 { background: rgba(0,0,0,.46); }
+.fig3 > .exercise-3d, .fig3 .exercise-3d img, .fig3 > svg { display: block; width: 100%; height: 100%; }
+.fig3 .exercise-3d img { object-fit: contain; }
+.fig3 > .round { position: absolute; right: 8px; top: 8px; }
+/* Con el reloj en marcha la figura se quita, pero «Cómo se hace» sigue en su esquina */
+.session-run .fig3.off { background: none; }
+.fig3.off > :not(.round) { display: none; }
+.serie { text-align: center; }
+.serie b { font-size: 1.25rem; }
+.serie small { display: block; font-size: .9375rem; opacity: .85; }
+.serie .howto { opacity: .92; }
+.puntos { display: flex; justify-content: center; gap: 7px; margin-bottom: 8px; }
+.puntos i { width: 11px; height: 11px; border-radius: 50%; background: color-mix(in srgb, currentColor 30%, transparent); }
+.puntos i.on { background: currentColor; }
+
+/* Al acabar un ejercicio: la pregunta y los kilos, sobre el último descanso */
+.pl.fin { padding-bottom: 372px; }
+.pl.rest.fin .mid { flex: none; padding-top: 4px; }
+.luego { display: grid; grid-template-columns: 84px auto; align-items: center; gap: 14px; text-align: left; }
+.luego .ex-thumb.fig { width: 84px; height: 84px; border-radius: 18px; background: rgba(0,0,0,.26); }
+.luego > span:last-child { display: grid; }
+.luego b { font-size: 1.1875rem; line-height: 1.2; }
+.luego small { opacity: .85; font-size: .9375rem; }
+.run-sheet .done-row { min-height: 60px; }
+.run-sheet .hecho.hecho { margin: 0; display: flex; align-items: center; gap: 10px; }
+.run-sheet .hecho svg { flex: none; width: 26px; height: 26px; fill: none; stroke: #34a87c; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.run-sheet .done-go { margin: 0; }
+.run-sheet .link { justify-self: center; }
+.done-step .kg { display: flex; justify-content: center; align-items: baseline; gap: .25em; min-width: 84px; margin: 0; font-size: 1.25rem; font-weight: 800; }
+.done-step .kg { color: var(--text); }
+.done-step .kg input[type='number'][aria-label] { min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; text-align: right; appearance: textfield; -moz-appearance: textfield; }
+.done-step .kg input::-webkit-inner-spin-button { display: none; }
+@media (max-width: 350px) { .training .efforts small { font-size: .75rem; } .done-step .kg { min-width: 70px; font-size: 1.0625rem; } }
+@media (max-height: 760px) { .pl.fin .esc { display: none; } .session-run .pl.fin .digits { font-size: 4rem; line-height: 1; } .pl.fin .shout { font-size: 2rem; } }
+@media (max-height: 700px) { .pl .shout { font-size: 2.25rem; } .ej h2 { font-size: 1.5rem; } }
+
+/* El final, todo en una pantalla: por eso el círculo y las filas van más juntos que en «¡Hecho!» de un bloque */
+.sheet.full .sheet-x.izq { right: auto; left: 20px; }
+.sheet.full .fin { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; margin-top: 18px; }
+.fin > * { margin: 0; }
+.fin .pregunta { font-weight: 600; font-size: 1.0625rem; text-align: center; }
+/* La caja crece con lo que se escribe, para que no se corte */
+.fin textarea { width: 100%; field-sizing: content; min-height: 76px; max-height: 40dvh; border-radius: 24px; padding: 14px 16px; background: var(--glass); border: .5px solid var(--edge); color: var(--text); font: inherit; font-size: 1rem; resize: none; }
+.sheet.full:has(.fin) .done-ring { width: 112px; height: 112px; border-width: 6px; margin-block: 24px 12px; }
+.sheet.full:has(.fin) .done-ring svg { width: 64px; height: 64px; }
+.sheet.full:has(.fin) .won ul { margin-top: 18px; }
+.sheet.full:has(.fin) .won li { min-height: 64px; padding: 7px 0; gap: 12px; }
+.sheet.full:has(.fin) .won .ex-thumb { flex-basis: 50px; width: 50px; height: 50px; border-radius: 14px; }
+.won li .dat { flex: 1; width: auto; text-align: left; font-size: 1rem; display: grid; }
+.won li .dat small { color: var(--muted); font-size: .9375rem; }
+.won li .mas { width: auto; font-size: 1.125rem; font-weight: 800; color: var(--accent-text, var(--accent)); white-space: nowrap; }
+.won li .cal svg { width: 28px; height: 28px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 350px) { .won li .dat { line-height: 1.25; } }
+@media (max-height: 760px) {
+  .sheet.full:has(.fin) .done-ring { width: 64px; height: 64px; border-width: 4px; margin-block: 4px 6px; }
+  .sheet.full:has(.fin) .done-ring svg { width: 36px; height: 36px; }
+  .sheet.full:has(.fin) .won ul { margin-top: 12px; }
+  .sheet.full:has(.fin) .won li { min-height: 52px; padding: 4px 0; }
+  .sheet.full:has(.fin) .won .ex-thumb { flex-basis: 40px; width: 40px; height: 40px; border-radius: 12px; }
+  .sheet.full .fin { margin-top: 12px; gap: 10px; }
+}

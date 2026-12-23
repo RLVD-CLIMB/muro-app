@@ -9,6 +9,10 @@ type Props = {
   x?: boolean
   /** A pantalla completa */
   full?: boolean
+  /** Con flecha arriba a la izquierda. Entonces todos los gestos de salir vuelven atrás, y `onClose` es solo la X */
+  onBack?: () => void
+  /** Qué dice la flecha a quien no la ve */
+  backLabel?: string
 }
 
 /** Arrastre hacia abajo (px) a partir del cual la hoja se cierra. */
@@ -27,7 +31,8 @@ document.addEventListener('click', (e) => {
 }, true)
 
 /** Ventana flotante que sube desde abajo (estilo hoja de iOS). Se cierra con Escape, tocando fuera o arrastrándola. */
-export function Sheet({ title, onClose, children, x, full }: Props) {
+export function Sheet({ title, onClose, children, x, full, onBack, backLabel }: Props) {
+  const leaveBy = onBack ?? onClose
   const titleId = useId()
   const sheet = useRef<HTMLDivElement>(null)
   const from = useRef<number | null>(null)
@@ -52,13 +57,13 @@ export function Sheet({ title, onClose, children, x, full }: Props) {
   }, [])
   useEffect(() => {
     // Con una hoja sobre otra, solo la de arriba
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && [...document.querySelectorAll('.sheet')].at(-1) === sheet.current) onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && [...document.querySelectorAll('.sheet')].at(-1) === sheet.current) leaveBy() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [leaveBy])
   // Android: el «atrás» (botón o gesto) cierra la hoja en vez de salir de la pantalla
-  const close = useRef(onClose)
-  useEffect(() => { close.current = onClose })
+  const close = useRef(leaveBy)
+  useEffect(() => { close.current = leaveBy })
   useEffect(() => {
     const Ctor = (window as unknown as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher
     if (!Ctor) return
@@ -115,25 +120,26 @@ export function Sheet({ title, onClose, children, x, full }: Props) {
     const close = !cancelled && dy >= CLOSE_PX
     move(0)
     if (typeof el.animate !== 'function') {
-      if (close) onClose()
+      if (close) leaveBy()
       return
     }
     // Desde donde la deja el dedo: se va del todo y se cierra, o vuelve a su sitio
     const slide = el.animate([down(Math.max(0, dy)), down(close ? el.offsetHeight : 0)], SLIDE)
     slide.onfinish = () => {
-      if (close) onClose()
+      if (close) leaveBy()
       // Si no se ha podido cerrar (está guardando), vuelve a su sitio
       slide.cancel()
     }
   }
 
   return (
-    <div className="sheet-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="sheet-backdrop" onClick={(e) => { if (e.target === e.currentTarget) leaveBy() }}>
       <div ref={sheet} className={full ? 'sheet full' : 'sheet'} role="dialog" aria-modal="true" aria-labelledby={titleId}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={(e) => end(e)}
         onPointerCancel={(e) => end(e, true)}>
         <div className="sheet-grabber" aria-hidden="true" />
         {x && <button type="button" className="sheet-x icon-btn" aria-label="Cerrar" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>}
+        {onBack && <button type="button" className="sheet-x izq icon-btn" aria-label={backLabel ?? 'Volver'} onClick={onBack}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>}
         <h2 id={titleId}>{title}</h2>
         {children}
       </div>

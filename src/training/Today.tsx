@@ -106,7 +106,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
       )}
 
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
-      {running && <SessionRun day={running} detail={detailOf(running)} exercises={exercises} marks={marks} log={logOf(running)} today={today}
+      {running && <SessionRun day={running} days={allDays} detail={detailOf(running)} exercises={exercises} marks={marks} log={logOf(running)} today={today}
         onClose={() => setRunning(null)} onSaved={() => { setRunning(null); reload() }} />}
     </section>
   )

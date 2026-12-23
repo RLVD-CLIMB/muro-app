@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animationFor, figureFor } from './catalog.ts'
 import { joints, poseAt, type Anim, type Joints, type P, type Pose, type Prop } from './engine.ts'
+import { miniature } from './Miniature.tsx'
 
 const OR = '#ff7a3d', OR_L = '#ffa070', OR_D = '#c8470f', OR_F = '#8f3a14'
 const Seg = ({ a, b, w, c, o = 1 }: { a: P; b: P; w: number; c: string; o?: number }) => (
@@ -106,9 +107,8 @@ function Flat({ anim, onLoop }: { anim: Anim; onLoop: (n: number) => void }) {
 }
 const has3d = () => typeof WebGL2RenderingContext !== 'undefined' && typeof DecompressionStream !== 'undefined'
 
-/** Animación del ejercicio: la figura 3D, que se gira arrastrando de lado. */
-export function ExerciseAnim({ name, category }: { name: string; category: string }) {
-  const anim = animationFor(name, category), id = figureFor(name, category)
+/** La figura 3D dentro de `stage`; `flat` si el móvil no puede con ella. */
+function useFigure(id: string, fill = false) {
   const stage = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'flat'>(() => (has3d() ? 'loading' : 'flat'))
   const [loops, setLoops] = useState(0)
@@ -117,13 +117,20 @@ export function ExerciseAnim({ name, category }: { name: string; category: strin
     const stop = new AbortController()
     let player: { stop: () => void } | undefined
     const flat = () => { if (!stop.signal.aborted) setState('flat') }
-    // three.js solo se baja aquí, al abrir la primera ficha
+    // three.js solo se baja aquí, al abrir la primera figura
     import('./figure/figure.ts')
-      .then((m) => (stop.signal.aborted ? undefined : m.play(stage.current!, id, stop.signal, { still: reduced(), onLoop: setLoops, onLost: flat })))
+      .then((m) => (stop.signal.aborted ? undefined : m.play(stage.current!, id, stop.signal, { still: reduced(), fill, onLoop: setLoops, onLost: flat })))
       .then((p) => { if (stop.signal.aborted) p?.stop(); else if (p) { player = p; setState('ready') } })
       .catch(flat)
     return () => { stop.abort(); player?.stop() }
-  }, [id])
+  }, [id, fill])
+  return { stage, state, loops, setLoops }
+}
+
+/** Animación del ejercicio: la figura 3D, que se gira arrastrando de lado. */
+export function ExerciseAnim({ name, category }: { name: string; category: string }) {
+  const anim = animationFor(name, category)
+  const { stage, state, loops, setLoops } = useFigure(figureFor(name, category))
   return (
     <figure className="exercise-anim" aria-label={`Animación de ${name}`}>
       {state === 'flat' ? <Flat anim={anim} onLoop={setLoops} /> : (
@@ -137,5 +144,21 @@ export function ExerciseAnim({ name, category }: { name: string; category: strin
         {state === 'ready' && <small>Arrastra para girar</small>}
       </figcaption>
     </figure>
+  )
+}
+
+/** La figura de la sesión, en su recuadro. Escondida se para sola (no se ve) y al volver no se carga otra vez; el recuadro sigue en su sitio. */
+export function LiveFigure({ name, category, hidden, children }: { name: string; category: string; hidden: boolean; children?: ReactNode }) {
+  const id = figureFor(name, category)
+  const { stage, state, setLoops } = useFigure(id, true)
+  return (
+    <div className={hidden ? 'fig3 off' : 'fig3'}>
+      {state !== 'flat' ? (
+        <div ref={stage} className="exercise-3d" aria-hidden="true">
+          {state === 'loading' && <img src={miniature(id)} alt="" />}
+        </div>
+      ) : !hidden && <Flat anim={animationFor(name, category)} onLoop={setLoops} />}
+      {children}
+    </div>
   )
 }

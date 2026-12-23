@@ -84,8 +84,7 @@ describe('sesión', () => {
     const p = { ...none, sets: 2, reps: 1, work_s: 10, set_rest_s: 60 }
     expect(timerSteps(p).map((s) => s.kind)).toEqual(['work', 'setRest', 'work'])
     expect(timerSteps(p, true).map((s) => `${s.kind}${s.seconds ?? ''}`)).toEqual(['work10', 'setRest60', 'work10', 'rest60'])
-    // con rango de series no se añade
-    expect(timerSteps({ ...p, sets_max: 4 }, true).at(-1)!.kind).toBe('work')
+    expect(timerSteps({ ...p, sets_max: 4 }, true).at(-1)!.kind).toBe('rest')
   })
 
   it('sin tiempo de trabajo, cada serie se marca a mano', () => {

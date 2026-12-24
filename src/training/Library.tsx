@@ -11,7 +11,7 @@ const MAX_PHOTO = 5 * 1024 * 1024
 export const EMPTY_EXERCISE: ExerciseInput = { name: '', category: 'dedos', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false }
 
 /** Biblioteca: la base de la app y los ejercicios propios. */
-export function Library({ me }: { me: string }) {
+export function Library({ me, adding, onAdded }: { me: string; /** El «+» está en la cabecera de quien la pone */ adding?: boolean; onAdded?: () => void }) {
   const [list, setList] = useState<Exercise[]>()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<string | null>(null)

@@ -13,10 +13,10 @@ export async function addSession(s: SpecSession, block_id: string, week: number 
   }
 }
 
-/** Crea un plan entero (bloques, sesiones y ejercicios de la biblioteca) desde esta semana. Devuelve su id. */
-export async function createFromSpec(spec: PlanSpec, clientId: string | null, today: string): Promise<string> {
+/** Crea un plan entero (bloques, sesiones y ejercicios de la biblioteca) desde esta semana. Devuelve su id. `draft`: nace como borrador. */
+export async function createFromSpec(spec: PlanSpec, clientId: string | null, today: string, draft = false): Promise<string> {
   const library = await libraryIds()
-  const plan = await savePlan({ name: spec.name, start_date: mondayOf(today), client_id: clientId, group_id: null })
+  const plan = await savePlan({ name: spec.name, start_date: mondayOf(today), client_id: clientId, group_id: null, ...(draft && { is_draft: true }) })
   try {
     for (const [position, b] of spec.blocks.entries()) {
       const block = await saveBlock({ plan_id: plan.id, position, name: b.name, goal: b.goal, weeks: b.weeks, custom_weeks: (b.custom ?? []).map((c) => c.week) })

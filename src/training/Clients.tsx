@@ -18,7 +18,9 @@ const TONE = { bad: 0, acc: 1, warn: 2 }
 const DOT = { ok: 'Hecha', skip: 'Saltada', pend: 'Pendiente' } as const
 
 /** Clientes del entrenador: buscar, filtrar por grupo y actuar sobre uno o varios. */
-export function Clients({ data, me, onChange, today = todayLocal(), unread = [], mode }: {
+export function Clients({ data, me, onChange, today = todayLocal(), unread = [], mode, view }: {
+  /** La pantalla de dentro: «individuales»; sin ella, los dos bloques */
+  view?: string
   mode?: ReactNode
   data: TrainingData; me: string; onChange: () => Promise<unknown>; today?: string; unread?: string[]
 }) {

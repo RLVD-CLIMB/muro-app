@@ -755,3 +755,6 @@ svg.trazo { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-
 @media (max-width: 359px) { .canales { column-gap: 8px; } }
 /* En «Por hacer», el botón que abre una hoja se ve como los que llevan a otra pantalla */
 div.pend > button.button { flex: none; border-radius: 999px; }
+
+/* Filas que se mantienen pulsadas: el iPhone no saca su lupa ni marca el texto */
+.pulsable { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }

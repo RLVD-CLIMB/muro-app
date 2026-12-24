@@ -1,4 +1,4 @@
-import { CoachQuestionnaires, PendingQuestionnaires } from './Questionnaires.tsx'
+import { PendingQuestionnaires } from './Questionnaires.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { kindLabel, todayLocal } from '../lib/training.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -107,6 +107,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const [error, setError] = useState<string | null>(null)
   const [planDay, setPlanDay] = useState<string>()
   const [asking, setAsking] = useState(false)
+  const [adding, setAdding] = useState(false) // un ejercicio nuevo, desde «Mis planes»
   const [unread, setUnread] = useState<Message[]>([])
   const readUnread = useCallback(() => { listUnread().then(setUnread).catch(() => {}) }, [])
   useEffect(() => { readUnread() }, [readUnread, tab])
@@ -193,7 +194,12 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   }
   return (
     <main className="narrow training">
-      {!own && <h1>{data ? title : 'Entreno'}</h1>}
+      {!own && (editing && current === 'biblioteca' ? (
+        <div className="title-row">
+          <h1>{title}</h1>
+          <button type="button" className="plus" aria-label="Ejercicio nuevo" onClick={() => setAdding(true)}>+</button>
+        </div>
+      ) : <h1>{data ? title : 'Entreno'}</h1>)}
       {!own && data && subtitle && <p className="muted page-sub">{subtitle}</p>}
       {/* Como en la maqueta: a la altura del título. En «Plan» ese hueco es del lápiz */}
       {!own && current !== 'plan' && !editing && <ProfileButton />}
@@ -236,9 +242,8 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
       {data && current === 'mensajes' && <Conversations me={me} unread={fromClients}
         talks={data.links.filter((l) => l.coach_id === me && l.status !== 'invitado').map((l) => talk(me, l.client_id, l.status === 'terminado'))} />}
       {data && current === 'resumen' && <CoachHome data={data} me={me} unread={fromClients} today={today} view={view} mode={mode} />}
-      {data && current === 'clientes' && (view === 'cuestionarios' ? <CoachQuestionnaires />
-        : view === 'grupos' ? <Groups data={data} me={me} onChange={load} />
-        : <Clients mode={mode} data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />)}
+      {data && current === 'clientes' && (view === 'grupos' || view === 'grupo' ? <Groups data={data} me={me} onChange={load} />
+        : <Clients view={view} mode={mode} data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />)}
       {data && coach && current === 'planes' && <CoachPlans key={next} data={data} me={me} today={today} view={view} person={next} mode={mode} onChange={load} />}
       {data && !coach && current === 'planes' && asking && <Onboarding me={me} today={today} onCancel={() => setAsking(false)} onDone={() => { setAsking(false); void load(); go('plan') }} />}
       {data && !coach && current === 'planes' && !asking && (
@@ -253,7 +258,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
           <Templates clientId={me} today={today} />
         </>
       )}
-      {data && current === 'biblioteca' && <Library me={me} />}
+      {data && current === 'biblioteca' && <Library me={me} adding={adding} onAdded={() => setAdding(false)} />}
       {data && current === 'hoy' && <Guide key="atleta" screen="atleta" />}
       {data && current === 'resumen' && !view && <Guide key="entrenador" screen="entrenador" />}
       {data && current ? <TrainingBar items={bar} current={editing ? 'plan' : current} onChange={go} badges={badges} /> : <TabBar />}

@@ -133,6 +133,8 @@ export const exercisePhotoUrl = (path: string) => supabase.storage.from(PHOTOS).
 export type Plan = {
   id: string; owner_id: string; name: string; start_date: string; client_id: string | null; group_id: string | null
   parent_plan_id: string | null; notes: string
+  /** Plantilla a medias: el entrenador la dejó como borrador */
+  is_draft?: boolean
 }
 export type SessionExercise = Prescription & {
   id: string; session_id: string; position: number; exercise_id: string; test_exercise_id: string | null
@@ -165,7 +167,7 @@ export const listWeekKinds = (blocks: string[]) => blocks.length
   ? rows<{ block_id: string; week: number | null; weekday: number; kind: string }>('plan_sessions', 'block_id,week,weekday,kind', { col: 'block_id', in: blocks }, ['position', 'id'])
   : Promise.resolve([])
 
-type PlanInput = Pick<Plan, 'name' | 'start_date' | 'client_id' | 'group_id'> & { notes?: string }
+type PlanInput = Pick<Plan, 'name' | 'start_date' | 'client_id' | 'group_id'> & { notes?: string; is_draft?: boolean }
 export async function savePlan(input: PlanInput, id?: string): Promise<Plan> {
   const clean = { ...input, name: input.name.trim() }
   const q = id ? db().from('plans').update(clean).eq('id', id) : db().from('plans').insert(clean)

@@ -50,7 +50,9 @@ export const markText = (measure: string, v: number) =>
 
 export const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const
 
-export type PlanBlock = { id: string; position: number; name: string; goal: string; weeks: number; custom_weeks: number[] }
+export type PlanBlock = { id: string; position: number; name: string; goal: string; weeks: number; custom_weeks: number[]
+  /** Tono elegido (0–345); sin él, el color de su objetivo */
+  color?: number | null }
 export type PlanSession = {
   id: string; block_id: string; week: number | null; weekday: number; position: number; kind: string; title: string
 }

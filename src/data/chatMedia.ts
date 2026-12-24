@@ -1,12 +1,18 @@
-import { supabase } from './supabase.ts'
 import type { Attachment } from '../lib/chat.ts'
+import { MediaError } from './outbox.ts'
+import { supabase } from './supabase.ts'
 
-const BUCKET = 'chat-media'
-const MAX_VIDEO = 50 * 1024 * 1024
+/** Lo enviado antes de R2 sigue en el almacén de la base */
+const OLD_BUCKET = 'chat-media'
 const MAX_SIDE = 1600
+const VIDEO_S = 60, VIDEO_DAYS = 60
+
+/** Un archivo del mensaje. `cut`: es un vídeo tal como salió de la cámara, y al enviarlo se queda solo con ese trozo. */
+export type ChatFile = { blob: Blob; poster?: Blob; meta: Omit<Attachment, 'path' | 'poster' | 'until'>; cut?: { from: number; to: number } }
+type Out = { coach_id: string; client_id: string; id: string }
 
 /** Las fotos se reducen antes de subirlas; si el navegador no sabe leerla, va tal cual, si el almacén la admite. */
-async function shrink(file: File): Promise<{ blob: Blob; meta: Omit<Attachment, 'path'> }> {
+async function shrink(file: File): Promise<ChatFile> {
   try {
     const img = await createImageBitmap(file)
     const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height))
@@ -17,39 +23,96 @@ async function shrink(file: File): Promise<{ blob: Blob; meta: Omit<Attachment, 
     const blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no()), 'image/jpeg', 0.85))
     return { blob, meta: { kind: 'image', w: canvas.width, h: canvas.height } }
   } catch {
-    if (!(file.type in EXT)) throw new Error('Este móvil no puede abrir esa foto: prueba con otra')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new MediaError('Este móvil no puede abrir esa foto: prueba con otra')
     return { blob: file, meta: { kind: 'image' } }
   }
 }
+/** Lo elegido en el móvil, listo para enseñarlo y enviarlo. */
+export const prepareChatFile = async (file: File): Promise<ChatFile> =>
+  file.type.startsWith('video/') ? { blob: file, meta: { kind: 'video' }, cut: { from: 0, to: VIDEO_S } } : shrink(file)
 
-type Out = { coach_id: string; client_id: string; id: string }
-/** Lo que admite el almacén, con su terminación */
-const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }
-
-/** Sube un archivo del mensaje. El nombre sale del mensaje: repetirlo no deja dos copias. */
-export async function uploadChatMedia(m: Out, n: number, { blob, meta }: { blob: Blob; meta: Omit<Attachment, 'path'> }): Promise<Attachment> {
-  const path = `${m.coach_id}/${m.client_id}/${m.id}-${n}.${EXT[blob.type]}`
-  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type })
-  if (error && !/already exists|duplicate/i.test(error.message)) throw new Error(meta.kind === 'image' ? 'No se pudo subir la foto' : 'No se pudo subir el vídeo', { cause: error })
-  return { ...meta, path }
-}
-/** Lo elegido en el móvil, listo para enviar. */
-export async function prepareChatFile(file: File): Promise<{ blob: Blob; meta: Omit<Attachment, 'path'> }> {
-  if (file.type.startsWith('video/')) {
-    if (!(file.type in EXT)) throw new Error('Ese tipo de vídeo no se puede enviar')
-    if (file.size > MAX_VIDEO) throw new Error('El vídeo pesa más de 50 MB: recórtalo antes de enviarlo')
-    return { blob: file, meta: { kind: 'video' } }
+/** Deja los vídeos como se van a subir, de uno en uno: el móvil no da para más. */
+export async function reduceVideos(files: ChatFile[], wanted: () => boolean, progress: (p: number) => void): Promise<ChatFile[]> {
+  if (!files.some((f) => f.cut)) return files
+  const { prepareVideo } = await import('../lib/media/compress.ts').catch(() => { throw new Error('No se pudo preparar el vídeo', { cause: new Error('network') }) })
+  const out: ChatFile[] = []
+  for (const f of files) {
+    if (!f.cut) { out.push(f); continue }
+    const stop = new AbortController()
+    try {
+      const v = await prepareVideo(f.blob, f.cut, (p) => { if (wanted()) progress(p); else stop.abort() }, stop.signal)
+      out.push({ blob: v.blob, poster: v.poster, meta: { ...f.meta, w: v.w, h: v.h, seconds: Math.round(v.seconds * 10) / 10 } })
+    } catch (e) {
+      if (stop.signal.aborted) throw e
+      throw new MediaError((e as Error).message, { cause: e })
+    }
   }
-  return shrink(file)
-}
-/** Si puede: el mensaje ya está vacío; si esto falla, el archivo se queda sin nadie que lo enlace. */
-export async function removeChatMedia(paths: string[]): Promise<void> {
-  if (paths.length) await supabase.storage.from(BUCKET).remove(paths).catch(() => {})
+  return out
 }
 
-/** Direcciones temporales (una hora) para ver los adjuntos: el almacén es privado. */
+/** La función que da permiso para subir y ver (supabase/functions/archivos). */
+async function ask<T>(body: object): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('archivos', { body })
+  if (!error) return data as T
+  const res: unknown = error.context
+  if (!(res instanceof Response)) throw new Error('No se pudo conectar', { cause: res ?? error })
+  const { code, message } = await res.json().catch(() => ({})) as { code?: string; message?: string }
+  const told = message && code !== '23505' && code !== '42501' // esos los entiende quien envía, no la persona
+  throw Object.assign(told ? new MediaError(message) : new Error(message ?? 'No se pudo preparar el archivo'), { code })
+}
+
+/** Con `fetch` no se sabe cuánto lleva. */
+const put = (url: string, blob: Blob, wanted: () => boolean, loaded: (bytes: number) => void) => new Promise<void>((ok, no) => {
+  const x = new XMLHttpRequest()
+  x.open('PUT', url)
+  x.setRequestHeader('content-type', blob.type)
+  x.upload.onprogress = (e) => { if (wanted()) loaded(e.loaded); else x.abort() }
+  x.onload = () => (x.status < 300 ? ok() : no(new Error(x.status >= 500 ? 'network' : `R2 ${x.status}`)))
+  x.onerror = () => no(new Error('network'))
+  x.onabort = () => no(new DOMException('Cancelado', 'AbortError'))
+  x.send(blob)
+})
+
+/** Sube los archivos del mensaje. Repetirlo no deja dos copias: el sitio sale del mensaje. */
+export async function uploadChatFiles(m: Out, files: ChatFile[], wanted: () => boolean, progress: (p: number) => void): Promise<Attachment[]> {
+  const parts = files.flatMap((f, n) => [{ n, kind: f.meta.kind as string, blob: f.blob }, ...(f.poster ? [{ n, kind: 'poster', blob: f.poster }] : [])])
+  const places = await ask<{ n: number; kind: string; path: string; url: string }[]>({
+    do: 'subir', message_id: m.id, coach_id: m.coach_id, client_id: m.client_id, files: parts.map(({ n, kind, blob }) => ({ n, kind, type: blob.type, bytes: blob.size })),
+  })
+  const place = (n: number, kind: string) => places.find((p) => p.n === n && p.kind === kind)!
+  const total = parts.reduce((s, p) => s + p.blob.size, 0), done = parts.map(() => 0)
+  await Promise.all(parts.map((p, i) => put(place(p.n, p.kind).url, p.blob, wanted, (b) => { done[i] = b; progress(done.reduce((s, x) => s + x, 0) / total) }))).catch((e: Error) => {
+    if (e.name === 'AbortError') throw e
+    throw new Error(files[0]!.meta.kind === 'image' ? 'No se pudo subir la foto' : 'No se pudo subir el vídeo', { cause: e })
+  })
+  return files.map((f, n) => ({
+    ...f.meta, path: place(n, f.meta.kind).path, ...(f.poster && { poster: place(n, 'poster').path }),
+    ...(f.meta.kind === 'video' && { until: new Date(Date.now() + VIDEO_DAYS * 86_400_000).toISOString() }),
+  }))
+}
+
+export const inR2 = (path: string) => /^(v60|fijo)\//.test(path)
+/** Los de antes, por un lado; los de R2, por otro */
+const split = (paths: string[]) => [paths.filter((p) => !inR2(p)), paths.filter(inR2)] as const
+
+/** Si puede: el mensaje ya está vacío. Si falla, lo de R2 lo limpia la siguiente subida de cualquiera. */
+export async function removeChatMedia(paths: string[]): Promise<void> {
+  const [old, r2] = split(paths)
+  await Promise.all([old.length && supabase.storage.from(OLD_BUCKET).remove(old), r2.length && ask({ do: 'limpiar' })]).catch(() => {})
+}
+
+/** Direcciones temporales para ver los adjuntos: los dos almacenes son privados. */
 export async function chatMediaUrls(paths: string[]): Promise<Record<string, string>> {
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600)
-  if (error) throw error
-  return Object.fromEntries(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl]] : [])))
+  const [old, r2] = split(paths)
+  const got = await Promise.allSettled([
+    old.length ? supabase.storage.from(OLD_BUCKET).createSignedUrls(old, 3600).then(({ data, error }) => {
+      if (error) throw error
+      return Object.fromEntries(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl]] : [])))
+    }) : {},
+    r2.length ? ask<Record<string, string>>({ do: 'ver', paths: r2 }) : {},
+  ])
+  const urls = Object.assign({}, ...got.map((g) => (g.status === 'fulfilled' ? g.value : {}))) as Record<string, string>
+  const bad = got.find((g) => g.status === 'rejected')
+  if (bad && !Object.keys(urls).length) throw bad.reason
+  return urls
 }

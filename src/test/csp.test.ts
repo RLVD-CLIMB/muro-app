@@ -34,6 +34,13 @@ test('de jsDelivr solo admite onnxruntime-web en su versión fijada, no cualquie
   }
 })
 
+test('las fotos y los vídeos del chat salen de su almacén de R2, y solo de ese; sin él, nada cambia', () => {
+  const r2 = 'https://cuenta.eu.r2.cloudflarestorage.com', p = cspPolicy('https://abcd.supabase.co', `${r2}/almacen`).split('; ')
+  for (const d of ['connect-src', 'img-src', 'media-src']) expect(p.find((x) => x.startsWith(d))!.split(' ')).toContain(r2)
+  expect(cspPolicy('https://abcd.supabase.co')).toBe(cspPolicy('https://abcd.supabase.co', ''))
+  expect(cspPolicy('https://abcd.supabase.co', 'https:')).not.toMatch(/ https:( |;)/)
+})
+
 test('las cabeceras de Cloudflare prohíben meter la app en un iframe y llevan la misma CSP', () => {
   const h = securityHeaders('https://abcd.supabase.co')
   expect(h).toMatch(/^\/\*\n/)

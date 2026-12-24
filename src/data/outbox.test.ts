@@ -1,11 +1,11 @@
 import type { Message } from '../lib/chat.ts'
-import { createOutbox, deviceStore, OtherAccount, type Outgoing } from './outbox.ts'
+import { createOutbox, deviceStore, MediaError, OtherAccount, type Note, type Outgoing } from './outbox.ts'
 
 const saved = new Map<string, Outgoing>()
 const store = { all: async () => [...saved.values()].map((o) => ({ ...o })), put: async (o: Outgoing) => { saved.set(o.id, { ...o }) }, delete: async (id: string) => { saved.delete(id) } }
 const message = (id: string, x: Partial<Outgoing> = {}): Outgoing => ({ id, coach_id: 'k', client_id: 'c', sender_id: 'c', session_log_id: null, body: id, reply_to: null, at_second: null, files: [], created_at: '2027-01-01T10:00:00Z', state: 'pendiente', ...x })
 const online = (yes: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(yes)
-const deliver = vi.fn<(o: Outgoing, wanted: () => boolean) => Promise<Message>>()
+const deliver = vi.fn<(o: Outgoing, wanted: () => boolean, note: Note) => Promise<Message>>()
 const arrived = (id: string) => ({ id }) as Message
 const settle = () => new Promise((r) => setTimeout(r))
 const open = async (me = 'c') => { const box = createOutbox(store, deliver); await box.open(me); return box }
@@ -95,6 +95,30 @@ test('cancelar a media subida: quien lo envía se entera y no lo guarda', async 
   expect(wanted()).toBe(true)
   box.cancel('a')
   expect(wanted()).toBe(false)
+})
+
+test('enseña cuánto lleva, y guarda el vídeo ya reducido para no repetirlo si hay que volver a subirlo', async () => {
+  const box = await open(), big = { blob: new Blob(['original']), meta: { kind: 'video' as const }, cut: { from: 0, to: 60 } }, small = { blob: new Blob(['x']), meta: { kind: 'video' as const } }
+  let note!: Note, no!: (e: Error) => void
+  deliver.mockImplementationOnce((_o, _w, n) => { note = n; return new Promise((_ok, f) => { no = f }) })
+  const seen: (number | undefined)[] = []
+  box.add(message('v', { files: [big] })); box.subscribe(() => seen.push(box.list('k', 'c')[0]?.progress))
+  for (const progress of [0.101, 0.102, 0.35]) note({ progress })
+  expect(seen).toEqual([0.1, 0.35])
+  expect(saved.get('v')!.progress).toBeUndefined()
+  note({ files: [small] }); expect(saved.get('v')!.files).toEqual([small])
+  no(new Error('No se pudo subir el vídeo', { cause: new Error('network') })); await settle()
+  expect(states(box)).toEqual(['v pendiente'])
+  await box.flush()
+  expect(deliver.mock.calls.at(-1)![0].files).toEqual([small])
+})
+
+test('si no cabe, se guarda el motivo para enseñarlo, y al reintentar se quita', async () => {
+  const box = await open()
+  deliver.mockRejectedValueOnce(new MediaError('Has llegado a tu tope de 1 GB.')).mockReturnValueOnce(new Promise(() => {}))
+  box.add(message('v')); await settle()
+  expect(box.list('k', 'c')[0]).toMatchObject({ state: 'fallo', why: 'Has llegado a tu tope de 1 GB.' })
+  box.retry('v'); expect(box.list('k', 'c')[0]!.why).toBeUndefined()
 })
 
 test('cancelar lo quita, aunque llegue después', async () => {

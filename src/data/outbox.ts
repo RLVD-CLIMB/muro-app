@@ -1,15 +1,22 @@
 // Los mensajes del chat que están por enviar, con sus fotos y vídeos. Se guardan en el móvil: si se va la
 // cobertura o se cierra la app, salen al volver. El identificador lo pone el móvil, así reenviar no duplica.
-import type { Attachment, Message } from '../lib/chat.ts'
+import type { Message } from '../lib/chat.ts'
+import type { ChatFile } from './chatMedia.ts'
 import { isNetworkFailure } from './offlineCache.ts'
 
 export type Outgoing = {
   id: string; coach_id: string; client_id: string; sender_id: string; session_log_id: string | null; body: string
   reply_to: string | null; at_second: number | null; created_at: string
-  files: { blob: Blob; meta: Omit<Attachment, 'path'> }[]
+  files: ChatFile[]
   /** «fallo» es que la base no lo admite: no se insiste, lo reintenta la persona */
   state: 'pendiente' | 'subiendo' | 'fallo'
+  /** Cuánto lleva, de 0 a 1, y por qué no se pudo, si la persona puede hacer algo */
+  progress?: number; why?: string
 }
+/** Quien envía cuenta cuánto lleva, y deja aquí los archivos ya reducidos */
+export type Note = (x: Partial<Pick<Outgoing, 'progress' | 'files'>>) => void
+/** Con un motivo que la persona puede entender y arreglar */
+export class MediaError extends Error {}
 /** La sesión abierta no es la de quien lo escribió: espera a que vuelva la suya. */
 export class OtherAccount extends Error {}
 export type Store = { all(): Promise<Outgoing[]>; put(o: Outgoing): Promise<unknown>; delete(id: string): Promise<unknown> }
@@ -18,7 +25,7 @@ export type Outbox = ReturnType<typeof createOutbox>
 const TEXT_WAIT_MS = 15_000
 const RETRY_MS = 30_000
 
-export function createOutbox(store: Store, deliver: (o: Outgoing, wanted: () => boolean) => Promise<Message>) {
+export function createOutbox(store: Store, deliver: (o: Outgoing, wanted: () => boolean, note: Note) => Promise<Message>) {
   let items: Outgoing[] = [], me = ''
   const running = new Set<string>()
   const listeners = new Set<(sent?: Message) => void>()
@@ -26,30 +33,35 @@ export function createOutbox(store: Store, deliver: (o: Outgoing, wanted: () => 
   const get = (id: string) => items.find((o) => o.id === id)
   const keep = (o: Outgoing) => { void store.put(o).catch(() => { /* sin sitio: se envía igual, pero no sobrevive a cerrar la app */ }) }
   const forget = (id: string) => { items = items.filter((o) => o.id !== id); void store.delete(id).catch(() => {}) }
-  function set(id: string, state: Outgoing['state']) {
-    items = items.map((o) => (o.id === id ? { ...o, state } : o))
+  function set(id: string, x: Partial<Outgoing>) {
+    items = items.map((o) => (o.id === id ? { ...o, ...x } : o))
     const o = get(id)
-    if (o) keep(o)
+    if (o && Object.keys(x).join() !== 'progress') keep({ ...o, progress: undefined }) // lo que lleva no se guarda: cambia sin parar
     tell()
   }
 
   async function run(id: string) {
     const o = get(id)
     if (!o || running.has(id)) return
-    if (!navigator.onLine) { if (o.state !== 'pendiente') set(id, 'pendiente'); return }
+    if (!navigator.onLine) { if (o.state !== 'pendiente') set(id, { state: 'pendiente' }); return }
     running.add(id)
-    set(id, 'subiendo')
+    set(id, { state: 'subiendo', progress: undefined, why: undefined })
     let timer = 0
+    const note: Note = (x) => {
+      if (x.progress !== undefined) x = { ...x, progress: Math.round(x.progress * 100) / 100 }
+      if (x.files || x.progress !== get(id)?.progress) set(id, x)
+    }
     // Con una raya de cobertura la petición se queda colgada. Un vídeo sí puede tardar: ese no tiene tope
     const slow = new Promise<never>((_, no) => { if (!o.files.length) timer = window.setTimeout(() => no(new Error('network timeout')), TEXT_WAIT_MS) })
     try {
-      const sent = await Promise.race([deliver(o, () => Boolean(get(id))), slow])
+      const sent = await Promise.race([deliver(o, () => Boolean(get(id)), note), slow])
       const wanted = get(id)
       forget(id)
       tell(wanted && sent)
     } catch (e) {
       // El error de la red o de la base puede venir dentro del que se enseña
-      if (get(id)) set(id, e instanceof OtherAccount || isNetworkFailure((e as Error).cause ?? e) ? 'pendiente' : 'fallo')
+      if (e instanceof MediaError) set(id, { state: 'fallo', why: e.message })
+      else if (get(id)) set(id, { state: e instanceof OtherAccount || isNetworkFailure((e as Error).cause ?? e) ? 'pendiente' : 'fallo' })
     } finally { clearTimeout(timer); running.delete(id) }
   }
 

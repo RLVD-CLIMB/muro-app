@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => {
   const base = env.VITE_BASE || '/'
   return {
     base,
-    plugins: [react(), omitOnnxWasm(), spaFallbackFor404(base), precacheList(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '')],
+    plugins: [react(), omitOnnxWasm(), spaFallbackFor404(base), precacheList(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '', env.VITE_R2_ORIGIN)],
     test: {
       environment: 'jsdom',
       globals: true,

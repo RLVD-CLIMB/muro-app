@@ -1,7 +1,7 @@
 type Handler = (p: { new: Record<string, unknown> }) => void
 const h = vi.hoisted(() => ({
-  me: 'k', calls: [] as unknown[][], results: [] as { data: unknown; error: unknown }[], rpc: vi.fn(), remove: vi.fn(async (..._a: unknown[]) => ({ error: null })),
-  upload: vi.fn(async (..._a: unknown[]) => ({ error: null })),
+  me: 'k', calls: [] as unknown[][], results: [] as { data: unknown; error: unknown }[], rpc: vi.fn(), remove: vi.fn(async (_p: string[]) => {}),
+  reduce: vi.fn(async (f: ChatFile[], _w: () => boolean, _p: (n: number) => void) => f), upload: vi.fn(async (_m: unknown, _f: ChatFile[], _w: () => boolean, _p: (n: number) => void): Promise<Attachment[]> => []),
   channels: [] as { name: string; opts: unknown; on: { type: string; filter: { event: string; table?: string }; cb: (p: unknown) => void }[]; sent: unknown[]; status?: (s: string) => void }[],
 }))
 vi.mock('./supabase.ts', () => {
@@ -17,14 +17,18 @@ vi.mock('./supabase.ts', () => {
     const api = { on: (type: string, filter: never, cb: never) => { c.on.push({ type, filter, cb } as never); return api }, subscribe: (cb?: (s: string) => void) => { c.status = cb; return api }, send: async (m: unknown) => { c.sent.push(m) } }
     return api
   }
-  return { supabase: { from, rpc: h.rpc, channel, removeChannel: vi.fn(), realtime: { setAuth: vi.fn(async () => {}) }, storage: { from: () => ({ remove: h.remove, upload: h.upload }) }, auth: { getSession: async () => ({ data: { session: h.me ? { user: { id: h.me } } : null } }) } } }
+  return { supabase: { from, rpc: h.rpc, channel, removeChannel: vi.fn(), realtime: { setAuth: vi.fn(async () => {}) }, auth: { getSession: async () => ({ data: { session: h.me ? { user: { id: h.me } } : null } }) } } }
 })
+vi.mock('./chatMedia.ts', () => ({ reduceVideos: h.reduce, uploadChatFiles: h.upload, removeChatMedia: h.remove }))
+import type { Attachment } from '../lib/chat.ts'
+import type { ChatFile } from './chatMedia.ts'
 import { deleteMessage, deliver, editMessage, listLastMessages, listMessages, PAGE, sendMessage, watchChat } from './chat.ts'
 import { OtherAccount } from './outbox.ts'
 
-beforeEach(() => { h.me = 'k'; h.upload.mockClear(); h.calls.length = 0; h.results.length = 0; h.channels.length = 0; h.rpc.mockReset().mockResolvedValue({ error: null }); h.remove.mockClear() })
+beforeEach(() => { h.me = 'k'; h.upload.mockReset().mockResolvedValue([]); h.reduce.mockReset().mockImplementation(async (f) => f); h.calls.length = 0; h.results.length = 0; h.channels.length = 0; h.rpc.mockReset().mockResolvedValue({ error: null }); h.remove.mockClear() })
 afterEach(() => { vi.useRealTimers() })
 const out = { id: 'm', coach_id: 'k', client_id: 'c', sender_id: 'k', session_log_id: null, body: 'Hola', reply_to: 'v', at_second: 2.4, files: [], created_at: '', state: 'subiendo' as const }
+const files = [{ blob: new Blob(['x'], { type: 'image/jpeg' }), meta: { kind: 'image' as const } }]
 const live = (table: string) => h.channels.flatMap((c) => c.on).find((o) => o.filter.table === table)!.cb as Handler
 
 test('se piden los últimos 50, y los anteriores a uno', async () => {
@@ -52,11 +56,24 @@ test('enviar manda el identificador, a qué responde y el segundo; si ya había 
   await expect(deliver(out)).rejects.toMatchObject({ code: '42501' })
 })
 
-test('cancelado mientras subía: no se guarda y se borra lo subido', async () => {
-  const files = [{ blob: new Blob(['x'], { type: 'image/jpeg' }), meta: { kind: 'image' as const } }]
+test('con archivos: se reducen, se suben y se guardan con el mensaje', async () => {
+  const cut = { blob: new Blob(['x']), meta: { kind: 'video' as const }, cut: { from: 0, to: 9 } }, small = { blob: new Blob(['y']), meta: { kind: 'video' as const } }, note = vi.fn()
+  h.reduce.mockImplementation(async (_f, _w, p) => { p(0.5); return [small] }); h.upload.mockImplementation(async (_m, _f, _w, p) => { p(0.5); return [{ kind: 'video', path: 'v60/x' }] })
+  h.results.push({ data: { id: 'm' }, error: null })
+  await deliver({ ...out, files: [cut] }, () => true, note)
+  expect(h.upload.mock.calls[0]![1]).toEqual([small])
+  // La mitad es reducirlo y la otra mitad, subirlo
+  expect(note.mock.calls.map(([x]) => x)).toEqual([{ progress: 0.25 }, { files: [small] }, { progress: 0.75 }])
+  expect(h.calls.find(([f]) => f === 'insert')![1]).toMatchObject({ attachments: [{ kind: 'video', path: 'v60/x' }] })
+})
+test('cancelado mientras subía: no se guarda', async () => {
   await expect(deliver({ ...out, files }, () => false)).rejects.toThrow()
-  expect(h.upload).toHaveBeenCalledWith('k/c/m-0.jpg', files[0]!.blob, { contentType: 'image/jpeg' })
-  expect(h.remove).toHaveBeenCalledWith(['k/c/m-0.jpg'])
+  expect(h.calls.some(([f]) => f === 'insert')).toBe(false)
+})
+test('si el mensaje ya había llegado, no se vuelve a subir ni se da por fallido', async () => {
+  h.upload.mockRejectedValueOnce(Object.assign(new Error('Ese mensaje ya está enviado'), { code: '23505' }))
+  h.results.push({ data: { id: 'm', body: 'Hola' }, error: null })
+  expect(await deliver({ ...out, files })).toMatchObject({ id: 'm' })
   expect(h.calls.some(([f]) => f === 'insert')).toBe(false)
 })
 
@@ -115,11 +132,10 @@ test('al volver la app a primer plano, o al reconectar, se pide lo que falta', (
 })
 
 test('un mensaje no sale nunca con la sesión de otra persona, ni aunque cambie mientras sube', async () => {
-  const files = [{ blob: new Blob(['x'], { type: 'image/jpeg' }), meta: { kind: 'image' as const } }]
   for (h.me of ['c', '']) await expect(deliver({ ...out, files })).rejects.toBeInstanceOf(OtherAccount)
   expect(h.upload).not.toHaveBeenCalled()
   h.me = 'k'
-  h.upload.mockImplementationOnce(async () => { h.me = 'c'; return { error: null } })
+  h.upload.mockImplementationOnce(async () => { h.me = 'c'; return [] })
   await expect(deliver({ ...out, files })).rejects.toBeInstanceOf(OtherAccount)
   expect(h.calls.some(([f]) => f === 'insert')).toBe(false)
 })

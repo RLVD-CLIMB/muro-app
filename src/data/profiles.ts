@@ -1,4 +1,5 @@
 import { allRows } from './allRows.ts'
+import { inR2, removeChatMedia } from './chatMedia.ts'
 import { cached } from './offlineCache.ts'
 import { clearRequestPhotos } from './siteRequests.ts'
 import { wrongCode } from './sites.ts'
@@ -70,8 +71,9 @@ export async function deleteMyAccount(userId: string): Promise<void> {
   const fail = () => new Error('No se pudo borrar la cuenta. Inténtalo de nuevo.')
   const sent = await allRows((from, to) => supabase.from('messages').select('attachments').eq('sender_id', userId).order('id').range(from, to))
   const mine = await allRows((from, to) => supabase.from('exercises').select('photo_path').eq('owner_id', userId).order('id').range(from, to))
+  const chat = sent.flatMap((m) => ((m.attachments ?? []) as { path: string }[]).map((a) => a.path))
   const files = {
-    'chat-media': sent.flatMap((m) => ((m.attachments ?? []) as { path: string }[]).map((a) => a.path)),
+    'chat-media': chat.filter((p) => !inR2(p)),
     'exercise-photos': mine.flatMap((e) => (e.photo_path ? [e.photo_path] : [])),
   }
   for (const [bucket, paths] of Object.entries(files)) {
@@ -79,6 +81,7 @@ export async function deleteMyAccount(userId: string): Promise<void> {
   }
   if (!(await clearRequestPhotos(userId))) throw fail()
   if ((await supabase.rpc('delete_my_account')).error) throw fail()
+  await removeChatMedia(chat.filter(inR2))
 }
 
 export type Names = { first_name: string; last_name: string; nickname: string }

@@ -1,9 +1,9 @@
 // Los mensajes entre entrenador y cliente: leerlos, enviarlos, cambiarlos y verlos llegar en vivo.
-import { plain, type Message } from '../lib/chat.ts'
+import { plain, type Attachment, type Message } from '../lib/chat.ts'
 import { unreadMessages, type Read } from '../lib/training.ts'
-import { removeChatMedia, uploadChatMedia } from './chatMedia.ts'
+import { reduceVideos, removeChatMedia, uploadChatFiles } from './chatMedia.ts'
 import { cached, isNetworkFailure } from './offlineCache.ts'
-import { createOutbox, deviceStore, keepSending, OtherAccount, type Outbox, type Outgoing } from './outbox.ts'
+import { createOutbox, deviceStore, keepSending, OtherAccount, type Note, type Outbox, type Outgoing } from './outbox.ts'
 import { supabase } from './supabase.ts'
 
 /** Cuántos se piden de una vez */
@@ -84,22 +84,33 @@ async function sameAccount(o: Outgoing) {
   if ((await supabase.auth.getSession()).data.session?.user.id !== o.sender_id) throw new OtherAccount()
 }
 /** Sube sus archivos y lo guarda. Repetirlo no lo duplica. `wanted`: si no se ha cancelado mientras subía. */
-export async function deliver(o: Outgoing, wanted = () => true): Promise<Message> {
-  await sameAccount(o)
-  const attachments = await Promise.all(o.files.map((f, i) => uploadChatMedia(o, i, f)))
-  if (!wanted()) {
-    await removeChatMedia(attachments.map((a) => a.path))
-    throw new Error('Cancelado')
+export async function deliver(o: Outgoing, wanted = () => true, note: Note = () => {}): Promise<Message> {
+  const sent = async () => {
+    const { data, error } = await supabase.from('messages').select(COLS).eq('id', o.id).single()
+    if (error) throw error
+    return data as Message
   }
   await sameAccount(o)
+  let attachments: Attachment[] = []
+  if (o.files.length) {
+    // Con un vídeo, la mitad de la espera es reducirlo
+    const half = o.files.some((f) => f.cut) ? 0.5 : 0
+    const files = await reduceVideos(o.files, wanted, (p) => note({ progress: p * half }))
+    if (half) note({ files })
+    await sameAccount(o)
+    try { attachments = await uploadChatFiles(o, files, wanted, (p) => note({ progress: half + p * (1 - half) })) } catch (e) {
+      if ((e as { code?: string }).code === '23505') return sent()
+      throw e
+    }
+    if (!wanted()) throw new Error('Cancelado') // lo subido lo limpia la función al día siguiente
+    await sameAccount(o)
+  }
   const { id, coach_id, client_id, session_log_id, body, reply_to, at_second } = o
   const { data, error } = await supabase.from('messages')
     .insert({ id, coach_id, client_id, session_log_id, body, reply_to, at_second, attachments }).select(COLS).single()
   if (!error) return data as Message
   if (error.code !== '23505') throw error
-  const sent = await supabase.from('messages').select(COLS).eq('id', id).single()
-  if (sent.error) throw sent.error
-  return sent.data as Message
+  return sent()
 }
 
 async function change(call: PromiseLike<{ error: { message: string } | null }>, text: string) {

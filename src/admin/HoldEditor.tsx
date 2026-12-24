@@ -624,7 +624,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         <Sheet title="Cómo corregir las presas" onClose={() => setHelp(false)}>
           <p>Las herramientas están en el botón «+» de abajo a la derecha: tócalo, o mantenlo pulsado y suelta el dedo sobre una opción.</p>
           <p>Con «Añadir», toca una presa sin contorno para añadirla. Toca un contorno para ajustarlo, moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>
-          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con óvalos punteados, presas que el detector no da por seguras: toca las buenas para añadirlas con su contorno, o pulsa «Descartar sugerencias». «Dudosas» hace lo contrario: te enseña una a una las presas ya marcadas de las que menos seguro está, por si alguna es una ficha o una marca. Con la pared entera, el primer toque acerca; un doble toque o «Ver todo» vuelven. Mantén el dedo para ver la lupa.</p>
+          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con óvalos punteados, presas que el detector no da por seguras: toca las buenas para añadirlas con su contorno, o pulsa «Descartar sugerencias». «Dudosas» hace lo contrario: te enseña una a una las presas ya marcadas de las que menos seguro está, por si alguna es una ficha o una marca. Un doble toque acerca y otro vuelve. Mantén el dedo para ver la lupa.</p>
           <div className="sheet-actions">
             <button type="button" onClick={() => setHelp(false)}>Entendido</button>
           </div>

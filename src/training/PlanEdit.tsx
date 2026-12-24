@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { saveBlock, type PlanDetail } from '../data/training.ts'
-import { addDays, BLOCK_GOALS, mondayOf, phaseOf, type PlanBlock, WEEKDAYS } from '../lib/training.ts'
+import { addDays, BLOCK_GOALS, mondayOf, colorOf, type PlanBlock, WEEKDAYS } from '../lib/training.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { DaysSheet } from './DaysSheet.tsx'
 import { setDay } from './editWeek.ts'
-import { KindIcon, kindProps } from './kinds.tsx'
+import { ColorPicker, KindIcon, kindProps, phaseProps } from './kinds.tsx'
 import { Templates } from './Templates.tsx'
 import { ask } from '../ui/ask.ts'
 
@@ -87,7 +87,7 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore, on
         const at = slot(detail, w.monday)
         if (!at) return null
         return (
-          <section key={w.monday} className="plan-week" data-fase={phaseOf(at.block.goal)} aria-label={w.name}>
+          <section key={w.monday} className="plan-week" {...phaseProps(at.block)} aria-label={w.name}>
             <header>
               <strong>{w.name}</strong>
               <button type="button" className="phase-badge" onClick={() => setPhase(at.block)}>{`${at.block.name} ▾`}</button>
@@ -143,6 +143,7 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore, on
                 onClick={() => run(() => saveBlock({ name: BLOCK_GOALS[g], goal: g }, phase.id))}><span><b>{BLOCK_GOALS[g]}</b></span></button></li>
             ))}
           </ul>
+          <ColorPicker value={colorOf(phase)} busy={busy} onPick={(color) => void run(() => saveBlock({ color }, phase.id))} />
           <button type="button" className="link" onClick={() => setPhase(null)}>Cancelar</button>
         </Sheet>
       )}

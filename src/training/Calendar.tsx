@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlan, listExerciseLogs, listExercises, listSessionLogs, moveClientSession, saveSessionLog, type Exercise, type ExerciseLog, type Plan, type PlanDetail, type SessionLog } from '../data/training.ts'
-import { phaseOf, addDays, fingerSessions, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, exercisesOf, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { addDays, fingerSessions, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, exercisesOf, weekdayOf, type PlannedDay } from '../lib/training.ts'
 import { effortWord } from '../lib/session.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { onPendingChange } from '../data/pendingQueue.ts'
 import { withPending } from './pendingSessions.ts'
 import { SessionRun } from './SessionRun.tsx'
+import { phaseProps } from './kinds.tsx'
 
 const SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
@@ -145,7 +146,7 @@ export function Calendar({ plans, data, today, start = today, coach, level }: { 
       {view === 'semana' && (
         <>
           {blockAt(date) && <p className="muted">{blockAt(date)!.block.name} · semana {blockAt(date)!.blockWeek} de {blockAt(date)!.block.weeks}</p>}
-          <ul className="cal-week" aria-label="Semana" data-fase={blockAt(date) && phaseOf(blockAt(date)!.block.goal)}>
+          <ul className="cal-week" aria-label="Semana" {...phaseProps(blockAt(date)?.block)}>
             {weekDays.map((d) => (
               <li key={d} className={d === today ? 'today' : ''}>
                 <span>{SHORT[weekdayOf(d)]} {dayNum(d)}</span>
@@ -186,7 +187,7 @@ export function Day({ readOnly, sessions, detail, exercises, weekDays, logOf, le
             onChange={([d]) => d && d !== s.date && onMove(s, d)} />
         )
         return (
-          <article key={s.session.id} className={`card session kind-${s.session.kind}`} data-fase={phaseOf(s.block.goal)}>
+          <article key={s.session.id} className={`card session kind-${s.session.kind}`} {...phaseProps(s.block)}>
             <h2>{s.session.title}</h2>
             <p className="muted">{s.block.name} · semana {s.blockWeek} de {s.block.weeks}{s.moved && ' · movida'}{s.done && ' · hecha ✓'}{log?.partial && ' · a medias'}
               {s.done && log?.rpe != null && ` · ${effortWord(log.rpe)}`}</p>
@@ -254,7 +255,7 @@ function Month({ month, today, on, blockAt, onMonth, onDay }: {
           {weeks.map((week, i) => {
             const block = blocks[i]
             return (
-              <tr key={week[0]} data-fase={block && phaseOf(block.goal)} title={block?.name}>
+              <tr key={week[0]} {...phaseProps(block)} title={block?.name}>
                 {week.map((d) => {
                   const s = on(d)
                   return (
@@ -274,7 +275,7 @@ function Month({ month, today, on, blockAt, onMonth, onDay }: {
       </table>
       <ul className="cal-legend" aria-label="Fases del mes">
         {[...new Map(blocks.flatMap((b) => (b ? [[b.id, b] as const] : []))).values()]
-          .map((b) => <li key={b.id} data-fase={phaseOf(b.goal)}>{b.name}</li>)}
+          .map((b) => <li key={b.id} {...phaseProps(b)}>{b.name}</li>)}
       </ul>
     </>
   )

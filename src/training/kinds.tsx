@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { longDate } from './Calendar.tsx'
-import { hueOf, type PlannedDay } from '../lib/training.ts'
+import { hueOf, PHASE_COLORS, phaseOf, type PlannedDay } from '../lib/training.ts'
 
 /** Un dibujo por tipo de sesión; el color va en `[data-tipo]` en styles.css. */
 const PATHS: Record<string, string> = {
@@ -33,6 +33,23 @@ export const kindProps = (kind?: string) => ({
   'data-tipo': kind,
   style: kind && hueOf(kind) != null ? ({ '--h': hueOf(kind) } as CSSProperties) : undefined,
 })
+
+/** El color de una fase: el que se le haya elegido o el de su objetivo. `none`: el que sale sin fase. */
+export const phaseProps = (block?: { goal: string; color?: number | null }, none?: 'gris') => ({
+  'data-fase': !block ? none : block.color != null ? 'propio' : phaseOf(block.goal),
+  style: block?.color != null ? ({ '--h': block.color } as CSSProperties) : undefined,
+})
+
+export function ColorPicker({ value, busy, onPick }: { value: number | null; busy: boolean; onPick: (hue: number) => void }) {
+  return (
+    <div className="swatches" role="group" aria-label="Color">
+      {PHASE_COLORS.map(([name, hue]) => (
+        <button key={name} type="button" aria-label={name} aria-pressed={value === hue} disabled={busy}
+          data-fase="propio" style={{ '--h': hue } as CSSProperties} onClick={() => onPick(hue)} />
+      ))}
+    </div>
+  )
+}
 
 export const allDone = (s: PlannedDay[]) => s.length > 0 && s.every((x) => x.done)
 

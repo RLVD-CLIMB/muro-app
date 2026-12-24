@@ -26,6 +26,18 @@ export function phaseOf(goal: string): 'verde' | 'morado' | 'gris' {
   return 'gris'
 }
 
+/** Los colores que puede tener una fase (tono oklch). */
+export const PHASE_COLORS = [['Verde', 140], ['Morado', 300], ['Naranja', 60], ['Azul', 255], ['Rosa', 355], ['Turquesa', 195], ['Amarillo', 95], ['Rojo', 25]] as const
+
+/** El tono que se ve en una fase: el elegido o el de su objetivo (el gris no tiene). */
+export const colorOf = (b: { goal: string; color?: number | null }) => b.color ?? { verde: 140, morado: 300, gris: null }[phaseOf(b.goal)]
+
+/** Para una fase nueva: el primer color que no use otra o, si están todos, el menos repetido. */
+export function nextColor(blocks: { goal: string; color?: number | null }[]): number {
+  const uses = (hue: number) => blocks.filter((b) => colorOf(b) === hue).length
+  return PHASE_COLORS.map(([, hue]) => hue as number).reduce((best, hue) => (uses(hue) < uses(best) ? hue : best))
+}
+
 export const EXERCISE_CATEGORIES = {
   calentamiento: 'Calentamiento', dedos: 'Dedos', tiron: 'Tirón', empuje: 'Empuje',
   core: 'Core', piernas: 'Piernas', escalada: 'Escalada', movilidad: 'Movilidad',

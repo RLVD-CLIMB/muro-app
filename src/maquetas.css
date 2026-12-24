@@ -758,3 +758,32 @@ div.pend > button.button { flex: none; border-radius: 999px; }
 
 /* Filas que se mantienen pulsadas: el iPhone no saca su lupa ni marca el texto */
 .pulsable { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+
+/* Planes del entrenador: cuatro pestañas en 320 px, opciones de plantilla y bloques de cuestionarios */
+.seg.planes-seg { overflow: auto hidden; scrollbar-width: none; }
+.seg.planes-seg button { flex: 1 0 auto; padding-inline: 5px; font-size: clamp(0.72rem, 3.4vw, 0.875rem); white-space: nowrap; }
+.templates .tag { margin-left: 8px; font-style: normal; }
+.tpl { display: grid; position: relative; }
+.templates .tpl-op { position: absolute; right: 4px; top: 4px; width: 44px; min-height: 44px; justify-content: center; padding: 0; }
+.templates .tpl-op:not(:focus-visible) { width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+.tpl-help { font-size: 0.8125rem; }
+.title-row.q-block { margin: 16px 0 6px; }
+.title-row.q-block h2 { margin: 0; }
+.title-row.q-block .plus { background: none; }
+/* Editando un cuestionario no se ve la cabecera de Planes */
+.training:has(> .q-editor) > :is(.title-row, .profile-button, .seg) { display: none; }
+
+/* Color propio de una fase (--h), y sus muestras. */
+[data-fase='propio'] { --fz: var(--surface); --fzt: oklch(85% 0.07 var(--h)); --fzc: oklch(72% 0.11 var(--h)); }
+@media (prefers-color-scheme: light) { [data-fase='propio'] { --fz: oklch(93% 0.045 var(--h)); --fzt: oklch(38% 0.1 var(--h)); --fzc: oklch(58% 0.14 var(--h)); } }
+.swatches { display: grid; grid-template-columns: repeat(4, 44px); justify-content: space-between; gap: 12px; }
+.swatches button { width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--fzc); }
+.swatches button[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: 2px; }
+
+/* La flecha de volver, delante del título de una pantalla principal */
+.title-row.con-flecha { gap: 0; }
+.con-flecha h1 { flex: 1; }
+.con-flecha .back-nav { flex: none; justify-content: center; padding: 0; margin-left: -14px; }
+
+/* En una hoja, lo que borra se ve en rojo aunque sea un botón gris */
+:is(.sheet-actions, .choices) button.secondary.danger { color: var(--error); }

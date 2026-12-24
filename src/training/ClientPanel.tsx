@@ -7,18 +7,18 @@ import { copyPlan, endCoaching, removeFromGroup, setClientGoal, type SessionLog 
 import { doneText, effortWord } from '../lib/session.ts'
 import { addDays, CLIMB_LEVELS, mondayOf, shortDate, sortBySection, todayLocal, type ClimbLevel } from '../lib/training.ts'
 import { TrainingBar } from '../ui/TabBar.tsx'
+import { useUp } from '../ui/trail.ts'
 import { Calendar, longDate, useTrainingData } from './Calendar.tsx'
 import { Conversation } from './chat/Conversation.tsx'
 import { useBack } from './chat/useBack.ts'
 import { ClimbList } from './Climbs.tsx'
 import { ClientQuestionnaires } from './Questionnaires.tsx'
-import { WeekRow } from './kinds.tsx'
+import { WeekRow, phaseProps } from './kinds.tsx'
 import { Marks } from './Marks.tsx'
 import { COACH_TABS, loadTrainingData, plansFor, type TrainingData } from './TrainingPage.tsx'
 import { currentPlan } from './useCoachBoard.ts'
 import { hurts } from '../lib/coachBoard.ts'
 import { Sheet } from '../ui/Sheet.tsx'
-import { phaseOf } from '../lib/training.ts'
 import { ask } from '../ui/ask.ts'
 
 const DAYNAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -32,7 +32,7 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
   const [data, setData] = useState<TrainingData>()
   const [error, setError] = useState<string | null>(null)
   const [unread, setUnread] = useState<Awaited<ReturnType<typeof listUnread>>>([])
-  const navigate = useNavigate()
+  const up = useUp()
   const chatting = useSearchParams()[0].get('ver') === 'chat'
   const load = useCallback(() => loadTrainingData().then(setData).catch(() => setError('No se pudo cargar el panel')), [])
   useEffect(() => { void load() }, [load])
@@ -55,13 +55,14 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
         </>
       )}
       {data && open && <Panel data={data} id={id} me={profile!.id} today={today} ended={status === 'terminado'} others={new Set(unread.map((m) => m.client_id).filter((c) => c !== id)).size} onRead={readUnread} onChange={load} />}
-      {!(chatting && open) && <TrainingBar items={COACH_TABS} current="clientes" badges={{ mensajes: new Set(unread.map((m) => m.client_id)).size }} onChange={(t) => navigate(`/entreno?tab=${t}`)} />}
+      {!(chatting && open) && <TrainingBar items={COACH_TABS} current="clientes" badges={{ mensajes: new Set(unread.map((m) => m.client_id)).size }} onChange={(t) => up(`/entreno?tab=${t}`)} />}
     </main>
   )
 }
 
 function Panel({ data, id, me, today, ended, others, onRead, onChange }: { data: TrainingData; id: string; me: string; today: string; ended: boolean; others: number; onRead: () => void; onChange: () => Promise<unknown> }) {
   const navigate = useNavigate()
+  const up = useUp()
   const goBack = useBack()
   const [params, setParams] = useSearchParams()
   const view = params.get('ver')
@@ -172,7 +173,7 @@ function Panel({ data, id, me, today, ended, others, onRead, onChange }: { data:
         <BackLink to="/entreno?tab=clientes" label="Clientes" />
         <button type="button" className="icon-btn" aria-label={`Más opciones de ${name}`} onClick={() => setSheet('menu')}>⋯</button>
       </div>
-      <div className="coach-head" data-fase={thisWeek ? phaseOf(thisWeek.block.goal) : 'gris'}>
+      <div className="coach-head" {...phaseProps(thisWeek?.block, 'gris')}>
         <h1>{name}</h1>
         <span className="phase-badge">{thisWeek ? `${thisWeek.block.name} · semana ${thisWeek.blockWeek} de ${thisWeek.block.weeks}` : plan ? 'Plan sin sesiones' : 'Sin plan'}</span>
       </div>
@@ -210,7 +211,7 @@ function Panel({ data, id, me, today, ended, others, onRead, onChange }: { data:
             <button type="button" className="secondary" onClick={() => go('chat')}>Escribirle</button>
             <button type="button" className="secondary danger" onClick={async () => {
               if (!await ask(`¿Dejar de entrenar a ${name}? Saldrá de tus grupos.`, 'Dejar de entrenar')) return
-              endCoaching(id).then(() => navigate('/entreno?tab=clientes')).catch(() => setError('No se pudo terminar'))
+              endCoaching(id).then(() => up('/entreno?tab=clientes')).catch(() => setError('No se pudo terminar'))
             }}>{`Dejar de entrenar a ${name}…`}</button>
           </div>
         </Sheet>

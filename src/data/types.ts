@@ -736,6 +736,7 @@ export type Database = {
       }
       plan_blocks: {
         Row: {
+          color: number | null
           custom_weeks: number[]
           goal: string
           id: string
@@ -746,6 +747,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          color?: number | null
           custom_weeks?: number[]
           goal: string
           id?: string
@@ -755,6 +757,7 @@ export type Database = {
           weeks: number
         }
         Update: {
+          color?: number | null
           custom_weeks?: number[]
           goal?: string
           id?: string
@@ -817,6 +820,7 @@ export type Database = {
       }
       plans: {
         Row: {
+          is_draft: boolean
           client_id: string | null
           created_at: string
           group_id: string | null
@@ -829,6 +833,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          is_draft?: boolean
           client_id?: string | null
           created_at?: string
           group_id?: string | null
@@ -840,6 +845,7 @@ export type Database = {
           start_date: string
         }
         Update: {
+          is_draft?: boolean
           client_id?: string | null
           created_at?: string
           group_id?: string | null

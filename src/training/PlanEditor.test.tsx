@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { choose } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
@@ -43,6 +43,8 @@ const detail = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
+  window.history.replaceState(null, '')
   api.getPlan.mockResolvedValue(detail)
 })
 
@@ -90,7 +92,9 @@ test('la línea de tiempo, la semana tipo y retocar una semana', async () => {
   expect(within(days).getAllByRole('listitem')[0]).toHaveTextContent('LDedos máx1 ejercicio')
 
   await user.click(screen.getByRole('button', { name: 'Añadir una fase' }))
-  expect(api.saveBlock).toHaveBeenCalledWith({ plan_id: 'p', position: 1, name: 'Fase 2', goal: 'base', weeks: 4 })
+  expect(api.saveBlock).toHaveBeenCalledWith({ plan_id: 'p', position: 1, name: 'Fase 2', goal: 'base', weeks: 4, color: 140 })
+  // La fase nueva abre su hoja
+  await user.keyboard('{Escape}')
 
   await user.click(screen.getByRole('button', { name: 'Semana 4' }))
   expect(screen.getByText(/La semana 4 sigue la semana tipo/)).toBeInTheDocument()
@@ -218,4 +222,185 @@ test.each([['una plantilla', null, '/entreno?tab=planes&ver=plantillas'], ['el p
   expect(await screen.findByTestId('donde')).toHaveTextContent(list)
   expect(api.deletePlan).toHaveBeenCalledWith('p')
   confirm.mockRestore()
+})
+
+test('una fase nueva abre su hoja para ponerle nombre y color', async () => {
+  const user = userEvent.setup()
+  api.getPlan.mockResolvedValueOnce(detail).mockResolvedValue({ ...detail, blocks: [...detail.blocks, { id: 'b2', position: 1, name: 'Fase 2', goal: 'base', weeks: 4, custom_weeks: [], color: 140 }] })
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: 'Añadir una fase' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Fase «Fase 2»' }))
+  expect(within(sheet.getByRole('group', { name: 'Color' })).getByRole('button', { name: 'Verde' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('el color de la fase: marca el que se ve, guardar sin tocarlo no lo manda y elegir uno sí', async () => {
+  const user = userEvent.setup()
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: 'Editar fase' }))
+  let colors = within(screen.getByRole('group', { name: 'Color' }))
+  expect(colors.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Verde', 'Morado', 'Naranja', 'Azul', 'Rosa', 'Turquesa', 'Amarillo', 'Rojo'])
+  expect(colors.getByRole('button', { name: 'Morado' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(api.saveBlock).toHaveBeenLastCalledWith({ name: 'Fuerza', goal: 'fuerza', weeks: 4, custom_weeks: [] }, 'b')
+  await user.click(await screen.findByRole('button', { name: 'Editar fase' }))
+  colors = within(screen.getByRole('group', { name: 'Color' }))
+  await user.click(colors.getByRole('button', { name: 'Azul' }))
+  expect(colors.getByRole('button', { name: 'Azul' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(api.saveBlock).toHaveBeenLastCalledWith({ name: 'Fuerza', goal: 'fuerza', weeks: 4, custom_weeks: [], color: 255 }, 'b')
+})
+
+test('una fase con color propio lo enseña', async () => {
+  api.getPlan.mockResolvedValue({ ...detail, blocks: [{ ...detail.blocks[0]!, color: 25 }] })
+  renderAt('/entreno/planes/p')
+  const item = within(await screen.findByRole('list', { name: 'Línea de tiempo' })).getByRole('listitem')
+  expect(item).toHaveAttribute('data-fase', 'propio')
+  expect(item.style.getPropertyValue('--h')).toBe('25')
+})
+
+// Un borrador: al salir pregunta qué hacer con él
+const draft = { ...detail, plan: { ...detail.plan, client_id: null, is_draft: true } }
+const saved = { name: 'Temporada', start_date: '2027-01-11', client_id: null, group_id: null, is_draft: false }
+const LIST = '/entreno?tab=planes&ver=plantillas'
+
+function Sonda() {
+  const go = useNavigate()
+  const guard = (useLocation().state as { borrador?: string } | null)?.borrador
+  return <><Donde /><i data-testid="guarda">{guard}</i><button type="button" onClick={() => void go(-1)}>atrás</button></>
+}
+const renderDraft = (d: unknown = draft) => {
+  api.getPlan.mockResolvedValue(d)
+  walked()
+  if (d !== draft) window.history.replaceState({ idx: 2 }, '') // sin borrador no hay entrada de guarda
+  return render(
+    <MemoryRouter initialEntries={['/antes', LIST, '/entreno/planes/p']} initialIndex={2}>
+      <Routes><Route path="/entreno/planes/:id" element={<PlanEditor today="2027-01-06" />} /><Route path="*" element={null} /></Routes>
+      <Sonda />
+    </MemoryRouter>,
+  )
+}
+const where = () => screen.getByTestId('donde').textContent
+/** El camino que en la app apunta `MotionRouter`: así «subir» vuelve atrás en vez de sustituir. */
+const walked = (...more: string[]) => {
+  const all = ['/antes', LIST, '/entreno/planes/p', '/entreno/planes/p', ...more]
+  sessionStorage.setItem('camino', JSON.stringify(all))
+  window.history.replaceState({ idx: all.length - 1 }, '')
+}
+const back = () => fireEvent.click(screen.getByRole('button', { name: 'atrás' }))
+const ready = async () => {
+  await screen.findByText('Borrador · se asigna una copia a cada persona')
+  await waitFor(() => expect(screen.getByTestId('guarda')).toHaveTextContent('1'))
+}
+const asked = () => screen.findByRole('dialog', { name: '¿Guardas la plantilla?' })
+
+const exits: [string, () => void, string][] = [
+  ['la flecha', () => fireEvent.click(screen.getByRole('link', { name: 'Planes' })), LIST],
+  ['una pestaña', () => fireEvent.click(screen.getByRole('tab', { name: 'Clientes' })), '/entreno?tab=clientes'],
+  ['«Muro»', () => fireEvent.click(screen.getByRole('link', { name: 'Muro' })), '/'],
+  ['el gesto de atrás', back, LIST],
+]
+
+const gesture = () => { back(); walked(); window.history.replaceState({ idx: 2 }, '') }
+exits[3]![1] = gesture
+
+test.each(exits)('salir de un borrador por %s pregunta, y «Guardar como borrador» sale', async (_, exit, to) => {
+  const user = userEvent.setup()
+  renderDraft()
+  await ready()
+  exit()
+  await user.click(within(await asked()).getByRole('button', { name: 'Guardar como borrador' }))
+  await waitFor(() => expect(where()).toBe(to))
+  expect(api.savePlan).not.toHaveBeenCalled()
+  expect(api.deletePlan).not.toHaveBeenCalled()
+})
+
+test('tras salir de un borrador no queda una entrada de más', async () => {
+  const user = userEvent.setup()
+  renderDraft()
+  await ready()
+  fireEvent.click(screen.getByRole('link', { name: 'Planes' }))
+  await user.click(within(await asked()).getByRole('button', { name: 'Guardar como borrador' }))
+  await waitFor(() => expect(where()).toBe(LIST))
+  back()
+  await waitFor(() => expect(where()).toBe('/antes'))
+})
+
+test('«Guardar plantilla» le quita el borrador y sale', async () => {
+  const user = userEvent.setup()
+  renderDraft()
+  await ready()
+  fireEvent.click(screen.getByRole('link', { name: 'Planes' }))
+  await user.click(within(await asked()).getByRole('button', { name: 'Guardar plantilla' }))
+  expect(api.savePlan).toHaveBeenCalledWith(saved, 'p')
+  await waitFor(() => expect(where()).toBe(LIST))
+  back()
+  await waitFor(() => expect(where()).toBe('/antes'))
+})
+
+test('«Descartar» borra el plan y sale; si falla, lo dice y no sale', async () => {
+  const user = userEvent.setup()
+  renderDraft()
+  await ready()
+  gesture()
+  const sheet = await asked()
+  expect(sheet).toHaveTextContent('la borra entera')
+  api.deletePlan.mockRejectedValueOnce(new Error('Sin conexión'))
+  await user.click(within(sheet).getByRole('button', { name: 'Descartar' }))
+  expect(await within(sheet).findByRole('alert')).toHaveTextContent('Sin conexión')
+  expect(where()).toBe('/entreno/planes/p')
+  await user.click(within(sheet).getByRole('button', { name: 'Descartar' }))
+  await waitFor(() => expect(where()).toBe(LIST))
+  expect(api.deletePlan).toHaveBeenLastCalledWith('p')
+})
+
+test('«Seguir editando» se queda, y el atrás vuelve a preguntar', async () => {
+  const user = userEvent.setup()
+  renderDraft()
+  await ready()
+  back()
+  await user.click(within(await asked()).getByRole('button', { name: 'Seguir editando' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  back()
+  expect(await asked()).toBeInTheDocument()
+  expect(where()).toBe('/entreno/planes/p')
+})
+
+test('volver de una sesión al plan no pregunta, y desde la sesión las pestañas sí', async () => {
+  const user = userEvent.setup()
+  renderDraft()
+  await ready()
+  await user.click(screen.getByRole('button', { name: /Dedos máx/ }))
+  back()
+  await ready()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(screen.getByRole('button', { name: /Dedos máx/ }))
+  walked('/entreno/planes/p')
+  fireEvent.click(screen.getByRole('tab', { name: 'Clientes' }))
+  await user.click(within(await asked()).getByRole('button', { name: 'Guardar como borrador' }))
+  await waitFor(() => expect(where()).toBe('/entreno?tab=clientes'))
+})
+
+test('asignar un borrador lo da por guardado y ya no pregunta', async () => {
+  const user = userEvent.setup()
+  renderDraft()
+  await ready()
+  api.getPlan.mockResolvedValue({ ...draft, plan: { ...draft.plan, is_draft: false } })
+  await user.click(screen.getByRole('button', { name: 'Asignar' }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Asignar «Temporada»' }))
+  await user.click(await sheet.findByRole('button', { name: /^Clara/ }))
+  await user.click(sheet.getByRole('button', { name: 'Asignar a Clara' }))
+  await waitFor(() => expect(api.savePlan).toHaveBeenCalledWith(saved, 'p'))
+  expect(await screen.findByText('Plantilla · se asigna una copia a cada persona')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByTestId('guarda')).toBeEmptyDOMElement())
+  back()
+  await waitFor(() => expect(where()).toBe(LIST))
+  expect(screen.queryByRole('dialog', { name: '¿Guardas la plantilla?' })).toBeNull()
+})
+
+test('una plantilla normal no pregunta', async () => {
+  renderDraft({ ...draft, plan: { ...draft.plan, is_draft: false } })
+  await screen.findByText('Plantilla · se asigna una copia a cada persona')
+  fireEvent.click(screen.getByRole('link', { name: 'Planes' }))
+  await waitFor(() => expect(where()).toBe(LIST))
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

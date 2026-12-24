@@ -1,22 +1,23 @@
 import { TrainingBar } from '../ui/TabBar.tsx'
 import { COACH_TABS, loadTrainingData, type TrainingData } from './TrainingPage.tsx'
 import { BackLink } from '../ui/BackLink.tsx'
-import { useEffect, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Navigate, useHref, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import {
   copyPlan, deleteBlock, deletePlan, deleteSession, getPlan, listExercises, saveBlock, savePlan, saveSession, type Exercise, type PlanDetail,
 } from '../data/training.ts'
-import { BLOCK_GOALS, mondayOf, type PlanBlock, kindLabel, phaseOf, planEnd, sessionLine, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
+import { BLOCK_GOALS, mondayOf, type PlanBlock, kindLabel, colorOf, nextColor, planEnd, sessionLine, shortDate, todayLocal, WEEKDAYS } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { useBackable } from '../ui/useBackable.ts'
+import { useUp } from '../ui/trail.ts'
 import { AddSession } from './AddSession.tsx'
 import { AssignSheet } from './AssignSheet.tsx'
 import { ClientView } from './ClientView.tsx'
 import { copySession, nextSpot, retouchWeek } from './editWeek.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Icon } from './icons.tsx'
-import { KindIcon, kindProps } from './kinds.tsx'
+import { ColorPicker, KindIcon, kindProps, phaseProps } from './kinds.tsx'
 import { SessionEditor } from './SessionEditor.tsx'
 import { ask } from '../ui/ask.ts'
 
@@ -40,6 +41,14 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   const [seen, see] = useBackable('ver') // cómo lo ve el cliente: 'plan' o una sesión
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const up = useUp()
+  const base = useHref('/')
+  // Un borrador pone una entrada de historial de guarda: si «atrás» se la lleva, se pregunta
+  const draft = Boolean(detail?.plan.is_draft && detail.plan.id === id)
+  const [guard, setGuard] = useBackable('borrador')
+  const armed = useRef<'no' | 'poniendo' | 'puesta'>('no')
+  const [leaving, setLeaving] = useState<{ to?: string } | null>(null) // preguntando; sin `to`, a la lista
+  const [leaveError, setLeaveError] = useState<string | null>(null)
 
   const show = (d: PlanDetail | null) => {
     setDetail(d)
@@ -58,6 +67,21 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   const open = detail?.sessions.find((s) => s.id === openId)
   const gone = Boolean(detail && openId && !open)
   useEffect(() => { if (gone) openSession(null) }, [gone]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (guard) {
+      armed.current = 'puesta'
+      // Ya no es borrador (se ha asignado): la guarda sobra
+      if (!draft && detail?.plan.id === id && !openId && !seen) setGuard(null)
+    } else if (armed.current === 'puesta') {
+      armed.current = 'no'
+      // El gesto solo se sabe por el historial
+      if (draft) setLeaving({}) // eslint-disable-line react-hooks/set-state-in-effect
+    } else if (draft && armed.current === 'no') {
+      armed.current = 'poniendo'
+      setGuard('1')
+    }
+  }, [draft, guard, openId, seen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!profile!.is_coach && !profile!.is_self_coached) return <Navigate to="/entreno" replace />
 
@@ -97,11 +121,16 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   const name = plan.client_id && plan.client_id !== me ? data?.names.get(plan.client_id) ?? 'Tu cliente' : null
   const who = plan.group_id ? `Grupo ${data?.groups.find((g) => g.id === plan.group_id)?.name ?? ''}`.trim() : plan.client_id === me ? 'mí' : name
 
-  const addBlock = () => run(async () => {
-    const b = await saveBlock({ plan_id: plan.id, position: (blocks.at(-1)?.position ?? -1) + 1, name: `Fase ${blocks.length + 1}`, goal: 'base', weeks: 4 })
-    setBlockId(b.id)
-    setWeek(null)
-  })
+  const addBlock = async () => {
+    let created = false
+    await run(async () => {
+      const b = await saveBlock({ plan_id: plan.id, position: (blocks.at(-1)?.position ?? -1) + 1, name: `Fase ${blocks.length + 1}`, goal: 'base', weeks: 4, color: nextColor(blocks) })
+      setBlockId(b.id)
+      setWeek(null)
+      created = true
+    })
+    if (created) setPanel('fase')
+  }
   const moveBlock = (b: PlanBlock, by: number) => run(async () => {
     const other = blocks[blocks.indexOf(b) + by]
     if (!other) return
@@ -142,7 +171,50 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
     })
   }
 
-  const bar = coach && <TrainingBar items={COACH_TABS} current="planes" onChange={(t) => navigate(`/entreno?tab=${t}`)} />
+  /** Salir del editor a `to`; un borrador pregunta antes. */
+  const exit = (to: string) => {
+    if (!draft) return up(to)
+    setLeaveError(null)
+    setLeaving({ to })
+  }
+  // La flecha y «Muro» son enlaces: se paran antes de que naveguen
+  const onClickCapture = (e: MouseEvent) => {
+    const href = draft && (e.target as Element).closest('a[href]:not([target])')?.getAttribute('href')
+    if (!href || !href.startsWith(base)) return
+    e.preventDefault()
+    exit(`/${href.slice(base.length)}`)
+  }
+  const stay = () => {
+    setLeaving(null)
+    if (!guard) setGuard('1')
+  }
+  const finish = async (before?: () => Promise<unknown>) => {
+    setBusy(true)
+    setLeaveError(null)
+    try {
+      await before?.()
+      setLeaving(null)
+      up(leaving?.to ?? list) // se salta también la entrada de guarda
+    } catch (e) {
+      setLeaveError(e instanceof Error ? e.message : 'Algo ha fallado')
+    }
+    setBusy(false)
+  }
+  const keep = () => savePlan({ name: plan.name, start_date: plan.start_date, client_id: plan.client_id, group_id: plan.group_id, is_draft: false }, plan.id)
+  const draftSheet = leaving && (
+    <Sheet title="¿Guardas la plantilla?" onClose={() => { if (!busy) stay() }}>
+      <p className="muted">«Descartar» la borra entera, con sus fases y sesiones.</p>
+      {leaveError && <p role="alert" className="error">{leaveError}</p>}
+      <div className="sheet-actions">
+        <button type="button" disabled={busy} onClick={() => void finish(keep)}>Guardar plantilla</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => void finish()}>Guardar como borrador</button>
+        <button type="button" className="secondary danger" disabled={busy} onClick={() => void finish(() => deletePlan(plan.id))}>Descartar</button>
+        <button type="button" className="link" disabled={busy} onClick={stay}>Seguir editando</button>
+      </div>
+    </Sheet>
+  )
+
+  const bar = coach && <TrainingBar items={COACH_TABS} current="planes" onChange={(t) => exit(`/entreno?tab=${t}`)} />
   // Un nombre largo no cabe en el botón
   const viewLabel = `Ver como ${name && name.length <= 7 ? name : 'cliente'}`
   if (seen) {
@@ -151,17 +223,18 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   }
   if (open) {
     return (
-      <main className="narrow training">
+      <main className="narrow training" onClickCapture={onClickCapture}>
         <SessionEditor key={open.id} detail={detail} block={blocks.find((b) => b.id === open.block_id)!} sessionId={open.id} me={me} exercises={exercises}
           person={plan.client_id ? { id: plan.client_id, name } : null}
           onBack={() => openSession(null)} onExercise={(x) => setExercises((l) => [...l, x])} onChanged={reload} onView={coach ? () => see(open.id) : undefined} viewLabel={viewLabel} />
+        {draftSheet}
         {bar}
       </main>
     )
   }
 
   return (
-    <main className="narrow training plan-editor">
+    <main className="narrow training plan-editor" onClickCapture={onClickCapture}>
       <div className="nav-top">
         <BackLink to={list} label="Planes" />
         <button type="button" className="icon-btn" aria-label="Más opciones del plan" onClick={() => setPanel('menu')}>⋯</button>
@@ -176,7 +249,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
             <input type="date" aria-label="Empieza la semana del" value={form.start_date} onChange={(e) => e.target.value && change({ start_date: mondayOf(e.target.value) })} />
           </label>
         </div>
-      ) : <p className="muted plantilla-de">Plantilla · se asigna una copia a cada persona</p>}
+      ) : <p className="muted plantilla-de">{draft ? 'Borrador' : 'Plantilla'} · se asigna una copia a cada persona</p>}
       {coach && (
         <div className="par">
           <button type="button" className="secondary" onClick={() => see('plan')}><Icon name="ojo" />{viewLabel}</button>
@@ -192,8 +265,8 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
         <div className="phasebar">
           <div role="list" aria-label="Línea de tiempo">
             {blocks.map((b) => (
-              <button key={b.id} type="button" role="listitem" aria-pressed={b.id === block?.id} data-fase={phaseOf(b.goal)}
-                style={{ flexGrow: b.weeks }} onClick={() => { setBlockId(b.id); setWeek(null) }}>
+              <button key={b.id} type="button" role="listitem" aria-pressed={b.id === block?.id} {...phaseProps(b)}
+                style={{ ...phaseProps(b).style, flexGrow: b.weeks }} onClick={() => { setBlockId(b.id); setWeek(null) }}>
                 {b.name}<small>{b.weeks} sem</small>
               </button>
             ))}
@@ -251,7 +324,11 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
       {plan.group_id && <p className="muted">Es el mismo plan para todo el grupo: lo que cambies llega a todos. Para cambiar solo el de una persona, asígnale una copia.</p>}
 
       {panel === 'asignar' && data && (
-        <AssignSheet data={data} me={me} today={today} source={{ plan: plan.id }} onClose={() => setPanel(null)} onAssigned={(to) => { setSaid(`Asignado ${to}`); return readData() }} />
+        <AssignSheet data={data} me={me} today={today} source={{ plan: plan.id }} onClose={() => setPanel(null)} onAssigned={(to) => {
+          if (draft) void run(async () => { await keep() }, `Asignado ${to}`)
+          else setSaid(`Asignado ${to}`)
+          return readData()
+        }} />
       )}
       {panel === 'menu' && (
         <Sheet title={plan.name} onClose={() => setPanel(null)}>
@@ -265,11 +342,13 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
             ) : (
               <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => {
                 setPanel(null)
-                navigate(`/entreno/planes/${await copyPlan(plan.id, coach ? {} : { client: me })}`)
+                const copy = `/entreno/planes/${await copyPlan(plan.id, coach ? {} : { client: me })}`
+                if (draft) exit(copy) // duplicar no la da por guardada
+                else navigate(copy)
               })}>{coach ? 'Duplicar plantilla' : 'Duplicar plan'}</button>
             )}
             <button type="button" className="secondary danger" disabled={busy}
-              onClick={async () => { if (await ask(`¿Borrar el plan «${plan.name}»?`, 'Borrar plan')) void run(async () => { await deletePlan(plan.id); navigate(list, { replace: true }) }) }}>
+              onClick={async () => { if (await ask(`¿Borrar el plan «${plan.name}»?`, 'Borrar plan')) void run(async () => { await deletePlan(plan.id); up(list) }) }}>
               Borrar plan…
             </button>
           </div>
@@ -299,6 +378,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
         <AddSession detail={detail} block={block} week={custom ? week : null} weekday={adding} busy={busy}
           onCopy={(s) => void addSession(adding, s)} onNew={() => void addSession(adding, null)} onClose={() => setAdding(null)} />
       )}
+      {draftSheet}
       {bar}
     </main>
   )
@@ -306,19 +386,21 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
 
 function BlockForm({ block, busy, onSave }: { block: PlanBlock; busy: boolean; onSave: (v: Partial<PlanBlock>) => void }) {
   const [v, setV] = useState({ name: block.name, goal: block.goal, weeks: String(block.weeks) })
+  const [color, setColor] = useState<number>() // solo el que se toque: sin él manda el objetivo
   // El nombre sigue al objetivo mientras no lo haya puesto el entrenador
   const auto = (name: string) => /^(Bloque|Fase) \d+$/.test(name) || Object.values<string>(BLOCK_GOALS).includes(name)
   return (
     <form className="sheet-form" onSubmit={(e) => {
       e.preventDefault()
       const weeks = Number(v.weeks)
-      if (v.name.trim()) onSave({ name: v.name.trim(), goal: v.goal, weeks, custom_weeks: block.custom_weeks.filter((w) => w <= weeks) })
+      if (v.name.trim()) onSave({ name: v.name.trim(), goal: v.goal, weeks, custom_weeks: block.custom_weeks.filter((w) => w <= weeks), ...(color !== undefined && { color }) })
     }}>
       <label>Nombre<input required maxLength={40} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
       <label>Objetivo
         <MenuSelect label="Objetivo" chosen={[v.goal]} options={Object.entries(BLOCK_GOALS).map(([value, label]) => ({ value, label }))}
           onChange={([g]) => setV({ ...v, goal: g!, name: auto(v.name) ? BLOCK_GOALS[g as keyof typeof BLOCK_GOALS] : v.name })} />
       </label>
+      <ColorPicker value={color ?? colorOf({ goal: v.goal, color: block.color })} busy={busy} onPick={setColor} />
       <label>Semanas
         <input type="number" inputMode="numeric" required min={1} max={52} step={1} value={v.weeks} onChange={(e) => setV({ ...v, weeks: e.target.value })} />
       </label>

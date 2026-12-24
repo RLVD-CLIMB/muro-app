@@ -23,7 +23,7 @@ export async function moveDays(detail: PlanDetail, me: string, cut: string, days
   const plan = await savePlan({ name: detail.plan.name, start_date: cut, client_id: me, group_id: null })
   try {
     for (const [position, { block, weeks }] of rest.entries()) {
-      const copy = await saveBlock({ plan_id: plan.id, position, name: block.name, goal: block.goal, weeks })
+      const copy = await saveBlock({ plan_id: plan.id, position, name: block.name, goal: block.goal, weeks, color: block.color })
       const week = detail.sessions.filter((s) => s.block_id === block.id && s.week === null)
       // La descarga sigue teniendo las sesiones que tenía, no una por cada día
       for (const s of remapDays(week, block.goal === 'descarga' ? days.slice(0, week.length) : days)) {

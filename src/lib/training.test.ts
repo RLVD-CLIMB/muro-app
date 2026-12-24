@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest'
-import { placeAt, sessionLine, topExercises, inWeek, exercisesOf, sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
+import { nextColor, PHASE_COLORS, placeAt, sessionLine, topExercises, inWeek, exercisesOf, sessionSummary, phaseOf, type BlockGoal, addDays, ceText, effortText, unreadMessages, hueOf, kindLabel, orderWarnings, compliance, fingersBackToBack, wallProblemsFor, latestMark, loadFromTest, monthGrid, mondayOf, planDays, planEnd, prescriptionText, progressSeries, sortBySection, levelWarnings, timerSteps, videoSource, videoThumb, type PlanBlock, type PlanSession } from './training.ts'
 
 const block = (id: string, position: number, weeks: number, custom_weeks: number[] = []): PlanBlock =>
   ({ id, position, name: id, goal: 'fuerza', weeks, custom_weeks })
@@ -295,4 +295,13 @@ test('un objetivo propio es un tipo con su tono', () => {
   expect(hueOf('dedos')).toBeNull()
   expect(kindLabel('color-15')).toBe('Objetivo propio')
   expect(kindLabel('dedos')).toBe('Dedos')
+})
+
+test('nextColor: el primero que no use otra fase, contando el que se ve; si están todos, el menos repetido', () => {
+  expect(nextColor([])).toBe(140)
+  expect(nextColor([{ goal: 'fuerza' }])).toBe(140)
+  expect(nextColor([{ goal: 'base' }, { goal: 'fuerza' }, { goal: 'descarga' }])).toBe(60)
+  expect(nextColor([{ goal: 'descarga', color: 140 }])).toBe(300)
+  const all = PHASE_COLORS.map(([, color]) => ({ goal: 'base', color }))
+  expect(nextColor([...all, { goal: 'base' }])).toBe(300)
 })

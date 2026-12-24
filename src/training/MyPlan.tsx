@@ -1,12 +1,12 @@
 import { useBackable } from '../ui/useBackable.ts'
 import { useMemo, useState } from 'react'
 import type { Exercise, Plan } from '../data/training.ts'
-import { addDays, fingerSessions, fingersBackToBack, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
+import { addDays, fingerSessions, fingersBackToBack, mondayOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { currentPlan, longDate, useTrainingData } from './Calendar.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { PlanEdit } from './PlanEdit.tsx'
-import { allDone, KindIcon, kindProps, WeekRow } from './kinds.tsx'
+import { allDone, KindIcon, kindProps, WeekRow, phaseProps } from './kinds.tsx'
 import { SessionPreview } from './SessionPreview.tsx'
 import { SessionRun } from './SessionRun.tsx'
 
@@ -68,12 +68,12 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
     }
   })
   const top = Math.max(...weeks.map((w) => w.total), 1)
-  const runs: { id: string; name: string; goal: string; n: number }[] = []
+  const runs: { id: string; name: string; goal: string; color?: number | null; n: number }[] = []
   for (const { block } of weeks) {
     if (!block) continue
     const last = runs.at(-1)
     if (last?.id === block.id) last.n++
-    else runs.push({ id: block.id, name: block.name, goal: block.goal, n: 1 })
+    else runs.push({ id: block.id, name: block.name, goal: block.goal, color: block.color, n: 1 })
   }
   const fingers = fingerSessions(detail.exercises, exercises)
   const warning = (monday: string) => {
@@ -127,7 +127,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
             <figcaption>Horas por semana</figcaption>
             <ol>
               {weeks.map((w) => (
-                <li key={w.monday} data-fase={w.block ? phaseOf(w.block.goal) : 'gris'}>
+                <li key={w.monday} {...phaseProps(w.block, 'gris')}>
                   <b>{w.monday === mondayOf(today) && w.done ? `${hours(w.done).replace(' h', '')} de ${hours(w.total)}` : hours(w.total)}</b>
                   <span aria-hidden="true"><i style={{ height: `${(w.total / top) * 100}%` }}><u style={{ height: `${w.total ? (w.done / w.total) * 100 : 0}%` }} /></i></span>
                   <small>{w.monday === mondayOf(today) ? 'Esta' : range(w.monday).replace(/ \D+$/, '')}</small>
@@ -138,13 +138,13 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
           </figure>
           {runs.length > 0 && (
             <div className="phase-line">
-              {runs.map((r) => <span key={r.id} data-fase={phaseOf(r.goal)} style={{ flex: r.n }}>{r.name}</span>)}
+              {runs.map((r) => <span key={r.id} {...phaseProps(r)} style={{ ...phaseProps(r).style, flex: r.n }}>{r.name}</span>)}
             </div>
           )}
           {warning(mondayOf(today))}
           {(view === 'agenda' ? weeks.slice(0, 1) : weeks).map((w) => (
             <section key={w.monday} className={`plan-week ${view === 'calendario' && w.monday === mondayOf(today) ? 'now' : ''}`}
-              data-fase={w.block ? phaseOf(w.block.goal) : 'gris'} aria-label={w.name}>
+              {...phaseProps(w.block, 'gris')} aria-label={w.name}>
               <header><strong>{w.name}</strong>{w.block && <span className="phase-badge">{view === 'agenda' && w.sessions.length ? `${w.block.name} · ${w.sessions.filter((s) => s.done).length} de ${w.sessions.length} hechas` : w.block.name}</span>}</header>
               {view === 'calendario' ? <WeekRow label={w.name} days={w.dates} on={on} today={today} onDay={setPicked} />
                 : w.sessions.length === 0 ? <p className="muted">Sin sesiones</p> : (

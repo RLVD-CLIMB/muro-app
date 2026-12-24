@@ -1,11 +1,11 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { Exercise, Plan, PlanDetail } from '../data/training.ts'
 import { effortWord, missedKey, missedSession } from '../lib/session.ts'
-import { addDays, fingerSessions, levelWarnings, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
+import { addDays, fingerSessions, levelWarnings, mondayOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
 import { useBackable } from '../ui/useBackable.ts'
 import { currentPlan, longDate, useTrainingData } from './Calendar.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
-import { WeekRow } from './kinds.tsx'
+import { WeekRow, phaseProps } from './kinds.tsx'
 import { Review } from './Review.tsx'
 import { MoveSheet, SessionPreview } from './SessionPreview.tsx'
 import { SessionRun } from './SessionRun.tsx'
@@ -80,7 +80,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
           onStart={() => setRunning(s)} weekDays={weekDays} onMove={(to) => { void move(detailOf(s).plan.id, s, to); if (on(list).length === 1) setList(null) }} />
       ))}
       {!list && (
-        <div className="week-card" data-fase={week && phaseOf(week.block.goal)}>
+        <div className="week-card" {...phaseProps(week?.block)}>
           <p><strong>Esta semana</strong>{week && <span>{week.block.name}</span>}</p>
           <WeekRow label="Esta semana" days={weekDays} on={on} today={today} onDay={onDay} />
         </div>
@@ -97,7 +97,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
       })}
 
       {!list && todays.length === 0 && (
-        <div className="today-card" data-fase={week && phaseOf(week.block.goal)}>
+        <div className="today-card" {...phaseProps(week?.block)}>
           <h2>Descanso</h2>
           <p className="muted">Hoy toca recuperar.</p>
           {next && <p>{`Lo próximo: ${longDate(next.date)} · ${next.session.title}`}</p>}
@@ -111,7 +111,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
         const log = logOf(s)
         return (
           <div key={s.session.id} className="today-session">
-            <div className="today-card" data-fase={phaseOf(s.block.goal)}>
+            <div className="today-card" {...phaseProps(s.block)}>
               <span className="phase-badge">{`Semana ${s.blockWeek} de ${s.block.weeks} · ${s.block.name}`}</span>
               <h2>{sum.exercises > 0
                 ? <button type="button" className="card-open" onClick={() => setList(today)}>{s.session.title}</button>

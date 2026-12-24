@@ -1,9 +1,10 @@
 import type { Exercise, ExerciseLog, PlanDetail, SessionLog } from '../data/training.ts'
 import { doneText, effortOf, effortWord } from '../lib/session.ts'
-import { latestMark, levelWarnings, loadFromTest, prescriptionText, sessionSummary, exercisesOf, phaseOf, SESSION_SECTIONS, type PlannedDay } from '../lib/training.ts'
+import { latestMark, levelWarnings, loadFromTest, prescriptionText, sessionSummary, exercisesOf, SESSION_SECTIONS, type PlannedDay } from '../lib/training.ts'
 import { useState } from 'react'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Miniature } from './anim/Miniature.tsx'
+import { phaseProps } from './kinds.tsx'
 
 const dayName = (date: string) => {
   const t = new Date(`${date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' }).replace(',', '')
@@ -53,7 +54,7 @@ export function SessionPreview({ day, detail, exercises, marks, level, log, subt
       {onBack && <div className="nav-top">
         <button type="button" className="back-nav" onClick={onBack}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{backText}</button>
       </div>}
-      <div data-fase={phaseOf(day.block.goal)}><span className="phase-badge">{`Semana ${day.blockWeek} de ${day.block.weeks} · ${day.block.name}`}</span></div>
+      <div {...phaseProps(day.block)}><span className="phase-badge">{`Semana ${day.blockWeek} de ${day.block.weeks} · ${day.block.name}`}</span></div>
       <h2 className="preview-title">{day.session.title}</h2>
       <p className="muted page-sub">{[subtitle ?? dayName(day.date), ...(day.done ? ['hecha ✓', log?.rpe != null && effortWord(log.rpe)]
         : [sum.minutes > 0 && `${sum.minutes} min`, `${list.length} ${list.length === 1 ? 'ejercicio' : 'ejercicios'}`])].filter(Boolean).join(' · ')}</p>

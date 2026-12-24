@@ -2,7 +2,7 @@
 create function tests.test_270_cuentas_abiertas() returns setof text language plpgsql as $$
 begin
   perform tests.as_owner();
-  update public.group_settings set require_code = false;
+  update public.group_settings set require_code = false, paid_accounts = true;  -- la gratuita solo existe con el cobro encendido
   insert into public.ascents (problem_id, user_id, stars, grade) values (tests.id('PR1'), tests.uid('C'), 3, 10);
 
   perform tests.as_user('O');

@@ -6,7 +6,7 @@ declare
   wall_code text;
 begin
   perform tests.as_owner();
-  update public.group_settings set require_code = false;
+  update public.group_settings set require_code = false, paid_accounts = true;  -- la gratuita solo existe con el cobro encendido
   update public.wall_versions set is_private = true where id = tests.id('V1');
   delete from public.wall_access where version_id = tests.id('V1');
   select code into wall_code from public.wall_codes where version_id = tests.id('V1');

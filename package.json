@@ -22,6 +22,7 @@
     "heic-to": "1.6.7",
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
+    "mediabunny": "1.66.8",
     "onnxruntime-web": "1.31.1",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",

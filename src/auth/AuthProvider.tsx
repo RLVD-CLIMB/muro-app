@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { clearOfflineCache, setCacheOwner } from '../data/offlineCache.ts'
 import { getProfile } from '../data/profiles.ts'
 import { supabase, type Profile } from '../data/supabase.ts'
+import { forgetSession, storedSession } from './storedSession.ts'
 
 type AuthState = {
   session: Session | null
@@ -16,6 +17,12 @@ type AuthState = {
 }
 
 const AuthContext = createContext<AuthState | null>(null)
+
+/** Sin red vale la guardada: con ella se ve la copia del móvil. No se espera a la librería, que tarda unos 25 s en rendirse. */
+async function currentSession(): Promise<Session | null> {
+  const stored = navigator.onLine ? null : storedSession()
+  return stored ?? (await supabase.auth.getSession()).data.session ?? storedSession()
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -43,12 +50,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true
-    supabase.auth.getSession().then(async ({ data }) => {
+    currentSession().then(async (s) => {
       if (!alive) return
-      setSession(data.session)
-      await loadProfile(data.session)
+      setSession(s)
+      await loadProfile(s)
     }).catch(() => { if (alive) { setProfileFailed(true); setLoading(false) } })
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data } = supabase.auth.onAuthStateChange((event, found) => {
+      // Al rendirse sin red avisa de «sin sesión»; si la cierran de verdad el aviso es SIGNED_OUT
+      const s = event === 'INITIAL_SESSION' ? found ?? storedSession() : found
       setSession(s)
       // Fuera del callback: Supabase recomienda no llamar a su API dentro de él
       setTimeout(() => {
@@ -62,9 +71,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile])
 
   const refreshProfile = useCallback(async () => {
-    const { data } = await supabase.auth.getSession()
-    setSession(data.session)
-    await loadProfile(data.session)
+    const s = await currentSession()
+    setSession(s)
+    await loadProfile(s)
   }, [loadProfile])
 
   const value = useMemo<AuthState>(() => ({
@@ -74,12 +83,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profileFailed,
     refreshProfile,
     signOut: async () => {
+      const offline = !navigator.onLine
+      if (offline) forgetSession()
       // Este móvil deja de recibir los avisos de la cuenta que sale
-      await import('../data/push.ts').then((m) => m.disablePush()).catch(() => {})
-      await supabase.auth.signOut()
+      const quiet = import('../data/push.ts').then((m) => m.disablePush()).catch(() => {})
+      if (!offline) await quiet
+      // Sin poder hablar con el servidor la librería deja la sesión puesta: se quita de este móvil, y ella termina detrás
+      if (offline || (await supabase.auth.signOut()).error) {
+        forgetSession()
+        setSession(null)
+        void loadProfile(null)
+        void supabase.auth.signOut({ scope: 'local' })
+      }
       clearOfflineCache()
     },
-  }), [session, profile, loading, profileFailed, refreshProfile])
+  }), [session, profile, loading, profileFailed, refreshProfile, loadProfile])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

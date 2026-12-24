@@ -66,7 +66,7 @@ test('el entrenador ve cómo va y responde a su último comentario por el chat',
   expect(screen.getByText(/nivel intermedio/)).toBeInTheDocument()
   const last = await screen.findByRole('region', { name: 'Última sesión' })
   expect(screen.queryByRole('region', { name: 'Molestia' })).toBeNull() // ya la dice la última
-  await waitFor(() => expect(last).toHaveTextContent('Lunes · Dedos máxEsfuerzo 8 de 10“Me dolió un dedo”'))
+  await waitFor(() => expect(last).toHaveTextContent('Lunes · Dedos máxEsfuerzo: justo“Me dolió un dedo”'))
 
   await user.click(screen.getByRole('button', { name: 'Responder' }))
   const chat = screen.getByRole('region', { name: 'Chat con Clara' })
@@ -155,4 +155,21 @@ test('el entrenador apunta qué quiere conseguir su cliente', async () => {
   await user.click(screen.getByRole('button', { name: 'Guardar objetivo' }))
   expect(api.setClientGoal).toHaveBeenCalledWith('k', 'c', 'Hacer 10 dominadas')
   expect(await screen.findByText('Guardado')).toBeInTheDocument()
+})
+
+test('de cada ejercicio ve cómo le fue y con cuánto, en el orden del plan; las sesiones antiguas conservan sus series', async () => {
+  const user = userEvent.setup()
+  api.getPlan.mockResolvedValue({ ...detail, exercises: [{ id: 'e1', session_id: 's1', position: 0, exercise_id: 'x' }, { id: 'e2', session_id: 's1', position: 1, exercise_id: 'y' }] })
+  api.listExercises.mockResolvedValue([{ id: 'x', name: 'Dominadas con lastre', category: 'tiron', measure: 'kg' }, { id: 'y', name: 'Plancha', category: 'core', measure: 'segundos' }])
+  const mark = { client_id: 'c', session_log_id: 'L1', date: '2027-01-04', note: '' }
+  api.listExerciseLogs.mockResolvedValue([
+    { ...mark, id: 'm2', session_exercise_id: 'e2', exercise_id: 'y', value: null, rpe: null, sets_done: [{ p: null, e: 5 }, { p: null, e: 9 }] },
+    { ...mark, id: 'm1', session_exercise_id: 'e1', exercise_id: 'x', value: 12.5, rpe: 7, sets_done: [] },
+  ])
+  renderAt('c')
+  const last = await screen.findByRole('region', { name: 'Última sesión' })
+  const lines = () => [...last.querySelectorAll('small')].map((x) => x.textContent)
+  await waitFor(() => expect(lines()).toEqual(['Esfuerzo: justo', 'Dominadas con lastre: justo · 12,5\u00a0kg', 'Plancha: por serie: fácil, muy duro']))
+  await user.click(screen.getByRole('button', { name: /Todas sus sesiones/ }))
+  expect(await screen.findByRole('list', { name: 'Sesiones hechas' })).toHaveTextContent('4 ene · justoDominadas con lastre: justo · 12,5 kg')
 })

@@ -1,14 +1,20 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { Exercise, Plan, PlanDetail } from '../data/training.ts'
-import { addDays, levelWarnings, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
+import { effortWord, missedKey, missedSession } from '../lib/session.ts'
+import { addDays, fingerSessions, levelWarnings, mondayOf, phaseOf, planEnd, sessionSummary, type PlannedDay } from '../lib/training.ts'
 import { useBackable } from '../ui/useBackable.ts'
 import { currentPlan, longDate, useTrainingData } from './Calendar.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { WeekRow } from './kinds.tsx'
 import { Review } from './Review.tsx'
-import { SessionPreview } from './SessionPreview.tsx'
+import { MoveSheet, SessionPreview } from './SessionPreview.tsx'
 import { SessionRun } from './SessionRun.tsx'
 import { Weekend } from './Weekend.tsx'
+
+const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long' })
+/** Los avisos quitados, de sesiones que se quedaron sin hacer: se recuerdan en el móvil. */
+const DROPPED = 'spraywall-sin-hacer'
+const dropped = () => JSON.parse(localStorage.getItem(DROPPED) ?? '[]') as string[]
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
@@ -23,6 +29,8 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
   const [open, setOpen] = useState<Exercise | null>(null)
   /** La fecha cuyos ejercicios se están mirando */
   const [list, setList] = useBackable('ejercicios')
+  const [gone, setGone] = useState(dropped)
+  const [moving, setMoving] = useState<PlannedDay | null>(null)
   const ends = useMemo(() => new Map([...(details?.values() ?? [])].map((d) => [d.plan.id, planEnd(d.plan, d.blocks)])), [details])
 
   if (error && !details) return <p role="alert" className="error">{error}</p>
@@ -40,12 +48,35 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
   const next = days.filter((d) => d.date > today && !d.done).sort((a, b) => a.date.localeCompare(b.date))[0]
   const exercisesOf = (s: PlannedDay) => detailOf(s).exercises.filter((e) => e.session_id === s.session.id)
 
+  const missed = missedSession(days, today, new Set([...gone, ...logs.filter((l) => l.partial).map((l) => `${l.plan_session_id}|${l.week}`)]),
+    fingerSessions([...details.values()].flatMap((d) => d.exercises), exercises))
+  const drop = (s: PlannedDay) => {
+    const all = [...gone, missedKey(s)].slice(-20)
+    setGone(all)
+    localStorage.setItem(DROPPED, JSON.stringify(all))
+  }
+  const missing = missed && (() => {
+    const { day, to } = missed, { title } = day.session
+    const name = day.date === addDays(today, -1) ? `Ayer no hiciste «${title}»` : `Te falta «${title}», del ${weekday(day.date)}`
+    const when = to === today ? 'hoy' : to === addDays(today, 1) ? 'mañana' : to && weekday(to)
+    return (
+      <div className="falta" role="group" aria-label={name}>
+        <p><b>{name}</b><span>{!when ? 'Esta semana no queda un buen hueco.' : `${to! <= addDays(today, 1) ? when[0]!.toUpperCase() + when.slice(1) : `El ${when}`} lo tienes libre.`}</span></p>
+        <div className="dos-b">
+          {to && <button type="button" className={to === today ? '' : 'secondary'} onClick={() => void move(detailOf(day).plan.id, day, to)}>{`Pasar ${to <= addDays(today, 1) ? 'a' : 'al'} ${when}`}</button>}
+          <button type="button" className="secondary" onClick={() => setMoving(day)}>Otro día</button>
+        </div>
+        <button type="button" className="x" aria-label="Quitar el aviso" onClick={() => drop(day)}>×</button>
+      </div>
+    )
+  })()
+
   return (
     <section className="today" aria-label="Hoy">
       {error && <p role="alert" className="error">{error}</p>}
       {list && on(list).map((s) => (
         <SessionPreview key={s.session.id} day={s} detail={detailOf(s)} exercises={exercises} marks={marks} level={level}
-          go={s.done ? 'Repetir' : logOf(s)?.partial ? 'Continuar' : 'Empezar'} backText="Hoy" onBack={() => setList(null)} onOpen={setOpen}
+          log={logOf(s)} go={logOf(s)?.partial ? 'Continuar' : 'Empezar'} backText="Hoy" onBack={() => setList(null)} onOpen={setOpen}
           onStart={() => setRunning(s)} weekDays={weekDays} onMove={(to) => { void move(detailOf(s).plan.id, s, to); if (on(list).length === 1) setList(null) }} />
       ))}
       {!list && (
@@ -65,7 +96,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
         )
       })}
 
-      {todays.length === 0 && (
+      {!list && todays.length === 0 && (
         <div className="today-card" data-fase={week && phaseOf(week.block.goal)}>
           <h2>Descanso</h2>
           <p className="muted">Hoy toca recuperar.</p>
@@ -85,28 +116,34 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
               <h2>{sum.exercises > 0
                 ? <button type="button" className="card-open" onClick={() => setList(today)}>{s.session.title}</button>
                 : s.session.title}</h2>
-              {sum.minutes > 0 && <p className="today-time">{`${sum.minutes} min`}</p>}
+              {sum.minutes > 0 && !s.done && <p className="today-time">{`${sum.minutes} min`}</p>}
               {sum.exercises === 0 && !s.done && <p className="free-note">Hoy no hay ejercicios marcados: hazla a tu ritmo.</p>}
-              {sum.exercises > 0 && <p className="muted">{count(sum.exercises, 'ejercicio') + (sum.sets ? ` · ${count(sum.sets, 'serie')}` : '')}<span aria-hidden="true"> ›</span></p>}
-              {s.done && <p className="muted">{`Hecha ✓${log?.rpe != null ? ` · esfuerzo ${log.rpe}/10` : ''}`}</p>}
+              {sum.exercises > 0 && !s.done && <p className="muted">{count(sum.exercises, 'ejercicio') + (sum.sets ? ` · ${count(sum.sets, 'serie')}` : '')}<span aria-hidden="true"> ›</span></p>}
+              {s.done && <p className="muted">{`Hecha ✓${log?.rpe != null ? ` · ${effortWord(log.rpe)}` : ''}`}</p>}
               {!s.done && log?.partial && <p className="muted">A medias</p>}
             </div>
             {heavy.length > 0 && (
               <p className="warn" role="status">Pide más nivel del que indicas ({heavy.join(', ')}): es una orientación, hazlo solo si tu entrenador lo ve bien.</p>
             )}
-            <button type="button" className={s.done ? 'today-go secondary' : 'today-go'} onClick={() => setRunning(s)}>
-              {s.done ? 'Repetir' : log?.partial ? 'Continuar' : sum.exercises === 0 ? 'Marcar como hecha' : 'Empezar'}
-            </button>
+            {s.done && sum.exercises > 0
+              ? <button type="button" className="today-go secondary" onClick={() => setList(today)}>Ver lo que hiciste</button>
+              : <button type="button" className={s.done ? 'today-go secondary' : 'today-go'} onClick={() => setRunning(s)}>
+                {s.done ? 'Repetir' : log?.partial ? 'Continuar' : sum.exercises === 0 ? 'Marcar como hecha' : 'Empezar'}
+              </button>}
           </div>
         )
       })}
 
+      {!list && missing}
+
       {!list && !todays.some((s) => exercisesOf(s).length > 0) && next && (
-        <button type="button" className="link today-list" onClick={() => setList(next.date)}>{`Ver la sesión del ${new Date(`${next.date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long' })} ›`}</button>
+        <button type="button" className="link today-list" onClick={() => setList(next.date)}>{`Ver la sesión del ${weekday(next.date)} ›`}</button>
       )}
 
+      {moving && <MoveSheet title={moving.session.title} from={moving.date} days={Array.from({ length: 7 }, (_, i) => addDays(today, i))}
+        onMove={(to) => void move(detailOf(moving).plan.id, moving, to)} onClose={() => setMoving(null)} />}
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
-      {running && <SessionRun day={running} detail={detailOf(running)} exercises={exercises} marks={marks} log={logOf(running)} today={today}
+      {running && <SessionRun day={running} days={allDays} detail={detailOf(running)} exercises={exercises} marks={marks} log={logOf(running)} today={today}
         onClose={() => setRunning(null)} onSaved={() => { setRunning(null); reload() }} />}
     </section>
   )

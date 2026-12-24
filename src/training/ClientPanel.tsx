@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { copyPlan, endCoaching, listUnread, removeFromGroup, setClientGoal, type SessionLog } from '../data/training.ts'
-import { addDays, ceText, CLIMB_LEVELS, effortText, mondayOf, shortDate, todayLocal, type ClimbLevel } from '../lib/training.ts'
+import { doneText, effortWord } from '../lib/session.ts'
+import { addDays, CLIMB_LEVELS, mondayOf, shortDate, sortBySection, todayLocal, type ClimbLevel } from '../lib/training.ts'
 import { TrainingBar } from '../ui/TabBar.tsx'
 import { Calendar, longDate, useTrainingData } from './Calendar.tsx'
 import { Chat } from './Chat.tsx'
@@ -76,8 +77,14 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
     const l = training.logs.find((x) => x.id === logId)
     return l && `«${title(l.plan_session_id)}» del ${shortDate(l.date)}`
   }
-  const detailsOf = (logId: string) => training.marks.filter((m) => m.session_log_id === logId && m.sets_done?.length).map((m) =>
-    `${training.exercises.get(m.exercise_id)?.name ?? 'Ejercicio'}: ${[ceText(m.sets_done!) && `CE ${ceText(m.sets_done!)}`, effortText(m.sets_done!) && `por serie: ${effortText(m.sets_done!)}`].filter(Boolean).join(' · ')}`)
+  const order = useMemo(() => new Map([...(training.details?.values() ?? [])].flatMap((d) => sortBySection(d.exercises).map((e, i) => [e.id, i] as const))), [training.details])
+  /** Ejercicio a ejercicio: cómo le fue y con cuánto. */
+  const detailsOf = (logId: string) => training.marks.filter((m) => m.session_log_id === logId)
+    .sort((a, b) => (order.get(a.session_exercise_id ?? '') ?? 0) - (order.get(b.session_exercise_id ?? '') ?? 0)).flatMap((m) => {
+      const x = training.exercises.get(m.exercise_id)
+      const said = [m.rpe != null && effortWord(m.rpe), doneText(null, m, x?.measure ?? 'libre')].filter(Boolean).join(' · ')
+      return said ? [`${x?.name ?? 'Ejercicio'}: ${said}`] : []
+    })
   const answer = (logId: string) => { setReply({ id: logId, label: label(logId)! }); go('chat') }
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(today), i))
@@ -121,7 +128,7 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
           {done.map((l) => (
             <li key={l.id} className="card">
               <strong>{title(l.plan_session_id)}</strong>
-              <small>{shortDate(l.date)}{l.rpe != null && ` · esfuerzo ${l.rpe}/10`}</small>
+              <small>{shortDate(l.date)}{l.rpe != null && ` · ${effortWord(l.rpe)}`}</small>
               {detailsOf(l.id).map((t) => <small key={t}>{t}</small>)}
               {l.comment && <p>«{l.comment}»</p>}
               <button type="button" className="link" onClick={() => answer(l.id)}>Responder</button>
@@ -139,7 +146,8 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
     <section key={l.id} className="card last-session" aria-label={name}>
       {name === 'Molestia' && <span className="phase-badge hurt">Molestia</span>}
       <strong>{`${weekday(l.date)} · ${title(l.plan_session_id)}`}</strong>
-      <small>{[l.rpe != null && `Esfuerzo ${l.rpe} de 10`, ...detailsOf(l.id)].filter(Boolean).join(' · ') || longDate(l.date)}</small>
+      <small>{l.rpe != null ? `Esfuerzo: ${effortWord(l.rpe)}` : longDate(l.date)}</small>
+      {detailsOf(l.id).map((t) => <small key={t}>{t}</small>)}
       {l.comment && <p>{`“${l.comment}”`}</p>}
       <button type="button" className="link" onClick={() => answer(l.id)}>Responder</button>
     </section>

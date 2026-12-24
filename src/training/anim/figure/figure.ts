@@ -226,10 +226,11 @@ function pose({ model }: Stage, clip: Clip, nodes: T.Group[], v: Float32Array) {
 }
 
 export type Player = { stop: () => void }
-type Options = { still: boolean; onLoop: (n: number) => void; onLost: () => void }
+/** `at`: en qué momento empieza (de 0 a 1). `fill`: en un recuadro, el muro lo llena en vez de flotar en medio. */
+type Options = { still: boolean; at?: number; fill?: boolean; onLoop: (n: number) => void; onLost: () => void }
 
 /** Pone la figura en `host` haciendo el ejercicio `id`. Falla si no hay WebGL o no se puede bajar. */
-export async function play(host: HTMLElement, id: string, signal: AbortSignal, { still, onLoop, onLost }: Options): Promise<Player> {
+export async function play(host: HTMLElement, id: string, signal: AbortSignal, { still, at = 0, fill, onLoop, onLost }: Options): Promise<Player> {
   const url = CLIPS[`./clips/${id}.bin`]
   if (!url) throw new Error(`Sin figura para ${id}`)
   open++
@@ -249,7 +250,9 @@ export async function play(host: HTMLElement, id: string, signal: AbortSignal, {
   const box = new T.Box3(new T.Vector3().fromArray(clip.caja), new T.Vector3().fromArray(clip.caja, 3))
   const target = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3()), to = new T.Vector3(), side = new T.Vector3()
   target.y += 0.05 * size.y
-  let angle = (clip.cam * Math.PI) / 180, t = 0, loops = 0, last = 0, raf = 0, seen = true
+  let angle = (clip.cam * Math.PI) / 180, t = at * clip.d, loops = 0, last = 0, raf = 0, seen = true
+  const wall = fill && clip.piezas.some(([, tone, , , special]) => tone === 'madera' && special >= 0) // el panel de escalada, no una pared lisa
+  if (wall) target.z = 0.33 // se mira al centro del panel, para que llegue a los bordes
 
   const draw = () => {
     camera.position.set(target.x + FAR * Math.sin(angle), target.y + UP, target.z + FAR * Math.cos(angle))
@@ -282,7 +285,7 @@ export async function play(host: HTMLElement, id: string, signal: AbortSignal, {
     renderer.setSize(w, h)
     camera.aspect = w / h
     const tall = 2 * FAR * Math.tan((camera.fov * Math.PI) / 360)
-    camera.zoom = Math.min(1.5, tall / (size.y * 1.14), (tall * camera.aspect) / (Math.max(size.x, size.z) * 1.04))
+    camera.zoom = wall ? 1.34 : Math.min(1.5, tall / (size.y * 1.14), (tall * camera.aspect) / (Math.max(size.x, size.z) * 1.04))
     camera.updateProjectionMatrix()
     draw()
   }

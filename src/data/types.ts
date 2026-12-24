@@ -970,6 +970,7 @@ export type Database = {
           id: string
           load_kg: number | null
           load_pct: number | null
+          load_step: number | null
           notes: string
           position: number
           problem_ids: string[]
@@ -994,6 +995,7 @@ export type Database = {
           id?: string
           load_kg?: number | null
           load_pct?: number | null
+          load_step?: number | null
           notes?: string
           position: number
           problem_ids?: string[]
@@ -1017,6 +1019,7 @@ export type Database = {
           id?: string
           load_kg?: number | null
           load_pct?: number | null
+          load_step?: number | null
           notes?: string
           position?: number
           problem_ids?: string[]

@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { addToGroup, copyPlan, createGroup, endCoaching, inviteClient, removeFromGroup, sendMessage } from '../data/training.ts'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { addToGroup, createGroup, endCoaching, inviteClient, removeFromGroup, sendMessage } from '../data/training.ts'
 import { sendRequest } from '../data/questionnaires.ts'
 import { todayLocal } from '../lib/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { AssignSheet } from './AssignSheet.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 import { InviteForm } from './Questionnaires.tsx'
 import { initials, useCoachBoard } from './useCoachBoard.ts'
@@ -26,7 +27,8 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
   const [group, setGroup] = useState('')
   const [order, setOrder] = useState<keyof typeof ORDERS>('atencion')
   const [selected, setSelected] = useState<string[] | null>(null)
-  const [sheet, setSheet] = useState<'mas' | 'invitar' | 'orden' | 'opciones' | 'grupo' | 'plan' | 'mensaje' | null>(null)
+  const [sheet, setSheet] = useState<'mas' | 'invitar' | 'orden' | 'opciones' | 'grupo' | 'mensaje' | null>(useLocation().state?.invitar ? 'invitar' : null)
+  const [assigning, setAssigning] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [inviting, setInviting] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -168,7 +170,7 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
           <p className="muted">A {many}</p>
           <div className="choices">
             <button type="button" className="secondary" onClick={() => setSheet('grupo')}>Asignar a grupo</button>
-            <button type="button" className="secondary" onClick={() => setSheet('plan')}>Asignar plan</button>
+            <button type="button" className="secondary" onClick={() => { close(); setAssigning(selected) }}>Asignar plan</button>
             <button type="button" className="secondary" onClick={() => setSheet('mensaje')}>Enviar mensaje</button>
             <button type="button" className="secondary danger" disabled={busy}
               onClick={async () => { if (await ask(`¿Dejar de entrenar a ${many}? Saldrán de tus grupos y conservan su historial.`, 'Dejar de entrenar')) void forEach(endCoaching) }}>Terminar relación…</button>
@@ -182,18 +184,8 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
           const made = fresh?.groups.find((g) => g.coach_id === me && g.name === n.trim())
           if (made) for (const id of selected ?? []) { const old = groupOf(id); if (old) await removeFromGroup(old.id, id); await addToGroup(made.id, id) }
         })} />}
-      {sheet === 'plan' && (
-        <Sheet title="Asignar plan" onClose={close}>
-          {error && <p role="alert" className="error">{error}</p>}
-          <p className="muted">Cada uno recibe su copia. A {many}.</p>
-          <div className="choices">
-            {data.plans.filter((p) => p.owner_id === me).map((p) => (
-              <button key={p.id} type="button" className="secondary" disabled={busy} onClick={() => forEach((id) => copyPlan(p.id, { client: id }))}>{p.name}</button>
-            ))}
-          </div>
-          {!data.plans.some((p) => p.owner_id === me) && <p>Aún no tienes planes. <Link to="/entreno?tab=planes">Crear uno</Link></p>}
-        </Sheet>
-      )}
+      {assigning && <AssignSheet data={data} me={me} today={today} people={assigning} onClose={() => setAssigning(null)}
+        onAssigned={async () => { await onChange(); setSelected(null) }} />}
       {sheet === 'mensaje' && <Broadcast to={many} busy={busy} error={error} onClose={close} onSend={(text) => forEach((id) => sendMessage(me, id, text))} />}
     </>
   )

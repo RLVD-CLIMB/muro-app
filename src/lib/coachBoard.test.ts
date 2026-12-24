@@ -26,7 +26,9 @@ it('no repite los avisos quitados', () => {
 })
 
 it.each([['Me dolió un dedo', true], ['me dolía el codo', true], ['Molestias en el hombro', true], ['Sin molestias', false], ['ningún dolor', false],
-  ['sin dolor en el codo, pero me molesta el anular', true], ['En los Dolomitas', false], ['', false]])('reconoce una molestia: «%s»', (text, yes) => {
+  ['sin dolor en el codo, pero me molesta el anular', true], ['En los Dolomitas', false], ['', false],
+  ['El codo derecho, desde la segunda serie', true], ['un tirón en el antebrazo', true], ['la muñeca', true], ['noto el dedo', true],
+  ['El press de hombro, muy bien', false], ['El codo ya va bien, sin molestias', false], ['Ninguna', false], ['Buen día de dedos', false], ['Hoy tocaba tirón', false]])('reconoce una molestia: «%s»', (text, yes) => {
   expect(hurts(text)).toBe(yes)
 })
 

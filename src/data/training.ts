@@ -4,7 +4,7 @@ import type { Past } from '../lib/review.ts'
 import type { Answers } from '../lib/onboarding.ts'
 import { unreadMessages, type Read } from '../lib/training.ts'
 import type { PlanBlock, PlanSession, Prescription, SessionLogRef, SetDone, WallProblem } from '../lib/training.ts'
-import { allRows } from './allRows.ts'
+import { allRows, PAGE_SIZE } from './allRows.ts'
 import { cached } from './offlineCache.ts'
 import type { Attachment } from './chatMedia.ts'
 import { supabase } from './supabase.ts'
@@ -102,6 +102,14 @@ export type ExerciseInput = Omit<Exercise, 'id' | 'owner_id' | 'evidence' | 'min
 export const listExercises = async () =>
   (await rows<Exercise>('exercises')).sort((a, b) => a.name.localeCompare(b.name, 'es'))
 
+/** Los ejercicios de tus planes, uno por cada vez que salen, para saber cuáles usas más. */
+export async function listUsedExercises(): Promise<string[]> {
+  // shortcut: solo 1.000 filas; con más es una muestra al azar (el id lo es), suficiente para ordenar. Contar en la base si se nota.
+  const { data, error } = await db().from('session_exercises').select('exercise_id').order('id').range(0, PAGE_SIZE - 1)
+  check(error, 'No se pudieron leer tus ejercicios')
+  return (data as { exercise_id: string }[]).map((e) => e.exercise_id)
+}
+
 export async function saveExercise(input: ExerciseInput, id?: string): Promise<Exercise> {
   const clean = { ...input, name: input.name.trim(), description: input.description.trim(), video_url: input.video_url?.trim() || null }
   const q = id ? db().from('exercises').update(clean).eq('id', id) : db().from('exercises').insert(clean)
@@ -151,6 +159,13 @@ export async function getPlan(id: string): Promise<PlanDetail | null> {
     exercises: exercises.sort((a, b) => a.position - b.position),
   }
 }
+
+/** Las fases de todos los planes que ves: con ellas se sabe cuándo acaba cada uno. */
+export const listPlanBlocks = () => rows<PlanBlock & { plan_id: string }>('plan_blocks', '*', undefined, ['position', 'id'])
+/** Qué se hace cada día en esas fases, para dibujar su semana. */
+export const listWeekKinds = (blocks: string[]) => blocks.length
+  ? rows<{ block_id: string; week: number | null; weekday: number; kind: string }>('plan_sessions', 'block_id,week,weekday,kind', { col: 'block_id', in: blocks }, ['position', 'id'])
+  : Promise.resolve([])
 
 type PlanInput = Pick<Plan, 'name' | 'start_date' | 'client_id' | 'group_id'> & { notes?: string }
 export async function savePlan(input: PlanInput, id?: string): Promise<Plan> {

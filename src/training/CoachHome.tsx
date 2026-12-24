@@ -33,7 +33,7 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
   }
   if (view === 'acaban') {
     return <Alerts title="Planes que se acaban" sub="En los próximos 7 días" list={board.ending} name={name} board={board}
-      actions={(id, date) => [['Asignar el siguiente', `/entreno?tab=planes&para=${id}&desde=${date}`]]} />
+      actions={(id) => [['Asignar el siguiente', `/entreno?tab=planes&para=${id}`]]} />
   }
 
   const total = board.clients.length

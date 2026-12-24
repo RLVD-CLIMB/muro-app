@@ -1,12 +1,12 @@
 # Carril: Entreno
 
-Rama `carril/entreno`, carpeta `../muro-entreno`. Actualizado: 2026-12-23. Antes se llamó `feat/entreno-a1`.
+Rama `carril/entreno`, carpeta `../muro-entreno`. Actualizado: 2026-12-24. Antes se llamó `feat/entreno-a1`.
 
 ## Qué es
 Entrenador y autoentrenados: planes → bloques → semana tipo (o semana retocada) → sesiones → ejercicios con prescripción. Calendario día/semana/mes, sesión con temporizador, marcas y tests máximos, cargas en % del último test, panel del entrenador con cumplimiento, comentarios y chat en vivo. Boulders del muro dentro de las sesiones.
 
 ## Estado
-Publicado en `main` hasta `897e868` (2026-12-23): sesión con temporizador, «Hoy» del entrenador, grupos, cuestionarios del entrenador, adjuntos en el chat, estilo Cristal y figura 3D de los ejercicios (`personaje-3d.md`).
+Publicado en `main` y en Cloudflare hasta `4355496` (2026-12-24), con las tandas 2 y 3 de abajo. Antes, hasta `897e868` (2026-12-23): sesión con temporizador, «Hoy» del entrenador, grupos, cuestionarios del entrenador, adjuntos en el chat, estilo Cristal y figura 3D de los ejercicios (`personaje-3d.md`).
 
 **Siete fallos arreglados (2026-12-23), con el commit «Entreno: siete fallos arreglados…». Sin probar en iPhone.**
 1. «Mover sesiones» del entrenador abre el día saltado y la pasa a otro día (hoy y los seis siguientes). Usa `move_session`, migración `20270114120000_mover_sesion.sql`, aplicada en `muro-dev` el 2026-12-23. En `spraywall-pruebas` (versión `rediseno`) no está: allí el botón dirá «No se pudo mover la sesión».
@@ -18,6 +18,23 @@ Publicado en `main` hasta `897e868` (2026-12-23): sesión con temporizador, «Ho
 7. Una sesión hecha sin cobertura se guarda en el móvil, sale como hecha y se envía sola (`src/training/pendingSessions.ts`). La cola es la misma de «¡Hecho!», ahora común en `src/data/pendingQueue.ts`. Si el entrenador quitó esa sesión del plan entretanto, lo entrenado se guarda suelto.
 
 Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `src/ui/OfflineBanner.tsx` y `public/privacidad.html`.
+
+**Sesión del cliente (tanda 2): publicada el 2026-12-24.** Commits `31355b2`, `8138868`, `993849d` y el que lleva esta ficha. Sin cambios en la base de datos. Plan: `2026-12-23-sesion-del-cliente.md`.
+- Durante: la figura 3D en grande mientras no hay cuenta atrás (`LiveFigure`; con el reloj en marcha no pinta nada, medido) y la pregunta una sola vez, sobre el último descanso, con los kilos ya puestos. No se pasa solo al siguiente ejercicio.
+- Final en una pantalla: lo mejorado, la semana, la sesión entera y las molestias. La × guarda; la flecha vuelve al último ejercicio (`onBack` en `Sheet`).
+- «Hoy»: aviso de la sesión saltada (se quita y se recuerda en el móvil, clave `spraywall-sin-hacer`) y «Ver lo que hiciste». El entrenador ve cada ejercicio con su esfuerzo y sus kilos.
+- Miniaturas: 111 WebP en `src/training/anim/figure/mini/`, 267 KB, hechas con `scripts/miniaturas.mjs`. Un movimiento nuevo necesita la suya (hay prueba).
+- La lógica está en `src/lib/session.ts`.
+- Dos diferencias con la maqueta, a propósito: la «i» sigue en su sitio con el reloj en marcha (desde ahí se da por terminado un ejercicio), y si ningún día respeta las 48 h de dedos, el aviso solo ofrece «Otro día».
+
+**Editor del entrenador (tanda 3): publicado el 2026-12-24.** Plan: `2026-12-23-editor-del-entrenador.md`.
+- **Base:** migración `20270115140000_subida_por_semana.sql` (columna `session_exercises.load_step` y `copy_plan` que la copia). Aplicada en `muro-dev` el 2026-12-24; antes se ensayó deshaciéndola, con las pruebas `430`, `200` y `210` en verde. En la base de pruebas (versión `rediseno`) no está. Va **antes** que la app: sin ella, añadir un ejercicio o copiar una sesión falla. El número deja sitio a `20270116100000_guia.sql`, de `rediseno`.
+- **Carga de la semana:** se calcula siempre con `inWeek` / `exercisesOf` (`src/lib/training.ts`). Retocar una semana copia el peso que tocaba, ya sin subida.
+- **Sesión** (`SessionEditor.tsx`): se guarda sola y se ordena arrastrando (`useSortable.ts`). Buscador en `ExercisePicker.tsx`; números en `ExerciseNumbers.tsx` y `src/lib/numbers.ts`.
+- **Planes** (`CoachPlans.tsx`): «De clientes» y «Plantillas». Una sola hoja para asignar (`AssignSheet.tsx`); siempre crea una copia.
+- **Ver como el cliente** (`ClientView.tsx`): las pantallas del cliente, solo para mirar.
+- Diferencias con la maqueta, a propósito: sin «+» delante de los kilos; en «De clientes», la fila abre el plan y «Asignar» es un botón aparte; en «Asignar» se desliza la lista y no la hoja.
+- Sin probar en Safari ni en iPhone: arrastrar para ordenar y el teclado al escribir un número.
 
 ## Estado de los planes
 - `2026-12-04-entrenamientos.md`: entregas 1–4 hechas y publicadas (roles, biblioteca, editor; sesión y temporizador; panel del entrenador y chat; enlace con el muro y consentimiento).
@@ -31,25 +48,26 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - Planes: `docs/superpowers/plans/2026-12-04-entrenamientos.md`, `2026-12-10-entreno-a1.md`, `2026-12-11-entreno-ia.md`.
 
 ## Reglas ya implementadas
-- El temporizador empieza con el mínimo del rango y añade una serie si la última repetición costó menos de 7 de esfuerzo. Esfuerzo por serie opcional entre series; obligatorio al terminar el ejercicio.
+- El temporizador empieza con el mínimo del rango y, si ha sido «Fácil», ofrece «Hacer otra serie» hasta el máximo. El esfuerzo se pregunta una vez, al acabar el ejercicio (el de cada serie ya no se apunta; el guardado se conserva).
+- En kilos se mejora respecto a la última vez; en lo demás, respecto a la mejor marca. La primera vez no cuenta. En un test no se rellena la marca.
 - Revisión mensual con reglas fijas (sin IA de pago): recalcula las 4 semanas siguientes. Aprende de: peso según la última sesión, opinión por ejercicio (molesta/gusta), qué funcionó y punto débil.
 - Escalada con lugar: bloque, deportiva o largos con grado y pegues; cuenta para el cálculo. Se eligen los días de la semana y, al cambiarlos, se pregunta si se reestructura el plan.
 - Un cliente con entrenador mueve días sueltos; reestructurar el plan lo hace su entrenador. Personalizar un plan de grupo saca a esa persona del grupo.
 - El test de partida solo incluye los tests que faltan; los de los últimos 90 días no se repiten y corrigen las respuestas.
 
 ## Pendiente
-1. **Probar en iPhone con cuenta real:** temporizador (sonido, vibración, pantalla encendida), miniaturas de vídeo, cuestionario.
+1. **Probar en iPhone con cuenta real:** temporizador (sonido, vibración, pantalla encendida), figura en movimiento durante la sesión, teclado sobre la caja del final, miniaturas de vídeo, cuestionario.
 2. **Avisos al móvil:** configurar según `docs/notificaciones.md`.
 3. **Plan «Entreno + IA» (`2026-12-11-entreno-ia.md`):** entregas 1 a 5 hechas; falta decidir la parte de IA. Decisión del usuario: reglas propias antes que chat con IA; nada de IA de pago.
 4. **Plan personal del usuario** (perfil en `muro-dev`): plan de 6 meses + «Tests de partida». Tras los tests (colgado 20 mm, half-crimp/abierta, dominadas máximas, 5RM) ajustar cargas de dedos; puede empezar en enero; la semana 15 (Semana Santa) está sin resolver. Escrituras con `npx supabase db query --yes -f archivo.sql` y el permiso del usuario.
 5. **«Fuerza para corredores»:** plan de carrera propio propuesto; a la espera del OK del usuario.
-6. **Detalles sueltos:** el test 5RM no existe como test (haría falta una migración). La pantalla solo se mantiene encendida mientras corre el tiempo (`Timer.tsx`): puede apagarse en los 5 s de preparación y en las series por repeticiones. El aviso «Planes que se acaban» no se quita solo al asignar el siguiente.
+6. **Detalles sueltos:** el test 5RM no existe como test (haría falta una migración).
 7. **Idea futura:** aprender de todos los usuarios; requiere el consentimiento anónimo (`profiles.training_consent_at`).
 
 ## Mejoras propuestas el 2026-12-23, sin aprobar
 Con maqueta antes de programar, en este orden:
-- **Sesión del cliente.** Final a pantalla completa como «¡Hecho!», con lo que has mejorado. Esfuerzo una vez por ejercicio (hoy se pregunta hasta 11 veces en 30 min). Marca rellenada con los kilos pedidos. Figura del ejercicio en la lista y en la sesión. «¿La pasas a hoy?» al saltarse una. Ver lo que hiciste al abrir una sesión acabada.
-- **Editor del entrenador.** Añadir ejercicio con buscador, categorías y figura (hoy, una lista de más de 100). Solo los campos que necesita cada ejercicio (hoy, nueve siempre). Ver el plan como lo ve el cliente. Plantillas aparte de los planes de clientes. Una sola forma de asignar (hay cinco). Copiar una sesión a otro día y subir la carga cada semana sin retocarlas una a una.
+- **Sesión del cliente.** Publicada (arriba).
+- **Editor del entrenador.** Publicado (arriba).
 - **Ficha, plan y cuestionario.** Quitar «Su calendario», los emojis (iconos de línea), «Horas por semana» y «Escalada» repetida. Llamar «fase» a la fase, no «bloque». Cuestionario de 33 preguntas a unas 15.
 - **Consejos de la primera vez**, al final.
 
@@ -60,4 +78,5 @@ Con maqueta antes de programar, en este orden:
 - Color de fase: Base verde, Fuerza morado, Descarga gris. El usuario fija el color de sus objetivos con un deslizador de tono.
 
 ## Cómo probar
+- `npm run build` sin `.env.local` termina bien pero deja casi toda la app fuera del paquete: para mirar el resultado, dar valores de mentira a `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
 Copia propia en esta carpeta (`dev-demo/`) con vista previa `entrenamientos` (puerto 5280), roles `?rol=cliente|solo|entrenador|admin|miembro|visitante`. Prototipos de diseño en el 5290. Nunca contra la base real sin OK.

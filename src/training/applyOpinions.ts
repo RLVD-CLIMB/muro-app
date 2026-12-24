@@ -16,7 +16,7 @@ export async function applyOpinions(detail: PlanDetail, athlete: Athlete, said: 
       if (s.opinion === 'molesta') await deleteSessionExercise(row.id)
       else if (other && exercise_id) {
         const { name: _, section: __, ...how } = other
-        await saveSessionExercise({ reps: null, work_s: null, rest_s: null, load_kg: null, load_pct: null, test_exercise_id: null, notes: '', ...how, exercise_id }, row.id)
+        await saveSessionExercise({ reps: null, work_s: null, rest_s: null, load_kg: null, load_pct: null, load_step: null, test_exercise_id: null, notes: '', ...how, exercise_id }, row.id)
       }
     }
   }

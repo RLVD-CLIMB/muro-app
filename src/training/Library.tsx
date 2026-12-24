@@ -8,7 +8,7 @@ import { KIND_OF, KindIcon, kindProps } from './kinds.tsx'
 import { ask } from '../ui/ask.ts'
 
 const MAX_PHOTO = 5 * 1024 * 1024
-const EMPTY: ExerciseInput = { name: '', category: 'dedos', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false }
+export const EMPTY_EXERCISE: ExerciseInput = { name: '', category: 'dedos', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false }
 
 /** Biblioteca: la base de la app y los ejercicios propios. */
 export function Library({ me }: { me: string }) {
@@ -47,7 +47,7 @@ export function Library({ me }: { me: string }) {
           </li>
         ))}
       </ul>
-      <button type="button" className="ghost" onClick={() => setEditing({ input: EMPTY })}>Crear un ejercicio propio</button>
+      <button type="button" className="ghost" onClick={() => setEditing({ input: EMPTY_EXERCISE })}>Crear un ejercicio propio</button>
       {open && (
         <ExerciseSheet exercise={open} onClose={() => setOpen(null)}
           onEdit={open.owner_id === me ? () => { setEditing({ id: open.id, input: open }); setOpen(null) } : undefined} />
@@ -57,10 +57,11 @@ export function Library({ me }: { me: string }) {
   )
 }
 
-function ExerciseForm({ me, id, input, onClose, onSaved }: {
-  me: string; id?: string; input: ExerciseInput; onClose: () => void; onSaved: () => void
+/** Crear o cambiar un ejercicio propio. `onSaved` recibe el guardado; nada, si se ha borrado. */
+export function ExerciseForm({ me, id, input, onClose, onSaved }: {
+  me: string; id?: string; input: ExerciseInput; onClose: () => void; onSaved: (x?: Exercise) => void
 }) {
-  const [v, setV] = useState<ExerciseInput>({ ...EMPTY, ...input })
+  const [v, setV] = useState<ExerciseInput>({ ...EMPTY_EXERCISE, ...input })
   const [photo, setPhoto] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -76,8 +77,7 @@ function ExerciseForm({ me, id, input, onClose, onSaved }: {
     try {
       const { name, category, description, video_url, measure, is_test } = v
       const photo_path = photo ? await uploadExercisePhoto(me, photo) : v.photo_path
-      await saveExercise({ name, category, description, video_url, measure, is_test, photo_path }, id)
-      onSaved()
+      onSaved(await saveExercise({ name, category, description, video_url, measure, is_test, photo_path }, id))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar')
       setBusy(false)

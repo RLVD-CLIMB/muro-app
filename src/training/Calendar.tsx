@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPlan, listExerciseLogs, listExercises, listSessionLogs, moveClientSession, saveSessionLog, type Exercise, type ExerciseLog, type Plan, type PlanDetail, type SessionLog } from '../data/training.ts'
-import { phaseOf, addDays, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, sortBySection, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { phaseOf, addDays, fingerSessions, fingersBackToBack, monthGrid, mondayOf, planDays, planEnd, levelWarnings, orderWarnings, prescriptionText, SESSION_SECTIONS, exercisesOf, weekdayOf, type PlannedDay } from '../lib/training.ts'
+import { effortWord } from '../lib/session.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { onPendingChange } from '../data/pendingQueue.ts'
@@ -25,8 +26,15 @@ export function currentPlan(plans: Plan[], ends: Map<string, string>, today: str
 
 type View = 'dia' | 'semana' | 'mes'
 
+/** Lo que tiene apuntado una persona, con lo que aún espera por enviarse. Sin persona (una plantilla, un grupo), nada. */
+async function logsOf(clientId: string | null) {
+  if (!clientId) return { logs: [], marks: [] }
+  const [logs, marks] = await Promise.all([listSessionLogs(clientId), listExerciseLogs(clientId)])
+  return withPending(clientId, logs, marks)
+}
+
 /** Planes, registro y marcas de un entrenado: lo que usan su calendario y el panel de su entrenador (`coach`). */
-export function useTrainingData(plans: Plan[], clientId: string, coach = false) {
+export function useTrainingData(plans: Plan[], clientId: string | null, coach = false) {
   const [details, setDetails] = useState<Map<string, PlanDetail>>()
   const [logs, setLogs] = useState<SessionLog[]>([])
   const [marks, setMarks] = useState<ExerciseLog[]>([])
@@ -36,11 +44,10 @@ export function useTrainingData(plans: Plan[], clientId: string, coach = false) 
 
   useEffect(() => {
     let alive = true
-    Promise.all([Promise.all(plans.map((p) => getPlan(p.id))), listSessionLogs(clientId), listExercises(), listExerciseLogs(clientId)])
-      .then(([ds, ls, xs, ms]) => {
+    Promise.all([Promise.all(plans.map((p) => getPlan(p.id))), logsOf(clientId), listExercises()])
+      .then(([ds, seen, xs]) => {
         if (!alive) return
         setDetails(new Map(ds.filter((d): d is PlanDetail => Boolean(d)).map((d) => [d.plan.id, d])))
-        const seen = withPending(clientId, ls, ms)
         setLogs(seen.logs)
         setMarks(seen.marks)
         setExercises(new Map(xs.map((x) => [x.id, x])))
@@ -50,8 +57,8 @@ export function useTrainingData(plans: Plan[], clientId: string, coach = false) 
   }, [plans, clientId, version])
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
 
-  const reload = useCallback(() => Promise.all([listSessionLogs(clientId), listExerciseLogs(clientId)])
-    .then(([ls, ms]) => { const seen = withPending(clientId, ls, ms); setLogs(seen.logs); setMarks(seen.marks) })
+  const reload = useCallback(() => logsOf(clientId)
+    .then((seen) => { setLogs(seen.logs); setMarks(seen.marks) })
     .catch(() => setError('No se pudo cargar el plan')), [clientId])
   // Al enviarse lo que esperaba, se lee lo que ha quedado guardado
   useEffect(() => onPendingChange(() => { void reload() }), [reload])
@@ -63,7 +70,7 @@ export function useTrainingData(plans: Plan[], clientId: string, coach = false) 
   async function move(planId: string, s: PlannedDay, to: string): Promise<boolean> {
     setError(null)
     try {
-      if (coach) await moveClientSession(clientId, s.session.id, s.planWeek, to)
+      if (coach) await moveClientSession(clientId!, s.session.id, s.planWeek, to)
       else await saveSessionLog({ plan_id: planId, plan_session_id: s.session.id, week: s.planWeek, scheduled_date: s.scheduledDate,
         date: to, done: false }, logOf(s)?.id)
       await reload()
@@ -105,11 +112,7 @@ export function Calendar({ plans, data, today, start = today, coach, level }: { 
   const monday = mondayOf(date)
   const canMove = !readOnly || (plan.owner_id === coach && monday >= mondayOf(today))
   const moveTo = readOnly ? Array.from({ length: 7 }, (_, i) => addDays(monday > today ? monday : today, i)) : weekDays
-  const fingerSessions = new Set(detail.exercises.filter((e) => {
-    const x = exercises.get(e.exercise_id)
-    return x?.category === 'dedos' && x.capacity === 'fuerza'
-  }).map((e) => e.session_id))
-  const tight = fingersBackToBack(days.filter((x) => mondayOf(x.date) === mondayOf(date)), fingerSessions)
+  const tight = fingersBackToBack(days.filter((x) => mondayOf(x.date) === mondayOf(date)), fingerSessions(detail.exercises, exercises))
 
   return (
     <section className="calendar" aria-label={readOnly ? 'Su plan' : 'Mi plan'}>
@@ -161,7 +164,7 @@ export function Calendar({ plans, data, today, start = today, coach, level }: { 
         onMonth={(by) => setDate(`${shiftMonth(date.slice(0, 7), by)}-01`)} onDay={(d) => go(d)} />}
 
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
-      {running && <SessionRun day={running} detail={detail} exercises={exercises} marks={marks} log={logOf(running)} today={today}
+      {running && <SessionRun day={running} days={data.allDays} detail={detail} exercises={exercises} marks={marks} log={logOf(running)} today={today}
         onClose={() => setRunning(null)} onSaved={() => { setRunning(null); reload() }} />}
     </section>
   )
@@ -186,12 +189,12 @@ export function Day({ readOnly, sessions, detail, exercises, weekDays, logOf, le
           <article key={s.session.id} className={`card session kind-${s.session.kind}`} data-fase={phaseOf(s.block.goal)}>
             <h2>{s.session.title}</h2>
             <p className="muted">{s.block.name} · semana {s.blockWeek} de {s.block.weeks}{s.moved && ' · movida'}{s.done && ' · hecha ✓'}{log?.partial && ' · a medias'}
-              {s.done && log?.rpe != null && ` · esfuerzo ${log.rpe}/10`}</p>
+              {s.done && log?.rpe != null && ` · ${effortWord(log.rpe)}`}</p>
             {!onStart && mover /* el entrenador viene a esto: arriba, sin bajar por los ejercicios */}
             {notes && <p>{notes}</p>}
             {s.done && log?.comment && <p className="muted">«{log.comment}»</p>}
             {(() => {
-              const list = sortBySection(detail.exercises.filter((e) => e.session_id === s.session.id))
+              const list = exercisesOf(detail.exercises, s)
               const done = list.flatMap((e) => { const x = exercises.get(e.exercise_id); return x ? [x] : [] })
               const heavy = levelWarnings(done, level)
               return (

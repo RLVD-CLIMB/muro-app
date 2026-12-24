@@ -79,6 +79,7 @@ export function AppRoutes() {
       <Route path="/perfil/cuenta" element={<RequireMember><AccountPage /></RequireMember>} />
       <Route path="/comunidad" element={<RequireMember preview="comunidad"><CommunityPage /></RequireMember>} />
       <Route path="/entreno" element={<RequireMember preview="entreno"><TrainingPage /></RequireMember>} />
+      <Route path="/entreno/planes/nuevo" element={<Navigate to="/entreno?tab=planes" replace />} />
       <Route path="/entreno/planes/:id" element={<RequireMember><PlanEditor /></RequireMember>} />
       <Route path="/entreno/clientes/:id" element={<RequireMember><ClientPanel /></RequireMember>} />
       <Route path="/bloques/nuevo" element={<RequireMember preview="crear"><Suspense fallback={<Loading />}><ProblemEditorPage /></Suspense></RequireMember>} />

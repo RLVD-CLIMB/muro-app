@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 /**
@@ -7,10 +8,14 @@ import { useLocation, useNavigate } from 'react-router'
 export function useBackable(key: string) {
   const location = useLocation()
   const navigate = useNavigate()
-  const state = (location.state ?? {}) as Record<string, string | undefined>
+  const read = (at: typeof location) => (at.state ?? {}) as Record<string, string | undefined>
+  // Quien cierra después de guardar no puede fiarse de lo que había al empezar: el gesto pudo cerrarla antes
+  const now = useRef(location)
+  useEffect(() => { now.current = location })
   const set = (value: string | null) => {
-    if (value) void navigate(location, { state: { ...state, [key]: value }, replace: Boolean(state[key]) })
+    const state = read(now.current)
+    if (value) void navigate(now.current, { state: { ...state, [key]: value }, replace: Boolean(state[key]) })
     else if (state[key]) void navigate(-1)
   }
-  return [state[key] ?? null, set] as const
+  return [read(location)[key] ?? null, set] as const
 }

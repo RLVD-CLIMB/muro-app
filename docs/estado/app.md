@@ -27,7 +27,8 @@ Decisión del usuario; sustituye a lo dicho antes sobre los socios. Los permisos
 | Básica | Además, crear bloques, salir en Comunidad y guardar favoritos | `guard_plan` en `problems`; campo calculado `ascents.unranked` |
 | Administrador | Pedir su rocódromo, montar y gestionar sus paredes | Igual que antes |
 
-- **Base:** `20270118100000_tipos_de_cuenta.sql`, aplicada solo en la base de pruebas; pruebas en `470-tipos-de-cuenta.test.sql`. Va **antes** que la app: la nueva lee `unranked`; la publicada hoy sigue funcionando con la base cambiada.
+- **Base:** `20270117130000_tipos_de_cuenta.sql`, aplicada solo en la base de pruebas; pruebas en `470-tipos-de-cuenta.test.sql`. Va **antes** que la app: la nueva lee `unranked`; la publicada hoy sigue funcionando con la base cambiada.
+- **Ojo, base de pruebas:** se aplicó allí con el número `20270118100000`, que también usa otra rama (`varias_solicitudes`). El archivo pasó a `20270117130000`; falta corregir el registro con `migration repair` antes del próximo `db push` a pruebas. En la base real no hay nada que corregir.
 - **`unranked`** es verdadero para quien no tiene la Básica o ha apagado «Salir en el ranking». Esas ascensiones no dan puntos, puesto ni corona ni salen en «Lo último»; sí cuentan como repetición y salen en la ficha del bloque. Al pasar a la Básica, lo ya apuntado cuenta.
 - **Lo que ve la gratuita de los demás:** quién ha hecho los bloques de las paredes que ha abierto con código, no lo de otras.
 - **El código escrito sin cuenta no se comprueba**: decir si vale serviría para probar códigos sin límite.

@@ -17,8 +17,8 @@ La app principal lleva todo lo de abajo marcado como publicado (`c0c8291`, 2026-
 - **Limpieza:** 133 clases CSS y seis funciones sin uso, y el respaldo sin `my_profile()`. 71 pantallas comparadas antes y después: iguales.
 - **Al unir con `claude/revision-2312-119eab`:** chocan `SiteRequestPage.tsx` y `maquetas.css` (allí quedarse sin las reglas de clases que ya nadie usa). Las migraciones no: las de aquí se renumeraron porque las dos ramas tenían `20270116110000`.
 
-## Socios de un rocódromo: maquetas hechas (2026-12-24), falta elegir
-Que el rocódromo ponga la Básica a su gente. Tres formas: **A** el código de la pared ya la da, con un tope; **B** la persona lo pide al escanear y el rocódromo acepta (recomendada); **C** un enlace por persona. Igual en las tres: la Básica vale mientras la ponga alguien; si además se paga, se avisa y decide la persona; dejar de ser socio es solo lectura. Fuente en `dev-demo/maqueta-socios/` (ignorada por git). Nada programado.
+## Socios de un rocódromo: sin decidir (2026-12-24)
+**Regla del usuario:** el código de la pared nunca da la Básica; hay que tenerla antes para escanearlo o escribirlo. La app y la base ya lo cumplen (`redeem_wall_code`). De las tres maquetas de `dev-demo/maqueta-socios/` (ignoradas por git), la A queda descartada y la B no vale como está, porque la petición nace al escanear. Falta que el usuario decida si un rocódromo puede dar la Básica a su gente o si cada persona la consigue por su cuenta. Nada programado.
 
 ## Publicado (2026-12-24): la guía por pantallas
 Plan: `docs/superpowers/plans/2026-12-23-guia-por-pantallas.md`. **Falta que el usuario la pruebe en iPhone.**
@@ -83,7 +83,7 @@ En Bloques, de 51.500 a ~11.000 ms; lo que queda es el difuminado de la cabecera
 
 ## Pendiente
 - **26-12:** apagar GitHub Pages (Settings → Pages), quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`) y `deploy.yml`.
-- **Socios de un rocódromo:** falta que el usuario elija forma (ver arriba).
+- **Socios de un rocódromo:** falta que el usuario decida si hacen falta (ver arriba).
 - **Probar en iPhone con cuentas reales:** gestos y cierre de la ficha, hojas, mapa, favoritos, sitios bloqueados, alta con código, pared pública/privada y gráfica de progreso.
 - La política de privacidad no la ha revisado nadie con conocimientos legales; la app no comprueba la edad.
 1. **Android:** arreglado en `rediseno` según las medidas de arriba; falta que alguien lo pruebe en un Android de verdad.

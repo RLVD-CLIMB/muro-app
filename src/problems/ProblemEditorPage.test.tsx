@@ -414,3 +414,19 @@ test('con el dedo, el primer toque acerca sin marcar y «Ver todo» vuelve a la 
   await user.click(whole)
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Ver todo' })).not.toBeInTheDocument())
 })
+
+test('con el muro ampliado, un doble toque vuelve a la pared entera y deja las presas como estaban', async () => {
+  renderAt('/bloques/nuevo')
+  const svg = await wallSvg()
+  const touch = { clientX: 100, clientY: 100, pointerId: 1, pointerType: 'touch', isPrimary: true }
+  const finger = (at: Element = svg) => { fireEvent.pointerDown(at, touch); fireEvent.pointerUp(at, touch); liftFinger(at) }
+  tap(svg, 'h2')
+  finger()
+  await screen.findByRole('button', { name: 'Ver todo' })
+  await act(() => new Promise((r) => setTimeout(r, 400)))
+  finger()
+  expect(count('start')).toBe('2')
+  finger(svg.querySelector('[data-hold="h1"] ellipse')!) // cae sobre el contorno recién dibujado, que se va al deshacer
+  expect(count('start')).toBe('1')
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Ver todo' })).not.toBeInTheDocument())
+})

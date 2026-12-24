@@ -166,10 +166,11 @@ describe('WallViewer', () => {
 
 describe('zoomOptions', () => {
   test('al elegir presas, el doble toque no hace zoom (cambiaría el rol dos veces)', () => {
-    expect(zoomOptions(true).doubleClick.disabled).toBe(true)
+    expect(zoomOptions(true, false).doubleClick.disabled).toBe(true)
   })
-  test('solo viendo, el doble toque hace zoom', () => {
-    expect(zoomOptions(false).doubleClick.disabled).toBe(false)
+  test('solo viendo, el doble toque acerca y, ya ampliado, vuelve a la pared entera', () => {
+    expect(zoomOptions(false, false).doubleClick).toMatchObject({ disabled: false, mode: 'zoomIn' })
+    expect(zoomOptions(false, true).doubleClick).toMatchObject({ disabled: false, mode: 'reset' })
   })
 })
 
@@ -226,6 +227,39 @@ describe('con el dedo', () => {
     expect(onZoomChange).toHaveBeenLastCalledWith(true)
     f.down(); f.up()
     expect(onHoldTap).toHaveBeenCalledExactlyOnceWith(data.holds[0])
+  })
+
+  test('ampliado, un doble toque vuelve a la pared entera y avisa para deshacer lo que marcó el primero', () => {
+    vi.useFakeTimers()
+    const onTapUndone = vi.fn()
+    const { finger, onHoldTap, onZoomChange } = setup({ onTapUndone })
+    const f = finger(1, 205, 300), gap = finger(1, 400, 600)
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+    f.down(); f.up(); wait(600)
+    f.down(); f.up(); wait(150); f.down(); f.up(); wait(600)
+    expect(onHoldTap).toHaveBeenCalledTimes(1)
+    expect(onTapUndone).toHaveBeenCalledTimes(1)
+    expect(onZoomChange).toHaveBeenLastCalledWith(false)
+    // Otra vez, sobre un hueco: no hay nada que deshacer
+    gap.down(); gap.up(); wait(600)
+    expect(onZoomChange).toHaveBeenLastCalledWith(true)
+    gap.down(); gap.up(); wait(150); gap.down(); gap.up(); wait(600)
+    expect(onZoomChange).toHaveBeenLastCalledWith(false)
+    expect(onTapUndone).toHaveBeenCalledTimes(1)
+  })
+
+  test('onTap espera a saber si es un doble toque; dos toques seguidos en sitios distintos cuentan los dos', () => {
+    vi.useFakeTimers()
+    const onTap = vi.fn()
+    const { finger, onZoomChange } = setup({ onHoldTap: undefined, onTap })
+    const f = finger(1, 205, 300), g = finger(1, 600, 900)
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+    f.down(); f.up(); wait(600)
+    f.down(); f.up(); wait(100); g.down(); g.up(); wait(600)
+    expect(onTap.mock.calls.map(([, h]) => h?.id)).toEqual(['h1', 'h2'])
+    f.down(); f.up(); wait(150); f.down(); f.up(); wait(600)
+    expect(onTap).toHaveBeenCalledTimes(2)
+    expect(onZoomChange).toHaveBeenLastCalledWith(false)
   })
 
   test('con la pared entera, tocar la presa elegida también acerca', async () => {

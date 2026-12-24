@@ -245,7 +245,7 @@ export function ProblemEditorPage() {
 
         <div className="editor-stage">
           <div className="picker">
-            <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={onHoldTap}
+            <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={onHoldTap} onTapUndone={undo}
               onZoomChange={setZoomed} recenter={recenter} />
           </div>
           {missing && <div className="need" role="status">Para guardar falta: <b>{missing}</b></div>}

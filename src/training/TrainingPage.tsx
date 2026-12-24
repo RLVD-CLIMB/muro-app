@@ -32,6 +32,9 @@ import { PlansList } from './PlansList.tsx'
 import { Today } from './Today.tsx'
 
 
+/** Cuántas conversaciones esperan, no cuántos mensajes */
+const people = (list: Message[]) => new Set(list.map((m) => `${m.coach_id} ${m.client_id}`)).size
+
 export const COACH_TABS: [string, string][] = [['resumen', 'Hoy'], ['clientes', 'Clientes'], ['mensajes', 'Mensajes'], ['planes', 'Planes']]
 
 export type TrainingData = { links: Link[]; plans: Plan[]; groups: Group[]; names: Map<string, string>; levels: Map<string, string | null> }
@@ -144,7 +147,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
     ?? bar.find(([t]) => t === current)?.[1] ?? 'Entreno'
   // «Asignar el siguiente» trae a quién
   const next = data?.links.find((l) => l.coach_id === me && l.client_id === params.get('para') && l.status === 'activo')?.client_id
-  const waiting = new Set((inClients ? unread.filter((m) => m.coach_id === me) : unread.filter((m) => m.client_id === me)).map((m) => `${m.coach_id} ${m.client_id}`)).size
+  const waiting = people(inClients ? unread.filter((m) => m.coach_id === me) : unread.filter((m) => m.client_id === me))
   const pending = waiting === 0 ? 'Todo contestado' : waiting === 1 ? '1 persona espera respuesta' : `${waiting} personas esperan respuesta`
   const subtitle = {
     hoy: longDate(today), marcas: 'Cómo vas mejorando', biblioteca: 'Toca uno para ver cómo se hace', entrenador: pending, mensajes: pending,
@@ -153,7 +156,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
 
   const fromCoach = unread.filter((m) => m.client_id === me)
   const fromClients = unread.filter((m) => m.coach_id === me)
-  const badges = { entrenador: fromCoach.length, mensajes: fromClients.length }
+  const badges = { entrenador: fromCoach.length, mensajes: people(fromClients) }
   // Las pantallas del entrenador ponen su propia cabecera
   const own = current === 'resumen' || current === 'clientes' || (coach && current === 'planes')
 
@@ -181,7 +184,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
     return (
       <main className="narrow training">
         <Conversation key={open.coach_id} coachId={open.coach_id} clientId={me} me={me} name={open.name} subtitle={open.ended ? 'Ya no entrenáis juntos' : 'Tu entrenador'} readOnly={open.ended}
-          others={fromCoach.filter((m) => m.coach_id !== open.coach_id).length} onRead={readUnread} onBack={() => goBack(myTalks.length > 1 ? '/entreno?tab=entrenador' : '/entreno?tab=hoy')} />
+          others={people(fromCoach.filter((m) => m.coach_id !== open.coach_id))} onRead={readUnread} onBack={() => goBack(myTalks.length > 1 ? '/entreno?tab=entrenador' : '/entreno?tab=hoy')} />
       </main>
     )
   }

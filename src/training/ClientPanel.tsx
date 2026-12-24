@@ -54,8 +54,8 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
           <p className="muted">No entrenas a esta persona.</p>
         </>
       )}
-      {data && open && <Panel data={data} id={id} me={profile!.id} today={today} ended={status === 'terminado'} others={unread.filter((m) => m.client_id !== id).length} onRead={readUnread} onChange={load} />}
-      {!(chatting && open) && <TrainingBar items={COACH_TABS} current="clientes" badges={{ mensajes: unread.length }} onChange={(t) => navigate(`/entreno?tab=${t}`)} />}
+      {data && open && <Panel data={data} id={id} me={profile!.id} today={today} ended={status === 'terminado'} others={new Set(unread.map((m) => m.client_id).filter((c) => c !== id)).size} onRead={readUnread} onChange={load} />}
+      {!(chatting && open) && <TrainingBar items={COACH_TABS} current="clientes" badges={{ mensajes: new Set(unread.map((m) => m.client_id)).size }} onChange={(t) => navigate(`/entreno?tab=${t}`)} />}
     </main>
   )
 }
@@ -97,13 +97,12 @@ function Panel({ data, id, me, today, ended, others, onRead, onChange }: { data:
   const inWeek = training.allDays.filter((d) => week.includes(d.date))
   const plan = currentPlan(data, id, today)
   const current = training.allDays.find((d) => week.includes(d.date))
-  const weekLabel = current && `${current.block.name}, semana ${current.blockWeek}`
   const group = plan?.group_id ? data.groups.find((g) => g.id === plan.group_id && g.coach_id === me) : undefined
   const back = <div className="nav-top"><BackLink to={`/entreno/clientes/${id}`} label={name} /></div>
 
   if (view === 'chat') {
     return (
-      <Conversation key={id} coachId={me} clientId={id} me={me} name={name} subtitle={ended ? 'Ya no entrenáis juntos' : [group?.name, weekLabel].filter(Boolean).join(' · ')} readOnly={ended} others={others}
+      <Conversation key={id} coachId={me} clientId={id} me={me} name={name} subtitle={ended ? 'Ya no entrenáis juntos' : current ? `Semana ${current.blockWeek} de ${current.block.weeks} · ${current.block.name}` : training.details ? 'Sin plan' : undefined} readOnly={ended} others={others}
         reply={reply} onReplied={() => setReply(null)} sessionLabel={label} onRead={onRead}
         onBack={() => goBack('/entreno?tab=mensajes')} onOpenProfile={ended ? undefined : () => go()} />
     )

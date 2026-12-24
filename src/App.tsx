@@ -9,6 +9,7 @@ import { useSwipeBack } from './ui/useSwipeBack.ts'
 import './styles.css'
 import './maquetas.css'
 import './cristal.css'
+import './training/chat/chat.css' // después de las demás: cambia botones que ya tienen estilo
 
 function Screens() {
   useSwipeBack()

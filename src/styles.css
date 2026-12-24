@@ -1155,12 +1155,6 @@ button.today-list { justify-self: center; }
 /* Mensajes sin leer */
 .badge-count { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 1.15rem; height: 1.15rem; padding: 0 4px; border-radius: 999px; background: #e5342b; color: #fff; font-size: 0.6875rem; font-weight: 700; display: grid; place-items: center; line-height: 1; }
 .tab-bar a, .tab-bar [role='tab'] { position: relative; }
-.coach-note { display: flex; align-items: center; background: var(--surface); border-radius: var(--radius); box-shadow: inset 0 0 0 2px var(--accent); margin-bottom: 0.75rem; }
-.coach-note button { background: none; color: var(--text); min-height: 2.75rem; }
-.coach-note button:first-child { flex: 1; min-width: 0; display: grid; text-align: left; padding: 10px 12px; font-weight: 400; }
-.coach-note button:first-child span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.coach-note button:last-child { width: 2.75rem; padding: 0; color: var(--muted); font-size: 1.25rem; }
-.coach-note em { font-style: normal; font-size: 0.6875rem; background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
 
 /* Clientes: dónde está cada uno */
 .clients { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }
@@ -1205,30 +1199,6 @@ input.hue::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; bac
 .training > .profile-button { top: max(20px, env(safe-area-inset-top)); }
 .training > h1 { padding-right: 52px; }
 
-/* ───── Chat */
-.chat h2 { font-size: 1.25rem; margin: 8px 0; }
-.talk { list-style: none; margin: 0; padding: 0 0 76px; display: flex; flex-direction: column; gap: 8px; }
-.talk li { display: grid; justify-items: start; gap: 2px; max-width: 84%; align-self: flex-start; border: 0; padding: 0; }
-.talk li.me { align-self: flex-end; justify-items: end; }
-.talk li p { margin: 0; padding: 10px 14px; border-radius: 20px; background: var(--surface); white-space: pre-line; overflow-wrap: anywhere; }
-.talk li.me p { background: var(--accent); color: var(--on-accent); }
-.talk li small { color: var(--muted); font-size: 0.75rem; }
-.talk li.end { padding: 0; }
-.talk li.day { align-self: center; justify-items: center; margin: 8px 0 2px; padding: 3px 10px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 0.8125rem; }
-.talk li time { color: var(--muted); font-size: 0.6875rem; padding: 0 6px; }
-.talk img, .talk video { display: block; max-width: 100%; max-height: 320px; border-radius: 16px; }
-.send .attach { width: 36px; min-height: 44px; margin: 0; display: grid; place-items: center; color: var(--accent); flex: none; cursor: pointer; }
-.send:has(.attach) { padding-left: 4px; }
-.chat-form .sending { margin: 0; font-size: 0.8125rem; }
-.chat-form { position: fixed; z-index: 4; left: 50%; transform: translateX(-50%); width: min(488px, calc(100vw - 32px)); bottom: calc(max(4px, env(safe-area-inset-bottom) - var(--bajar, 15px)) + 72px); display: grid; gap: 6px; margin: 0; }
-/* Con dos entrenadores, cada caja va debajo de su conversación: fijas se taparían */
-.chat.several .chat-form { position: static; transform: none; width: auto; margin: 0 0 18px; }
-.chat-form .replying { margin: 0; padding: 4px 12px; background: var(--surface); border-radius: 12px; font-size: 0.8125rem; display: flex; justify-content: space-between; align-items: center; }
-.send { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 0 6px 0 12px; }
-.send textarea { flex: 1; border: 0; background: transparent; resize: none; margin: 0; min-height: 44px; padding: 11px 8px; field-sizing: content; max-height: 7rem; }
-.send button { width: 44px; min-height: 44px; padding: 0; background: transparent; color: var(--accent); display: grid; place-items: center; flex: none; }
-.send svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; }
-
 /* ───── Entrenador: lista de clientes y ficha (como la maqueta) */
 .training .back { display: inline-block; align-self: flex-start; background: none; padding: 0; min-height: 32px; margin: 0 0 8px; color: var(--accent); font-weight: 600; text-decoration: none; }
 .client-page > .card, .client-page > .big-button { margin-bottom: 12px; }
@@ -1265,7 +1235,7 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .spark polyline { vector-effect: non-scaling-stroke; }
 
 /* ───── Una sesión por dentro: ocupa la pantalla, con su propio título */
-.training:has(.preview) > :is(h1, .page-sub, .profile-button, .seg, .pencil, .coach-note) { display: none; }
+.training:has(.preview) > :is(h1, .page-sub, .profile-button, .seg, .pencil) { display: none; }
 .preview { display: flex; flex-direction: column; gap: 12px; }
 .preview > * { margin: 0; }
 .preview .back { margin-bottom: -4px; }
@@ -1616,8 +1586,6 @@ button.link.rey { min-height: 44px; margin: -12px 0; }
 .tools3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
 .training .tools3 > * { display: grid; place-items: center; width: auto; min-height: 56px; margin: 0; border-radius: var(--radius); background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; }
 .training .tools3 .main { background: var(--accent); color: var(--on-accent); }
-.chat-top { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; } .chat-top h1 { margin: 0; font-size: 1.25rem; }
-.chat-top .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font-weight: 700; font-size: 0.875rem; }
 .tools3 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rows .row .ico { flex: none; width: 28px; text-align: center; } .rows .row .row-txt { flex: 1; display: grid; text-align: left; }
 

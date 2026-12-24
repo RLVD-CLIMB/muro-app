@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { listAllReads, listLastMessages, watchInbox } from '../../data/chat.ts'
 import { dayLabel, summary, type Message } from '../../lib/chat.ts'
-import './chat.css'
 import { Face, Ico, Ticks } from './pieces.tsx'
 
 /** Una conversación de la lista: con quién, dónde se abre y si ya no entrenan juntos. */

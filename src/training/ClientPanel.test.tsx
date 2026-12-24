@@ -73,7 +73,7 @@ test('el entrenador ve cómo va y responde a su último comentario por el chat',
 
   await user.click(screen.getByRole('button', { name: 'Responder' }))
   const chat = await screen.findByRole('region', { name: 'Conversación con Clara' })
-  expect(chat).toHaveTextContent('Fuerza, semana 1 | se puede escribir | otros 0 | sobre «Dedos máx» del 4 ene | «Dedos máx» del 4 ene')
+  expect(chat).toHaveTextContent('Semana 1 de 4 · Fuerza | se puede escribir | otros 0 | sobre «Dedos máx» del 4 ene | «Dedos máx» del 4 ene')
   expect(screen.queryByRole('tab')).toBeNull()
   // Contestada, lo siguiente ya no va sobre esa sesión; y la flecha vuelve a la ficha
   await user.click(within(chat).getByRole('button', { name: 'Enviado' }))
@@ -95,7 +95,7 @@ test('con quien ya no entrenas, la conversación se puede leer; la ficha, no', a
 })
 
 test('en el chat se avisa de lo que espera en otras conversaciones', async () => {
-  unread.mockResolvedValue([{ coach_id: 'k', client_id: 'c' }, { coach_id: 'k', client_id: 'z' }, { coach_id: 'otro', client_id: 'k' }])
+  unread.mockResolvedValue([{ coach_id: 'k', client_id: 'c' }, { coach_id: 'k', client_id: 'z' }, { coach_id: 'k', client_id: 'z' }, { coach_id: 'otro', client_id: 'k' }])
   renderAt('c?ver=chat')
   await waitFor(() => expect(screen.getByRole('region', { name: 'Conversación con Clara' })).toHaveTextContent('otros 1'))
 })

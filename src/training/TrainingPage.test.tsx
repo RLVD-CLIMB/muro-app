@@ -284,7 +284,8 @@ test('«Mensajes» del entrenador: lo último primero, sin leer con su número y
   members.listMembers.mockResolvedValueOnce([['k', 'Coach'], ['a', 'Ana'], ['b', 'Íñigo'], ['c', 'Carla'], ['d', 'David'], ['e', 'Eva']].map(([id, name]) => ({ id: id!, name: name! })))
   const waiting = said('k', 'b', 'b', '', { attachments: [{ path: 'x', kind: 'video' }], created_at: '2027-01-06T09:00:00Z' })
   chat.listLastMessages.mockResolvedValue([waiting, said('k', 'a', 'k', 'x'.repeat(300)), said('k', 'c', 'c', 'Gracias por todo', { created_at: '2026-12-01T09:00:00Z' })])
-  chat.listUnread.mockResolvedValue([waiting])
+  // Dos mensajes de la misma persona: la pestaña cuenta personas, y su fila, mensajes
+  chat.listUnread.mockResolvedValue([waiting, { ...waiting, id: 'otro' }])
   renderPage()
   expect(within(await screen.findByRole('tab', { name: /Mensajes/ })).getByLabelText('1 sin leer')).toBeInTheDocument()
   await user.click(screen.getByRole('tab', { name: /Mensajes/ }))
@@ -294,7 +295,7 @@ test('«Mensajes» del entrenador: lo último primero, sin leer con su número y
   const [first, second, third] = within(list).getAllByRole('link')
   expect(first).toHaveTextContent(/Íñigo.*Vídeo/)
   expect(first).toHaveAttribute('href', '/entreno/clientes/b?ver=chat')
-  expect(within(first!).getByLabelText('1 sin leer')).toBeInTheDocument()
+  expect(within(first!).getByLabelText('2 sin leer')).toBeInTheDocument()
   expect(second).toHaveTextContent('Ana')
   expect(third).toHaveTextContent(/Carla.*Terminado/)
   // Se busca sin acentos

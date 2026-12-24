@@ -124,6 +124,22 @@ test('la cita de un mensaje que no está cargado se pide; la de uno eliminado lo
   expect(row('B')).toHaveTextContent('Mensaje eliminado')
 })
 
+test('sin conexión lo dice la cabecera', async () => {
+  await open([msg('c', 5, { body: 'Hola' })])
+  const on = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  act(() => { dispatchEvent(new Event('offline')) })
+  expect(screen.getByText('Sin conexión')).toBeInTheDocument()
+  on.mockReturnValue(true)
+  act(() => { dispatchEvent(new Event('online')) })
+  expect(screen.queryByText('Sin conexión')).toBeNull()
+  on.mockRestore()
+})
+
+test('la cabecera solo es un botón si lleva a algún sitio', async () => {
+  await open([msg('c', 5, { body: 'Hola' })])
+  expect(screen.getByRole('heading', { name: 'Clara' }).closest('button')).toBeNull()
+})
+
 test('editar cambia el texto y enseña «Editado»', async () => {
   const m = msg('k', 2, { body: 'Ocho series' })
   const { user } = await open([m])

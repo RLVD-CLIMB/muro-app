@@ -63,7 +63,7 @@ button:active, a.button:active, .rowlink:active, .menu-link:active { transform: 
 :root .sheet { border-radius: 36px; margin: 0 8px max(8px, env(safe-area-inset-bottom)); width: calc(100% - 16px); }
 :root main :is(.card, .menu, .grupo, .tiles > div, .menu-link.mi-roco, .plan-card, .rows, .daylist, .reto, .king, .medals li, .chart-box, details.group:not(.menu *), .admin-tiles a, .grade-points li, .generic-new, .gp-frame, .climb-week, .empty, .tool, .grp-card, .hoy-box, .at-list, .conv-list, .cl-list, .at-grp, .all-ok, .plazas, .grupos-link, .site-card, .adm-site, .vis-card, .code-card, .wall-card, .three li, .slide, .showcase li, .cal-week, .cal-month, .actividad a) { background: var(--glass); border: .5px solid var(--edge); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--edge) 60%, transparent); }
 /* Estas usan la sombra interior para marcar su estado: solo cambian de fondo */
-:root main :is(.me-card, div.pend, .active-site, .coach-note, .invite-card, .client-card, .today-card, .mark-card, .plan-opt, .answers button, .templates button, .duo button, .tools3 > :not(.main)) { background-color: var(--glass); }
+:root main :is(.me-card, div.pend, .active-site, .invite-card, .client-card, .today-card, .mark-card, .plan-opt, .answers button, .templates button, .duo button, .tools3 > :not(.main)) { background-color: var(--glass); }
 /* Una tarjeta dentro de otra no repite el cristal */
 :root main :is(.climb-week, details.group, .adm-site, .site-card, .generic-new, .card, .grupo) :is(.rows, .climb-day, .chart-box, .wall-card, .grupo) { background: none; border: 0; box-shadow: none; }
 :root .menu .menu-link { border: 0; background: none; box-shadow: none; }

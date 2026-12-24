@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { prepareChatFile } from '../../data/chatMedia.ts'
 import { actionsFor, dayLabel, rows, type Action, type Attachment } from '../../lib/chat.ts'
 import { calm } from '../../ui/motion.ts'
@@ -6,7 +6,6 @@ import { Sheet } from '../../ui/Sheet.tsx'
 import { toast } from '../../ui/toast.ts'
 import { useCloseWatcher } from '../../ui/useCloseWatcher.ts'
 import { Bubble } from './Bubble.tsx'
-import './chat.css'
 import { Composer } from './Composer.tsx'
 import { MessageMenu, type MenuItem } from './MessageMenu.tsx'
 import { Face, Ico } from './pieces.tsx'
@@ -16,6 +15,11 @@ import { useMessageGestures } from './useMessageGestures.ts'
 const MAX_FILES = 4
 /** A cuánto del final se considera que se está leyendo lo último */
 const NEAR = 260
+const onNetwork = (cb: () => void) => {
+  addEventListener('online', cb)
+  addEventListener('offline', cb)
+  return () => { removeEventListener('online', cb); removeEventListener('offline', cb) }
+}
 
 /** Conversación entre un entrenador y un cliente, a pantalla completa. Va con `key`: una por pareja. */
 export function Conversation({ coachId, clientId, me, name, subtitle, readOnly = false, others = 0, reply, onReplied, sessionLabel, onRead, onBack, onOpenProfile }: {
@@ -35,6 +39,7 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
   const [menu, setMenu] = useState<{ bubble: HTMLElement; id: string } | null>(null)
   const [deleting, setDeleting] = useState<Shown | null>(null)
   const [media, setMedia] = useState<{ url: string; kind: Attachment['kind'] } | null>(null)
+  const online = useSyncExternalStore(onNetwork, () => navigator.onLine)
   const [far, setFar] = useState(false)
   const [below, setBelow] = useState(0)
   const screen = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null)
@@ -158,15 +163,18 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
 
   const chosen = menu && byId(menu.id)
   const items = chosen ? itemsFor(chosen) : []
+  const who = (
+    <>
+      <Face name={name} />
+      <span><b role="heading" aria-level={1}>{name}</b><small aria-live="polite" className={chat.doing ? 'activo' : ''}>{chat.doing ? `${chat.doing}…` : online ? subtitle : 'Sin conexión'}</small></span>
+    </>
+  )
   const list = chat.opened ? rows(all, me, chat.opened.readAt, chat.opened.until) : []
   return (
     <div ref={screen} className="w-chat">
       <header className="w-cab">
         <button type="button" className="w-redondo" aria-label="Volver" onClick={onBack}><Ico n="back" />{others > 0 && <span className="w-otros" aria-hidden="true">{others}</span>}</button>
-        <button type="button" className="w-quien" disabled={!onOpenProfile} onClick={onOpenProfile}>
-          <Face name={name} />
-          <span><b role="heading" aria-level={1}>{name}</b><small aria-live="polite" className={chat.doing ? 'activo' : ''}>{chat.doing ? `${chat.doing}…` : subtitle}</small></span>
-        </button>
+        {onOpenProfile ? <button type="button" className="w-quien" onClick={onOpenProfile}>{who}</button> : <div className="w-quien">{who}</div>}
       </header>
       <div ref={box} className="w-rollo" onScroll={() => {
         const g = gap()

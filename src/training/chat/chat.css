@@ -1,7 +1,7 @@
 /* El chat entre entrenador y cliente. Todo empieza por w-. */
 /* Los colores cuelgan de la pantalla: nada de esto toca el resto de la app */
-.w-chat { --mio: color-mix(in srgb, var(--accent) 27%, #1a1412); --suyo: #2a2523; --visto: #ff9a68; --rojo: #ff453a; }
-@media (prefers-color-scheme: light) { .w-chat { --mio: #ffdcc9; --suyo: #ffffff; --visto: #c2410c; --rojo: #d70015; } }
+:is(.w-chat, .w-convs) { --mio: color-mix(in srgb, var(--accent) 27%, #1a1412); --suyo: #2a2523; --visto: #ff9a68; --rojo: #ff453a; }
+@media (prefers-color-scheme: light) { :is(.w-chat, .w-convs) { --mio: #ffdcc9; --suyo: #ffffff; --visto: #c2410c; --rojo: #d70015; } }
 :where(.w-chat) button:where(:not(.sheet *)) { min-height: 0; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; border-radius: 0; text-align: inherit; }
 .w-chat { -webkit-tap-highlight-color: transparent; }
 .w-chat button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -86,7 +86,7 @@
 .w-play { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; display: grid; place-items: center; border-radius: 50%; background: rgba(20,14,12,.5); color: #fff; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; }
 .w-play svg { margin-left: 2px; }
 .w-medios .w-meta { right: 9px; bottom: 9px; padding: 4px 8px; border-radius: 999px; background: rgba(20,14,12,.62); color: #fff; font-size: .8125rem; }
-.w-medios .w-tics.read { stroke: #ff9a68; }
+.w-medios .w-tics.read { stroke: #ff9a68; } .w-medios .w-tics.failed { stroke: #ff8a80; }
 .w-chat .w-reintenta { position: absolute; left: 50%; top: 50%; translate: -50% -50%; min-height: 44px; display: inline-flex; align-items: center; gap: 7px; padding: 0 16px; border-radius: 999px; background: rgba(20,14,12,.78); color: #fff; font-weight: 600; white-space: nowrap; }
 .w-reintenta.quieta { font-weight: 500; }
 .w-chat .w-anillo { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; display: grid; place-items: center; border-radius: 50%; background: rgba(20,14,12,.6); color: #fff; }
@@ -145,6 +145,9 @@
 /* Ver a pantalla completa */
 .w-visor { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: #0b0807; color: #fff; --text: #fff; --muted: #b9b2af; --glass: rgba(70,60,57,.55); --edge: rgba(255,255,255,.2); --sep: rgba(255,255,255,.12); --fill: #3a312e; --accent: #ff7a3d; --on-accent: #1a0d06; --accent-text: #ff9a68; }
 .w-visor > header { flex: none; display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; }
+.w-chat .sheet .muted { font-size: .9375rem; }
+/* La cabecera ya dice que no hay conexión: el aviso de la app la taparía */
+body:has(.w-chat) .offline-banner:not(.refused) { display: none; }
 .w-chat .sheet .w-mal { background: var(--rojo); color: #fff; }
 .w-lienzo { flex: 1; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
 .w-lienzo :is(video, img) { width: 100%; height: 100%; object-fit: contain; display: block; }

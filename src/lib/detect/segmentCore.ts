@@ -11,6 +11,20 @@ export type Encode = (crop: Crop) => Promise<unknown>
 /** La máscara es de TILE_SIZE², con ceros y unos */
 export type Decode = (embedding: unknown, prompt: Prompt) => Promise<{ mask: Uint8Array; score: number }>
 
+/** Recuerda la codificación de las últimas `max` zonas entre peticiones: es casi todo lo que tarda un contorno */
+export function rememberCrops(max: number) {
+  const seen = new Map<string, unknown>()
+  return (image: number, encode: Encode): Encode => async (crop) => {
+    const key = `${image}:${crop.x},${crop.y},${crop.side}`
+    const embedding = seen.get(key) ?? await encode(crop)
+    // Se vuelve a poner al final: la primera es la que lleva más tiempo sin usarse
+    seen.delete(key)
+    seen.set(key, embedding)
+    if (seen.size > max) seen.delete(seen.keys().next().value!)
+    return embedding
+  }
+}
+
 type Size = { width: number; height: number }
 type Ellipse = Extract<HoldShape, { type: 'ellipse' }>
 

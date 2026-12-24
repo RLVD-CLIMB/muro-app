@@ -70,6 +70,27 @@ describe('contourHolds y contourAt', () => {
     expect(w.posted.map((m) => m.cpuOnly)).toEqual([true, true])
   })
 
+  test('dice al worker qué foto es, para que reaproveche lo ya calculado en ella', async () => {
+    const { contourHolds, contourAt } = await import('./segmentHolds.ts')
+    const first = contourHolds(image, [shape])
+    const second = contourAt(image, { x: 2, y: 3 })
+    const third = contourAt(new Blob(), { x: 2, y: 3 })
+    await tick()
+    const w = FakeWorker.all[0]!
+    w.reply({ shapes: [shape] })
+    await first
+    await tick()
+    w.reply({ shape: null })
+    await second
+    await tick()
+    w.reply({ shape: null })
+    await third
+    const [a, b, c] = w.posted.map((m) => m.image)
+    expect(a).toEqual(expect.any(Number))
+    expect(b).toBe(a)
+    expect(c).not.toBe(a)
+  })
+
   test('si falla, termina el worker y la siguiente petición usa uno nuevo', async () => {
     const { contourAt } = await import('./segmentHolds.ts')
     const first = contourAt(image, { x: 0, y: 0 })

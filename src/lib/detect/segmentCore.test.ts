@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { distanceToShape, shapeArea, type HoldShape } from '../geometry/shapes.ts'
 import { TILE_SIZE } from './contour.ts'
-import { segmentPoint, segmentShapes, type Decode, type Prompt } from './segmentCore.ts'
+import { rememberCrops, segmentPoint, segmentShapes, type Decode, type Prompt } from './segmentCore.ts'
 
 const SIZE = { width: 3000, height: 3000 }
 
@@ -186,5 +186,48 @@ describe('segmentPoint', () => {
     const encode = fakeEncode()
     await segmentPoint(point, SIZE, encode, fixed(rect(0, 412, 612, 612)))
     expect(encode).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('rememberCrops', () => {
+  const crop = (x: number) => ({ x, y: 0, side: TILE_SIZE })
+
+  test('otra petición sobre la misma zona de la misma foto no la vuelve a codificar', async () => {
+    const remember = rememberCrops(2)
+    const encode = fakeEncode()
+    await segmentShapes([ellipse(200, 200)], SIZE, remember(1, encode), boxDecode())
+    const [out] = await segmentShapes([ellipse(500, 400)], SIZE, remember(1, encode), boxDecode())
+    expect(encode).toHaveBeenCalledTimes(1)
+    expect(centreOf(out!).x).toBeCloseTo(500, -1)
+  })
+
+  test('la misma zona de otra foto sí se codifica', async () => {
+    const remember = rememberCrops(2)
+    const encode = vi.fn(async () => ({}))
+    const a = await remember(1, encode)(crop(0))
+    const b = await remember(2, encode)(crop(0))
+    expect(encode).toHaveBeenCalledTimes(2)
+    expect(a).not.toBe(b)
+  })
+
+  test('guarda solo las últimas usadas', async () => {
+    const encode = vi.fn(async () => ({}))
+    const remembered = rememberCrops(2)(1, encode)
+    await remembered(crop(0))
+    await remembered(crop(700))
+    await remembered(crop(0)) // vuelve a ser la más reciente
+    await remembered(crop(1400)) // echa a la de 700
+    await remembered(crop(0))
+    expect(encode).toHaveBeenCalledTimes(3)
+    await remembered(crop(700))
+    expect(encode).toHaveBeenCalledTimes(4)
+  })
+
+  test('si la codificación falla, no se guarda', async () => {
+    const encode = vi.fn(async () => 'embedding')
+    encode.mockRejectedValueOnce(new Error('sin memoria'))
+    const remembered = rememberCrops(2)(1, encode)
+    await expect(remembered(crop(0))).rejects.toThrow('sin memoria')
+    expect(await remembered(crop(0))).toBe('embedding')
   })
 })

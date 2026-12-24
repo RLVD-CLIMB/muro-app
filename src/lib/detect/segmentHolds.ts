@@ -20,6 +20,15 @@ let ready = false
 /** Cola: el worker atiende una petición cada vez */
 let queue: Promise<unknown> = Promise.resolve()
 
+/** Número de cada foto. La misma foto (el mismo Blob) lleva siempre el mismo: el worker reaprovecha sus zonas */
+const imageIds = new WeakMap<Blob, number>()
+let nextImageId = 0
+function idOf(image: Blob): number {
+  const id = imageIds.get(image) ?? nextImageId++
+  imageIds.set(image, id)
+  return id
+}
+
 async function send(
   image: Blob,
   request: { shapes: HoldShape[] } | { point: Point },
@@ -64,7 +73,7 @@ async function send(
     }
     w.onerror = (ev) => fail(ev.message)
     restartTimer()
-    w.postMessage({ bitmap, ...request, ...(cpu ? { cpuOnly: true } : {}) }, [bitmap])
+    w.postMessage({ bitmap, image: idOf(image), ...request, ...(cpu ? { cpuOnly: true } : {}) }, [bitmap])
   })
 }
 

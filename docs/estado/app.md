@@ -5,21 +5,21 @@ Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-24.
 El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `rediseno` (carpeta `../muro-rediseno`) sigue enlazada a la base de pruebas `spraywall-pruebas` y su vista previa es `https://rediseno.spraywall-3sg.pages.dev`: sirve para probar lo siguiente antes de publicarlo.
 
 ## Estado
-La app principal lleva todo lo de abajo marcado como publicado (`2ae13c8`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270117130000_tipos_de_cuenta.sql`; la base de pruebas, a la par. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
+La app principal lleva todo lo de abajo marcado como publicado (`fad76d4`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270120140000_invitar_a_la_app.sql`; en la base de pruebas, de `20270120100000` a `20270120140000` solo se han ensayado, sin aplicar. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
 
-## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): invitar a la app desde el Perfil
-**Falta el permiso del usuario para publicar.** Migración `20270120140000_invitar_a_la_app.sql` y prueba `530-invitar-a-la-app.test.sql`, sin aplicar.
+## Publicado (2026-12-24, `fad76d4`): invitar a la app desde el Perfil
+Migración `20270120140000_invitar_a_la_app.sql` (aplicada en `muro-dev`) y prueba `530-invitar-a-la-app.test.sql`.
 - **Icono de invitar** en la cabecera del Perfil (`InviteSheet.tsx`). Lo ve el principal; el resto, solo con «Pedir código» apagado.
 - **Enlace de una persona**, válido 7 días. En la base solo se guarda su huella, no el enlace.
 - **Con el cobro apagado** toda cuenta nueva entra con la Básica, venga con enlace, con código o sin nada, y nadie elige.
 - **Con el cobro encendido:** `profiles.choose_plan` y `/elegir-cuenta`, obligatoria hasta elegir; se retoma si se cierra la app.
-- **Gestionar un rocódromo:** `manage_requests`, con `request_site_management`, `withdraw_manage_request`, `answer_manage_request` y `seen_manage_request`. Contesta quien gestiona ese sitio o el principal.
+- **Gestionar un rocódromo:** `manage_requests`, con `request_site_management`, `withdraw_manage_request`, `answer_manage_request` y `seen_manage_request`. Solo se pide con el cobro encendido. Contesta quien lleva ese sitio (`private.answers_for`) o el principal; ser administrador general a secas no basta, porque aceptar activa una suscripción.
 - **El enlace se pide al abrir la hoja**: en iPhone, copiar y compartir fallan si hay una espera después del toque.
 - **Enlaces:** WhatsApp, Email, Gmail (`googlegmail:///co` en iPhone, web en el resto) y «Más» (`navigator.share`, oculto si no existe).
 - **Sin probar en iPhone**, sobre todo el botón de Gmail.
 
-## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): quién lleva cada rocódromo y cuentas de pago
-**Falta el permiso del usuario para publicar.** Migraciones `20270120120000_quien_lo_lleva.sql` y `20270120130000_cuentas_de_pago.sql`, **sin aplicar**; van antes que la app, detrás de las otras dos `202701201*`.
+## Publicado (2026-12-24, `fad76d4`): quién lleva cada rocódromo y cuentas de pago
+Migraciones `20270120120000_quien_lo_lleva.sql` y `20270120130000_cuentas_de_pago.sql`, aplicadas en `muro-dev`.
 - **El administrador principal elige quién lleva cada rocódromo**, una o varias personas, al aprobar la solicitud y después en la carpeta del sitio (`ManagersSheet`): marcar suma, desmarcar quita. Siempre queda alguien. Quien lo deja conserva su suscripción.
 - **De entrada** lo lleva el principal; quien lo pide, solo si ya es administrador (`is_admin` o plan `sitio`) y no ha dicho que no. La misma regla está en la base (`approve_site_request` sin `managers`) para las versiones de la app que sigan abiertas.
 - **Para gestionarlo hace falta el plan `sitio`:** se activa en la misma hoja; si se deja apagado, la carpeta avisa. Un administrador no lo necesita.
@@ -28,8 +28,8 @@ La app principal lleva todo lo de abajo marcado como publicado (`2ae13c8`, 2026-
 - **Comparado con la maqueta** a 390 px (claro y oscuro) y 320 px: iguales las 11 pantallas, salvo el botón «Quiero este plan», que en la maqueta era «Entendido». Sin probar en iPhone.
 - **Sin aviso** a quien empieza a llevar un rocódromo: lo ve al entrar en la app.
 
-## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): pedir varios rocódromos
-Maqueta aprobada por el usuario. **Falta su permiso para publicar.** Migración `20270120110000_varias_solicitudes.sql`, **sin aplicar**; va antes que la app.
+## Publicado (2026-12-24, `fad76d4`): pedir varios rocódromos
+Maqueta aprobada por el usuario. Migración `20270120110000_varias_solicitudes.sql`, aplicada en `muro-dev`.
 - **Quien tenga la Básica pide los que quiera** y cada solicitud va por su cuenta: `/mi-rocodromo` es la lista, `/nuevo` el formulario y `/:id` una solicitud (o el sitio que se lleva por invitación y al que le falta la suscripción). Topes: 20 al día por persona, 12 archivos por solicitud y 150 fotos al día.
 - **Quién lo lleva:** ver el apartado de arriba. La pregunta «¿Lo llevas tú?» se mira al aprobar, no al enviar: apagarla vale también para las que ya esperan.
 - **El interruptor** está en el Perfil del principal, bajo «Administración», y nace apagado.
@@ -38,16 +38,15 @@ Maqueta aprobada por el usuario. **Falta su permiso para publicar.** Migración 
 - **Comparada con la maqueta** a 390 px en claro y oscuro: iguales las 12 pantallas; en la lista solo cambia la nitidez de las miniaturas. Revisada también a 320 px. Sin probar en iPhone.
 - **Sin aviso** cuando dos personas piden el mismo rocódromo: se ve al revisar.
 
-## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): arreglos de la revisión del 23
-Los tres primeros ya están publicados (`6333d01`, con `20270115150000_ascensiones_sin_cambios.sql` aplicada en `muro-dev`): abrir sin cobertura con el acceso caducado, cerrar sesión sin red y no mover ascensiones. **Falta el permiso del usuario para publicar el resto:**
+## Publicado (2026-12-24, `fad76d4`): arreglos de la revisión del 23
+Los tres primeros ya están publicados (`6333d01`, con `20270115150000_ascensiones_sin_cambios.sql` aplicada en `muro-dev`): abrir sin cobertura con el acceso caducado, cerrar sesión sin red y no mover ascensiones. El resto, publicado esa noche:
 - **Sin cobertura:** lo que la base rechaza al enviarlo se guarda con su nombre hasta que la persona lo lee (`pendingQueue.ts`, `OfflineBanner`). Con la memoria llena, cede la copia de lectura.
 - **Quien lleva un rocódromo** borra bloques de sus paredes y, desde el mapa, entra en su carpeta si aún no tiene paredes.
 - **Hacer pública o privada** una pared publicada pregunta antes. «Personas» sale con cualquier pared privada publicada.
 - **Hojas y foto ampliada** llevan el foco dentro y lo devuelven al cerrarse (`useFocusBack.ts`).
-- **Al borrar una cuenta** (`20270120100000_cuentas_borradas.sql`, sin aplicar) se va su sitio pendiente sin paredes, y «Borrar fotos sin usar» encuentra lo que dejó en `chat-media`, `exercise-photos` y `site-requests` (`left_behind_files()`, solo el principal).
+- **Al borrar una cuenta** (`20270120100000_cuentas_borradas.sql`) se va su sitio pendiente sin paredes, y «Borrar fotos sin usar» encuentra lo que dejó en `chat-media`, `exercise-photos` y `site-requests` (`left_behind_files()`, solo el principal).
 - **Avisos de la base:** `dbMessage.ts` solo enseña los que escribimos nosotros; usarlo en vez de `error.message`.
 - **Medidas a 320, 360 y 390 px, claro y oscuro:** etiquetas pequeñas por encima de 4,5 de contraste; estrellas de 44 px (41 a 320); la barra de Usuarios baja los dos botones juntos si no cabe.
-- **La prueba 030 falla en la base de pruebas** (`test_44`) también sin estos cambios; en `muro-dev` pasa.
 
 ## Publicado (2026-12-24): ensayo general, Android y limpieza
 En la base real: `20270117100000_sustituir_pared.sql`, `20270117110000_bloque_de_pared_sustituida.sql` y `20270117120000_identificador_de_pared.sql` (el identificador de una pared lo pone la base, no quien la crea; pruebas en `480-ataques-administrador`). **Falta que alguien pruebe Crear en un Android de verdad.**
@@ -60,7 +59,7 @@ En la base real: `20270117100000_sustituir_pared.sql`, `20270117110000_bloque_de
 
 ## Tipos de cuenta: lo que decide qué puede hacer cada uno (publicado el 2026-12-24)
 Decisión del usuario; sustituye a lo dicho antes sobre los socios. Los permisos dependen solo del tipo de cuenta: **un rocódromo no acepta a nadie ni da la Básica**, y el código de la pared solo abre la pared.
-Desde la tanda de invitar a la app (sin publicar), con el cobro apagado las cuentas sin código también nacen con la Básica.
+Mientras el cobro esté apagado, las cuentas sin código también nacen con la Básica.
 
 | Cuenta | Puede | Dónde está |
 |---|---|---|

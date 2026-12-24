@@ -1,20 +1,23 @@
 -- El alta de un rocódromo de principio a fin, cada uno con su papel:
 -- B lo pide y lo lleva, A lo aprueba y monta la primera pared, C escala en él, O no tiene perfil.
-create function tests.alta_pared(nombre text, s uuid, w uuid) returns void language plpgsql as $$
+create function tests.alta_pared(nombre text, s uuid) returns uuid language plpgsql as $$
+declare w uuid;
 begin
-  insert into public.wall_versions (id, name, site_id, is_private) values (w, nombre, s, true);
+  -- Como la app: el identificador lo pone la base
+  insert into public.wall_versions (name, site_id, is_private) values (nombre, s, true) returning id into w;
   insert into storage.objects (bucket_id, name) values ('wall-photos', w || '/cara.jpg');
   insert into public.panels (id, version_id, position, name, angle_deg, image_path, width_px, height_px, grid_cols, grid_rows, px_per_step, outline)
     values (w, w, 1, 'Frontal', 30, w || '/cara.jpg', 1000, 1200, 10, 12, 100, '[{"x":0,"y":0},{"x":1000,"y":0},{"x":1000,"y":1200}]');
   insert into public.holds (id, panel_id, shape)
     select (left(w::text, 35) || n)::uuid, w, '{"type":"ellipse","cx":100,"cy":100,"rx":10,"ry":10,"rot":0}' from generate_series(1, 2) n;
+  return w;
 end $$;
 
 create function tests.test_460_alta() returns setof text language plpgsql as $$
 declare
   r constant uuid := '60000000-0000-0000-0000-000000000009';
-  w1 constant uuid := '90000000-0000-0000-0000-000000000010';
-  w2 constant uuid := '90000000-0000-0000-0000-000000000020';
+  w1 uuid;
+  w2 uuid;
   photo text := tests.uid('B') || '/' || r || '/70000000-0000-0000-0000-000000000001.jpg';
   s uuid;
   wall_code text;
@@ -34,12 +37,12 @@ begin
   perform tests.as_user('A');
   perform public.approve_site_request(r);
   perform tests.as_user('B');
-  return next throws_ok(format($q$ select tests.alta_pared('Sin plan', %L, %L) $q$, s, w1), '42501', null, 'aprobado, pero sin el plan todavía no monta paredes');
+  return next throws_ok(format($q$ select tests.alta_pared('Sin plan', %L) $q$, s), '42501', null, 'aprobado, pero sin el plan todavía no monta paredes');
   perform tests.as_user('A');
   perform public.set_subscription(tests.uid('B'), '{basica,sitio}');
 
   -- La primera pared la monta el administrador general
-  perform tests.alta_pared('Principal', s, w1);
+  w1 := tests.alta_pared('Principal', s);
   perform tests.as_user('B');
   return next is((select count(*)::int from public.wall_versions where id = w1), 1, 'quien lo lleva ve la pared que se le prepara');
   return next is((select count(*)::int from storage.objects where name = w1 || '/cara.jpg'), 1, 'con su foto');
@@ -60,7 +63,8 @@ begin
   return next is((select count(*)::int from public.site_people(s)), 1, 've quién ha entrado');
 
   -- Meses después cambia el muro él solo
-  return next lives_ok(format($q$ select tests.alta_pared('De primavera', %L, %L) $q$, s, w2), 'monta otra pared');
+  w2 := tests.alta_pared('De primavera', s);
+  return next isnt(w2, null, 'monta otra pared');
   perform public.publish_version(w2);
   return next is((select code from public.wall_codes where version_id = w2), wall_code, 'con el cartel de siempre');
   perform tests.as_user('C');

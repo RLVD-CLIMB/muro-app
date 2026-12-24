@@ -41,6 +41,35 @@ test('limpiar: borra lo que sobra y olvida solo lo que se borró de verdad', asy
   expect(s.web).toHaveBeenCalledTimes(2)
   expect(s.admin).toHaveBeenLastCalledWith('forget_chat_files', { paths: ['fijo/x.jpg'] })
 })
+test('limpiar: sigue mientras quede, pero sin dar vueltas a lo que no se deja borrar', async () => {
+  const many = Array.from({ length: 120 }, (_, i) => `fijo/${i}.jpg`)
+  let left = many
+  const admin: Deps['admin'] = async (name, args) => {
+    if (name === 'chat_files_to_clean') return { data: left.slice(0, 50), error: null }
+    left = left.filter((p) => !(args!.paths as string[]).includes(p)); return { data: null, error: null }
+  }
+  expect((await setup({ admin }).ask({ do: 'limpiar' })).body).toEqual({ borrados: 120 })
+  left = many
+  const s = setup({ admin, fetch: vi.fn(async () => new Response(null, { status: 500 })) as typeof fetch })
+  expect((await s.ask({ do: 'limpiar' })).body).toEqual({ borrados: 0 })
+})
+test('ver también limpia de paso', async () => {
+  const s = setup(); await s.ask({ do: 'ver', paths: ['fijo/mio/1.jpg'] }); await Promise.all(s.waiting)
+  expect(s.admin).toHaveBeenLastCalledWith('forget_chat_files', { paths: ['fijo/x.jpg'] })
+})
+test('con el tope lleno, limpia y lo intenta otra vez: lo que se acaba de eliminar deja sitio', async () => {
+  let full = true
+  const user = vi.fn<Deps['user']>(async () => full ? { data: null, error: { code: 'P0001', message: 'Has llegado a tu tope de 1 GB.' } } : { data: [{ n: 0, kind: 'video', path: 'v60/a/b/m/0.mp4' }], error: null })
+  const admin: Deps['admin'] = async (name) => { if (name === 'forget_chat_files') full = false; return { data: name === 'chat_files_to_clean' ? ['fijo/x.jpg'] : null, error: null } }
+  expect((await setup({ user, admin }).ask({ do: 'subir', files: [video] })).status).toBe(200)
+  expect(user).toHaveBeenCalledTimes(2)
+})
+test('un tropiezo de la base no se da como un no: se puede volver a intentar', async () => {
+  for (const code of ['', 'PGRST002', '57014']) {
+    const s = setup({ user: async () => ({ data: null, error: { code, message: 'TypeError: fetch failed' } }) })
+    expect(await s.ask({ do: 'subir', files: [video] })).toEqual({ status: 500, body: { message: 'No se pudo preparar el archivo' } })
+  }
+})
 test('cada subida limpia de paso, sin hacer esperar', async () => {
   const s = setup(); await s.ask({ do: 'subir', files: [video] }); await Promise.all(s.waiting)
   expect(s.admin).toHaveBeenLastCalledWith('forget_chat_files', { paths: ['fijo/x.jpg'] })

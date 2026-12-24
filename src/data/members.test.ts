@@ -14,6 +14,8 @@ const mock = vi.hoisted(() => {
 vi.mock('./supabase.ts', () => ({ supabase: { from: mock.from, rpc: mock.rpc } }))
 const photos = vi.hoisted(() => ({ clearRequestPhotos: vi.fn(async () => true) }))
 vi.mock('./siteRequests.ts', () => photos)
+const chat = vi.hoisted(() => ({ cleanChatMedia: vi.fn(async () => {}) }))
+vi.mock('./chatMedia.ts', () => chat)
 
 const { listMembers, deleteUser, createGenericUser, setAdmin, setTrainingRoles } = await import('./members.ts')
 
@@ -34,6 +36,7 @@ test('eliminar, crear genéricos y dar permisos usan sus funciones', async () =>
   await deleteUser('z', 'g')
   expect(mock.rpc).toHaveBeenCalledWith('delete_user', { u: 'z', heir: 'g' })
   expect(photos.clearRequestPhotos).toHaveBeenCalledWith('z')
+  expect(chat.cleanChatMedia).toHaveBeenCalled() // las fotos y los vídeos que mandó en el chat
   await deleteUser('z', null)
   expect(mock.rpc).toHaveBeenCalledWith('delete_user', { u: 'z' })
   await createGenericUser(' Antiguos ')

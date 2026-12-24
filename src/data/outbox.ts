@@ -27,11 +27,14 @@ export type Store = { all(): Promise<Outgoing[]>; put(o: Outgoing): Promise<unkn
 export type Outbox = ReturnType<typeof createOutbox>
 
 const TEXT_WAIT_MS = 15_000
+/** Un vídeo puede tardar, pero no pasar un minuto entero sin avanzar */
+const STUCK_MS = 60_000
 const RETRY_MS = 30_000
 
 export function createOutbox(store: Store, deliver: (o: Outgoing, wanted: () => boolean, note: Note) => Promise<Message>) {
   let items: Outgoing[] = [], me = ''
   const running = new Set<string>()
+  let turn: Promise<unknown> = Promise.resolve()
   const listeners = new Set<(sent?: Message) => void>()
   const tell = (sent?: Message) => listeners.forEach((l) => l(sent))
   const get = (id: string) => items.find((o) => o.id === id)
@@ -50,15 +53,25 @@ export function createOutbox(store: Store, deliver: (o: Outgoing, wanted: () => 
     if (!navigator.onLine) { if (o.state !== 'pendiente') set(id, { state: 'pendiente' }); return }
     running.add(id)
     set(id, { state: 'subiendo', progress: undefined, why: undefined })
-    let timer = 0
+    // Con una raya de cobertura la petición se queda colgada
+    let timer = 0, late = false, giveUp!: (e: Error) => void, done = () => {}
+    const slow = new Promise<never>((_, no) => { giveUp = no })
+    const watch = () => { clearTimeout(timer); timer = window.setTimeout(() => { late = true; giveUp(new Error('network timeout')) }, o.files.length ? STUCK_MS : TEXT_WAIT_MS) }
     const note: Note = (x) => {
+      if (late) return
+      watch()
       if (x.progress !== undefined) x = { ...x, progress: Math.round(x.progress * 100) / 100 }
       if (x.files || x.progress !== get(id)?.progress) set(id, x)
     }
-    // Con una raya de cobertura la petición se queda colgada. Un vídeo sí puede tardar: ese no tiene tope
-    const slow = new Promise<never>((_, no) => { if (!o.files.length) timer = window.setTimeout(() => no(new Error('network timeout')), TEXT_WAIT_MS) })
     try {
-      const sent = await Promise.race([deliver(o, () => Boolean(get(id)), note), slow])
+      if (o.files.length) { // de uno en uno: el móvil no da para reducir varios vídeos a la vez, y así llegan en su orden
+        const before = turn
+        turn = new Promise<void>((ok) => { done = ok })
+        await before
+        if (!get(id)) return
+      }
+      watch()
+      const sent = await Promise.race([deliver(o, () => !late && Boolean(get(id)), note), slow])
       const wanted = get(id)
       forget(id)
       tell(wanted && sent)
@@ -66,7 +79,7 @@ export function createOutbox(store: Store, deliver: (o: Outgoing, wanted: () => 
       // El error de la red o de la base puede venir dentro del que se enseña
       if (e instanceof MediaError) set(id, { state: 'fallo', why: e.message })
       else if (get(id)) set(id, { state: e instanceof OtherAccount || isNetworkFailure((e as Error).cause ?? e) ? 'pendiente' : 'fallo' })
-    } finally { clearTimeout(timer); running.delete(id) }
+    } finally { clearTimeout(timer); running.delete(id); done() }
   }
 
   return {
@@ -76,7 +89,11 @@ export function createOutbox(store: Store, deliver: (o: Outgoing, wanted: () => 
       me = user
       const all = await store.all().catch(() => [])
       if (user !== me) return
-      items = all.filter((o) => o.sender_id === me).map((o): Outgoing => (o.state === 'subiendo' ? { ...o, state: 'pendiente' } : o))
+      items = all.filter((o) => o.sender_id === me).map((o): Outgoing => ({
+        ...o, state: o.state === 'subiendo' ? 'pendiente' : o.state,
+        // La versión anterior guardaba el vídeo tal como salió de la cámara: se reduce como los demás
+        files: o.files.map((f) => (f.meta.kind === 'video' && !f.cut && !f.meta.seconds ? { ...f, cut: { from: 0, to: 60 } } : f)),
+      }))
         .sort((a, b) => a.created_at.localeCompare(b.created_at))
       tell()
     },

@@ -52,15 +52,18 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - Sin probar en Safari ni en iPhone, ni con cuentas reales.
 
 **Chat, entrega 2 «Fotos y vídeos en R2»: hecha el 2026-12-24, SIN PUBLICAR** (`38595a9` en adelante). Espera a que el usuario active R2 (`docs/almacen-r2.md`) y pruebe en su iPhone.
-- **Quién decide:** la base (`20270120100000_chat_archivos.sql`): `reserve_chat_files` (quién sube, qué y cuánto: 1 GB por persona, 8 GB en total), `chat_files_to_see`, `chat_files_to_clean`, `forget_chat_files`. La función `supabase/functions/archivos/` solo firma direcciones y borra; sin sus tres secretos contesta «aún no están activados». Prueba `500-chat-archivos` 29/29, ensayada en la base de pruebas y deshecha.
+- **Quién decide:** la base (`20270120100000_chat_archivos.sql`): `reserve_chat_files` (quién sube, qué y cuánto: 1 GB por persona, 8 GB en total), `chat_files_to_see`, `chat_files_to_clean`, `forget_chat_files`. La función `supabase/functions/archivos/` solo firma direcciones y borra; sin sus tres secretos contesta «aún no están activados». Prueba `500-chat-archivos` 32/32, ensayada en la base de pruebas y deshecha. Lo apuntado no se borra ni se rebaja al repetir la reserva: si no, el tope se saltaba.
+- **Limpieza:** no hay nada programado. La función borra lo que sobra en cada subida, cada vez que alguien abre un chat con archivos, al eliminar un mensaje y al borrar una cuenta.
+- **Envío:** lo que lleva archivos sale de uno en uno (memoria del iPhone, y así llega en su orden); los textos no esperan. Un minuto sin avanzar cuenta como quedarse sin red.
 - **Rutas:** `v60/…` son vídeos y los borra la regla de R2 a los 60 días; `fijo/…` son fotos y portadas. Lo enviado antes sigue en el almacén `chat-media` de Supabase y se ve igual.
 - **En el móvil:** `src/lib/media/compress.ts` recorta y reduce (720p, sin datos ocultos). Una foto que no se puede reducir no se manda: llevaría dentro el lugar donde se hizo.
 - **Pantallas:** `SendPreview.tsx` (recortar, comentar, decir de qué ejercicio es) y `SendVideo.tsx`: desde el descanso («Enviar la serie 2 a…») y desde la ficha de un ejercicio, sin salir de la sesión ni parar el contador. `SendProvider` vive en `TrainingPage`, por encima de la sesión, para que pasar de serie no pierda lo elegido.
 - **«Atrás»:** `Viewer.tsx` atiende el Escape antes que nadie; si no, se cerraban a la vez la hoja, la vista previa y la sesión.
 - Diferencias con la maqueta, a propósito: al mandar desde el entreno no se salta al chat (se avisa arriba, al salir y al llegar); el motivo de un fallo sale bajo el mensaje.
 - **Orden al publicar:** almacén y secretos → migración → función → variable `VITE_R2_ORIGIN` en GitHub → app.
-- Pruebas en la demo (`dev-demo/maqueta-chat/`): `vp1.mjs` (envío entero, sin sitio, sin red), `vp2.mjs`, `vp4.mjs` y `vp6.mjs` (comparar con la maqueta). La demo tiene un R2 de mentira.
-- **Sin probar:** contra un R2 de verdad, en Safari y en iPhone.
+- Pruebas en la demo (`dev-demo/maqueta-chat/`): `vp1.mjs` (envío entero, sin sitio, sin red), `vp7.mjs` (75 segundos), `vp8.mjs` (tres vídeos a la vez), y `vp2.mjs`, `vp4.mjs` y `vp6.mjs` (comparar con la maqueta). La demo tiene un R2 de mentira.
+- **Revisión final (2026-12-24):** cuatro fallos importantes y cuatro menores, arreglados. Queda uno: la última serie de un ejercicio no se puede mandar desde la sesión (no hay descanso después); se manda desde el chat o desde la ficha del ejercicio.
+- **Sin probar:** contra un R2 de verdad, en Safari y en iPhone (también con cuatro vídeos seguidos y bloqueando el móvil a media reducción).
 
 ## Estado de los planes
 - `2026-12-24-chat-entrenador-cliente.md`: **aprobado el 2026-12-24.** Entrega 1 publicada (arriba). Maqueta elegida: como WhatsApp, barra suelta, etiqueta en el vídeo y comentarios en lista. La segunda está hecha y espera a R2 y a una prueba en iPhone; la cuarta, los avisos configurados.

@@ -244,8 +244,11 @@ test('un vídeo de 78 segundos entra recortado al minuto, y se elige qué minuto
   lasts(78)
   expect(p.getByText('1:00').parentElement).toHaveTextContent('1:00 · como mucho 1 minuto')
   // No se puede pasar del minuto: al alargar por el final, el principio no se mueve
-  fireEvent.keyDown(p.getByRole('button', { name: 'Mover el final' }), { key: 'ArrowRight' })
-  for (let i = 0; i < 10; i++) fireEvent.keyDown(p.getByRole('button', { name: 'Mover el principio' }), { key: 'ArrowRight' })
+  const start = p.getByRole('slider', { name: 'Mover el principio' }), end = p.getByRole('slider', { name: 'Mover el final' })
+  expect(end).toHaveAttribute('aria-valuetext', '60 segundos'); expect(end).toHaveAttribute('aria-valuemax', '78')
+  fireEvent.keyDown(end, { key: 'ArrowRight' })
+  for (let i = 0; i < 10; i++) fireEvent.keyDown(start, { key: 'ArrowRight' })
+  expect(start).toHaveAttribute('aria-valuetext', '2 segundos')
   await user.click(p.getByRole('button', { name: 'Enviar a Clara' }))
   await waitFor(() => expect(deliver).toHaveBeenCalled())
   const [f] = deliver.mock.calls[0]![0].files
@@ -281,6 +284,16 @@ test('un vídeo recibido enseña su portada, su duración y de qué ejercicio es
   expect(b).toHaveTextContent('0:12'); expect(b.closest('li')).toHaveTextContent('DominadasSerie 2 · 10 kg')
   await user.click(b)
   expect(screen.getByRole('dialog', { name: 'Vídeo' }).querySelector('video')).toHaveAttribute('src', `https://x/${video.path}`)
+})
+
+test('quien lo envía ve el trozo que ha mandado, no el vídeo entero', async () => {
+  URL.createObjectURL = vi.fn((b: Blob | MediaSource) => `blob:${(b as Blob).size}`)
+  const reduced = { blob: new Blob(['trozo'], { type: 'video/mp4' }), poster: new Blob(['p']), meta: { kind: 'video' as const, seconds: 20 } }
+  deliver.mockImplementationOnce((_o, _w, note) => { note({ files: [reduced] }); note({ progress: 0.6 }); return new Promise(() => {}) })
+  const { user, view } = await open(), p = await choose(view, mp4())
+  await user.click(p.getByRole('button', { name: 'Enviar a Clara' }))
+  await user.click(await screen.findByRole('button', { name: /Ver el vídeo/ }))
+  expect(screen.getByRole('dialog', { name: 'Vídeo' }).querySelector('video')).toHaveAttribute('src', 'blob:5')
 })
 
 test('a los 60 días queda dicho, y no se pide un archivo que ya no está', async () => {

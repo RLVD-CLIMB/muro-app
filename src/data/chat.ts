@@ -102,7 +102,7 @@ export async function deliver(o: Outgoing, wanted = () => true, note: Note = () 
       if ((e as { code?: string }).code === '23505') return sent()
       throw e
     }
-    if (!wanted()) throw new Error('Cancelado') // lo subido lo limpia la función al día siguiente
+    if (!wanted()) throw new Error('Cancelado') // lo subido se limpia solo a partir del día siguiente
     await sameAccount(o)
   }
   const { id, coach_id, client_id, session_log_id, body, reply_to, at_second } = o

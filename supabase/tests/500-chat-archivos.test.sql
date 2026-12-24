@@ -64,6 +64,19 @@ begin
   return next throws_ok($q$ select tests.reserva(2, '[{"n":0,"kind":"image","type":"image/jpeg","bytes":1}]') $q$, 'P0001', 'No queda sitio para más fotos ni vídeos. Elimina algún mensaje con vídeo.', 'con 8 GB entre todos, nadie');
 end $$;
 
+create function tests.test_500_los_topes_no_se_saltan() returns setof text language plpgsql as $$
+begin
+  perform tests.archivos_base();
+  insert into public.chat_files (path, message_id, coach_id, client_id, owner_id, kind, bytes)
+    values ('fijo/lleno', gen_random_uuid(), tests.uid('B'), tests.uid('C'), tests.uid('C'), 'video', 1024 * 1024 * 1024 - 100);
+  perform tests.as_user('C');
+  perform tests.reserva(1, '[{"n":0,"kind":"image","type":"image/jpeg","bytes":60}]');
+  return next lives_ok($q$ select tests.reserva(1, '[{"n":0,"kind":"image","type":"image/jpeg","bytes":60}]') $q$, 'volver a subir lo mismo no cuenta dos veces');
+  return next throws_ok($q$ select tests.reserva(1, '[{"n":1,"kind":"image","type":"image/jpeg","bytes":60}]') $q$, 'P0001', null, 'pedir otro archivo no olvida el que ya se subió');
+  perform tests.reserva(1, '[{"n":0,"kind":"image","type":"image/jpeg","bytes":1}]');
+  return next throws_ok($q$ select tests.reserva(2, '[{"n":0,"kind":"image","type":"image/jpeg","bytes":60}]') $q$, 'P0001', null, 'ni pedirlo más pequeño lo rebaja: el primer permiso aún vale');
+end $$;
+
 create function tests.test_500_ver_y_limpiar() returns setof text language plpgsql as $$
 begin
   perform tests.archivos_base();
@@ -74,6 +87,8 @@ begin
   select p, ('62000000-0000-0000-0000-00000000000' || m)::uuid, tests.uid('B'), tests.uid('C'), tests.uid('C'), 'image', 9, now() - hace from (values
     ('fijo/sigue', 1, interval '90 days'), ('v60/pasado', 1, interval '62 days'), ('fijo/eliminado', 2, interval '1 hour'),
     ('fijo/subiendo', 3, interval '1 hour'), ('fijo/de-nadie', 4, interval '2 days'), ('fijo/recien-eliminado', 2, interval '1 minute')) v(p, m, hace);
+  insert into public.chat_files (path, message_id, coach_id, client_id, owner_id, kind, bytes, created_at)
+    values ('fijo/cuenta-borrada', gen_random_uuid(), tests.uid('B'), gen_random_uuid(), tests.uid('B'), 'image', 9, now() - interval '1 hour');
   perform tests.as_user('B');
   return next set_eq($q$ select public.chat_files_to_see(array['fijo/sigue', 'fijo/inventado']) $q$, array['fijo/sigue'], 'el otro de la pareja lo ve, y solo lo que existe');
   return next throws_ok($q$ select * from public.chat_files $q$, '42501', null, 'la lista no se lee');
@@ -85,7 +100,8 @@ begin
   perform tests.as_anon();
   return next throws_ok($q$ select public.chat_files_to_see(array['fijo/sigue']) $q$, '42501', null, 'ni sin cuenta');
   perform tests.as_owner(); set local role service_role;
-  return next set_eq($q$ select public.chat_files_to_clean() $q$, array['v60/pasado', 'fijo/eliminado', 'fijo/de-nadie', 'fijo/recien-eliminado'], 'sobra lo eliminado, lo caducado y lo que se quedó a medias');
+  return next set_eq($q$ select public.chat_files_to_clean() $q$, array['v60/pasado', 'fijo/eliminado', 'fijo/de-nadie', 'fijo/recien-eliminado', 'fijo/cuenta-borrada'],
+    'sobra lo eliminado, lo caducado, lo que se quedó a medias y, sin esperar a mañana, lo de una cuenta borrada');
   perform public.forget_chat_files(array['fijo/eliminado', 'fijo/recien-eliminado']);
   reset role;
   return next set_eq($q$ select path from public.chat_files where path like '%eliminado' $q$, array['fijo/recien-eliminado'], 'lo recién subido se vuelve a borrar luego: su permiso de subida aún vale');

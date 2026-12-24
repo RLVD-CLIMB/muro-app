@@ -1,4 +1,5 @@
 import { allRows } from './allRows.ts'
+import { cleanChatMedia } from './chatMedia.ts'
 import { clearRequestPhotos } from './siteRequests.ts'
 import { supabase } from './supabase.ts'
 
@@ -56,6 +57,7 @@ export async function deleteUser(id: string, heir: string | null): Promise<void>
   check(error, 'No se pudo eliminar el usuario')
   // La base no puede borrar archivos: las fotos del rocódromo que pidió se quitan aparte
   await clearRequestPhotos(id)
+  void cleanChatMedia()
 }
 
 /** Un autor sin cuenta: nadie entra con él, solo guarda bloques. */

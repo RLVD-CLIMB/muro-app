@@ -102,7 +102,7 @@ test('enseña cuánto lleva, y guarda el vídeo ya reducido para no repetirlo si
   let note!: Note, no!: (e: Error) => void
   deliver.mockImplementationOnce((_o, _w, n) => { note = n; return new Promise((_ok, f) => { no = f }) })
   const seen: (number | undefined)[] = []
-  box.add(message('v', { files: [big] })); box.subscribe(() => seen.push(box.list('k', 'c')[0]?.progress))
+  box.add(message('v', { files: [big] })); await settle(); box.subscribe(() => seen.push(box.list('k', 'c')[0]?.progress))
   for (const progress of [0.101, 0.102, 0.35]) note({ progress })
   expect(seen).toEqual([0.1, 0.35])
   expect(saved.get('v')!.progress).toBeUndefined()
@@ -167,4 +167,36 @@ test('si el iPhone cierra el almacén con la app dormida, se abre otra vez', asy
   await deviceStore().put(message('a'))
   expect([opened, kept.length]).toEqual([2, 1])
   vi.unstubAllGlobals()
+})
+
+const video = (id: string) => message(id, { files: [{ blob: new Blob(['v']), meta: { kind: 'video' as const } }] })
+test('los archivos, de uno en uno y en su orden: el móvil no da para reducir varios vídeos a la vez', async () => {
+  const box = await open(), ends: (() => void)[] = []
+  deliver.mockImplementation((o) => o.files.length ? new Promise((ok) => ends.push(() => ok(arrived(o.id)))) : Promise.resolve(arrived(o.id)))
+  box.add(video('a')); box.add(video('b')); box.add(video('c')); box.add(message('texto'))
+  await settle()
+  expect(deliver.mock.calls.map(([o]) => o.id)).toEqual(['texto', 'a']) // un texto no espera
+  box.cancel('b'); ends[0]!(); await settle()
+  expect(deliver.mock.calls.map(([o]) => o.id)).toEqual(['texto', 'a', 'c']) // lo cancelado mientras esperaba no se envía
+  ends[1]!(); await settle()
+  expect(states(box)).toEqual([])
+})
+test('un vídeo parado un minuto entero suelta el turno y vuelve a esperar; mientras avance, no', async () => {
+  vi.useFakeTimers()
+  const box = createOutbox(store, deliver); await box.open('c')
+  let go!: Note, wanted!: () => boolean
+  deliver.mockImplementationOnce((_o, w, note) => { go = note; wanted = w; return new Promise(() => {}) })
+  box.add(video('a')); box.add(video('b'))
+  await vi.advanceTimersByTimeAsync(50_000); go({ progress: 0.1 })
+  await vi.advanceTimersByTimeAsync(50_000)
+  expect(states(box)).toEqual(['a subiendo', 'b subiendo'])
+  await vi.advanceTimersByTimeAsync(11_000)
+  expect(states(box)).toEqual(['a pendiente']) // y b ya salió
+  expect(wanted()).toBe(false) // lo que quedara subiendo se corta
+  go({ progress: 0.9 }); expect(box.list('k', 'c')[0]!.progress).not.toBe(0.9)
+})
+test('un vídeo que dejó por enviar la versión anterior, tal como salió de la cámara, se reduce como los demás', async () => {
+  online(false); saved.set('a', video('a')); saved.set('b', message('b', { files: [{ blob: new Blob(['v']), meta: { kind: 'video', seconds: 9 } }] }))
+  const box = await open()
+  expect(box.list('k', 'c').map((o) => o.files[0]!.cut)).toEqual([{ from: 0, to: 60 }, undefined])
 })

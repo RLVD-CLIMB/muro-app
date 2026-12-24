@@ -102,3 +102,14 @@ test('eliminar: los de antes se borran aquí; los de R2 los limpia la función',
   await removeChatMedia(['k/c/a.jpg', 'fijo/k/c/m/0.jpg'])
   expect(h.remove).toHaveBeenCalledWith(['k/c/a.jpg']); expect(h.invoke).toHaveBeenCalledWith('archivos', { body: { do: 'limpiar' } })
 })
+
+test('un tropiezo del servicio no es un no: se vuelve a intentar solo, y no se enseña en inglés', async () => {
+  const go = () => uploadChatFiles(m, [{ blob: jpg, meta: { kind: 'image' as const } }], yes, () => {}).then(() => null, (e: Error) => e)
+  for (const [status, body] of [[500, { message: 'No se pudo preparar el archivo' }], [503, { code: 'BOOT_ERROR', message: 'Function failed to start' }], [546, { code: 'WORKER_LIMIT', message: 'Function failed' }]] as const) {
+    refuse(status, body)
+    const e = await go()
+    expect(e).not.toBeInstanceOf(MediaError); expect((e!.cause as Error).message).toBe('network')
+  }
+  refuse(503, { message: 'Las fotos y los vídeos aún no están activados' })
+  expect(await go()).toBeInstanceOf(MediaError)
+})

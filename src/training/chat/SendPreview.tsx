@@ -128,7 +128,11 @@ function Trimmer({ url, length, cut: { from, to }, t, onGrab, onCut }: { url: st
     onCut({ from: f, to: f + g.to - g.from }, f)
   }
   const drop = () => { grab.current = null }
-  const key = (e: KeyboardEvent) => (e.key === 'ArrowLeft' ? -0.2 : e.key === 'ArrowRight' ? 0.2 : 0)
+  const key = (e: KeyboardEvent) => (/ArrowLeft|ArrowDown/.test(e.key) ? -0.2 : /ArrowRight|ArrowUp/.test(e.key) ? 0.2 : 0)
+  const slider = (s: number) => {
+    const at = Math.round(s * 10) / 10
+    return { type: 'button', role: 'slider', 'aria-valuemin': 0, 'aria-valuemax': Math.round(length * 10) / 10, 'aria-valuenow': at, 'aria-valuetext': `${at.toLocaleString('es')} segundos` } as const
+  }
   const drag = { onPointerMove: move, onPointerUp: drop, onPointerCancel: drop }
   return (
     <div className="w-recorta">
@@ -136,8 +140,8 @@ function Trimmer({ url, length, cut: { from, to }, t, onGrab, onCut }: { url: st
         {Array.from({ length: FRAMES }, (_, i) => <span key={i} style={{ backgroundImage: frames[i] && `url(${frames[i]})` }} />)}
         <i className="w-fuera" style={{ left: 0, width: pct(from) }} /><i className="w-fuera" style={{ left: pct(to), right: 0 }} />
         <div className="w-marco" style={{ left: pct(from), width: pct(to - from) }} onPointerDown={(e) => down('all', e)} {...drag}>
-          <button type="button" className="w-asa de" aria-label="Mover el principio" onPointerDown={(e) => down('from', e)} {...drag} onKeyDown={(e) => { const d = key(e); if (d) moveFrom(from + d) }} />
-          <button type="button" className="w-asa a" aria-label="Mover el final" onPointerDown={(e) => down('to', e)} {...drag} onKeyDown={(e) => { const d = key(e); if (d) moveTo(to + d) }} />
+          <button {...slider(from)} className="w-asa de" aria-label="Mover el principio" onPointerDown={(e) => down('from', e)} {...drag} onKeyDown={(e) => { const d = key(e); if (d) moveFrom(from + d) }} />
+          <button {...slider(to)} className="w-asa a" aria-label="Mover el final" onPointerDown={(e) => down('to', e)} {...drag} onKeyDown={(e) => { const d = key(e); if (d) moveTo(to + d) }} />
         </div>
         <b className="w-aguja-r" style={{ left: pct(Math.min(t, length)) }} />
       </div>

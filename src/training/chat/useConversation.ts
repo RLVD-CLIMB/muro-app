@@ -25,7 +25,7 @@ export function useConversation(coach: string, client: string, me: string, onRea
   const [failed, setFailed] = useState(false)
   const [out, setOut] = useState<Outgoing[]>([])
   // Lo que se envía se ve del móvil desde el principio, y después no hace falta volver a bajarlo
-  const blobs = useRef(new Map<string, string>())
+  const blobs = useRef(new Map<Blob, string>())
   const [local, setLocal] = useState<Record<string, string>>({})
   const box = useRef<Outbox | null>(null)
   const live = useRef<ReturnType<typeof watchChat> | null>(null)
@@ -77,8 +77,12 @@ export function useConversation(coach: string, client: string, me: string, onRea
       const sync = (sent?: Message) => {
         if (sent?.coach_id === coach && sent.client_id === client) put(sent)
         const mine = b.list(coach, client), n = blobs.current.size
-        for (const o of mine) o.files.forEach((f, i) => { const k = `${o.id}-${i}`; if (!blobs.current.has(k)) blobs.current.set(k, URL.createObjectURL(f.blob)) })
-        if (blobs.current.size !== n) setLocal(Object.fromEntries(blobs.current))
+        // Al recortarlo, el archivo cambia: se enseña el trozo que se manda, no el vídeo entero
+        const own = mine.flatMap((o) => o.files.map((f, i) => {
+          if (!blobs.current.has(f.blob)) blobs.current.set(f.blob, URL.createObjectURL(f.blob))
+          return [`${o.id}-${i}`, blobs.current.get(f.blob)!]
+        }))
+        if (blobs.current.size !== n) setLocal((l) => ({ ...l, ...Object.fromEntries(own) }))
         setOut(mine)
       }
       stop = b.subscribe(sync)

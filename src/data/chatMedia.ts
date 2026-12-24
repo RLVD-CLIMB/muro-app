@@ -58,8 +58,9 @@ async function ask<T>(body: object): Promise<T> {
   const res: unknown = error.context
   if (!(res instanceof Response)) throw new Error('No se pudo conectar', { cause: res ?? error })
   const { code, message } = await res.json().catch(() => ({})) as { code?: string; message?: string }
-  const told = message && code !== '23505' && code !== '42501' // esos los entiende quien envía, no la persona
-  throw Object.assign(told ? new MediaError(message) : new Error(message ?? 'No se pudo preparar el archivo'), { code })
+  // Solo se enseña lo que la persona puede arreglar. Un tropiezo del servicio es como quedarse sin red: se vuelve a intentar solo
+  const told = message && (code ? ['P0001', '22023'].includes(code) : res.status === 503)
+  throw Object.assign(told ? new MediaError(message) : new Error(message ?? 'No se pudo preparar el archivo', { cause: res.status >= 500 ? new Error('network') : undefined }), { code })
 }
 
 /** Con `fetch` no se sabe cuánto lleva. */
@@ -96,10 +97,12 @@ export const inR2 = (path: string) => /^(v60|fijo)\//.test(path)
 /** Los de antes, por un lado; los de R2, por otro */
 const split = (paths: string[]) => [paths.filter((p) => !inR2(p)), paths.filter(inR2)] as const
 
-/** Si puede: el mensaje ya está vacío. Si falla, lo de R2 lo limpia la siguiente subida de cualquiera. */
+/** Borra de R2 lo que ya no es de nadie. Si falla, lo hace la siguiente vez que alguien suba algo o abra un chat con archivos. */
+export const cleanChatMedia = (): Promise<void> => ask({ do: 'limpiar' }).then(() => {}, () => {})
+/** Si puede: el mensaje ya está vacío. */
 export async function removeChatMedia(paths: string[]): Promise<void> {
   const [old, r2] = split(paths)
-  await Promise.all([old.length && supabase.storage.from(OLD_BUCKET).remove(old), r2.length && ask({ do: 'limpiar' })]).catch(() => {})
+  await Promise.all([old.length && supabase.storage.from(OLD_BUCKET).remove(old), r2.length && cleanChatMedia()]).catch(() => {})
 }
 
 /** Direcciones temporales para ver los adjuntos: los dos almacenes son privados. */

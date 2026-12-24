@@ -10,7 +10,7 @@ Lo que costó descubrir y no debe repetirse. Cada línea es un hecho comprobado,
 
 ## Pruebas
 - La copia local (`muro-copia`, puerto 5190) es el sitio para probar flujos que escriben. `npm run dev` (5173) usa la base real: el 2026-12-02 se publicó una pared de examen desde ahí y la web real cambió de pared activa.
-- El navegador integrado no reproduce los fallos de Safari ni de Android. Para imagen, canvas, modelos o rendimiento, pide prueba en el móvil. En Android la app va mucho más lenta que en iPhone; está sin medir (ver `app.md`).
+- El navegador integrado no reproduce los fallos de Safari ni de Android. Para imagen, canvas, modelos o rendimiento, pide prueba en el móvil. La lentitud de Android sí se puede reproducir en el ordenador (ver «Rendimiento y limpieza»).
 - Módulos que mockean `../data/problems.ts` rompen si importas funciones nuevas de ahí: ponlas en un archivo propio (por eso existe `src/data/variants.ts`) y mockéalo en el test.
 - `file://` no ejecuta scripts en el navegador integrado: sirve con `python3 -m http.server`.
 - En macOS, `sed -i ''`. `tsc` estricto pide `!` al indexar arrays.
@@ -79,3 +79,10 @@ Lo que costó descubrir y no debe repetirse. Cada línea es un hecho comprobado,
 - El móvil solo reproduce movimientos ya calculados. Calcularlos en vivo costaba hasta 12 ms por fotograma en un ordenador.
 - Medir no basta: con todas las medidas en verde había manos lejos de su apoyo y cuerpos flotando. Mirar fotogramas seguidos y medir también lo que falta para tocar.
 - El arrastre lateral es para girar la figura; la hoja solo se arrastra en vertical.
+
+## Rendimiento y limpieza (2026-12-24)
+- Para ver en el ordenador la lentitud de un Android: Chromium con `--use-angle=swiftshader` (pinta sin tarjeta gráfica), CPU 4 veces más lenta y densidad 2,6. Con tarjeta gráfica todo va a 60 fps y no se ve nada.
+- Mover un elemento con `transform` sin capa propia lo repinta entero en cada fotograma. `will-change` solo mientras se mueve: fijo, se ve borroso al ampliar.
+- Una clase puede formarse por partes (`role-${r}`): buscar el nombre entero no la encuentra. Antes de borrar estilos, mirar los prefijos y leer la lista a mano.
+- Dos ramas abiertas pueden coger el mismo número de migración, y la segunda se saltaría sin avisar. Mirar `git ls-tree` de todas las ramas antes de numerar.
+- Los recorridos enteros con un guion (crear, publicar, sustituir, entrar como cada persona) sacaron seis fallos que no veía ninguna prueba suelta.

@@ -1,18 +1,31 @@
 # Carril: App general (bloques, muro, administración, comunidad)
 
-Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-23.
+Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-24.
 
 El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `rediseno` (carpeta `../muro-rediseno`) sigue enlazada a la base de pruebas `spraywall-pruebas` y su vista previa es `https://rediseno.spraywall-3sg.pages.dev`: sirve para probar lo siguiente antes de publicarlo.
 
 ## Estado
-Todo el código está en `main` y desplegado en Cloudflare (2026-12-23, `ad2dae6`). Migraciones aplicadas en `muro-dev` hasta `20270115130000_sitios_sin_paredes.sql` (2026-12-23). GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
+La app principal lleva todo lo de abajo marcado como publicado (`c0c8291`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270116100000_guia.sql`. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
 
-## Hecho sin publicar (2026-12-23, rama `rediseno`): la guía por pantallas
-Plan: `docs/superpowers/plans/2026-12-23-guia-por-pantallas.md`. **Falta el permiso del usuario para publicar.**
+## Hecho sin publicar (2026-12-24, rama `rediseno`): ensayo general, Android y limpieza
+**Falta el permiso del usuario.** En la base real: `20270117100000_sustituir_pared.sql` y `20270117110000_bloque_de_pared_sustituida.sql`. Solo cambian funciones; primero la base y después la app. No rompe versiones abiertas.
+- **Cambio de muro.** Hoy, en la app publicada, «+ Pared nueva» copia el público/privado del **sitio**, no el de la pared activa. Si la pared es pública y el sitio privado, la nueva nace privada y al sustituir nadie la ve sin código. En la rama: la nueva empieza como la activa, se avisa si cambia quién la ve, y entre privadas pasan los accesos y vale el cartel ya impreso (`private.replace_walls`). **Hasta publicarlo, elegir «Público» antes de pulsar «+ Pared nueva».**
+- **Bloque marcado en la pared recién sustituida:** el mensaje dice que el muro ha cambiado.
+- **Alta de un rocódromo:** «Montar la pared» retoma la pared vacía que quedó a medias en vez de crear otra; el cartel ya no dice que el código cambia; un muro recién estrenado ofrece «Crear uno»; un bloque de una pared antigua dice que es solo para consultar.
+- **Probado:** los dos recorridos enteros en la copia local (490 presas detectadas con foto real) y en la base de pruebas (`450-cambio-de-muro`, `460-alta-completa`). Sin probar: entrar con contraseña y subir las fotos contra un servidor real.
+- **Android:** ver «Rendimiento al marcar presas».
+- **Limpieza:** 133 clases CSS y seis funciones sin uso, y el respaldo sin `my_profile()`. 71 pantallas comparadas antes y después: iguales.
+- **Al unir con `claude/revision-2312-119eab`:** chocan `SiteRequestPage.tsx` y `maquetas.css` (allí quedarse sin las reglas de clases que ya nadie usa). Las migraciones no: las de aquí se renumeraron porque las dos ramas tenían `20270116110000`.
+
+## Socios de un rocódromo: maquetas hechas (2026-12-24), falta elegir
+Que el rocódromo ponga la Básica a su gente. Tres formas: **A** el código de la pared ya la da, con un tope; **B** la persona lo pide al escanear y el rocódromo acepta (recomendada); **C** un enlace por persona. Igual en las tres: la Básica vale mientras la ponga alguien; si además se paga, se avisa y decide la persona; dejar de ser socio es solo lectura. Fuente en `dev-demo/maqueta-socios/` (ignorada por git). Nada programado.
+
+## Publicado (2026-12-24): la guía por pantallas
+Plan: `docs/superpowers/plans/2026-12-23-guia-por-pantallas.md`. **Falta que el usuario la pruebe en iPhone.**
 - **Qué es:** la primera vez que alguien con cuenta entra en Bloques, Crear, Comunidad, Perfil, Entreno (como deportista y como entrenador) o la carpeta de su rocódromo, la app ilumina sus botones uno a uno. 22 avisos; textos y a qué apuntan, en `src/lib/guide.ts`.
 - **Para añadir un aviso:** una entrada en `GUIDE` con un `id` nuevo y un `data-guia` en el botón. Quien ya vio los demás verá solo ese. No cambiar un `id`: volvería a salir a todos.
 - **Cuándo sale** (`src/ui/Guide.tsx`): con la pantalla quieta, con cobertura y sin nada más abierto. Un botón que no está no se explica; su aviso espera a otra visita.
-- **Lo visto** va en `profiles.guides_seen` (`20270116100000_guia.sql`, aplicada **solo en la base de pruebas**). «Ver la guía otra vez», en Perfil, lo vacía.
+- **Lo visto** va en `profiles.guides_seen` (`20270116100000_guia.sql`). «Ver la guía otra vez», en Perfil, lo vacía.
 - **Sustituye** a la hoja «Cómo crear un bloque».
 - **Comparada con la maqueta:** a 390 px, 21 de 22 avisos iguales. El de «Lee el bloque» rodea el bloque entero, y la maqueta cortaba el pie de la salida. A 320 px la app sube la página para no tapar lo que explica, y la maqueta lo tapaba.
 - **Pendiente menor:** en una pantalla de 320 × 568 con la letra al máximo, el aviso de «Prepárame un plan» tapa casi todo el botón. Sin probar en iPhone.
@@ -36,7 +49,6 @@ Plan: `docs/superpowers/plans/2026-12-23-administrador-de-sitio.md`. **Falta que
 - **Despedida del muro:** último día **opcional** (`wall_versions.ends_on`, `20270114090000`) en Paredes → ⋯; aviso en Comunidad dos semanas antes y dos después, página `/despedida/:id`. No apaga la pared.
 - **Detalles de la revisión:** confirmaciones en hoja propia (`src/ui/ask.ts`; no usar `window.confirm`), datos internos del perfil ajeno cerrados (`20270114110000`, `my_profile()` y `client_levels()`), tamaños de letra y redondeos unificados, pestañas naranjas también en Entreno.
 - **Figura 3D de Entreno** y 84 ejercicios nuevos: ver `personaje-3d.md`.
-- **Por limpiar:** el respaldo sin `my_profile()` de `src/data/profiles.ts` ya no hace falta (la migración está en las dos bases).
 - **Probado por el usuario** el 2026-12-23, sin fallos.
 - **Descartado por ahora:** novedades al abrir, «lo estoy probando», «¿qué hago hoy?», trucos por bloque y sesión en grupo.
 - Sin hacer: el límite de intentos de contraseña sigue siendo el de Supabase (el gancho para uno propio es de planes superiores).
@@ -58,15 +70,23 @@ Plan: `docs/superpowers/plans/2026-12-23-administrador-de-sitio.md`. **Falta que
 ## Rendimiento al marcar presas (2026-12-13)
 Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cada toque tardaba ~550 ms (~100 ms a velocidad normal) y era casi todo React rehaciendo las ~470 presas, no el dibujo. Máscaras, `backdrop-filter`, `non-scaling-stroke`, foco y fotos **no** cambian nada en esa prueba (se apagaron uno a uno). Arreglo: `HoldShapeView` y `HoldItem` (en `WallViewer`) con `memo`. Resultado: ~160 ms (~33 ms normal), sin tareas largas. Medido contra el servidor de desarrollo, que exagera; sigue sin comprobarse en un Android real.
 **Zoom y arrastre en el creador** (lo que vio el usuario): Chromium de escritorio no reproduce la lentitud (60 fps en todo), pero apagando piezas una a una, solo los 474 contornos grises de las presas sin marcar cambiaban el trabajo de capas y rasterizado (×4). El creador es la única pantalla que los dibuja todos (`showAllHolds`). Ahora van juntos en un `<path>` por panel (`NeutralHolds` en `HoldShape.tsx`): 1.561 → 21 nodos SVG, capas ~90 → ~19 ms, rasterizado ~16 → ~4 ms durante el gesto. Las presas marcadas, sugeridas, finas o arrastradas siguen siendo elementos propios.
+**Android (2026-12-24, rama `rediseno`):** la lentitud se reproduce en el ordenador pintando sin tarjeta gráfica (receta en `aprendizajes.md`). La causa: el muro no tenía capa propia, así que cada fotograma de un gesto lo volvía a pintar entero, y cada toque repintaba las 474 presas grises. Las fotos grandes no eran. Arreglo: `.wall-content.moving` con `will-change` solo mientras se mueve y solo fuera de iPhone; las presas grises van por zonas de 500 px (`NeutralHolds`), y la máscara de cada presa marcada mide lo que ella.
+
+| Crear, 412 px, CPU 4× | Antes | Ahora |
+|---|---|---|
+| Pellizco: trabajo de pintar | 99.600 ms | 3.610 ms |
+| Pellizco: fotogramas tarde | 40 de 102 | 0 |
+| Arrastre: trabajo de pintar | 86.214 ms | 4.621 ms |
+| Seis toques | 13.955 ms | ~6.500 ms |
+
+En Bloques, de 51.500 a ~11.000 ms; lo que queda es el difuminado de la cabecera y la tarjeta. **Falta confirmarlo en un Android de verdad.**
 
 ## Pendiente
 - **26-12:** apagar GitHub Pages (Settings → Pages), quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`) y `deploy.yml`.
-- **Tutorial por pantallas** para gente nueva: maquetas primero (pedido el 2026-12-23).
-- **Socios de un rocódromo** (`site_members`): sin plan. Falta decidir qué pasa si alguien paga la Básica y además la recibe del rocódromo.
+- **Socios de un rocódromo:** falta que el usuario elija forma (ver arriba).
 - **Probar en iPhone con cuentas reales:** gestos y cierre de la ficha, hojas, mapa, favoritos, sitios bloqueados, alta con código, pared pública/privada y gráfica de progreso.
 - La política de privacidad no la ha revisado nadie con conocimientos legales; la app no comprueba la edad.
-- Limpieza: las funciones `guest_wall` y `guest_sample` ya no las usa la app; CSS `.site-card`/`.active-site` sin uso.
-1. **Rendimiento en Android (sin medir en móvil real; ver arriba lo ya medido):** muy lento en Android y fluido en iPhone, sobre todo al crear un bloque. Medido en escritorio: el JavaScript tarda 1–2 ms por toque, el coste está en el repintado (474 presas, 1.561 nodos SVG, fotos de 1762×3993). Sospechosos, por orden: máscaras SVG de las presas marcadas (`HoldShapeView` crea una `mask` con un rectángulo de 2e6 por presa; probar un `clipPath` con `evenodd`), 489 trazos `non-scaling-stroke`, y las fotos grandes sin versión reducida. **Hace falta medir en un móvil real** (el navegador integrado no sirve; su temporización salió cuantizada). Los tests de `HoldShape` buscan `[mask]`: cambiarlos si se cambia la técnica.
+1. **Android:** arreglado en `rediseno` según las medidas de arriba; falta que alguien lo pruebe en un Android de verdad.
 2. **Insignias** «25 bloques» y «5 en un día» solo existen en la copia 5190; en la base real están las 4 de siempre.
 
 ## Auditoría del 2026-12-04: hallazgos medios (revisado 2026-12-13)

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Router, UNSAFE_createBrowserHistory as createBrowserHistory } from 'react-router'
 import { calm, currentTab, direction, placeOf, slidePill } from './motion.ts'
+import { takeDetour, trail } from './trail.ts'
 
 // Las pantallas que se cargan aparte se traen en un rato libre: así no se llega a un «Cargando…»
 const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500))
@@ -17,7 +18,11 @@ export function MotionRouter({ basename, children }: { basename: string; childre
     // Si el propio móvil ya ha animado el gesto de volver, no se repite
     const pop = (e: PopStateEvent) => { swiped.current = Boolean((e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition) }
     addEventListener('popstate', pop, true)
+    trail.note(history.location)
     const stop = history.listen(({ action, location }) => {
+    const to = action === 'POP' ? takeDetour() : null
+    if (to) return history.replace(to)
+    trail.note(location)
     const nav = direction(shown.current, placeOf(location))
     shown.current = placeOf(location)
     const next = { action, location }

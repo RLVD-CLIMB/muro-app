@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router'
+import { NavLink } from 'react-router'
+import { BackLink } from './BackLink.tsx'
 
 const ICONS = {
   comunidad: 'M7 4h10v5a5 5 0 0 1-10 0ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6',
@@ -61,7 +62,7 @@ export function TrainingBar({ items, current, onChange, badges }: {
 }) {
   return (
     <nav className="tab-bar training-bar" aria-label="Apartados de Entreno">
-      <Link to="/" className="back-wall"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Muro</Link>
+      <BackLink to="/" className="back-wall" label="Muro" />
       <div role="tablist" style={{ flexGrow: items.length }}>
         {items.map(([id, label]) => (
           <button key={id} type="button" role="tab" data-guia={id} aria-selected={current === id} aria-current={current === id ? 'page' : undefined} onClick={() => onChange(id)}>

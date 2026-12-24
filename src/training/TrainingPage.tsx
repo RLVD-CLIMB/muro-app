@@ -10,8 +10,10 @@ import { listLastMessages, listUnread, watchInbox } from '../data/chat.ts'
 import type { Message } from '../lib/chat.ts'
 import { clientLevels, listGroups, listLinks, listPlans, respondInvite, type Group, type Link, type Plan } from '../data/training.ts'
 import { Guide } from '../ui/Guide.tsx'
+import { BackLink } from '../ui/BackLink.tsx'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
+import { useUp } from '../ui/trail.ts'
 import { longDate } from './Calendar.tsx'
 import { Conversation } from './chat/Conversation.tsx'
 import { Conversations, type Talk } from './chat/Conversations.tsx'
@@ -96,14 +98,17 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const coach = Boolean(profile!.is_coach)
   const planner = coach || Boolean(profile!.is_self_coached)
   const [data, setData] = useState<TrainingData>()
-  // La pestaña va en la dirección: cada cambio es un paso del historial y «atrás» vuelve a la anterior
+  // La pestaña va en la dirección. «Atrás» desde cualquiera vuelve a Hoy, no a todas las que se han visto
   const [params, setParams] = useSearchParams()
+  const up = useUp()
   const goBack = useBack()
   // Los ejercicios del entrenador están dentro de Planes; la dirección de antes sigue valiendo
   const library = coach && params.get('tab') === 'biblioteca'
   const tab = library ? 'planes' : params.get('tab') ?? undefined
   const view = library ? 'ejercicios' : params.get('ver') ?? undefined
-  const setTab = (t: string) => { if (t !== tab || view) setParams({ tab: t }) }
+  const setTab = (t: string) => { if (t !== tab || view) up(`/entreno?tab=${t}`) }
+  /** Lo que se abre encima de una pestaña (el chat, editar el plan): «atrás» vuelve a ella */
+  const over = (t: string) => setParams({ tab: t })
   const [error, setError] = useState<string | null>(null)
   const [planDay, setPlanDay] = useState<string>()
   const [asking, setAsking] = useState(false)
@@ -156,7 +161,10 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const subtitle = {
     hoy: longDate(today), marcas: 'Cómo vas mejorando', biblioteca: 'Toca uno para ver cómo se hace', entrenador: pending, mensajes: pending,
   }[current as string]
-  const go = (t: string) => { setPlanDay(undefined); setTab(t) }
+  const go = (t: string) => { setPlanDay(undefined); if (t === 'entrenador' && t !== tab) over(t); else setTab(t) }
+  // Sin pestaña en la dirección, se le pone la que se ve: así «atrás» la reconoce
+  const unnamed = data && current && !params.get('tab')
+  useEffect(() => { if (unnamed) setParams((p) => { p.set('tab', current); return p }, { replace: true }) }, [unnamed, current, setParams])
 
   const fromCoach = unread.filter((m) => m.client_id === me)
   const fromClients = unread.filter((m) => m.coach_id === me)
@@ -194,12 +202,14 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   }
   return (
     <main className="narrow training">
+      {editing && <div className="nav-top"><BackLink to="/entreno?tab=plan" label="Tu plan" /></div>}
       {!own && (editing && current === 'biblioteca' ? (
         <div className="title-row">
           <h1>{title}</h1>
           <button type="button" className="plus" aria-label="Ejercicio nuevo" onClick={() => setAdding(true)}>+</button>
         </div>
-      ) : <h1>{data ? title : 'Entreno'}</h1>)}
+      ) : data && current === 'mensajes' ? <div className="title-row con-flecha"><BackLink to="/entreno?tab=resumen" label="" name="Volver a Hoy" /><h1>{title}</h1></div>
+        : <h1>{data ? title : 'Entreno'}</h1>)}
       {!own && data && subtitle && <p className="muted page-sub">{subtitle}</p>}
       {/* Como en la maqueta: a la altura del título. En «Plan» ese hueco es del lápiz */}
       {!own && current !== 'plan' && !editing && <ProfileButton />}
@@ -227,15 +237,15 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
       {data && !current && <Intro name={profile!.display_name} />}
       {editing && (
         <div className="seg" role="group" aria-label="Qué editar">
-          <button type="button" aria-pressed={current === 'planes'} onClick={() => setTab('planes')}>Planes</button>
-          <button type="button" aria-pressed={current === 'biblioteca'} onClick={() => setTab('biblioteca')}>Ejercicios</button>
+          <button type="button" aria-pressed={current === 'planes'} onClick={() => setParams({ tab: 'planes' }, { replace: true })}>Planes</button>
+          <button type="button" aria-pressed={current === 'biblioteca'} onClick={() => setParams({ tab: 'biblioteca' }, { replace: true })}>Ejercicios</button>
         </div>
       )}
       {starting && <Onboarding me={me} today={today} onDone={() => { void load(); go('hoy') }} />}
       {data && current === 'hoy' && !starting && <Today plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null}
         onDay={(d) => { setPlanDay(d); setTab('plan') }} onReplaced={() => { void load() }} />}
       {data && current === 'plan' && !starting && <MyPlan plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null} start={planDay} onReplaced={() => { void load() }}
-        onEdit={planner ? () => setTab('planes') : undefined} />}
+        onEdit={planner ? () => (coach ? setTab('planes') : over('planes')) : undefined} />}
       {data && current === 'marcas' && <MyMarks clientId={me} today={today} />}
       {data && (current === 'marcas' || (current === 'hoy' && !starting)) && <ClimbList key={current} clientId={me} today={today} />}
       {data && current === 'entrenador' && <Conversations talks={myTalks} me={me} unread={fromCoach} />}

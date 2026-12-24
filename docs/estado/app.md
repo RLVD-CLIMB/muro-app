@@ -7,6 +7,17 @@ El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `red
 ## Estado
 La app principal lleva todo lo de abajo marcado como publicado (`2ae13c8`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270117130000_tipos_de_cuenta.sql`; la base de pruebas, a la par. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
 
+## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): arreglos de la revisión del 23
+Los tres primeros ya están publicados (`6333d01`, con `20270115150000_ascensiones_sin_cambios.sql` aplicada en `muro-dev`): abrir sin cobertura con el acceso caducado, cerrar sesión sin red y no mover ascensiones. **Falta el permiso del usuario para publicar el resto:**
+- **Sin cobertura:** lo que la base rechaza al enviarlo se guarda con su nombre hasta que la persona lo lee (`pendingQueue.ts`, `OfflineBanner`). Con la memoria llena, cede la copia de lectura.
+- **Quien lleva un rocódromo** borra bloques de sus paredes, pide otro (`/mi-rocodromo?otro`) y, desde el mapa, entra en su carpeta si aún no tiene paredes.
+- **Hacer pública o privada** una pared publicada pregunta antes. «Personas» sale con cualquier pared privada publicada.
+- **Hojas y foto ampliada** llevan el foco dentro y lo devuelven al cerrarse (`useFocusBack.ts`).
+- **Al borrar una cuenta** (`20270116110000_cuentas_borradas.sql`, sin aplicar) se va su sitio pendiente sin paredes, y «Borrar fotos sin usar» encuentra lo que dejó en `chat-media`, `exercise-photos` y `site-requests` (`left_behind_files()`, solo el principal).
+- **Avisos de la base:** `dbMessage.ts` solo enseña los que escribimos nosotros; usarlo en vez de `error.message`.
+- **Medidas a 320, 360 y 390 px, claro y oscuro:** etiquetas pequeñas por encima de 4,5 de contraste; estrellas de 44 px (41 a 320); la barra de Usuarios baja los dos botones juntos si no cabe.
+- **La prueba 030 falla en la base de pruebas** (`test_44`) también sin estos cambios; en `muro-dev` pasa.
+
 ## Publicado (2026-12-24): ensayo general, Android y limpieza
 En la base real: `20270117100000_sustituir_pared.sql`, `20270117110000_bloque_de_pared_sustituida.sql` y `20270117120000_identificador_de_pared.sql` (el identificador de una pared lo pone la base, no quien la crea; pruebas en `480-ataques-administrador`). **Falta que alguien pruebe Crear en un Android de verdad.**
 - **Cambio de muro.** «+ Pared nueva» copiaba el público/privado del **sitio**, no el de la pared activa: con la pared pública y el sitio privado, la nueva nacía privada y nadie la veía sin código. Ahora la nueva empieza como la activa, se avisa si cambia quién la ve, y entre privadas pasan los accesos y vale el cartel ya impreso (`private.replace_walls`). Ya no hace falta elegir «Público» antes.
@@ -15,7 +26,6 @@ En la base real: `20270117100000_sustituir_pared.sql`, `20270117110000_bloque_de
 - **Probado:** los dos recorridos enteros en la copia local (490 presas detectadas con foto real) y en la base de pruebas (`450-cambio-de-muro`, `460-alta-completa`). Sin probar: entrar con contraseña y subir las fotos contra un servidor real.
 - **Android:** ver «Rendimiento al marcar presas».
 - **Limpieza:** 133 clases CSS y seis funciones sin uso, y el respaldo sin `my_profile()`. 71 pantallas comparadas antes y después: iguales.
-- **Al unir con `claude/revision-2312-119eab`:** chocan `SiteRequestPage.tsx` y `maquetas.css` (allí quedarse sin las reglas de clases que ya nadie usa). Las migraciones no chocan, pero su `20270116110000` es anterior a las ya aplicadas y necesitará `--include-all`. Los tipos de cuenta tocan también `VersionsPage`, `AscentSheet` y `SitePickerPage`: revisar ahí.
 
 ## Tipos de cuenta: lo que decide qué puede hacer cada uno (publicado el 2026-12-24)
 Decisión del usuario; sustituye a lo dicho antes sobre los socios. Los permisos dependen solo del tipo de cuenta: **un rocódromo no acepta a nadie ni da la Básica**, y el código de la pared solo abre la pared.
@@ -52,7 +62,7 @@ Plan: `docs/superpowers/plans/2026-12-23-administrador-de-sitio.md`. **Falta que
 - **Invitar con un enlace** (carpeta del sitio → «Quién lo lleva»): una persona, 7 días. En la base solo se guarda su huella (`site_invites`). `/llevar-rocodromo#…` crea la cuenta sin pedir el código del grupo.
 - **Su carpeta** (`/admin/paredes/:id`): paredes, códigos y carteles, y «Personas» (nombre, paredes y desde cuándo; nunca grados ni email), con «Quitar».
 - **Un sitio aprobado sin paredes publicadas** solo lo ven quien lo lleva y el administrador (`20270115130000`).
-- **Pendiente menor:** no hay lista de enlaces pendientes para anularlos (caducan solos); «Buscar fotos sueltas» no mira `site-requests`.
+- **Pendiente menor:** no hay lista de enlaces pendientes para anularlos (caducan solos).
 
 ## Publicado (2026-12-23, segunda tanda)
 - **«¡Hecho!» sin cobertura:** `src/data/pendingAscents.ts` lo guarda en el móvil (por cuenta) y lo envía al volver la red; el id nace en el móvil para que no se duplique. Avisa `OfflineBanner`.

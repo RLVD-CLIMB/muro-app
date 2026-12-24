@@ -482,35 +482,97 @@ export type Database = {
           },
         ]
       }
+      message_reads: {
+        Row: {
+          client_id: string
+          coach_id: string
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          coach_id: string
+          read_at: string
+          user_id?: string
+        }
+        Update: {
+          client_id?: string
+          coach_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_reads_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_reads_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
+          at_second: number | null
           attachments: NonNullable<Json>
           body: string
           client_id: string
+          client_reaction: string | null
           coach_id: string
+          coach_reaction: string | null
           created_at: string
+          deleted_at: string | null
+          edited_at: string | null
           id: string
+          reply_to: string | null
           sender_id: string
           session_log_id: string | null
         }
         ComputedFields: never
         Insert: {
+          at_second?: number | null
           attachments?: NonNullable<Json>
           body: string
           client_id: string
+          client_reaction?: string | null
           coach_id: string
+          coach_reaction?: string | null
           created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
           id?: string
+          reply_to?: string | null
           sender_id?: string
           session_log_id?: string | null
         }
         Update: {
+          at_second?: number | null
           attachments?: NonNullable<Json>
           body?: string
           client_id?: string
+          client_reaction?: string | null
           coach_id?: string
+          coach_reaction?: string | null
           created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
           id?: string
+          reply_to?: string | null
           sender_id?: string
           session_log_id?: string | null
         }
@@ -528,6 +590,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_reply_fkey"
+            columns: ["reply_to", "coach_id", "client_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id", "coach_id", "client_id"]
           },
           {
             foreignKeyName: "messages_sender_id_fkey"
@@ -1296,6 +1365,12 @@ export type Database = {
       }
       create_generic_user: { Args: { name: string }; Returns: string }
       delete_my_account: { Args: never; Returns: undefined }
+      delete_message: { Args: { m: string }; Returns: undefined }
+      edit_message: {
+        Args: { m: string; new_body: string }
+        Returns: undefined
+      }
+      react_message: { Args: { emoji: string; m: string }; Returns: undefined }
       delete_problem: { Args: { p: string }; Returns: undefined }
       delete_user: { Args: { heir?: string; u: string }; Returns: undefined }
       delete_wall: { Args: { v: string }; Returns: string[] }

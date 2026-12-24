@@ -1,14 +1,10 @@
 // Los mensajes entre entrenador y cliente: leerlos, enviarlos, cambiarlos y verlos llegar en vivo.
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { plain, type Message } from '../lib/chat.ts'
 import { unreadMessages, type Read } from '../lib/training.ts'
 import { removeChatMedia, uploadChatMedia } from './chatMedia.ts'
 import { cached, isNetworkFailure } from './offlineCache.ts'
 import { createOutbox, deviceStore, keepSending, OtherAccount, type Outbox, type Outgoing } from './outbox.ts'
 import { supabase } from './supabase.ts'
-
-// shortcut: columnas sin tipos generados hasta aplicar la migración; tras `npm run db:types`, usar `supabase` tipado
-const db = () => supabase as unknown as SupabaseClient
 
 /** Cuántos se piden de una vez */
 export const PAGE = 50
@@ -18,7 +14,7 @@ const fail = (text: string, cause: unknown) => new Error(text, { cause })
 /** Los últimos de la conversación, del más viejo al más nuevo; con `before`, los anteriores a ese momento. */
 export async function listMessages(coach: string, client: string, before?: string): Promise<Message[]> {
   const load = async () => {
-    let q = db().from('messages').select(COLS).eq('coach_id', coach).eq('client_id', client)
+    let q = supabase.from('messages').select(COLS).eq('coach_id', coach).eq('client_id', client)
     if (before) q = q.lt('created_at', before)
     const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(PAGE)
     if (error) throw error
@@ -28,40 +24,40 @@ export async function listMessages(coach: string, client: string, before?: strin
 }
 /** Los citados que no están en lo que ya se ha cargado. */
 export async function getMessages(ids: string[]): Promise<Message[]> {
-  const { data, error } = await db().from('messages').select(COLS).in('id', ids)
+  const { data, error } = await supabase.from('messages').select(COLS).in('id', ids)
   if (error) throw error
   return data as Message[]
 }
 /** Lo último de cada una de mis conversaciones, lo más nuevo primero. */
 // shortcut: se mira en los últimos 500 mensajes; quien no haya escrito desde entonces sale sin su última frase. Con más volumen, una función en la base
 export const listLastMessages = () => cached('chats', async (): Promise<Message[]> => {
-  const { data, error } = await db().from('messages').select(COLS).order('created_at', { ascending: false }).limit(500)
+  const { data, error } = await supabase.from('messages').select(COLS).order('created_at', { ascending: false }).limit(500)
   if (error) throw error
   const seen = new Set<string>()
   return (data as Message[]).filter((m) => { const k = `${m.coach_id} ${m.client_id}`; return !seen.has(k) && seen.add(k) })
 })
 /** Hasta dónde ha leído cada uno en mis conversaciones. */
 export async function listAllReads(): Promise<(Read & { user_id: string })[]> {
-  const { data, error } = await db().from('message_reads').select('user_id,coach_id,client_id,read_at')
+  const { data, error } = await supabase.from('message_reads').select('user_id,coach_id,client_id,read_at')
   if (error) throw error
   return data as (Read & { user_id: string })[]
 }
 /** Avisa cuando cambia algo en cualquiera de mis conversaciones, o al volver a la app. */
 export function watchInbox(cb: () => void): () => void {
   // Las reglas de lectura deciden qué llega. El nombre es único: dos pantallas pueden escuchar a la vez
-  const live = db().channel(`buzon:${crypto.randomUUID()}`).on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, cb).subscribe()
+  const live = supabase.channel(`buzon:${crypto.randomUUID()}`).on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, cb).subscribe()
   const wake = () => { if (document.visibilityState === 'visible') cb() }
   document.addEventListener('visibilitychange', wake)
-  return () => { document.removeEventListener('visibilitychange', wake); void db().removeChannel(live) }
+  return () => { document.removeEventListener('visibilitychange', wake); void supabase.removeChannel(live) }
 }
 /** Los mensajes que me han escrito y aún no he leído, del más nuevo al más viejo. */
 export async function listUnread(): Promise<Message[]> {
   const me = (await supabase.auth.getSession()).data.session?.user.id
   if (!me) return []
   const [messages, reads, links] = await Promise.all([
-    db().from('messages').select(COLS).neq('sender_id', me).order('created_at', { ascending: false }).limit(100),
-    db().from('message_reads').select('coach_id,client_id,read_at').eq('user_id', me),
-    db().from('coach_clients').select('coach_id,client_id').eq('status', 'activo'),
+    supabase.from('messages').select(COLS).neq('sender_id', me).order('created_at', { ascending: false }).limit(100),
+    supabase.from('message_reads').select('coach_id,client_id,read_at').eq('user_id', me),
+    supabase.from('coach_clients').select('coach_id,client_id').eq('status', 'activo'),
   ])
   if (messages.error || reads.error || links.error) return []
   return unreadMessages(messages.data as Message[], reads.data as Read[], links.data as { coach_id: string; client_id: string }[])
@@ -69,18 +65,18 @@ export async function listUnread(): Promise<Message[]> {
 
 /** Hasta dónde ha leído cada uno de los dos. */
 export async function listReads(coach: string, client: string): Promise<{ user_id: string; read_at: string }[]> {
-  const { data, error } = await db().from('message_reads').select('user_id,read_at').eq('coach_id', coach).eq('client_id', client)
+  const { data, error } = await supabase.from('message_reads').select('user_id,read_at').eq('coach_id', coach).eq('client_id', client)
   if (error) throw error
   return data as { user_id: string; read_at: string }[]
 }
 export async function markRead(coach: string, client: string, upTo: string): Promise<void> {
-  const { error } = await db().from('message_reads').upsert({ coach_id: coach, client_id: client, read_at: upTo }, { onConflict: 'user_id,coach_id,client_id' })
+  const { error } = await supabase.from('message_reads').upsert({ coach_id: coach, client_id: client, read_at: upTo }, { onConflict: 'user_id,coach_id,client_id' })
   if (error) throw fail('No se pudo marcar como leído', error)
 }
 
 /** Un texto suelto, sin pasar por la cola: escribir a varios desde Clientes y Grupos. */
 export async function sendMessage(coach: string, client: string, body: string): Promise<void> {
-  const { error } = await db().from('messages').insert({ coach_id: coach, client_id: client, body: plain(body) })
+  const { error } = await supabase.from('messages').insert({ coach_id: coach, client_id: client, body: plain(body) })
   if (error) throw fail('No se pudo enviar el mensaje', error)
 }
 /** La base firma cada mensaje con la sesión abierta: con otra cuenta en el mismo móvil saldría a nombre de otro. */
@@ -97,23 +93,23 @@ export async function deliver(o: Outgoing, wanted = () => true): Promise<Message
   }
   await sameAccount(o)
   const { id, coach_id, client_id, session_log_id, body, reply_to, at_second } = o
-  const { data, error } = await db().from('messages')
+  const { data, error } = await supabase.from('messages')
     .insert({ id, coach_id, client_id, session_log_id, body, reply_to, at_second, attachments }).select(COLS).single()
   if (!error) return data as Message
   if (error.code !== '23505') throw error
-  const sent = await db().from('messages').select(COLS).eq('id', id).single()
+  const sent = await supabase.from('messages').select(COLS).eq('id', id).single()
   if (sent.error) throw sent.error
   return sent.data as Message
 }
 
-async function change(name: string, args: Record<string, unknown>, text: string) {
-  const { error } = await db().rpc(name, args)
+async function change(call: PromiseLike<{ error: { message: string } | null }>, text: string) {
+  const { error } = await call
   if (error) throw fail(isNetworkFailure(error) ? 'Sin conexión: el cambio no se ha guardado' : text, error)
 }
-export const editMessage = (id: string, body: string) => change('edit_message', { m: id, new_body: body }, 'Ese mensaje ya no se puede cambiar')
-export const reactMessage = (id: string, emoji: string | null) => change('react_message', { m: id, emoji }, 'No se pudo reaccionar')
+export const editMessage = (id: string, body: string) => change(supabase.rpc('edit_message', { m: id, new_body: body }), 'Ese mensaje ya no se puede cambiar')
+export const reactMessage = (id: string, emoji: string | null) => change(supabase.rpc('react_message', { m: id, emoji: emoji as string /* null la quita: los tipos no lo saben */ }), 'No se pudo reaccionar')
 export async function deleteMessage(m: Message): Promise<void> {
-  await change('delete_message', { m: m.id }, 'No se pudo eliminar')
+  await change(supabase.rpc('delete_message', { m: m.id }), 'No se pudo eliminar')
   await removeChatMedia(m.attachments.map((a) => a.path))
 }
 
@@ -124,7 +120,7 @@ const TYPING_OFF_MS = 4_000
 export function watchChat(coach: string, client: string, on: { message(m: Message): void; read(user: string, at: string): void; typing(what: Doing): void; back(): void }) {
   const table = (name: string) => ({ event: '*' as const, schema: 'public', table: name, filter: `client_id=eq.${client}` })
   type Change = { new: Partial<Message> & { user_id?: string; read_at?: string } }
-  const live = db().channel(`chat:${coach}:${client}`)
+  const live = supabase.channel(`chat:${coach}:${client}`)
     // Al cambiar un mensaje largo la base puede callar lo que no ha cambiado: quien lo recibe lo junta con lo que tenía
     .on('postgres_changes', table('messages'), (p: Change) => { if (p.new.coach_id === coach) on.message(p.new as Message) })
     .on('postgres_changes', table('message_reads'), (p: Change) => { if (p.new.coach_id === coach) on.read(p.new.user_id!, p.new.read_at!) })
@@ -133,7 +129,7 @@ export function watchChat(coach: string, client: string, on: { message(m: Messag
     })
 
   let off = 0, last: Doing = null, at = 0
-  const typing = db().channel(`escribiendo:${coach}:${client}`, { config: { private: true } })
+  const typing = supabase.channel(`escribiendo:${coach}:${client}`, { config: { private: true } })
     .on('broadcast', { event: 'escribe' }, ({ payload }: { payload: { what: Doing } }) => {
       clearTimeout(off)
       on.typing(payload.what)
@@ -155,8 +151,8 @@ export function watchChat(coach: string, client: string, on: { message(m: Messag
     stop() {
       clearTimeout(off)
       document.removeEventListener('visibilitychange', wake)
-      void db().removeChannel(live)
-      void db().removeChannel(typing)
+      void supabase.removeChannel(live)
+      void supabase.removeChannel(typing)
     },
   }
 }

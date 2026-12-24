@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { summary, type Message } from '../../lib/chat.ts'
+import { plain, summary, type Message } from '../../lib/chat.ts'
+import { toast } from '../../ui/toast.ts'
 import { Ico, type IconName } from './pieces.tsx'
 
 const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches)
@@ -34,9 +35,14 @@ export function Composer({ draftKey, me, name, quote, edit, session, onDrop, onS
     onTyping(Boolean(v.trim()))
   }
   const send = () => {
-    const t = text.trim()
+    const t = plain(text)
     if (!t) return
-    if (edit) { if (t !== edit.body) onEdit(edit, t); return onDrop() }
+    if (edit) {
+      if (t === edit.body) return onDrop()
+      if (!navigator.onLine) return toast('Sin conexión: guárdalo cuando vuelva')
+      onEdit(edit, t)
+      return onDrop()
+    }
     setDraft('')
     onTyping(false)
     onSend(t)

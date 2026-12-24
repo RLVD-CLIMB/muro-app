@@ -36,15 +36,29 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - Diferencias con la maqueta, a propósito: sin «+» delante de los kilos; en «De clientes», la fila abre el plan y «Asignar» es un botón aparte; en «Asignar» se desliza la lista y no la hoja.
 - Sin probar en Safari ni en iPhone: arrastrar para ordenar y el teclado al escribir un número.
 
+**Chat, entrega 1 «La conversación»: hecha el 2026-12-24, SIN publicar.**
+- **Base, en dos migraciones y en este orden:**
+  1. `20270119100000_chat.sql` (responder, segundo, editar, eliminar, reaccionar, «escribiendo…»), **antes** que la app. Solo añade.
+  2. `20270119110000_chat_leido.sql` (ver hasta dónde ha leído el otro: ✓✓), **después** de publicar la app. La versión publicada hoy lee `message_reads` sin decir de quién y daría por sin leer mensajes ya leídos. Mientras falte, la app nueva enseña ✓.
+  - Ensayadas en la base de pruebas: `460` 44/44, `200` 81/81, `280` 20/20; `460` con la primera sola solo falla en lo que añade la segunda. En `muro-dev` no están. Al aplicarlas: `npm run db:types` y quitar el `db()` sin tipos de `src/data/chat.ts`.
+- **Pantalla:** `src/training/chat/`. `Conversation.tsx` ocupa toda la pantalla; `useConversation.ts` junta lo guardado, lo que llega en vivo y lo que está por enviar; `Conversations.tsx` es la lista. La lógica pura está en `src/lib/chat.ts`.
+- **Envío:** `src/data/outbox.ts` guarda el mensaje y sus archivos en el móvil (IndexedDB) y lo manda al volver la red. El identificador nace en el móvil: reenviar no duplica. La cola arranca al abrir la app (`OfflineBanner`), no al abrir el chat, y solo envía con la sesión de quien lo escribió (`OtherAccount`): la base firma con la sesión abierta.
+- **Teclado y lector de pantalla:** cada mensaje tiene un botón «Opciones del mensaje» que solo se ve al enfocarlo, y lo que llega se dice en voz alta (`role="log"`).
+- **Entradas:** pestaña «Mensajes» del entrenador; «Ejercicios» pasa a «Planes»; el cliente entra por «Chat». La pestaña cuenta personas, no mensajes.
+- **Estilos:** `chat.css` se importa el último en `App.tsx`; importado desde el componente entraba antes que `styles.css` y perdía.
+- Diferencias con la maqueta, a propósito: sin micrófono, «todos los vídeos», duración ni analizar (entregas 2 a 4); el aro de subida gira sin porcentaje.
+- La demo entiende dos pestañas a la vez: `dev-demo/maqueta-chat/vivo.mjs` (los dos en vivo), `gestos.mjs` (con el dedo), `arreglos.mjs` (cola, carga fallida, teclado) y `r1`–`r6.mjs` (comparar con la maqueta).
+- Sin probar en Safari ni en iPhone, ni con cuentas reales.
+
 ## Estado de los planes
-- `2026-12-24-chat-entrenador-cliente.md`: **pendiente de aprobar.** Maqueta elegida: como WhatsApp, barra suelta, etiqueta en el vídeo y comentarios en lista. Cuatro entregas; la segunda necesita R2 activado. Antes hay que publicar los arreglos de la revisión del 23.
+- `2026-12-24-chat-entrenador-cliente.md`: **aprobado el 2026-12-24.** Entrega 1 hecha, sin publicar (abajo). Maqueta elegida: como WhatsApp, barra suelta, etiqueta en el vídeo y comentarios en lista. La segunda entrega necesita R2 activado y una prueba en iPhone; la cuarta, los avisos configurados.
 - `2026-12-04-entrenamientos.md`: entregas 1–4 hechas y publicadas (roles, biblioteca, editor; sesión y temporizador; panel del entrenador y chat; enlace con el muro y consentimiento).
 - `2026-12-10-entreno-a1.md`: entregas 1–9 en código y con sus migraciones aplicadas (colores, Hoy, Plan, Entrenando, mensaje sin leer, resumen de cliente, cuestionario, objetivos propios, avisos). La 9 (avisos al móvil) falta **configurarla en el servidor** (`docs/notificaciones.md`). Sin probar en iPhone.
 - `2026-12-11-entreno-ia.md`: entregas 1–5 hechas; la 6 (chat con IA gratuita) y la 7 (aprendizaje anónimo entre usuarios) pendientes. Falta del cuestionario: máximos a vista/trabajados.
 
 ## Dónde está cada cosa
 - Lógica pura con tests: `src/lib/training.ts` (tipos, fases verde/morada/gris, `planDays`, secciones, niveles, `timerSteps`, `SetDone`), `src/lib/onboarding.ts` (cuestionario de 7 pantallas, `assess`, `SWAPS`, `goalCheck`, `fatigue`, `withFirstTest`, `startPlan`), `src/lib/replan.ts` (`cutMonday`, `splitBlocks`, `remapDays`), `src/lib/marks.ts`.
-- Interfaz: `src/training/*` (Timer, SessionRun, PlanEditor, ClientPanel, Chat, Onboarding, QuestionField…). Animaciones 2D en `src/training/anim/` (`engine.ts`, `catalog.ts` con reglas regex ordenadas, `ExerciseAnim.tsx`).
+- Interfaz: `src/training/*` (Timer, SessionRun, PlanEditor, ClientPanel, chat/, Onboarding, QuestionField…). Animaciones 2D en `src/training/anim/` (`engine.ts`, `catalog.ts` con reglas regex ordenadas, `ExerciseAnim.tsx`).
 - Datos: `src/data/training.ts`. Base: migraciones `20261220*`–`20261226100000`, test `supabase/tests/200-entrenamientos`, `210-entreno-a1`, `220-escalada`.
 - Planes: `docs/superpowers/plans/2026-12-04-entrenamientos.md`, `2026-12-10-entreno-a1.md`, `2026-12-11-entreno-ia.md`.
 

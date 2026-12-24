@@ -79,3 +79,14 @@ test('con una hoja abierta, deslizar desde el borde la cierra y no sale de la pa
   sheet.remove()
   window.removeEventListener('keydown', onKey)
 })
+
+test('con una foto o el menú de un mensaje delante, el gesto los cierra y no sale del chat', () => {
+  const escape = vi.fn()
+  window.addEventListener('keydown', escape)
+  render(<MemoryRouter initialEntries={['/a', '/b']} initialIndex={1}><App /><div className="w-visor" /></MemoryRouter>)
+  swipe(10, 120)
+  act(() => vi.runAllTimers())
+  expect(at()).toBe('/b')
+  expect(escape).toHaveBeenCalledTimes(1)
+  window.removeEventListener('keydown', escape)
+})

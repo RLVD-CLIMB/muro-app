@@ -1,4 +1,5 @@
 import { useRef, type MouseEvent, type PointerEvent } from 'react'
+import { EDGE_PX } from '../../ui/useSwipeBack.ts'
 
 const HOLD_MS = 450
 /** Hasta aquí la burbuja sigue al dedo; pasado el punto cuesta más, y soltarla responde */
@@ -29,7 +30,7 @@ export function useMessageGestures(openMenu: (bubble: HTMLElement, id: string) =
       swallow.current = false
       if (e.button || !p || t.closest('.w-reintenta, .w-anillo')) return
       g.current = {
-        ...p, x: e.clientX, y: e.clientY, moving: false, edge: e.clientX < 24, at: 0, speed: 0, when: performance.now(),
+        ...p, x: e.clientX, y: e.clientY, moving: false, edge: e.clientX <= EDGE_PX, at: 0, speed: 0, when: performance.now(),
         timer: window.setTimeout(() => { swallow.current = true; g.current = null; openMenu(p.bubble, p.id) }, HOLD_MS),
       }
     },

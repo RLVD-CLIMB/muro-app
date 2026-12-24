@@ -1,6 +1,6 @@
 type Handler = (p: { new: Record<string, unknown> }) => void
 const h = vi.hoisted(() => ({
-  calls: [] as unknown[][], results: [] as { data: unknown; error: unknown }[], rpc: vi.fn(), remove: vi.fn(async (..._a: unknown[]) => ({ error: null })),
+  me: 'k', calls: [] as unknown[][], results: [] as { data: unknown; error: unknown }[], rpc: vi.fn(), remove: vi.fn(async (..._a: unknown[]) => ({ error: null })),
   upload: vi.fn(async (..._a: unknown[]) => ({ error: null })),
   channels: [] as { name: string; opts: unknown; on: { type: string; filter: { event: string; table?: string }; cb: (p: unknown) => void }[]; sent: unknown[]; status?: (s: string) => void }[],
 }))
@@ -17,11 +17,12 @@ vi.mock('./supabase.ts', () => {
     const api = { on: (type: string, filter: never, cb: never) => { c.on.push({ type, filter, cb } as never); return api }, subscribe: (cb?: (s: string) => void) => { c.status = cb; return api }, send: async (m: unknown) => { c.sent.push(m) } }
     return api
   }
-  return { supabase: { from, rpc: h.rpc, channel, removeChannel: vi.fn(), realtime: { setAuth: vi.fn(async () => {}) }, storage: { from: () => ({ remove: h.remove, upload: h.upload }) }, auth: { getSession: async () => ({ data: { session: { user: { id: 'k' } } } }) } } }
+  return { supabase: { from, rpc: h.rpc, channel, removeChannel: vi.fn(), realtime: { setAuth: vi.fn(async () => {}) }, storage: { from: () => ({ remove: h.remove, upload: h.upload }) }, auth: { getSession: async () => ({ data: { session: h.me ? { user: { id: h.me } } : null } }) } } }
 })
-import { deleteMessage, deliver, listLastMessages, listMessages, PAGE, watchChat } from './chat.ts'
+import { deleteMessage, deliver, editMessage, listLastMessages, listMessages, PAGE, sendMessage, watchChat } from './chat.ts'
+import { OtherAccount } from './outbox.ts'
 
-beforeEach(() => { h.calls.length = 0; h.results.length = 0; h.channels.length = 0; h.rpc.mockReset().mockResolvedValue({ error: null }); h.remove.mockClear() })
+beforeEach(() => { h.me = 'k'; h.upload.mockClear(); h.calls.length = 0; h.results.length = 0; h.channels.length = 0; h.rpc.mockReset().mockResolvedValue({ error: null }); h.remove.mockClear() })
 afterEach(() => { vi.useRealTimers() })
 const out = { id: 'm', coach_id: 'k', client_id: 'c', sender_id: 'k', session_log_id: null, body: 'Hola', reply_to: 'v', at_second: 2.4, files: [], created_at: '', state: 'subiendo' as const }
 const live = (table: string) => h.channels.flatMap((c) => c.on).find((o) => o.filter.table === table)!.cb as Handler
@@ -101,13 +102,36 @@ test('«escribiendo…» va por un canal privado, sin repetirse, y se apaga solo
 test('al volver la app a primer plano, o al reconectar, se pide lo que falta', () => {
   const on = { message: vi.fn(), read: vi.fn(), typing: vi.fn(), back: vi.fn() }
   const chat = watchChat('k', 'c', on), status = h.channels.find((c) => c.name === 'chat:k:c')!.status!
+  // También la primera vez: entre leer y quedar a la escucha puede haber llegado algo, o haberse abierto sin red
   status('SUBSCRIBED')
-  expect(on.back).not.toHaveBeenCalled()
-  document.dispatchEvent(new Event('visibilitychange'))
   expect(on.back).toHaveBeenCalledTimes(1)
-  status('CHANNEL_ERROR'); status('SUBSCRIBED')
+  document.dispatchEvent(new Event('visibilitychange'))
   expect(on.back).toHaveBeenCalledTimes(2)
+  status('CHANNEL_ERROR'); status('SUBSCRIBED')
+  expect(on.back).toHaveBeenCalledTimes(3)
   chat.stop()
   document.dispatchEvent(new Event('visibilitychange'))
-  expect(on.back).toHaveBeenCalledTimes(2)
+  expect(on.back).toHaveBeenCalledTimes(3)
+})
+
+test('un mensaje no sale nunca con la sesión de otra persona, ni aunque cambie mientras sube', async () => {
+  const files = [{ blob: new Blob(['x'], { type: 'image/jpeg' }), meta: { kind: 'image' as const } }]
+  for (h.me of ['c', '']) await expect(deliver({ ...out, files })).rejects.toBeInstanceOf(OtherAccount)
+  expect(h.upload).not.toHaveBeenCalled()
+  h.me = 'k'
+  h.upload.mockImplementationOnce(async () => { h.me = 'c'; return { error: null } })
+  await expect(deliver({ ...out, files })).rejects.toBeInstanceOf(OtherAccount)
+  expect(h.calls.some(([f]) => f === 'insert')).toBe(false)
+})
+
+test('sin red, editar no dice que «ya no se puede»', async () => {
+  h.rpc.mockResolvedValue({ error: { message: 'TypeError: Failed to fetch' } })
+  await expect(editMessage('m', 'x')).rejects.toThrow('Sin conexión: el cambio no se ha guardado')
+  h.rpc.mockResolvedValue({ error: { message: 'x', code: '42501' } })
+  await expect(editMessage('m', 'x')).rejects.toThrow('Ese mensaje ya no se puede cambiar')
+})
+
+test('lo invisible que se pega con un teléfono no impide enviarlo', async () => {
+  await sendMessage('k', 'c', ' \u202a+34 600\u202c 👨‍👩‍👧 ')
+  expect(h.calls.find(([f]) => f === 'insert')![1]).toMatchObject({ body: '+34 600 👨‍👩‍👧' })
 })

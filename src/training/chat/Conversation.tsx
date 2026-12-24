@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { prepareChatFile } from '../../data/chatMedia.ts'
-import { actionsFor, dayLabel, rows, type Action, type Attachment } from '../../lib/chat.ts'
+import { actionsFor, dayLabel, rows, summary, type Action, type Attachment } from '../../lib/chat.ts'
 import { calm } from '../../ui/motion.ts'
 import { Sheet } from '../../ui/Sheet.tsx'
 import { toast } from '../../ui/toast.ts'
@@ -104,7 +104,11 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
 
   const byId = (id: string | null) => all.find((m) => m.id === id)
   const answer = (id: string) => { const m = byId(id); if (m && !m.deleted_at && !m.state) { setEdit(null); setQuote(id) } }
-  const openMenu = useCallback((bubble: HTMLElement, id: string) => { (document.activeElement as HTMLElement | null)?.blur(); setMenu({ bubble, id }) }, [])
+  const openMenu = useCallback((bubble: HTMLElement, id: string) => {
+    const at = document.activeElement as HTMLElement | null
+    if (!at?.matches('.w-opciones')) at?.blur()
+    setMenu({ bubble, id })
+  }, [])
   const closeMenu = useCallback(() => setMenu(null), [])
   const gestures = useMessageGestures((bubble, id) => { if (byId(id) && !byId(id)!.deleted_at) openMenu(bubble, id) }, answer, readOnly)
 
@@ -169,7 +173,9 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
       <span><b role="heading" aria-level={1}>{name}</b><small aria-live="polite" className={chat.doing ? 'activo' : ''}>{chat.doing ? `${chat.doing}…` : online ? subtitle : 'Sin conexión'}</small></span>
     </>
   )
-  const list = chat.opened ? rows(all, me, chat.opened.readAt, chat.opened.until) : []
+  // Sin poder cargar, al menos se ve lo que se está enviando
+  const list = ready || chat.failed ? rows(all, me, chat.opened.readAt, chat.opened.until) : []
+  const arrived = ready && newest && newest.sender_id !== me && Date.parse(newest.created_at) > Date.parse(chat.opened.until)
   return (
     <div ref={screen} className="w-chat">
       <header className="w-cab">
@@ -183,17 +189,18 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
         if (box.current!.scrollTop < 200) void loadOlder()
       }}>
         <ol className="w-lista" aria-label={`Conversación con ${name}`} aria-busy={!ready && !chat.failed} {...gestures}>
-          {chat.failed && !ready && <li className="w-vacio" role="alert">No se pudieron cargar los mensajes</li>}
+          {chat.failed && !ready && <li className="w-vacio" role="alert">No se pudieron cargar los mensajes<button type="button" onClick={chat.reload}>Reintentar</button></li>}
           {ready && all.length === 0 && <li className="w-vacio"><Face name={name} s={72} /><b>Escribe a {name}</b><span>O mándale un vídeo de cómo lo haces.</span></li>}
           {list.map((r) => (
             <Fragment key={r.t === 'msg' ? r.m.id : r.t === 'day' ? r.at : 'unread'}>
               {r.t === 'day' ? <li className="w-dia">{dayLabel(r.at)}</li>
                 : r.t === 'unread' ? <li className="w-nuevos">{r.n === 1 ? '1 mensaje sin leer' : `${r.n} mensajes sin leer`}</li>
-                  : <Bubble m={r.m} first={r.first} last={r.last} chat={chat} me={me} name={name} sessionLabel={sessionLabel} onOpen={(url, kind) => setMedia({ url, kind })} onGo={(id) => void goTo(id)} />}
+                  : <Bubble m={r.m} first={r.first} last={r.last} chat={chat} me={me} name={name} sessionLabel={sessionLabel} onOpen={(url, kind) => setMedia({ url, kind })} onGo={(id) => void goTo(id)} onMenu={openMenu} />}
             </Fragment>
           ))}
           {chat.doing && <li className="w-fila suyo ult pri" aria-hidden="true"><div className="w-mueve"><div className="w-b w-puntos"><i /><i /><i /></div></div></li>}
         </ol>
+        <p className="sr-only" role="log">{arrived && `${name}: ${summary(newest)}`}</p>
       </div>
       {far && (
         <button type="button" className="w-bajar" aria-label={below ? `Bajar, ${below} sin ver` : 'Ir al último mensaje'} onClick={() => { setBelow(0); toEnd() }}>
@@ -231,9 +238,15 @@ function MediaView({ url, kind, onClose }: { url: string; kind: Attachment['kind
   useCloseWatcher(onClose)
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => { close.current!.focus({ preventScroll: true }) }, [])
+  // También el gesto de volver, que manda un Escape a la ventana
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [onClose])
   const label = kind === 'video' ? 'Vídeo' : 'Foto'
   return (
-    <div className="w-visor" role="dialog" aria-modal="true" aria-label={label} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+    <div className="w-visor" role="dialog" aria-modal="true" aria-label={label}>
       <header><button ref={close} type="button" className="w-redondo" aria-label="Cerrar" onClick={onClose}><Ico n="x" /></button></header>
       <div className="w-lienzo">{kind === 'video' ? <video src={url} controls autoPlay playsInline /> : <img src={url} alt="" />}</div>
     </div>

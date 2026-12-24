@@ -1,6 +1,6 @@
 # Chat entrenador–cliente: diseño
 
-Estado: **definición y maqueta elegidas por el usuario el 2026-12-24.** Falta aprobar el plan (`../plans/2026-12-24-chat-entrenador-cliente.md`). Nada programado.
+Estado: **definición y maqueta elegidas por el usuario el 2026-12-24.** Plan aprobado ese mismo día (`../plans/2026-12-24-chat-entrenador-cliente.md`); entrega 1 programada, sin publicar.
 
 **Para qué.** Hablar con el entrenador es casi tan importante como entrenar. Tiene que estar a un toque, ser directo y servir para mandar un vídeo de cómo se hace un ejercicio y recibir la corrección en el segundo exacto. Si es complicado, no vale.
 

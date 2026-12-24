@@ -1,5 +1,5 @@
 import type { Message } from '../lib/chat.ts'
-import { createOutbox, type Outgoing } from './outbox.ts'
+import { createOutbox, deviceStore, OtherAccount, type Outgoing } from './outbox.ts'
 
 const saved = new Map<string, Outgoing>()
 const store = { all: async () => [...saved.values()].map((o) => ({ ...o })), put: async (o: Outgoing) => { saved.set(o.id, { ...o }) }, delete: async (id: string) => { saved.delete(id) } }
@@ -118,4 +118,29 @@ test('lo de una cuenta no lo ve ni lo envía otra', async () => {
   expect(states(other)).toEqual([])
   expect(deliver).not.toHaveBeenCalled()
   expect(saved.size).toBe(1)
+})
+
+test('con la sesión de otra persona, o sin sesión, no falla: espera a que vuelva la suya', async () => {
+  const box = await open()
+  deliver.mockRejectedValueOnce(new OtherAccount())
+  box.add(message('a')); await settle()
+  expect(states(box)).toEqual(['a pendiente'])
+  await box.flush()
+  expect(states(box)).toEqual([])
+})
+
+test('si el iPhone cierra el almacén con la app dormida, se abre otra vez', async () => {
+  const kept: unknown[] = []
+  let opened = 0
+  const later = <T extends object>(o: T, name: string) => { setTimeout(() => (o as Record<string, () => void>)[name]?.()); return o }
+  const base = (n: number) => ({
+    transaction() {
+      if (n === 1) throw new DOMException('closing', 'InvalidStateError')
+      return later({ objectStore: () => ({ put: (o: unknown) => { kept.push(o); return { result: 'a' } } }) }, 'oncomplete')
+    },
+  })
+  vi.stubGlobal('indexedDB', { open: () => later({ result: base(++opened) }, 'onsuccess') })
+  await deviceStore().put(message('a'))
+  expect([opened, kept.length]).toEqual([2, 1])
+  vi.unstubAllGlobals()
 })

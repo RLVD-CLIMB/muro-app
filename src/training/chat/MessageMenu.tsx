@@ -18,6 +18,7 @@ export function MessageMenu({ bubble, mine, chosen, onReact, items, onClose }: {
   const fresh = useRef(true)
   useCloseWatcher(onClose)
   useLayoutEffect(() => {
+    const from = document.activeElement
     const c = copy.current!, b = box.current!, r = bubble.getBoundingClientRect(), clone = bubble.cloneNode(true) as HTMLElement
     clone.style.transform = ''
     c.style.width = `${r.width}px`
@@ -32,7 +33,10 @@ export function MessageMenu({ bubble, mine, chosen, onReact, items, onClose }: {
     if (Math.abs(r.top - y) > 1 && !calm()) c.animate?.([{ transform: `translate3d(0,${r.top - y}px,0)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' })
     bubble.toggleAttribute('data-oculta', true)
     b.querySelector<HTMLElement>('.w-menu button')?.focus({ preventScroll: true })
-    return () => bubble.removeAttribute('data-oculta')
+    return () => {
+      bubble.removeAttribute('data-oculta')
+      if (from?.matches('.w-opciones')) (from as HTMLElement).focus({ preventScroll: true })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- se mide una vez, al abrir
   }, [])
   useEffect(() => {

@@ -43,6 +43,9 @@ const menuOf = (text: string) => { fireEvent.contextMenu(row(text)); return scre
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  // Lo que una prueba dejó sin pedir no pasa a la siguiente
+  for (const f of [api.listMessages, api.getMessages, api.listReads]) f.mockReset().mockResolvedValue([])
+  deliver.mockReset()
   localStorage.clear()
   const saved = new Map<string, Outgoing>()
   deliver.mockImplementation(async (o) => msg(o.sender_id, 0, { id: o.id, body: o.body, reply_to: o.reply_to, session_log_id: o.session_log_id, attachments: o.files.map((f, i) => ({ ...f.meta, path: `k/c/${o.id}-${i}.jpg` })) }))
@@ -269,4 +272,113 @@ test('lo que se deja a medio escribir sigue ahí al volver', async () => {
   view.unmount()
   await open()
   expect(screen.getByLabelText('Mensaje')).toHaveValue('A medias')
+})
+
+test('si no se puede cargar, lo dice, deja escribir y se arregla solo al volver la red', async () => {
+  api.listMessages.mockRejectedValueOnce(new Error('Failed to fetch'))
+  deliver.mockReturnValue(new Promise(() => {}))
+  const user = userEvent.setup()
+  render(<Conversation coachId="k" clientId="c" me="k" name="Clara" onBack={back} />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar los mensajes')
+  await user.type(screen.getByLabelText('Mensaje'), 'Desde el garaje{Enter}')
+  expect(row('Desde el garaje')).toBeInTheDocument()
+  // Lo que llega sin verse no se da por leído
+  act(() => on().message(msg('c', 0, { body: 'En vivo' })))
+  expect(api.markRead).not.toHaveBeenCalled()
+  api.listMessages.mockResolvedValueOnce([msg('c', 5, { body: 'Aquí estaba' })])
+  act(() => on().back())
+  expect(await screen.findByText('Aquí estaba')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).toBeNull()
+  await waitFor(() => expect(api.markRead).toHaveBeenCalled())
+})
+
+test('y si no se arregla solo, hay un botón', async () => {
+  api.listMessages.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValueOnce([msg('c', 5, { body: 'Aquí estaba' })])
+  render(<Conversation coachId="k" clientId="c" me="k" name="Clara" onBack={back} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))
+  expect(await screen.findByText('Aquí estaba')).toBeInTheDocument()
+})
+
+test('algo que se envía antes de cargar no la da por abierta, y lo anterior se sigue pudiendo cargar', async () => {
+  let load!: (l: unknown[]) => void
+  api.listMessages.mockReturnValueOnce(new Promise((r) => { load = r }))
+  api.listReads.mockResolvedValueOnce([{ user_id: 'k', read_at: ago(70) }])
+  render(<Conversation coachId="k" clientId="c" me="k" name="Clara" onBack={back} />)
+  const list = screen.getByRole('list', { name: 'Conversación con Clara' }), early = msg('k', 0, { body: 'Pronto' })
+  act(() => on().message(early))
+  expect(list).toHaveAttribute('aria-busy', 'true')
+  await act(async () => load([...Array.from({ length: 49 }, (_, i) => msg('c', 100 - i, { body: `n${i}` })), early]))
+  expect(list).toHaveAttribute('aria-busy', 'false')
+  expect(list).toHaveTextContent('mensajes sin leer')
+  api.listMessages.mockResolvedValueOnce([msg('c', 900, { body: 'Antiguo' })])
+  fireEvent.scroll(list.parentElement!)
+  expect(await screen.findByText('Antiguo')).toBeInTheDocument()
+})
+
+test('en una conversación nueva, lo que llega mirándola no sale como «sin leer»', async () => {
+  const { list } = await open()
+  act(() => on().message(msg('c', 0, { body: 'Primero' })))
+  expect(list).toHaveTextContent('Primero')
+  expect(list).not.toHaveTextContent('sin leer')
+})
+
+test('si eliminan en vivo un mensaje citado que no está cargado, la cita lo dice', async () => {
+  const far = msg('c', 9000, { body: 'De hace un mes' })
+  api.getMessages.mockResolvedValueOnce([far])
+  await open([...Array.from({ length: 49 }, (_, i) => msg('c', 500 - i)), msg('k', 5, { body: 'A', reply_to: far.id })])
+  expect(await screen.findByText('De hace un mes')).toBeInTheDocument()
+  act(() => on().message({ ...far, body: '', deleted_at: ago(0) }))
+  expect(screen.queryByText('De hace un mes')).toBeNull()
+  expect(row('A')).toHaveTextContent('Mensaje eliminado')
+})
+
+test('con teclado: un botón en cada mensaje abre sus opciones, y al cerrar se vuelve a él', async () => {
+  const { user } = await open([msg('c', 5, { body: 'Hola' }), msg('c', 4, { body: '', deleted_at: ago(1) })])
+  const button = screen.getByRole('button', { name: 'Opciones del mensaje' })
+  button.focus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('dialog', { name: 'Opciones del mensaje' })).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Opciones del mensaje' })).toBeNull()
+  expect(button).toHaveFocus()
+})
+
+test('el lector de pantalla dice lo que llega, no lo que ya estaba ni lo propio', async () => {
+  await open([msg('c', 5, { body: 'De antes' })])
+  const said = screen.getByRole('log')
+  expect(said).toBeEmptyDOMElement()
+  act(() => on().message(msg('c', 0, { body: 'Nuevo' })))
+  expect(said).toHaveTextContent('Clara: Nuevo')
+  act(() => on().message(msg('k', 0, { body: 'Mío' })))
+  expect(said).not.toHaveTextContent('Mío')
+})
+
+test('con 50 justos no hay nada más arriba, y lo siguiente que llega no mueve la lista', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.querySelectorAll('li[data-id]').length * 40 })
+  const { list } = await open(Array.from({ length: 50 }, (_, i) => msg('c', 500 - i, { body: `n${i}` })))
+  const box = list.parentElement!
+  box.scrollTop = 30
+  await act(async () => { fireEvent.scroll(box) })
+  act(() => on().message(msg('c', 0, { body: 'Nuevo' })))
+  expect(box.scrollTop).toBe(30)
+})
+
+test('sin conexión no se pierde lo que se estaba editando', async () => {
+  const { user } = await open([msg('k', 2, { body: 'Ocho series' })])
+  await user.click(within(menuOf('Ocho series')).getByRole('menuitem', { name: 'Editar' }))
+  const field = screen.getByLabelText('Mensaje')
+  await user.type(field, ' y media')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await user.click(screen.getByRole('button', { name: 'Guardar el cambio' }))
+  expect(api.editMessage).not.toHaveBeenCalled()
+  expect(field).toHaveValue('Ocho series y media')
+  expect(document.querySelector('.toast')).toHaveTextContent('Sin conexión')
+})
+
+test('Escape cierra la foto aunque el foco esté en otro sitio', async () => {
+  const { user } = await open([msg('c', 5, { body: '', attachments: [{ path: 'k/c/a.jpg', kind: 'image' }] })])
+  await waitFor(() => expect(document.querySelector('.w-medio img')).toHaveAttribute('src'))
+  await user.click(screen.getByRole('button', { name: 'Ver la foto' }))
+  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+  expect(screen.queryByRole('dialog', { name: 'Foto' })).toBeNull()
 })

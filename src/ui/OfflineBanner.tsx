@@ -38,6 +38,9 @@ export function OfflineBanner({ userId }: { userId?: string }) {
     return () => clearInterval(timer)
   }, [userId, online, waiting])
 
+  // Los mensajes del chat que quedaron por enviar salen sin tener que entrar en él
+  useEffect(() => { if (userId) void import('../data/chat.ts').then((m) => m.outbox(userId)).catch(() => {}) }, [userId])
+
   if (refused || lost) {
     return (
       <div className="offline-banner refused" role="alert">

@@ -1,4 +1,5 @@
--- Chat: responder a un mensaje, comentar un segundo de un vídeo, editar, eliminar, reaccionar y ver si el otro ha leído.
+-- Chat: responder a un mensaje, comentar un segundo de un vídeo, editar, eliminar, reaccionar y ver si el otro escribe.
+-- Va ANTES que la app: solo añade. Ver si el otro ha leído va aparte y después (20270119110000).
 
 alter table public.messages
   add column reply_to uuid,
@@ -9,6 +10,9 @@ alter table public.messages
   add column client_reaction text check (client_reaction in ('👍', '💪', '🔥', '❤️', '😂', '👏')),
   add constraint messages_second_of_a_reply check (at_second is null or reply_to is not null),
   add constraint messages_attachments_clean check (private.clean_text(attachments::text)),
+  -- Uno que no diga qué es ni dónde está rompería la conversación a los dos
+  add constraint messages_attachments_shape check (not jsonb_path_exists(attachments, 'strict $[*].type() ? (@ != "object")')
+    and not jsonb_path_exists(attachments, '$[*] ? (!(exists(@.path ? (@.type() == "string"))) || !(exists(@.kind ? (@ == "image" || @ == "video" || @ == "audio"))))')),
   -- Con la pareja en la clave, solo se puede responder dentro de la misma conversación
   add constraint messages_id_pair_key unique (id, coach_id, client_id),
   add constraint messages_reply_fkey foreign key (reply_to, coach_id, client_id) references public.messages (id, coach_id, client_id);
@@ -71,11 +75,7 @@ begin
   end if;
 end $$;
 
--- ─────────────────────────────────────────── Leído y «escribiendo…»
-
-create policy "ver hasta dónde ha leído el otro" on public.message_reads for select to authenticated
-  using ((select auth.uid()) in (coach_id, client_id));
-alter publication supabase_realtime add table public.message_reads;
+-- ─────────────────────────────────────────── «escribiendo…»
 
 -- El canal de cada conversación: solo entran los dos, y mientras entrenen juntos
 create function private.is_my_talk(topic text) returns boolean

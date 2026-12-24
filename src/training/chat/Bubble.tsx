@@ -7,6 +7,7 @@ type Props = {
   sessionLabel?: (logId: string) => string | undefined
   onOpen: (url: string, kind: Attachment['kind']) => void
   onGo: (id: string) => void
+  onMenu: (bubble: HTMLElement, id: string) => void
 }
 
 const tickOf = (m: Shown, readByOther?: string) =>
@@ -18,7 +19,7 @@ const Thumb = ({ a, url }: { a: Attachment; url?: string }) => (a.kind === 'vide
   : <img src={url} alt="" draggable={false} />)
 
 /** Un mensaje en el chat, con su cita, sus fotos, su hora y sus reacciones. */
-export function Bubble({ m, first, last, chat, me, name, sessionLabel, onOpen, onGo }: Props) {
+export function Bubble({ m, first, last, chat, me, name, sessionLabel, onOpen, onGo, onMenu }: Props) {
   const mine = m.sender_id === me
   const reactions = [m.coach_reaction, m.client_reaction].filter(Boolean) as string[]
   const meta = (
@@ -56,11 +57,12 @@ export function Bubble({ m, first, last, chat, me, name, sessionLabel, onOpen, o
   return (
     <li className={`w-fila ${mine ? 'mio' : 'suyo'}${last ? ' ult' : ''}${first ? ' pri' : ''}${reactions.length ? ' con-reac' : ''}`} data-id={m.id}>
       <span className="w-resp" aria-hidden="true"><Ico n="reply" s={20} /></span>
-      {/* Con teclado, la tecla de menú abre sus opciones */}
-      <div className="w-mueve" tabIndex={0}>
+      <div className="w-mueve">
         {inside}
         {reactions.length > 0 && <span className="w-reac" role="img" aria-label={`Reacciones: ${reactions.join(' ')}`}>{reactions[0] === reactions[1] ? reactions[0] : reactions.join('')}{reactions.length > 1 && <small>{reactions.length}</small>}</span>}
         {m.state === 'fallo' && !m.attachments.length && <button type="button" className="w-otra" onClick={() => chat.retry(m.id)}>No se ha enviado. <b>Reintentar</b></button>}
+        {/* Con el dedo se mantiene pulsado; con teclado o lector de pantalla, este botón, que solo se ve al enfocarlo */}
+        {!m.deleted_at && <button type="button" className="w-opciones" aria-label="Opciones del mensaje" onClick={(e) => { e.currentTarget.focus(); onMenu(e.currentTarget.parentElement!, m.id) }}><Ico n="down" s={18} /></button>}
       </div>
     </li>
   )

@@ -10,6 +10,8 @@ export type Outgoing = {
   /** «fallo» es que la base no lo admite: no se insiste, lo reintenta la persona */
   state: 'pendiente' | 'subiendo' | 'fallo'
 }
+/** La sesión abierta no es la de quien lo escribió: espera a que vuelva la suya. */
+export class OtherAccount extends Error {}
 export type Store = { all(): Promise<Outgoing[]>; put(o: Outgoing): Promise<unknown>; delete(id: string): Promise<unknown> }
 export type Outbox = ReturnType<typeof createOutbox>
 
@@ -47,7 +49,7 @@ export function createOutbox(store: Store, deliver: (o: Outgoing, wanted: () => 
       tell(wanted && sent)
     } catch (e) {
       // El error de la red o de la base puede venir dentro del que se enseña
-      if (get(id)) set(id, isNetworkFailure((e as Error).cause ?? e) ? 'pendiente' : 'fallo')
+      if (get(id)) set(id, e instanceof OtherAccount || isNetworkFailure((e as Error).cause ?? e) ? 'pendiente' : 'fallo')
     } finally { clearTimeout(timer); running.delete(id) }
   }
 
@@ -81,7 +83,9 @@ export function deviceStore(): Store {
     r.onerror = () => no(r.error)
   }))
   const run = async <T>(mode: IDBTransactionMode, ask: (s: IDBObjectStore) => IDBRequest<T>) => {
-    const tx = (await open()).transaction('salida', mode)
+    const begin = async () => (await open()).transaction('salida', mode)
+    // El iPhone puede cerrar el almacén con la app dormida: se abre otra vez
+    const tx = await begin().catch(() => { db = undefined; return begin() })
     return new Promise<T>((ok, no) => {
       const r = ask(tx.objectStore('salida'))
       tx.oncomplete = () => ok(r.result)

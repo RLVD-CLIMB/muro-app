@@ -1,10 +1,10 @@
 // Los mensajes entre entrenador y cliente: leerlos, enviarlos, cambiarlos y verlos llegar en vivo.
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Message } from '../lib/chat.ts'
+import { plain, type Message } from '../lib/chat.ts'
 import { unreadMessages, type Read } from '../lib/training.ts'
 import { removeChatMedia, uploadChatMedia } from './chatMedia.ts'
-import { cached } from './offlineCache.ts'
-import { createOutbox, deviceStore, keepSending, type Outbox, type Outgoing } from './outbox.ts'
+import { cached, isNetworkFailure } from './offlineCache.ts'
+import { createOutbox, deviceStore, keepSending, OtherAccount, type Outbox, type Outgoing } from './outbox.ts'
 import { supabase } from './supabase.ts'
 
 // shortcut: columnas sin tipos generados hasta aplicar la migración; tras `npm run db:types`, usar `supabase` tipado
@@ -80,16 +80,22 @@ export async function markRead(coach: string, client: string, upTo: string): Pro
 
 /** Un texto suelto, sin pasar por la cola: escribir a varios desde Clientes y Grupos. */
 export async function sendMessage(coach: string, client: string, body: string): Promise<void> {
-  const { error } = await db().from('messages').insert({ coach_id: coach, client_id: client, body: body.trim() })
+  const { error } = await db().from('messages').insert({ coach_id: coach, client_id: client, body: plain(body) })
   if (error) throw fail('No se pudo enviar el mensaje', error)
+}
+/** La base firma cada mensaje con la sesión abierta: con otra cuenta en el mismo móvil saldría a nombre de otro. */
+async function sameAccount(o: Outgoing) {
+  if ((await supabase.auth.getSession()).data.session?.user.id !== o.sender_id) throw new OtherAccount()
 }
 /** Sube sus archivos y lo guarda. Repetirlo no lo duplica. `wanted`: si no se ha cancelado mientras subía. */
 export async function deliver(o: Outgoing, wanted = () => true): Promise<Message> {
+  await sameAccount(o)
   const attachments = await Promise.all(o.files.map((f, i) => uploadChatMedia(o, i, f)))
   if (!wanted()) {
     await removeChatMedia(attachments.map((a) => a.path))
     throw new Error('Cancelado')
   }
+  await sameAccount(o)
   const { id, coach_id, client_id, session_log_id, body, reply_to, at_second } = o
   const { data, error } = await db().from('messages')
     .insert({ id, coach_id, client_id, session_log_id, body, reply_to, at_second, attachments }).select(COLS).single()
@@ -102,7 +108,7 @@ export async function deliver(o: Outgoing, wanted = () => true): Promise<Message
 
 async function change(name: string, args: Record<string, unknown>, text: string) {
   const { error } = await db().rpc(name, args)
-  if (error) throw fail(text, error)
+  if (error) throw fail(isNetworkFailure(error) ? 'Sin conexión: el cambio no se ha guardado' : text, error)
 }
 export const editMessage = (id: string, body: string) => change('edit_message', { m: id, new_body: body }, 'Ese mensaje ya no se puede cambiar')
 export const reactMessage = (id: string, emoji: string | null) => change('react_message', { m: id, emoji }, 'No se pudo reaccionar')
@@ -118,15 +124,12 @@ const TYPING_OFF_MS = 4_000
 export function watchChat(coach: string, client: string, on: { message(m: Message): void; read(user: string, at: string): void; typing(what: Doing): void; back(): void }) {
   const table = (name: string) => ({ event: '*' as const, schema: 'public', table: name, filter: `client_id=eq.${client}` })
   type Change = { new: Partial<Message> & { user_id?: string; read_at?: string } }
-  let joined = false
   const live = db().channel(`chat:${coach}:${client}`)
     // Al cambiar un mensaje largo la base puede callar lo que no ha cambiado: quien lo recibe lo junta con lo que tenía
     .on('postgres_changes', table('messages'), (p: Change) => { if (p.new.coach_id === coach) on.message(p.new as Message) })
     .on('postgres_changes', table('message_reads'), (p: Change) => { if (p.new.coach_id === coach) on.read(p.new.user_id!, p.new.read_at!) })
     .subscribe((status: string) => {
-      if (status !== 'SUBSCRIBED') return
-      if (joined) on.back()
-      joined = true
+      if (status === 'SUBSCRIBED') on.back()
     })
 
   let off = 0, last: Doing = null, at = 0

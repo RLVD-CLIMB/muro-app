@@ -28,6 +28,12 @@ begin
     values (tests.uid('B'), tests.uid('C'), 'x', '61000000-0000-0000-0000-000000000001', 601) $q$, '23514', null, 'y dentro de lo que dura un vídeo');
   return next throws_ok($q$ insert into public.messages (coach_id, client_id, body, attachments)
     values (tests.uid('B'), tests.uid('C'), '', jsonb_build_array(jsonb_build_object('path', 'x', 'kind', 'video', 'about', jsonb_build_object('name', 'mal' || chr(8238))))) $q$, '23514', null, 'la etiqueta tampoco admite letras invisibles');
+  return next throws_ok($q$ insert into public.messages (coach_id, client_id, body, attachments)
+    values (tests.uid('B'), tests.uid('C'), 'x', '[null]') $q$, '23514', null, 'un adjunto vacío rompería el chat a los dos');
+  return next throws_ok($q$ insert into public.messages (coach_id, client_id, body, attachments)
+    values (tests.uid('B'), tests.uid('C'), 'x', '[{"kind":"image"}]') $q$, '23514', null, 'un adjunto dice dónde está');
+  return next throws_ok($q$ insert into public.messages (coach_id, client_id, body, attachments)
+    values (tests.uid('B'), tests.uid('C'), 'x', '[[{"path":"x","kind":"image"}]]') $q$, '23514', null, 'y va suelto');
   return next throws_ok($q$ insert into public.messages (coach_id, client_id, body, edited_at)
     values (tests.uid('B'), tests.uid('C'), 'x', now()) $q$, '42501', null, 'lo que pone la base no se manda');
 end $$;

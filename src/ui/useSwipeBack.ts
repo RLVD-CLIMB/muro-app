@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 /** El gesto tiene que empezar pegado al borde, para no pelearse con mover el muro. */
-const EDGE_PX = 30
+export const EDGE_PX = 30
 const MIN_PX = 70
 /** Lo que se espera a ver si el navegador vuelve él solo antes de volver nosotros. */
 const WAIT_MS = 250
@@ -10,8 +10,8 @@ const WAIT_MS = 250
 /** Bloques y Crear: aquí arrastrar es para el muro, no para volver. */
 const NO_BACK = ['/', '/bloques/nuevo']
 
-/** Una hoja abierta, la guía o la sesión de entreno: «atrás» la cierra o pregunta, en vez de salir de la pantalla. */
-const OPEN_SHEET = '.sheet:not(.mudanza), .guia, .session-run'
+/** Una hoja abierta, la guía, la sesión de entreno, o una foto o un menú del chat: «atrás» la cierra o pregunta, en vez de salir de la pantalla. */
+const OPEN_SHEET = '.sheet:not(.mudanza), .guia, .session-run, .w-visor, .w-capa'
 
 type Watcher = { onclose: (() => void) | null; destroy: () => void }
 

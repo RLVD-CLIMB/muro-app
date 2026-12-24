@@ -35,6 +35,9 @@ export function dayLabel(at: string, now = Date.now(), short = false): string {
   return `${d.getDate()} ${d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')}${sameYear ? '' : ` ${d.getFullYear()}`}`
 }
 
+/** El texto sin los caracteres invisibles que la base no admite: vienen pegados con algunos teléfonos y direcciones. */
+export const plain = (t: string) => t.replace(/(?![\t\n])[\p{Cc}\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, '').trim()
+
 export type Row = { t: 'day'; at: string } | { t: 'unread'; n: number } | { t: 'msg'; m: Message; first: boolean; last: boolean }
 /** La conversación en orden, con sus días y la marca de «sin leer». `readAt`: hasta dónde había leído; null = nunca.
     `until`: lo último que había al abrirla; lo que llega después ya se está viendo. */

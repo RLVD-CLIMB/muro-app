@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-const m = vi.hoisted(() => ({ list: [] as unknown[], send: vi.fn(), toast: vi.fn(), sessions: [] as unknown[], flush: vi.fn() }))
+const m = vi.hoisted(() => ({ list: [] as unknown[], send: vi.fn(), toast: vi.fn(), outbox: vi.fn(async () => {}), sessions: [] as unknown[], flush: vi.fn() }))
 vi.mock('../data/pendingQueue.ts', () => ({
   onPendingChange: (cb: () => void) => { addEventListener('pendientes', cb); return () => removeEventListener('pendientes', cb) },
 }))
@@ -10,6 +10,7 @@ vi.mock('../data/pendingAscents.ts', () => ({
   pendingAscents: () => m.list,
   sendPending: m.send,
 }))
+vi.mock('../data/chat.ts', () => ({ outbox: m.outbox }))
 vi.mock('./toast.ts', () => ({ toast: m.toast }))
 const { OfflineBanner } = await import('./OfflineBanner.tsx')
 
@@ -44,4 +45,12 @@ test('las sesiones de entreno sin enviar se cuentan aparte y se envían igual', 
   await act(async () => { dispatchEvent(new Event('online')) })
   expect(m.toast).toHaveBeenCalledWith('Ya está enviado: 1 bloque hecho')
   expect(screen.getByRole('alert')).toHaveTextContent('No se pudo guardar 1 sesión de entreno.')
+})
+
+test('los mensajes del chat que quedaron por enviar salen al abrir la app, sin entrar en el chat', async () => {
+  const { rerender } = render(<OfflineBanner />)
+  await act(async () => {})
+  expect(m.outbox).not.toHaveBeenCalled()
+  rerender(<OfflineBanner userId="ana" />)
+  await vi.waitFor(() => expect(m.outbox).toHaveBeenCalledWith('ana'))
 })

@@ -36,8 +36,8 @@ export async function enablePush(): Promise<PushState> {
 export async function disablePush(): Promise<PushState> {
   const sub = supported() ? await current() : null
   if (sub) {
-    await db().from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
-    await sub.unsubscribe()
+    // A la vez: sin red, lo del servidor puede no contestar nunca y este móvil tiene que callarse igual
+    await Promise.all([sub.unsubscribe(), db().from('push_subscriptions').delete().eq('endpoint', sub.endpoint)])
   }
   return 'apagados'
 }

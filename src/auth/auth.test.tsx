@@ -1,6 +1,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
+import type { MockInstance } from 'vitest'
+import { cacheOwner } from '../data/offlineCache.ts'
 import { createFakeSupabase, fakeProfile, fakeSession } from '../test/fakeSupabase.ts'
 
 const fake = vi.hoisted(() => ({ current: null as ReturnType<typeof createFakeSupabase> | null }))
@@ -128,6 +130,75 @@ describe('qué pantalla ve cada uno', () => {
     fake.current!.state.profile = null
     fake.current!.emitAuth('SIGNED_OUT', null)
     expect(await screen.findByRole('link', { name: 'Entrar o crear cuenta' })).toBeInTheDocument()
+  })
+})
+
+describe('sin cobertura y con el acceso caducado', () => {
+  const KEY = 'sb-proyecto-auth-token'
+  const down = { name: 'AuthRetryableFetchError', message: 'Failed to fetch' }
+  const stored = () => localStorage.getItem(KEY)
+  let line: MockInstance<() => boolean>
+
+  /** La librería no puede renovar el acceso: contesta «sin sesión», aunque siga guardada en el móvil */
+  beforeEach(() => {
+    line = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://proyecto.supabase.test')
+    localStorage.setItem(KEY, JSON.stringify({ ...fakeSession(), refresh_token: 'r', expires_at: 1 }))
+    localStorage.setItem('sw-cache:u1:perfil:u1', JSON.stringify(fakeProfile()))
+    fake.current!.maybeSingle.mockResolvedValue({ data: null, error: down })
+    fake.current!.client.auth.getSession.mockResolvedValue({ data: { session: null }, error: down } as never)
+  })
+  afterEach(() => { line.mockRestore() })
+
+  test('sigue dentro, con lo guardado en el móvil, sin esperar a que la librería se rinda', async () => {
+    fake.current!.client.auth.getSession.mockReturnValue(new Promise(() => {}))
+    renderAt('/perfil')
+    expect(await screen.findByRole('heading', { name: 'Yo' })).toBeInTheDocument()
+    expect(cacheOwner()).toBe('u1')
+  })
+
+  test('y sigue dentro cuando la librería se rinde', async () => {
+    renderAt('/perfil')
+    await screen.findByRole('heading', { name: 'Yo' })
+    await act(async () => {
+      fake.current!.emitAuth('INITIAL_SESSION', null)
+      await new Promise((done) => setTimeout(done, 5))
+    })
+    expect(screen.getByRole('heading', { name: 'Yo' })).toBeInTheDocument()
+    expect(cacheOwner()).toBe('u1')
+  })
+
+  test('con una raya que no llega a ningún sitio, también', async () => {
+    line.mockReturnValue(true)
+    renderAt('/perfil')
+    expect(await screen.findByRole('heading', { name: 'Yo' })).toBeInTheDocument()
+  })
+
+  test('si el servidor da la sesión por cerrada, sale', async () => {
+    renderAt('/perfil')
+    await screen.findByRole('heading', { name: 'Yo' })
+    localStorage.removeItem(KEY)
+    act(() => { fake.current!.emitAuth('SIGNED_OUT', null) })
+    expect(await screen.findByRole('button', { name: 'Ya tengo cuenta' })).toBeInTheDocument()
+  })
+
+  test('cerrar sesión sale al momento y no deja la sesión en el móvil', async () => {
+    fake.current!.client.auth.signOut.mockReturnValue(new Promise(() => {}))
+    renderAt('/perfil')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('link', { name: 'Entrar o crear cuenta' })).toBeInTheDocument()
+    expect(stored()).toBeNull()
+    expect(cacheOwner()).toBe('anon')
+    expect(localStorage.getItem('sw-cache:u1:perfil:u1')).toBeNull()
+  })
+
+  test('cerrar sesión con una raya que no llega a ningún sitio también sale', async () => {
+    line.mockReturnValue(true)
+    fake.current!.client.auth.signOut.mockResolvedValue({ error: down } as never)
+    renderAt('/perfil')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('link', { name: 'Entrar o crear cuenta' })).toBeInTheDocument()
+    expect(stored()).toBeNull()
   })
 })
 

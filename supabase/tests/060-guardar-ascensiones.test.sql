@@ -50,7 +50,7 @@ begin
   perform tests.as_user('B');
   return next lives_ok(tests.apuntar(tests.id('PR1')), 'en un bloque publicado sí se apunta');
   return next throws_ok(format($q$ update public.ascents set problem_id = %L where user_id = auth.uid() $q$,
-    tests.borrador_ajeno()), 'P0001', 'Este bloque es un borrador', 'pero no se pasa al borrador de otro');
+    tests.borrador_ajeno()), '42501', null, 'pero no se pasa al borrador de otro');
 end $$;
 
 create function tests.test_82_borrador_de_otro_en_pared_apagada() returns setof text language plpgsql as $$

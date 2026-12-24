@@ -62,3 +62,14 @@ begin
   return next is((select count(*)::int from public.wall_versions where id = tests.id('V1')), 1, 'quien entró en la nueva entra en la de antes');
   return next throws_ok(format($q$ select private.replace_walls(%L) $q$, tests.id('V1')), '42501', null, 'nadie la llama por su cuenta');
 end $$;
+
+-- Con la app abierta en la pared vieja mientras se cambia: el bloque no se cuela en la nueva y se dice por qué
+create function tests.test_450_a_medias() returns setof text language plpgsql as $$
+begin
+  perform tests.as_user('A');
+  perform public.publish_version(tests.id('V2'));
+  perform tests.as_user('B');
+  return next throws_ok(format($q$ select public.save_problem(null, 'Tarde', 10::smallint, '', 'marked',
+    '[{"hold_id":"%s","role":"start"},{"hold_id":"%s","role":"top"}]') $q$, tests.id('H1'), tests.id('H2')),
+    'P0001', 'La versión está archivada y es de solo lectura', 'marcado en la vieja');
+end $$;

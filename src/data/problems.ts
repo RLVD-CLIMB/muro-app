@@ -43,7 +43,6 @@ const KNOWN_MESSAGES = [
   'Marca al menos una presa de top',
   'No hay ninguna pared activa',
   'Solo el autor o el admin pueden editar este bloque',
-  'La versión está archivada y es de solo lectura',
   'Este bloque ya tiene ascensiones',
   'Hace falta la Básica para crear bloques',
 ]
@@ -62,6 +61,8 @@ export async function saveProblem(p: ProblemInput): Promise<string> {
     ...(p.noSharing ? { p_no_sharing: true } : {}),
   } as never)
   if (error) {
+    // La pared se ha sustituido mientras se marcaba el bloque
+    if (error.message.includes('La versión está archivada')) throw new ProblemSaveError('El muro ha cambiado: en esta pared ya no se pueden añadir bloques. Vuelve a entrar en Crear.')
     const known = KNOWN_MESSAGES.find((m) => error.message.includes(m))
     throw new ProblemSaveError(known ?? 'No se pudo guardar el bloque')
   }

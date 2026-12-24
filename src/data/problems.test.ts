@@ -18,6 +18,12 @@ const { saveProblem, loadProblem, deleteProblem, listProblems, myAscentIds, Prob
 beforeEach(() => vi.clearAllMocks())
 
 describe('saveProblem', () => {
+  test('si el muro ha cambiado mientras se creaba, lo dice en claro', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'La versión está archivada y es de solo lectura' } })
+    await expect(saveProblem({ name: 'x', setterGrade: 10, description: '', feetRule: 'marked', holds: [], draft: false } as never))
+      .rejects.toThrow('El muro ha cambiado: en esta pared ya no se pueden añadir bloques. Vuelve a entrar en Crear.')
+  })
+
   test('envía el bloque y sus presas a save_problem', async () => {
     mock.rpc.mockResolvedValue({ data: 'nuevo-id', error: null })
     const id = await saveProblem({

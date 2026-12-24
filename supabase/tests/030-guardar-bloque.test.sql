@@ -77,5 +77,7 @@ begin
   perform tests.as_user('C');
   return next throws_ok(format($q$ select public.save_problem(null, 'X', 10::smallint, '', 'marked',
     jsonb_build_array(jsonb_build_object('hold_id', %L, 'role', 'start'), jsonb_build_object('hold_id', %L, 'role', 'top'))) $q$,
-    tests.id('H1'), tests.id('H2')), 'P0001', 'No hay ninguna pared activa', 'sin pared actual no se crean bloques');
+    tests.id('H1'), tests.id('H2')), 'P0001', 'La versión está archivada y es de solo lectura', 'con la pared apagada no se crean bloques');
+  return next throws_ok($q$ select public.save_problem(null, '', 10::smallint, '', 'marked', '[]'::jsonb, true) $q$,
+    'P0001', 'No hay ninguna pared activa', 'ni un borrador vacío sin ninguna pared');
 end $$;

@@ -740,15 +740,18 @@ test('editar el contorno: tocar añade un punto, se arrastra y se quita, y se gu
   expect(changes.updated[0]!.shape).toEqual({ type: 'polygon', points: [{ x: 180, y: 180 }, { x: 220, y: 180 }, { x: 250, y: 200 }, { x: 220, y: 220 }, { x: 180, y: 220 }] })
 })
 
-test('con el dedo, el primer toque acerca sin añadir nada y «Ver todo» vuelve a la pared entera', async () => {
+test('con el dedo, un doble toque acerca sin añadir nada y «Ver todo» vuelve a la pared entera', async () => {
   const user = userEvent.setup()
   const { container } = setup()
   const svg = container.querySelector('svg.wall-svg')!
   const touch = { clientX: 700, clientY: 700, pointerId: 1, pointerType: 'touch', isPrimary: true }
-  fireEvent.pointerDown(svg, touch)
-  fireEvent.pointerUp(svg, touch)
-  liftFinger(svg)
+  for (let i = 0; i < 2; i++) {
+    fireEvent.pointerDown(svg, touch)
+    fireEvent.pointerUp(svg, touch)
+    liftFinger(svg)
+  }
   const whole = await screen.findByRole('button', { name: 'Ver todo' })
+  await act(() => new Promise((r) => setTimeout(r, 400)))
   expect(screen.getByText('1 presa')).toBeInTheDocument()
   await user.click(whole)
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Ver todo' })).not.toBeInTheDocument())

@@ -401,32 +401,29 @@ test('Deshacer quita la última presa marcada, y solo está cuando hay algo que 
   expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
 })
 
-test('con el dedo, el primer toque acerca sin marcar y «Ver todo» vuelve a la pared entera', async () => {
+test('con el dedo, un toque marca; un doble toque acerca o vuelve y deja las presas como estaban', async () => {
   const user = userEvent.setup()
   renderAt('/bloques/nuevo')
   const svg = await wallSvg()
   const touch = { clientX: 100, clientY: 100, pointerId: 1, pointerType: 'touch', isPrimary: true }
-  fireEvent.pointerDown(svg, touch)
-  fireEvent.pointerUp(svg, touch)
-  liftFinger(svg)
-  const whole = await screen.findByRole('button', { name: 'Ver todo' })
-  expect(count('start')).toBe('0')
-  await user.click(whole)
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Ver todo' })).not.toBeInTheDocument())
-})
-
-test('con el muro ampliado, un doble toque vuelve a la pared entera y deja las presas como estaban', async () => {
-  renderAt('/bloques/nuevo')
-  const svg = await wallSvg()
-  const touch = { clientX: 100, clientY: 100, pointerId: 1, pointerType: 'touch', isPrimary: true }
   const finger = (at: Element = svg) => { fireEvent.pointerDown(at, touch); fireEvent.pointerUp(at, touch); liftFinger(at) }
+  const twice = () => {
+    finger()
+    expect(count('start')).toBe('2')
+    finger(svg.querySelector('[data-hold="h1"] ellipse')!) // cae sobre el contorno recién dibujado, que se va al deshacer
+    expect(count('start')).toBe('1')
+  }
+  const settle = () => act(() => new Promise((r) => setTimeout(r, 400)))
+  const whole = () => screen.queryByRole('button', { name: 'Ver todo' })
   tap(svg, 'h2')
-  finger()
-  await screen.findByRole('button', { name: 'Ver todo' })
-  await act(() => new Promise((r) => setTimeout(r, 400)))
-  finger()
-  expect(count('start')).toBe('2')
-  finger(svg.querySelector('[data-hold="h1"] ellipse')!) // cae sobre el contorno recién dibujado, que se va al deshacer
-  expect(count('start')).toBe('1')
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Ver todo' })).not.toBeInTheDocument())
+  twice()
+  await settle()
+  expect(whole()).toBeInTheDocument()
+  twice()
+  await settle()
+  expect(whole()).not.toBeInTheDocument()
+  twice()
+  await settle()
+  await user.click(whole()!)
+  await waitFor(() => expect(whole()).not.toBeInTheDocument())
 })

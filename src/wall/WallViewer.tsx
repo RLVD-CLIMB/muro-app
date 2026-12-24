@@ -18,7 +18,7 @@ const TAP_SLOP_PX = 8
 /** Parado este rato, el muro deja su capa y se pinta nítido al tamaño nuevo */
 const STILL_MS = 160
 const LOUPE_DELAY_MS = 500
-/** Ampliación del primer toque: una presa típica pasa de unos 9 px a unos 26 */
+/** Ampliación del doble toque al elegir presas: una típica pasa de unos 9 px a unos 26 */
 const TAP_ZOOM = 3
 /** Dos toques así de seguidos y de juntos son un doble toque: cambia la vista, no marca */
 const DOUBLE_TAP_MS = 300
@@ -36,7 +36,7 @@ type Props = {
   ghostIds?: ReadonlySet<string>
   /** Presas con el trazo más fino (lo que se está dibujando a mano) */
   thinIds?: ReadonlySet<string>
-  /** Elegir presas en un muro denso con el dedo: con la pared entera, tocar acerca en vez de elegir; mantener saca la lupa */
+  /** Elegir presas en un muro denso con el dedo: un doble toque acerca o vuelve sin elegir nada, y mantener saca la lupa */
   loupe?: boolean
   imageUrl: (p: Panel) => string
   /** Distancia máxima (px de pantalla) para elegir una presa; por defecto TAP_RADIUS_PX */
@@ -201,18 +201,18 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
     if (!p || (held ? held.moved : Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP_PX)) return
     const { point, hold } = locate(e.clientX, e.clientY)
     const tap: Tap = { x: p.x, y: p.y, at: e.timeStamp, marked: Boolean(hold && !held && onHoldTap) }
-    // Con la lupa a la vista ya se sabe qué presa es; el ratón acierta sin acercar
+    // Con la lupa a la vista, soltar marca siempre
     const finger = loupe && !lens && e.pointerType === 'touch'
     const before = lastTap.current
     if (finger) {
       lastTap.current = tap
-      const twice = before && tap.at - before.at < DOUBLE_TAP_MS && Math.hypot(tap.x - before.x, tap.y - before.y) < DOUBLE_TAP_PX
-      if (twice) {
+      if (before && tap.at - before.at < DOUBLE_TAP_MS && Math.hypot(tap.x - before.x, tap.y - before.y) < DOUBLE_TAP_PX) {
         clearTimeout(before.timer)
         tap.undo = before.marked && !before.goTo
-        tap.goTo = before.goTo ?? 1
-      } else if (!zoomed) tap.goTo = TAP_ZOOM
-      if (tap.goTo) { goTo.current = tap; return }
+        tap.goTo = before.goTo ?? (zoomed ? 1 : TAP_ZOOM) // un tercer toque seguido no cambia el rumbo
+        goTo.current = tap
+        return
+      }
     }
     if (held) return
     onWallTap?.(point)

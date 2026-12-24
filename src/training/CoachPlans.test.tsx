@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import type { TrainingData } from './TrainingPage.tsx'
 
 const block = (plan_id: string, weeks: number, position = 0) => ({ id: `b-${plan_id}-${position}`, plan_id, position, name: 'Base', goal: 'base', weeks, custom_weeks: [] })
@@ -9,6 +9,10 @@ const api = vi.hoisted(() => ({
   copyPlan: vi.fn(async (..._a: unknown[]) => 'copia'), removeFromGroup: vi.fn(), deletePlan: vi.fn(async (..._a: unknown[]) => {}),
 }))
 vi.mock('../data/training.ts', () => api)
+const asked = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => true))
+vi.mock('../ui/ask.ts', () => ({ ask: asked }))
+vi.mock('./Library.tsx', () => ({ Library: (p: { adding?: boolean; onAdded?: () => void }) => <button type="button" onClick={p.onAdded}>{p.adding ? 'creando ejercicio' : 'biblioteca'}</button> }))
+vi.mock('./Questionnaires.tsx', () => ({ CoachQuestionnaires: (p: { adding?: boolean }) => <p>{p.adding ? 'creando cuestionario' : 'cuestionarios'}</p> }))
 const made = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => 'nueva'))
 vi.mock('./createPlan.ts', () => ({ createFromSpec: made }))
 vi.mock('../ui/ProfileButton.tsx', () => ({ ProfileButton: () => null }))
@@ -26,7 +30,10 @@ const data = {
   names: new Map([['dani', 'Dani'], ['iker', 'Iker'], ['ainhoa', 'Ainhoa'], ['lucia', 'Lucía'], ['k', 'Bruno']]), levels: new Map(),
 } as unknown as TrainingData
 
-function Donde() { const l = useLocation(); return <output data-testid="donde">{l.pathname + l.search}</output> }
+function Donde() {
+  const l = useLocation(), n = useNavigate()
+  return <><output data-testid="donde">{l.pathname + l.search}</output><button type="button" onClick={() => void n(-1)}>vuelve</button></>
+}
 const onChange = vi.fn(async () => {})
 const abre = (en = '/entreno?tab=planes', p: Partial<Parameters<typeof CoachPlans>[0]> = {}) => render(
   <MemoryRouter initialEntries={[en]}><Routes><Route path="*" element={<><CoachPlans data={data} me="k" today="2026-12-23" onChange={onChange} {...p} /><Donde /></>} /></Routes></MemoryRouter>)
@@ -42,38 +49,119 @@ beforeEach(() => {
 it('primero quien no tiene plan, luego el que antes acaba; el grupo, en una fila', async () => {
   abre()
   expect(await filas()).toEqual(['DaniSin plan', 'IkerSe acaba el 27 dic · Aguantar más', 'Grupo MartesHasta el 7 feb · Invierno', 'AinhoaHasta el 14 feb · Dedos más fuertes', 'YoHasta el 21 feb · Mi invierno'])
-  // Asignar solo a quien le hace falta; tocar la fila abre su plan
+  // Asignar solo a quien le hace falta; arriba ya no hay «+»
   expect(screen.getAllByRole('button', { name: /^Asignar un plan a/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Asignar un plan a Dani', 'Asignar un plan a Iker'])
-  await userEvent.click(screen.getByRole('button', { name: /^Iker/ }))
-  expect(donde()).toBe('/entreno/planes/p1')
+  expect(screen.queryByRole('button', { name: 'Asignar un plan' })).toBeNull()
 })
 
-it('quien tiene varios planes elige cuál abrir', async () => {
-  abre(undefined, { data: { ...data, plans: [...data.plans, plan('p5', 'Vuelta', '2026-12-28', { client_id: 'iker' })] as never } })
-  api.listPlanBlocks.mockResolvedValue([block('p1', 4), block('p5', 4)])
+it('tocar a quien tiene un plan enseña sus planes; desde ahí se abre o se le añade otro', async () => {
+  abre()
   await userEvent.click(await screen.findByRole('button', { name: /^Iker/ }))
-  const sheet = within(screen.getByRole('dialog', { name: 'Planes de Iker' }))
-  expect(sheet.getAllByRole('listitem')).toHaveLength(2)
-  await userEvent.click(sheet.getByRole('button', { name: /Vuelta/ }))
-  expect(donde()).toBe('/entreno/planes/p5')
+  let sheet = within(screen.getByRole('dialog', { name: 'Planes de Iker' }))
+  expect(sheet.getAllByRole('listitem')).toHaveLength(1)
+  await userEvent.click(sheet.getByRole('button', { name: /Aguantar más/ }))
+  expect(donde()).toBe('/entreno/planes/p1')
+  await userEvent.click(sheet.getByRole('button', { name: 'Añadir plan' }))
+  expect(screen.queryByRole('dialog', { name: 'Planes de Iker' })).toBeNull()
+  sheet = within(screen.getByRole('dialog', { name: 'Asignar un plan a Iker' }))
+  expect(sheet.queryByRole('list', { name: 'Para quién' })).toBeNull()
 })
 
-it('una plantilla enseña sus semanas y sus días con colores, y al tocarla se abre', async () => {
-  abre('/entreno?tab=planes')
-  await userEvent.click(await screen.findByRole('button', { name: 'Plantillas' }))
-  expect(donde()).toBe('/entreno?tab=planes&ver=plantillas')
+it('en «Yo» también se añade; en quien ya no es cliente, no; sin plan, directo a asignar', async () => {
+  abre(undefined, { data: { ...data, links: data.links.filter((l) => l.client_id !== 'ainhoa') } })
+  await userEvent.click(await screen.findByRole('button', { name: /^Ainhoa/ }))
+  expect(within(screen.getByRole('dialog', { name: 'Planes de Ainhoa' })).queryByRole('button', { name: 'Añadir plan' })).toBeNull()
+  await userEvent.keyboard('{Escape}')
+  await userEvent.click(screen.getByRole('button', { name: /^Yo/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Añadir plan' }))
+  expect(screen.getByRole('dialog', { name: 'Asignar un plan a mí' })).toBeInTheDocument()
+  await userEvent.keyboard('{Escape}')
+  await userEvent.click(screen.getByRole('button', { name: /^DaniSin plan/ }))
+  expect(screen.getByRole('dialog', { name: 'Asignar un plan a Dani' })).toBeInTheDocument()
 })
 
-it('las plantillas: las tuyas se abren, las de la app se asignan y «En blanco» crea una', async () => {
-  abre('/entreno?tab=planes&ver=plantillas', { view: 'plantillas' })
+it('las cuatro pestañas cambian sin llenar el historial', async () => {
+  abre()
+  const seg = within(screen.getByRole('group', { name: 'Qué planes' }))
+  expect(seg.getAllByRole('button').map((b) => b.textContent)).toEqual(['Clientes', 'Plantillas', 'Ejercicios', 'Cuestionarios'])
+  for (const [n, ver] of [['Plantillas', 'plantillas'], ['Ejercicios', 'ejercicios'], ['Cuestionarios', 'cuestionarios']] as const) {
+    await userEvent.click(seg.getByRole('button', { name: n }))
+    expect(donde()).toBe(`/entreno?tab=planes&ver=${ver}`)
+  }
+  await userEvent.click(screen.getByRole('button', { name: 'vuelve' }))
+  expect(donde()).toBe('/entreno?tab=planes&ver=cuestionarios') // no había nada detrás
+})
+
+it('el «+» de la cabecera crea un ejercicio o un cuestionario', async () => {
+  const { unmount } = abre('/entreno?tab=planes&ver=ejercicios', { view: 'ejercicios' })
+  await userEvent.click(screen.getByRole('button', { name: 'Ejercicio nuevo' }))
+  await userEvent.click(screen.getByRole('button', { name: 'creando ejercicio' }))
+  expect(screen.getByRole('button', { name: 'biblioteca' })).toBeInTheDocument()
+  unmount()
+  abre('/entreno?tab=planes&ver=cuestionarios', { view: 'cuestionarios' })
+  await userEvent.click(screen.getByRole('button', { name: 'Cuestionario nuevo' }))
+  expect(screen.getByText('creando cuestionario')).toBeInTheDocument()
+})
+
+const plantillas = (p: Partial<Parameters<typeof CoachPlans>[0]> = {}) => abre('/entreno?tab=planes&ver=plantillas', { view: 'plantillas', ...p })
+
+it('las plantillas: solo las tuyas, con su semana; al tocar una se abre', async () => {
+  plantillas()
   const mia = await screen.findByRole('button', { name: /Dedos y tirón.*8 semanas · 2 días/ })
   expect([...mia.querySelectorAll('.mini7 i')].map((i) => i.getAttribute('data-tipo'))).toEqual(['dedos', null, 'gimnasio', null, null, null, null])
-  await userEvent.click(screen.getByRole('button', { name: /Aguantar más/ }))
-  expect(screen.getByRole('dialog', { name: 'Asignar «Aguantar más»' })).toBeInTheDocument()
-  await userEvent.keyboard('{Escape}')
-  await userEvent.click(screen.getByRole('button', { name: /En blanco/ }))
+  expect(screen.queryByText('De la app')).toBeNull()
+  expect(screen.queryByRole('button', { name: /En blanco/ })).toBeNull()
+  expect(screen.queryByText('Borrador')).toBeNull()
+  expect(screen.getByText('Mantén pulsada una plantilla para duplicarla o eliminarla.')).toBeInTheDocument()
+  await userEvent.click(mia)
+  expect(donde()).toBe('/entreno/planes/t1')
+})
+
+it('«+» ofrece «En blanco» la primera y las de la app; elegir crea un borrador tuyo', async () => {
+  plantillas()
+  await userEvent.click(await screen.findByRole('button', { name: 'Plantilla nueva' }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Plantilla nueva' }))
+  expect(sheet.getAllByRole('button')[0]).toHaveTextContent('En blanco')
+  await userEvent.click(sheet.getByRole('button', { name: /Aguantar más/ }))
   await waitFor(() => expect(donde()).toBe('/entreno/planes/nueva'))
-  expect(made).toHaveBeenCalledWith(expect.objectContaining({ name: 'Plan en blanco' }), null, '2026-12-23')
+  expect(made).toHaveBeenCalledWith(expect.objectContaining({ name: 'Aguantar más' }), null, '2026-12-23', true)
+})
+
+it('si no se puede crear, lo dice en la hoja', async () => {
+  made.mockRejectedValueOnce(new Error('no'))
+  plantillas()
+  await userEvent.click(await screen.findByRole('button', { name: 'Plantilla nueva' }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Plantilla nueva' }))
+  await userEvent.click(sheet.getByRole('button', { name: /En blanco/ }))
+  expect(await sheet.findByRole('alert')).toHaveTextContent('No se pudo crear la plantilla')
+})
+
+it('sin plantillas lo explica y ofrece crear una; el borrador se ve', async () => {
+  const { unmount } = plantillas({ data: { ...data, plans: [] } })
+  expect(await screen.findByRole('heading', { name: 'Aún no tienes plantillas' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Crear una plantilla' }))
+  expect(screen.getByRole('dialog', { name: 'Plantilla nueva' })).toBeInTheDocument()
+  unmount()
+  plantillas({ data: { ...data, plans: [plan('t2', 'A medias', '2026-12-21', { is_draft: true })] as never } })
+  expect(await screen.findByRole('button', { name: /A mediasBorrador/ })).toBeInTheDocument()
+})
+
+it('mantener pulsada una plantilla: duplicar', async () => {
+  plantillas()
+  fireEvent.contextMenu(await screen.findByRole('button', { name: /Dedos y tirón.*2 días/ }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Dedos y tirón' })).getByRole('button', { name: 'Duplicar' }))
+  await waitFor(() => expect(donde()).toBe('/entreno/planes/copia'))
+  expect(api.copyPlan).toHaveBeenCalledWith('t1', {})
+})
+
+it('eliminar pide confirmación y se queda en Plantillas; con teclado, «Opciones de …»', async () => {
+  plantillas()
+  await userEvent.click(await screen.findByRole('button', { name: 'Opciones de Dedos y tirón' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+  await waitFor(() => expect(api.deletePlan).toHaveBeenCalledWith('t1'))
+  expect(asked).toHaveBeenCalled()
+  expect(onChange).toHaveBeenCalled()
+  expect(donde()).toBe('/entreno?tab=planes&ver=plantillas')
 })
 
 it('«Asignar el siguiente» abre la hoja con esa persona puesta, y al asignar se dice', async () => {

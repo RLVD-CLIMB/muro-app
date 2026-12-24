@@ -4,9 +4,9 @@ import { addFolder, answerRequest, deleteQuestionnaire, deleteRequest, listFolde
 import { answerText, hasOptions, isAnswered, ourTemplate, problemWith, QUESTION_TYPES, tidy, type Block, type CoachAnswers, type CoachQuestion, type QType } from '../lib/questionnaire.ts'
 import type { Question } from '../lib/onboarding.ts'
 import { shortDate } from '../lib/training.ts'
-import { BackLink } from '../ui/BackLink.tsx'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { useBackable } from '../ui/useBackable.ts'
 import { QuestionField } from './QuestionField.tsx'
 import { ask } from '../ui/ask.ts'
 
@@ -31,11 +31,13 @@ function NewChoices({ folder, onStart }: { folder: string; onStart: (d: Draft) =
 }
 
 /** Los cuestionarios del entrenador, por bloques: verlos, crear y editar. */
-export function CoachQuestionnaires() {
+export function CoachQuestionnaires({ adding, onAdded }: { /** El «+» está en la cabecera de quien la pone */ adding?: boolean; onAdded?: () => void } = {}) {
   const [list, setList] = useState<Questionnaire[]>()
-  const [editing, setEditing] = useState<Draft | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [open, setOpen] = useBackable('cuestionario')
   const [saved, setSaved] = useState<string[]>([])
-  const [adding, setAdding] = useState<string | null>(null)
+  const [said, setSaid] = useState(false)
+  const [newIn, setNewIn] = useState<string | null>(null)
   const [folder, setFolder] = useState('')
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(() => Promise.all([listQuestionnaires(), listFolders()])
@@ -50,38 +52,51 @@ export function CoachQuestionnaires() {
     if (!folders.includes(name)) change(addFolder(name))
   }
 
-  if (editing) return <Editor start={editing} folders={folders} onClose={() => { setEditing(null); void load() }} />
+  const edit = (d: Draft) => { setSaid(false); setDraft(d); setOpen('si') }
+  const close = () => { setOpen(null); void load() }
+  const closeChoices = () => { setNewIn(null); if (adding) onAdded?.() }
+
+  if (open && draft) return <Editor start={draft} folders={folders} onClose={close} onSaved={() => { setSaid(true); close() }} />
   const loose = list?.some((q) => !q.folder)
   return (
     <>
-      <div className="nav-top"><BackLink to="/entreno?tab=clientes" label="Clientes" /></div>
-      <h1>Cuestionarios</h1>
       <p className="muted page-sub">Ordénalos por tipo de persona. Se eligen al invitar a un cliente o desde su ficha.</p>
+      {said && <p className="saved" role="status">✓ Guardado</p>}
       {error && <p role="alert" className="error">{error}</p>}
       {!list && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      {list && [...folders, ...(loose ? [''] : [])].map((name) => (
-        <section key={name} aria-label={name || 'Sin bloque'}>
-          <h2 className="planes-h">{name || 'Sin bloque'}</h2>
-          {list.filter((q) => (q.folder || '') === name).map((q) => (
-            <button key={q.id} type="button" className="rowlink" onClick={() => setEditing(structuredClone(q))}>
-              <span className="txt">{q.name}<small>{count(q.blocks)}</small></span>
-            </button>
-          ))}
-          <button type="button" className="secondary" onClick={() => setAdding(name)}>+ Crear nuevo cuestionario</button>
-          {saved.includes(name) && !BASE_FOLDERS.includes(name) && !list.some((q) => q.folder === name) && (
-            <button type="button" className="link danger" onClick={() => change(removeFolder(name))}>Quitar bloque</button>
-          )}
-        </section>
-      ))}
+      {list && [...folders, ...(loose ? [''] : [])].map((name) => {
+        const forms = list.filter((q) => (q.folder || '') === name)
+        return (
+          <section key={name} aria-label={name || 'Sin bloque'}>
+            <div className="title-row q-block">
+              <h2 className="planes-h">{name || 'Sin bloque'} <small className="muted">{forms.length}</small></h2>
+              <button type="button" className="plus" aria-label={`Cuestionario nuevo en ${name || 'Sin bloque'}`} onClick={() => setNewIn(name)}>+</button>
+            </div>
+            {forms.length === 0 && <p className="muted">Ninguno todavía</p>}
+            {forms.length > 0 && <ul className="rows">
+              {forms.map((q) => (
+                <li key={q.id}><button type="button" className="row" onClick={() => edit(structuredClone(q))}>
+                  <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" /></svg></span>
+                  <span className="row-txt"><b>{q.name}</b><small>{count(q.blocks)}</small></span>
+                  <span className="chevron" aria-hidden="true">›</span>
+                </button></li>
+              ))}
+            </ul>}
+            {saved.includes(name) && !BASE_FOLDERS.includes(name) && forms.length === 0 && (
+              <button type="button" className="link danger" onClick={() => change(removeFolder(name))}>Quitar bloque</button>
+            )}
+          </section>
+        )
+      })}
       {list && (
         <form className="new-folder" onSubmit={(e) => { e.preventDefault(); create() }}>
           <input aria-label="Bloque nuevo" placeholder="Bloque nuevo" maxLength={40} value={folder} onChange={(e) => setFolder(e.target.value)} />
           <button type="submit">Crear bloque</button>
         </form>
       )}
-      {adding !== null && (
-        <Sheet title="Nuevo cuestionario" onClose={() => setAdding(null)}>
-          <NewChoices folder={adding} onStart={(d) => { setAdding(null); setEditing(d) }} />
+      {(adding || newIn !== null) && (
+        <Sheet title="Nuevo cuestionario" onClose={closeChoices}>
+          <NewChoices folder={newIn ?? ''} onStart={(d) => { closeChoices(); edit(d) }} />
         </Sheet>
       )}
     </>
@@ -89,8 +104,10 @@ export function CoachQuestionnaires() {
 }
 
 /** Al invitar: qué cuestionario le llega. Elegir uno, crearle uno a medida o ninguno. */
-export function InviteForm({ name, busy, error, onInvite, onClose }: {
+export function InviteForm({ name, busy, error, onInvite, onClose, changing }: {
   name: string; busy: boolean; error: string | null
+  /** Ya es cliente y se le cambia: el nombre del que tiene, o '' si ninguno */
+  changing?: string
   onInvite: (form: Pick<Draft, 'name' | 'blocks'> | null) => void; onClose: () => void
 }) {
   const [list, setList] = useState<Questionnaire[]>()
@@ -102,9 +119,9 @@ export function InviteForm({ name, busy, error, onInvite, onClose }: {
   useEffect(() => { listFolders().then(setSaved).catch((e) => setFailed(message(e))) }, [])
   const folders = folderNames(list ?? [], saved)
   return (
-    <Sheet title={`Invitar a ${name}`} onClose={onClose}>
+    <Sheet title={changing === undefined ? `Invitar a ${name}` : `Cambiar el cuestionario de ${name}`} onClose={onClose}>
       {(error ?? failed) && <p role="alert" className="error">{error ?? failed}</p>}
-      {draft ? <Editor start={draft} folders={folders} saveLabel="Guardar e invitar" onClose={() => setDraft(null)} onSaved={onInvite} />
+      {draft ? <Editor start={draft} folders={folders} saveLabel={changing === undefined ? 'Guardar e invitar' : 'Guardar y enviar'} onClose={() => setDraft(null)} onSaved={onInvite} />
         : creating ? (
           <>
             <NewChoices folder="" onStart={setDraft} />
@@ -112,7 +129,7 @@ export function InviteForm({ name, busy, error, onInvite, onClose }: {
           </>
         ) : (
           <>
-            <p className="muted">Elige el cuestionario que le llegará cuando acepte.</p>
+            <p className="muted">{changing === undefined ? 'Elige el cuestionario que le llegará cuando acepte.' : changing ? `Ahora tiene: ${changing}` : 'Ahora no tiene ninguno'}</p>
             {!list && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
             {[...folders, ''].map((folder) => {
               const forms = (list ?? []).filter((q) => (q.folder || '') === folder)
@@ -125,7 +142,7 @@ export function InviteForm({ name, busy, error, onInvite, onClose }: {
             })}
             <div className="choices">
               <button type="button" onClick={() => setCreating(true)}>Crear uno nuevo</button>
-              <button type="button" className="link" disabled={busy} onClick={() => onInvite(null)}>Invitar sin cuestionario</button>
+              {changing !== '' && <button type="button" className="link" disabled={busy} onClick={() => onInvite(null)}>{changing ? 'Quitar el cuestionario' : 'Invitar sin cuestionario'}</button>}
             </div>
           </>
         )}
@@ -137,6 +154,7 @@ function Editor({ start, folders, saveLabel, onClose, onSaved }: {
   start: Draft; folders: string[]; saveLabel?: string; onClose: () => void
   /** Si se pasa, tras guardar se llama a esto en vez de cerrar. */
   onSaved?: (form: { name: string; blocks: Block[] }) => void
+  /** Con `saveLabel` va dentro de una hoja: sin título y «Atrás» */
 }) {
   const [name, setName] = useState(start.name)
   const [folder, setFolder] = useState(start.folder ?? '')
@@ -159,8 +177,8 @@ function Editor({ start, folders, saveLabel, onClose, onSaved }: {
   }
   return (
     <form className="q-editor" onSubmit={(e) => { e.preventDefault(); save() }}>
-      <div className="nav-top"><button type="button" className="link" onClick={onClose}>{onSaved ? '‹ Atrás' : '‹ Cuestionarios'}</button></div>
-      {!onSaved && <h1>{start.id ? 'Editar cuestionario' : 'Cuestionario nuevo'}</h1>}
+      <div className="nav-top"><button type="button" className="back-nav" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{saveLabel ? 'Atrás' : 'Cuestionarios'}</button></div>
+      {!saveLabel && <h1>{start.id ? 'Editar cuestionario' : 'Cuestionario nuevo'}</h1>}
       <label>Nombre del cuestionario<input maxLength={60} placeholder="Ej. Iniciación" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>Guardar en el bloque
         <MenuSelect label="Guardar en el bloque" chosen={[folder]} onChange={([v]) => setFolder(v!)}
@@ -233,7 +251,7 @@ export function ClientQuestionnaires({ clientId, name }: { clientId: string; nam
       <button type="button" className="today-go" onClick={() => setAsking(true)}>Pedir un cuestionario</button>
       {asking && (
         <Sheet title="Pedir un cuestionario" onClose={() => setAsking(false)}>
-          {mine.length === 0 && <p>Aún no tienes ninguno. <Link to="/entreno?tab=clientes&ver=cuestionarios">Crear uno</Link></p>}
+          {mine.length === 0 && <p>Aún no tienes ninguno. <Link to="/entreno?tab=planes&ver=cuestionarios">Crear uno</Link></p>}
           <div className="choices">
             {mine.map((q) => <button key={q.id} type="button" className="secondary" disabled={busy} onClick={() => run(() => sendRequest(clientId, q))}>{`${q.name} · ${count(q.blocks)}`}</button>)}
           </div>

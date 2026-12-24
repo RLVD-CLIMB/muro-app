@@ -70,7 +70,7 @@ export function AssignSheet({ data, me, today, source, people, onClose, onAssign
     setError(`No se pudo con ${idsOf(failed).map(name).join(', ')}.${done.length ? ' El resto ya lo tiene.' : ''} Prueba otra vez.`)
   }
 
-  const title = source ? `Asignar «${mine?.name ?? ('template' in source ? source.template.name : 'plan')}»` : people ? `Asignar un plan ${label(people)}` : 'Asignar un plan'
+  const title = source ? `Asignar «${mine?.name ?? ('template' in source ? source.template.name : 'plan')}»` : `Asignar un plan ${label(people ?? [])}`
   const alone = source && !people && clients.length === 0 && groups.length === 0
   const failure = error ?? (unread ? 'No se pudieron leer los planes de tus clientes' : null)
 
@@ -112,7 +112,7 @@ export function AssignSheet({ data, me, today, source, people, onClose, onAssign
           {!source && (
             <div className="templates elegir" role="group" aria-label="Qué plan">
               {own.map(({ plan, detail, week }) => (
-                <TemplateButton key={plan.id} name={plan.name} detail={detail} week={week} disabled={busy} pressed={'plan' in from && from.plan === plan.id} onClick={() => setPicked({ plan: plan.id })} />
+                <TemplateButton key={plan.id} name={plan.name} detail={detail} week={week} draft={plan.is_draft} disabled={busy} pressed={'plan' in from && from.plan === plan.id} onClick={() => setPicked({ plan: plan.id })} />
               ))}
               {TEMPLATES.map((t) => (
                 <TemplateButton key={t.name} name={t.name} detail={t.detail} week={t.week} disabled={busy} pressed={'template' in from && from.template === t} onClick={() => setPicked({ template: t })} />

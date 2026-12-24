@@ -146,3 +146,8 @@ it('a un grupo y a alguien de ese grupo a la vez: sale del grupo, aunque el grup
   await userEvent.click(screen.getByRole('button', { name: 'Asignar a los 2' }))
   await waitFor(() => expect(api.removeFromGroup).toHaveBeenCalledWith('g1', 'lucia'))
 })
+
+it('una plantilla a medias se distingue entre las que se pueden asignar', async () => {
+  abre({ source: undefined, people: ['dani'], data: { ...data, plans: data.plans.map((p) => (p.id === 't1' ? { ...p, is_draft: true } : p)) } })
+  expect(await persona(/Dedos y tirónBorrador/)).toBeInTheDocument()
+})

@@ -789,7 +789,7 @@ test.each(['Clientes', 'Mensajes', 'Planes'])('en «%s» la flecha de arriba lle
   const user = userEvent.setup()
   auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
   renderPage()
-  await user.click(await screen.findByRole('tab', { name }))
+  await user.click(await screen.findByRole('tab', { name: new RegExp(`^${name}`) })) // puede llevar los mensajes sin leer
   expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
   await user.click(screen.getByRole('link', { name: 'Volver a Hoy' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument()

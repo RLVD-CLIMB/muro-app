@@ -3,21 +3,25 @@ import { useNavigate } from 'react-router'
 import { lastEnd } from '../lib/assign.ts'
 import { TEMPLATES, templatePlan } from '../lib/onboarding.ts'
 import { addDays, shortDate } from '../lib/training.ts'
-import type { Plan } from '../data/training.ts'
+import { copyPlan, deletePlan, type Plan } from '../data/training.ts'
+import { ask } from '../ui/ask.ts'
+import { BackLink } from '../ui/BackLink.tsx'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import type { Source } from './assignPlan.ts'
 import { AssignSheet } from './AssignSheet.tsx'
 import { createFromSpec } from './createPlan.ts'
 import { Icon } from './icons.tsx'
 import { Library } from './Library.tsx'
+import { CoachQuestionnaires } from './Questionnaires.tsx'
 import { TemplateButton, useOwnTemplates, usePlanBlocks } from './TemplateButton.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 import { activeClients, initials } from './useCoachBoard.ts'
 
 type Row = { id: string; name: string; group?: boolean; gone?: boolean; plans: Plan[]; end: string | null }
 
-/** Planes del entrenador: los que sigue cada cliente, las plantillas y los ejercicios. */
+const VIEWS = [['', 'Clientes'], ['plantillas', 'Plantillas'], ['ejercicios', 'Ejercicios'], ['cuestionarios', 'Cuestionarios']] as const
+
+/** Planes del entrenador: los que sigue cada cliente, las plantillas, los ejercicios y los cuestionarios. */
 export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
   data: TrainingData; me: string; today: string; view?: string; mode?: ReactNode
   /** «Asignar el siguiente»: llega con la persona puesta */
@@ -27,16 +31,23 @@ export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
   const navigate = useNavigate()
   const { blocks, failed } = usePlanBlocks(data)
   const own = useOwnTemplates(data, me, blocks)
-  const templates = view === 'plantillas'
-  const exercises = view === 'ejercicios'
-  const [assigning, setAssigning] = useState<{ source?: Source; people?: string[] } | null>(person ? { people: [person] } : null)
+  const current = VIEWS.find(([v]) => v === view)?.[0] ?? ''
+  const templates = current === 'plantillas'
+  /** A quién se le está asignando */
+  const [assigning, setAssigning] = useState<string[] | null>(person ? [person] : null)
   const [several, setSeveral] = useState<Row | null>(null)
+  /** La plantilla que se ha mantenido pulsada */
+  const [held, setHeld] = useState<Plan | null>(null)
+  /** El «+» de la cabecera: plantilla, ejercicio o cuestionario según la pestaña */
+  const [adding, setAdding] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const open = (p: Plan) => void navigate(`/entreno/planes/${p.id}`)
-  const ask = (x: { source?: Source; people?: string[] }) => { setSaid(null); setAssigning(x) }
+  const give = (id: string) => { setSaid(null); setAssigning([id]) }
+  const add = () => { setError(null); setAdding(true) }
+  const show = (v: string) => { setAdding(false); setError(null); void navigate(`/entreno?tab=planes${v && `&ver=${v}`}`, { replace: true }) }
   const invite = () => void navigate('/entreno?tab=clientes', { state: { invitar: true } })
   const endOf = (p: Plan) => lastEnd([p], blocks ?? []) ?? ''
   const row = (id: string, name: string, plans: Plan[], more: Partial<Row> = {}): Row =>
@@ -66,32 +77,41 @@ export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
     return r.end <= addDays(today, 7) ? [`Se acaba el ${shortDate(r.end)} · ${last.name}`, 'warn'] : [`Hasta el ${shortDate(r.end)} · ${last.name}`]
   }
 
-  function create() {
+  /** Crea o duplica y abre lo creado */
+  function make(action: () => Promise<string>, failure: string) {
     setBusy(true)
     setError(null)
-    createFromSpec(templatePlan(TEMPLATES.find((t) => t.week.length === 0)!), null, today)
-      .then((id) => navigate(`/entreno/planes/${id}`)).catch(() => { setError('No se pudo crear la plantilla'); setBusy(false) })
+    action().then((id) => navigate(`/entreno/planes/${id}`)).catch(() => { setError(failure); setBusy(false) })
   }
+  async function remove(p: Plan) {
+    setHeld(null)
+    if (!await ask(`¿Eliminar la plantilla «${p.name}»?`, 'Eliminar')) return
+    setError(null)
+    await deletePlan(p.id).then(onChange).catch(() => setError('No se pudo eliminar la plantilla'))
+  }
+
+  const plus = { plantillas: 'Plantilla nueva', ejercicios: 'Ejercicio nuevo', cuestionarios: 'Cuestionario nuevo', '': null }[current]
+  const listed = current === '' || templates
 
   return (
     <>
-      <div className="title-row coach-title clients-title">
+      <div className="title-row coach-title clients-title con-flecha">
+        <BackLink to="/entreno?tab=resumen" label="" name="Volver a Hoy" />
         <h1>Planes</h1>
-        {!exercises && <button type="button" className="plus" aria-label={templates ? 'Plantilla nueva' : 'Asignar un plan'} disabled={busy} onClick={() => (templates ? create() : ask({}))}>+</button>}
+        {plus && <button type="button" className="plus" aria-label={plus} disabled={busy} onClick={add}>+</button>}
       </div>
       <ProfileButton />
       {mode}
-      <div className="seg" role="group" aria-label="Qué planes">
-        <button type="button" aria-pressed={!templates && !exercises} onClick={() => void navigate('/entreno?tab=planes')}>De clientes</button>
-        <button type="button" aria-pressed={templates} onClick={() => void navigate('/entreno?tab=planes&ver=plantillas')}>Plantillas</button>
-        <button type="button" aria-pressed={exercises} onClick={() => void navigate('/entreno?tab=planes&ver=ejercicios')}>Ejercicios</button>
+      <div className="seg planes-seg" role="group" aria-label="Qué planes">
+        {VIEWS.map(([v, label]) => <button key={v} type="button" aria-pressed={current === v} onClick={() => show(v)}>{label}</button>)}
       </div>
       {said && <p className="saved" role="status">✓ Asignado {said}</p>}
-      {(error || failed) && <p role="alert" className="error">{error ?? 'No se pudieron leer los planes'}</p>}
-      {exercises && <Library me={me} />}
-      {!exercises && !blocks && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
+      {((!adding && error) || failed) && <p role="alert" className="error">{error ?? 'No se pudieron leer los planes'}</p>}
+      {current === 'ejercicios' && <Library me={me} adding={adding} onAdded={() => setAdding(false)} />}
+      {current === 'cuestionarios' && <CoachQuestionnaires adding={adding} onAdded={() => setAdding(false)} />}
+      {listed && !blocks && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
 
-      {!templates && !exercises && blocks && (
+      {current === '' && blocks && (
         <>
           {clients.length === 0 && groups.length === 0 && (
             <div className="empty">
@@ -103,15 +123,14 @@ export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
           {rows.length > 0 && <ul className="cl-list de-clientes" aria-label="Planes de clientes">
             {rows.map((r) => {
               const [text, tone] = status(r)
-              const give = () => ask({ people: [r.id] })
               return (
                 <li key={r.id}>
-                  <button type="button" className="cl-row" onClick={() => (r.plans.length === 0 ? give() : r.plans.length === 1 ? open(r.plans[0]!) : setSeveral(r))}>
+                  <button type="button" className="cl-row" onClick={() => (r.plans.length ? setSeveral(r) : give(r.id))}>
                     <span className="av" aria-hidden="true">{r.group ? <Icon name="grupo" size={20} /> : initials(r.id === me ? name(me) : r.name)}</span>
                     <span className="who"><strong>{r.name}</strong><small className={tone && `at-${tone}`}>{text}</small></span>
                     {!tone && <span className="chev" aria-hidden="true">›</span>}
                   </button>
-                  {tone && <button type="button" className="da" aria-label={`Asignar un plan a ${r.name}`} onClick={give}>Asignar</button>}
+                  {tone && <button type="button" className="da" aria-label={`Asignar un plan a ${r.name}`} onClick={() => give(r.id)}>Asignar</button>}
                 </li>
               )
             })}
@@ -119,20 +138,40 @@ export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
         </>
       )}
 
-      {templates && blocks && (
+      {templates && blocks && (own.length === 0 ? (
+        <div className="empty">
+          <h2>Aún no tienes plantillas</h2>
+          <p>Créalas con «+» o guardando como plantilla el plan de un cliente.</p>
+          <button type="button" className="big-button" onClick={add}>Crear una plantilla</button>
+        </div>
+      ) : (
         <>
-          <h2 className="planes-h">Tuyas</h2>
-          {own.length === 0 && <p className="muted">Aún no tienes. Crea una con «+» o guarda como plantilla el plan de un cliente.</p>}
           <section className="templates" aria-label="Tus plantillas">
-            {own.map(({ plan, detail, week }) => <TemplateButton key={plan.id} name={plan.name} detail={detail} week={week} onClick={() => open(plan)} />)}
+            {own.map(({ plan, detail, week }) => <TemplateButton key={plan.id} name={plan.name} detail={detail} week={week} draft={plan.is_draft} onClick={() => open(plan)} onHold={() => setHeld(plan)} />)}
           </section>
-          <h2 className="planes-h">De la app</h2>
-          <section className="templates" aria-label="Plantillas de la app">
-            {TEMPLATES.map((t) => <TemplateButton key={t.name} name={t.name} detail={t.detail} week={t.week} disabled={busy} onClick={() => (t.week.length ? ask({ source: { template: t } }) : create())} />)}
-          </section>
+          <p className="muted tpl-help">Mantén pulsada una plantilla para duplicarla o eliminarla.</p>
         </>
-      )}
+      ))}
 
+      {templates && adding && (
+        <Sheet title="Plantilla nueva" onClose={() => setAdding(false)}>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="templates">
+            {[...TEMPLATES].sort((a, b) => Number(a.week.length > 0) - Number(b.week.length > 0)).map((t) => (
+              <TemplateButton key={t.name} name={t.name} detail={t.detail} week={t.week} disabled={busy}
+                onClick={() => make(() => createFromSpec(templatePlan(t), null, today, true), 'No se pudo crear la plantilla')} />
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {held && (
+        <Sheet title={held.name} onClose={() => setHeld(null)}>
+          <div className="sheet-actions">
+            <button type="button" disabled={busy} onClick={() => { const { id } = held; setHeld(null); make(() => copyPlan(id, {}), 'No se pudo duplicar la plantilla') }}>Duplicar</button>
+            <button type="button" className="secondary danger" disabled={busy} onClick={() => void remove(held)}>Eliminar</button>
+          </div>
+        </Sheet>
+      )}
       {several && (
         <Sheet title={`Planes de ${several.id === me ? name(me) : several.name}`} onClose={() => setSeveral(null)}>
           <ul className="rows">
@@ -142,10 +181,15 @@ export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
               </button></li>
             ))}
           </ul>
+          {!several.gone && (
+            <div className="sheet-actions">
+              <button type="button" onClick={() => { setSeveral(null); give(several.id) }}>Añadir plan</button>
+            </div>
+          )}
         </Sheet>
       )}
       {assigning && (
-        <AssignSheet data={data} me={me} today={today} {...assigning} onAssigned={(to) => { setSaid(to); return onChange() }}
+        <AssignSheet data={data} me={me} today={today} people={assigning} onAssigned={(to) => { setSaid(to); return onChange() }}
           onClose={() => { setAssigning(null); if (person) void navigate('/entreno?tab=planes', { replace: true }) }} />
       )}
     </>

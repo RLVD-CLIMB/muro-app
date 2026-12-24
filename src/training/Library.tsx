@@ -4,7 +4,7 @@ import { EXERCISE_CATEGORIES, MEASURES, type ExerciseCategory } from '../lib/tra
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
-import { KIND_OF, KindIcon, kindProps } from './kinds.tsx'
+import { Miniature } from './anim/Miniature.tsx'
 import { ask } from '../ui/ask.ts'
 
 const MAX_PHOTO = 5 * 1024 * 1024
@@ -21,6 +21,7 @@ export function Library({ me, adding, onAdded }: { me: string; /** El «+» est�
 
   const load = () => listExercises().then(setList).catch(() => setError('No se pudo cargar la biblioteca'))
   useEffect(() => { load() }, [])
+  const done = () => { setEditing(null); if (adding) onAdded?.(); load() }
 
   const q = search.trim().toLowerCase()
   const shown = list?.filter((x) => (!category || x.category === category) && (!q || x.name.toLowerCase().includes(q))) ?? []
@@ -40,19 +41,18 @@ export function Library({ me, adding, onAdded }: { me: string; /** El «+» est�
         {shown.map((x) => (
           <li key={x.id}>
             <button type="button" className="row" onClick={() => setOpen(x)}>
-              <span className="ex-thumb" {...kindProps(KIND_OF[x.category])} aria-hidden="true"><KindIcon kind={KIND_OF[x.category] ?? 'otro'} size={24} /></span>
-              <span><b>{x.name}</b><small>{EXERCISE_CATEGORIES[x.category as ExerciseCategory]}{x.is_test && ' · test'}{x.owner_id === me ? ' · tuyo' : ''}</small></span>
+              <Miniature name={x.name} category={x.category} />
+              <span className="row-txt"><b>{x.name}</b><small>{EXERCISE_CATEGORIES[x.category as ExerciseCategory]}{x.is_test && ' · test'}{x.owner_id === me ? ' · tuyo' : ''}</small></span>
               <span className="chevron" aria-hidden="true">›</span>
             </button>
           </li>
         ))}
       </ul>
-      <button type="button" className="ghost" onClick={() => setEditing({ input: EMPTY_EXERCISE })}>Crear un ejercicio propio</button>
       {open && (
         <ExerciseSheet exercise={open} onClose={() => setOpen(null)}
           onEdit={open.owner_id === me ? () => { setEditing({ id: open.id, input: open }); setOpen(null) } : undefined} />
       )}
-      {editing && <ExerciseForm me={me} {...editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+      {(adding || editing) && <ExerciseForm me={me} {...(editing ?? { input: EMPTY_EXERCISE })} onClose={done} onSaved={done} />}
     </section>
   )
 }

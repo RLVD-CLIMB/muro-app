@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useNavigate } from 'react-router'
 import { choose } from '../test/menu.ts'
 import { ourTemplate, problemWith, tidy } from '../lib/questionnaire.ts'
 import { QUESTIONS } from '../lib/onboarding.ts'
@@ -34,7 +34,8 @@ test('crear en un bloque, en blanco, con un bloque y una pregunta de opciones', 
   const user = userEvent.setup()
   render(<MemoryRouter><CoachQuestionnaires /></MemoryRouter>)
   const starter = await screen.findByRole('region', { name: 'Iniciación' })
-  await user.click(within(starter).getByRole('button', { name: '+ Crear nuevo cuestionario' }))
+  expect(within(starter).getByText('Ninguno todavía')).toBeInTheDocument()
+  await user.click(within(starter).getByRole('button', { name: 'Cuestionario nuevo en Iniciación' }))
   await user.click(screen.getByRole('button', { name: 'En blanco' }))
   await user.type(screen.getByLabelText('Nombre del cuestionario'), 'Iniciación')
   await user.type(screen.getByLabelText('Nombre del bloque 1'), 'Salud')
@@ -47,6 +48,59 @@ test('crear en un bloque, en blanco, con un bloque y una pregunta de opciones', 
   await user.click(screen.getByRole('button', { name: 'Guardar' }))
   expect(api.saveQuestionnaire).toHaveBeenCalledWith({ name: 'Iniciación', folder: 'Iniciación', blocks: [{ title: 'Salud', questions: [
     expect.objectContaining({ text: '¿Te duele algo?', type: 'una', options: ['No', 'Sí'] })] }] }, undefined)
+  expect(await screen.findByRole('status')).toHaveTextContent('✓ Guardado')
+})
+
+test('cada uno creado es una tarjeta; el bloque dice cuántos tiene; editando, se vuelve con la flecha o con «atrás»', async () => {
+  const user = userEvent.setup()
+  api.listQuestionnaires.mockResolvedValue([{ id: 'n', name: 'Entrada', folder: 'Iniciación', blocks }])
+  function Vuelve() { const n = useNavigate(); return <button type="button" onClick={() => void n(-1)}>gesto</button> }
+  render(<MemoryRouter><CoachQuestionnaires /><Vuelve /></MemoryRouter>)
+  const starter = await screen.findByRole('region', { name: 'Iniciación' })
+  expect(within(starter).getByRole('heading')).toHaveTextContent('Iniciación 1')
+  expect(screen.queryByRole('link', { name: 'Clientes' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Cuestionarios' })).toBeNull()
+  await user.click(within(starter).getByRole('button', { name: /Entrada.*2 preguntas/ }))
+  expect(screen.getByRole('button', { name: 'Cuestionarios' })).toHaveClass('back-nav')
+  await user.click(screen.getByRole('button', { name: 'gesto' }))
+  expect(screen.queryByLabelText('Nombre del cuestionario')).toBeNull()
+  await user.click(screen.getByRole('button', { name: /Entrada/ }))
+  await user.click(screen.getByRole('button', { name: 'Cuestionarios' }))
+  expect(screen.getByRole('region', { name: 'Iniciación' })).toBeInTheDocument()
+})
+
+test('el «+» de la cabecera pregunta plantilla o en blanco', async () => {
+  const user = userEvent.setup()
+  const onAdded = vi.fn()
+  render(<MemoryRouter><CoachQuestionnaires adding onAdded={onAdded} /></MemoryRouter>)
+  await user.click(within(screen.getByRole('dialog', { name: 'Nuevo cuestionario' })).getByRole('button', { name: 'En blanco' }))
+  expect(onAdded).toHaveBeenCalled()
+  expect(screen.getByLabelText('Nombre del cuestionario')).toBeInTheDocument()
+})
+
+test('sin ninguno, «Crear uno» lleva a Planes', async () => {
+  api.listQuestionnaires.mockResolvedValue([])
+  const user = userEvent.setup()
+  render(<MemoryRouter><ClientQuestionnaires clientId="c" name="Irene" /></MemoryRouter>)
+  await user.click(await screen.findByRole('button', { name: 'Pedir un cuestionario' }))
+  expect(screen.getByRole('link', { name: 'Crear uno' })).toHaveAttribute('href', '/entreno?tab=planes&ver=cuestionarios')
+})
+
+test('cambiar el cuestionario ya enviado', async () => {
+  const user = userEvent.setup()
+  api.listQuestionnaires.mockResolvedValue([{ id: 'n', name: 'Entrada', folder: '', blocks }])
+  const onInvite = vi.fn()
+  const { unmount } = render(<InviteForm name="Irene" changing="Alto nivel" busy={false} error={null} onInvite={onInvite} onClose={() => {}} />)
+  expect(screen.getByRole('dialog', { name: 'Cambiar el cuestionario de Irene' })).toHaveTextContent('Ahora tiene: Alto nivel')
+  await user.click(screen.getByRole('button', { name: 'Quitar el cuestionario' }))
+  expect(onInvite).toHaveBeenLastCalledWith(null)
+  await user.click(screen.getByRole('button', { name: 'Crear uno nuevo' }))
+  await user.click(screen.getByRole('button', { name: 'En blanco' }))
+  expect(screen.getByRole('button', { name: 'Guardar y enviar' })).toBeInTheDocument()
+  unmount()
+  render(<InviteForm name="Irene" changing="" busy={false} error={null} onInvite={onInvite} onClose={() => {}} />)
+  expect(screen.getByRole('dialog')).toHaveTextContent('Ahora no tiene ninguno')
+  expect(screen.queryByRole('button', { name: /sin cuestionario|Quitar el/ })).toBeNull()
 })
 
 test('desde la ficha: pedir uno y ver las respuestas', async () => {

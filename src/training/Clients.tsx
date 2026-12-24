@@ -79,7 +79,7 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
   }
   // Las peticiones van antes: sin relación ya no se podrían ver
   const cancel = async (id: string) => {
-    if (await ask(`¿Cancelar la invitación a ${name(id)}?`, 'Cancelar la invitación')) void run(async () => {
+    if (await ask(`¿Retirar la invitación a ${name(id)}?`, 'Retirar')) void run(async () => {
       for (const r of await unanswered(id)) await deleteRequest(r.id)
       await endCoaching(id)
     })
@@ -106,13 +106,9 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
   }
 
   const boxes = [
-    { to: 'individuales', title: 'Individuales', icon: PERSON, n: loose.length, names: loose.map((c) => c.name), ids: loose.map((c) => c.id) },
-    { to: 'grupos', title: 'Grupos', icon: <Icon name="grupo" size={18} />, n: groups.length, names: groups.map((g) => g.name), ids: [...grouped] },
+    { to: 'individuales', title: 'Individuales', icon: PERSON, n: loose.length, names: loose.map((c) => c.name) },
+    { to: 'grupos', title: 'Grupos', icon: <Icon name="grupo" size={18} />, n: groups.length, names: groups.map((g) => g.name) },
   ]
-  const tone = (ids: string[]) => {
-    const all = ids.flatMap((id) => board.rows.get(id)?.attention?.tone ?? [])
-    return all.sort((a, b) => TONE[a] - TONE[b])[0] ?? 'plain'
-  }
   const text = plain(q.trim())
   const nobody = total === 0 && invited.length === 0
 
@@ -137,7 +133,7 @@ export function Clients({ data, me, onChange, today = todayLocal(), unread = [],
         : (!nobody || groups.length > 0) && (
           <div className="hoy-grid">
             {boxes.map((b) => (
-              <Link key={b.to} className={`hoy-box ${tone(b.ids)}`} to={`/entreno?tab=clientes&ver=${b.to}`}>
+              <Link key={b.to} className="hoy-box plain" to={`/entreno?tab=clientes&ver=${b.to}`}>
                 <span className="hb-top"><span className="at-ico" aria-hidden="true">{b.icon}</span><b>{b.n}</b></span>
                 <strong>{b.title}</strong>
                 <small>{who(b.names)}</small>
@@ -186,7 +182,7 @@ function Invited({ name, asked, onOpen }: { name: string; asked?: string; onOpen
     <li>
       <button type="button" className="cl-row pending pulsable" {...press} onClick={onOpen}>
         <span className="av" aria-hidden="true">{initials(name)}</span>
-        <span className="who"><strong>{name}</strong><small>Falta que acepte{asked === undefined ? '' : asked ? ` · Cuestionario: ${asked}` : ' · Sin cuestionario'}</small></span>
+        <span className="who"><strong>{name}</strong><small>{asked === undefined ? 'Falta que acepte' : asked ? `Cuestionario: ${asked}` : 'Sin cuestionario'}</small></span>
       </button>
     </li>
   )

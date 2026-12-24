@@ -136,7 +136,7 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore, on
       )}
       {phase && (
         <Sheet title="Fase" onClose={() => setPhase(null)}>
-          <p className="muted">{`Cambia las ${phase.weeks} semanas de esta fase.`}</p>
+          <p className="muted">{phase.weeks === 1 ? 'Cambia la semana de esta fase.' : `Cambia las ${phase.weeks} semanas de esta fase.`}</p>
           <ul className="rows">
             {PHASES.map((g) => (
               <li key={g}><button type="button" className="row" disabled={busy} aria-pressed={phase.goal === g}

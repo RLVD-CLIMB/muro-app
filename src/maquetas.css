@@ -277,6 +277,8 @@ button:disabled, button[aria-disabled='true'] { opacity: 0.45; }
 .cl-bar { display: flex; align-items: center; gap: 4px; margin: 0 0 2px; }
 .cl-bar #cn { flex: 1; font-weight: 700; }
 .cl-bar .link { min-height: 44px; padding: 0 8px; font-weight: 600; color: var(--accent-text); }
+.cl-bar > * { white-space: nowrap; }
+@media (max-width: 359px) { .cl-bar { gap: 0; font-size: 0.8125rem; } .cl-bar .link { padding: 0 5px; font-size: 0.8125rem; } }
 .wk-leg { display: flex; gap: 12px; align-items: center; font-size: 0.75rem; color: var(--muted); margin: 0 0 6px; }
 .wk-leg span { display: inline-flex; align-items: center; gap: 4px; }
 .wk-leg .muted { margin-left: auto; letter-spacing: 0.34em; font-weight: 700; }
@@ -776,7 +778,8 @@ div.pend > button.button { flex: none; border-radius: 999px; }
 /* Color propio de una fase (--h), y sus muestras. */
 [data-fase='propio'] { --fz: var(--surface); --fzt: oklch(85% 0.07 var(--h)); --fzc: oklch(72% 0.11 var(--h)); }
 @media (prefers-color-scheme: light) { [data-fase='propio'] { --fz: oklch(93% 0.045 var(--h)); --fzt: oklch(38% 0.1 var(--h)); --fzc: oklch(58% 0.14 var(--h)); } }
-.swatches { display: grid; grid-template-columns: repeat(4, 44px); justify-content: space-between; gap: 12px; }
+.swatches { display: grid; grid-template-columns: repeat(4, 44px); justify-content: space-between; gap: 12px; margin-top: 12px; }
+.swatches span { grid-column: 1 / -1; margin-bottom: -4px; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
 .swatches button { width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--fzc); }
 .swatches button[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: 2px; }
 

@@ -43,6 +43,7 @@ export const phaseProps = (block?: { goal: string; color?: number | null }, none
 export function ColorPicker({ value, busy, onPick }: { value: number | null; busy: boolean; onPick: (hue: number) => void }) {
   return (
     <div className="swatches" role="group" aria-label="Color">
+      <span aria-hidden="true">Color</span>
       {PHASE_COLORS.map(([name, hue]) => (
         <button key={name} type="button" aria-label={name} aria-pressed={value === hue} disabled={busy}
           data-fase="propio" style={{ '--h': hue } as CSSProperties} onClick={() => onPick(hue)} />

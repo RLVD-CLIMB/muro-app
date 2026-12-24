@@ -8,6 +8,14 @@ Entrenador y autoentrenados: planes → bloques → semana tipo (o semana retoca
 ## Estado
 Publicado en `main` y en Cloudflare hasta `50e8b73` (2026-12-24, tarde), con la entrega 1 del chat; las tandas 2 y 3 de abajo, en `4355496` esa mañana. Antes, hasta `897e868` (2026-12-23): sesión con temporizador, «Hoy» del entrenador, grupos, cuestionarios del entrenador, adjuntos en el chat, estilo Cristal y figura 3D de los ejercicios (`personaje-3d.md`).
 
+**Ajustes del entrenador (2026-12-24), rama `ajustes/entrenador`, migración `20270119120000_color_y_borrador.sql`** (`plan_blocks.color`, `plans.is_draft`; va antes que la app). Sin probar en iPhone.
+- **Volver:** `useUp()` (`src/ui/trail.ts`) sube a una pantalla sin dejar detrás las ya vistas; lo usan `BackLink` y las pestañas. Orden del historial: muro → Hoy → pestaña → lo de dentro. Las tres pestañas del entrenador llevan flecha a Hoy.
+- **Clientes:** bloques Individuales y Grupos (`ver=individuales|grupos|grupo&id=`), «+» solo invita, y las invitaciones enviadas se tocan o se mantienen pulsadas para cambiar el cuestionario o cancelarlas (antes se comprueba que no haya aceptado).
+- **Planes:** Clientes, Plantillas, Ejercicios y Cuestionarios. Plantillas enseña solo las propias; las de la app salen en «+». Mantener pulsada: duplicar o eliminar.
+- **Borrador:** una plantilla nueva nace con `is_draft` y al salir pregunta si guardar, dejar en borrador o descartar. Asignarla la da por guardada.
+- **Color de fase:** ocho tonos (`PHASE_COLORS`); vacío = el del objetivo. Una fase nueva coge el primero libre y abre su hoja.
+- La semana tipo se ve en las semanas que la siguen; tocar un día ofrece «Retocar esta semana».
+
 **Siete fallos arreglados (2026-12-23), con el commit «Entreno: siete fallos arreglados…». Sin probar en iPhone.**
 1. «Mover sesiones» del entrenador abre el día saltado y la pasa a otro día (hoy y los seis siguientes). Usa `move_session`, migración `20270114120000_mover_sesion.sql`, aplicada en `muro-dev` el 2026-12-23. En `spraywall-pruebas` (versión `rediseno`) no está: allí el botón dirá «No se pudo mover la sesión».
 2. Los bloques del muro y su grado se ven en la tarjeta del ejercicio, antes de empezar y mientras se escala.

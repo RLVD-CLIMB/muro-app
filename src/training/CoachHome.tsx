@@ -53,7 +53,7 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
       <ProfileButton />
       {mode}
       {board.failed && <p role="alert" className="error">No se pudo cargar el resumen</p>}
-      <div className="hoy-grid">
+      <div className="hoy-grid" data-guia="avisos">
         {boxes.map(([view, ico, title, ids, tone]) => (
           <Link key={view} className={`hoy-box ${ids.length ? tone : 'plain'}`} to={view === 'mensajes' ? '/entreno?tab=mensajes' : at(view)}>
             <span className="hb-top"><span className="at-ico" aria-hidden="true">{ico}</span><b>{view === 'mensajes' ? unread.length : ids.length}</b></span>

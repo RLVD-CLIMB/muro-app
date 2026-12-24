@@ -34,7 +34,7 @@ export const GUIDE: Record<GuideScreen, GuideStep[]> = {
     { id: 'atleta-marcas', at: g('marcas'), round: 26, title: 'Tus marcas', text: 'Apunta tus tests y verás si mejoras. Los pesos del plan salen de ahí.' },
   ],
   entrenador: [
-    { id: 'entrenador-hoy', at: '.hoy-box', round: 24, title: 'Lo que te espera', text: 'Mensajes, molestias, sesiones saltadas y planes que se acaban, en una pantalla.' },
+    { id: 'entrenador-hoy', at: '[data-guia="avisos"] .hoy-box', round: 24, title: 'Lo que te espera', text: 'Mensajes, molestias, sesiones saltadas y planes que se acaban, en una pantalla.' },
     { id: 'entrenador-clientes', at: g('clientes'), round: 26, title: 'Tus clientes', text: 'Invita a alguien de la app. Cuando acepte, verás su plan y sus marcas.' },
     { id: 'entrenador-planes', at: g('planes'), round: 26, title: 'Tus planes', text: 'Hazlo una vez y dáselo a una persona o a un grupo.' },
   ],

@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { GUIDE } from '../lib/guide.ts'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useNavigate } from 'react-router'
 import { setCacheOwner } from '../data/offlineCache.ts'
@@ -783,6 +784,19 @@ test('el entrenador que además entrena cambia entre su entreno y sus clientes',
   await user.click(screen.getByRole('tab', { name: 'Marcas' }))
   await user.click(screen.getByRole('button', { name: 'Mi entreno' }))
   expect(screen.getByRole('tab', { name: 'Marcas' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('la guía señala los avisos de Hoy, no los bloques de Clientes', async () => {
+  const user = userEvent.setup(), avisos = () => document.querySelector(GUIDE.entrenador[0]!.at)
+  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'invitado', created_at: '' }])
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  renderPage()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument()
+  expect(avisos()).not.toBeNull()
+  await user.click(screen.getByRole('tab', { name: 'Clientes' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Clientes' })).toBeInTheDocument()
+  expect(document.querySelector('.hoy-box')).not.toBeNull()
+  expect(avisos()).toBeNull()
 })
 
 test.each(['Clientes', 'Mensajes', 'Planes'])('en «%s» la flecha de arriba lleva a Hoy', async (name) => {

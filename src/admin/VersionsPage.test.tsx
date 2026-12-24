@@ -140,6 +140,47 @@ describe('VersionsPage', () => {
     expect(api.listVersions).toHaveBeenCalledTimes(2)
   })
 
+  test('si la pared de ahora es pública, la página se abre en Público y la nueva nace pública', async () => {
+    const user = userEvent.setup()
+    api.listVersions.mockResolvedValue([{ ...active, is_private: false }, old])
+    render(<VersionsPage />)
+    expect(await screen.findByRole('button', { name: 'Público' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Muro de noviembre')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '+ Pared nueva' }))
+    await user.type(screen.getByLabelText('Nombre de la pared nueva'), 'Muro de enero')
+    await user.click(screen.getByRole('button', { name: 'Crear pared nueva' }))
+    expect(api.createVersion).toHaveBeenCalledWith('Muro de enero', 's1', false)
+  })
+
+  test.each([
+    [true, true, 'Quien ya entraba entra también en la nueva, y el cartel de siempre sigue valiendo.'],
+    [false, true, 'Ojo: la de ahora es pública y esta es privada. Solo la verá quien tenga su código.'],
+    [true, false, 'Ojo: la de ahora es privada y esta es pública. La verá cualquiera, sin código.'],
+  ])('al sustituir dice quién verá la nueva (de ahora privada: %s, nueva privada: %s)', async (now, next, text) => {
+    const user = userEvent.setup()
+    api.listVersions.mockResolvedValue([{ ...draft, is_private: next }, { ...active, is_private: now }])
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: next ? /Privado/ : 'Público' }))
+    await action(user, 'Publicar')
+    expect(screen.getByRole('dialog')).toHaveTextContent(text)
+  })
+
+  test('de pública a pública no hay nada que avisar', async () => {
+    const user = userEvent.setup()
+    api.listVersions.mockResolvedValue([{ ...draft, is_private: false }, { ...active, is_private: false }])
+    render(<VersionsPage />)
+    await action(user, 'Publicar')
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/Ojo|cartel/)
+  })
+
+  test('volver a activar una antigua avisa igual', async () => {
+    const user = userEvent.setup()
+    api.listVersions.mockResolvedValue([active, old])
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('switch', { name: 'Activa: Muro de mayo pasado' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Quien ya entraba entra también en la nueva, y el cartel de siempre sigue valiendo.')
+  })
+
   test('añadir panel abre el asistente detrás del último panel y vuelve al terminar', async () => {
     const user = userEvent.setup()
     render(<VersionsPage />)

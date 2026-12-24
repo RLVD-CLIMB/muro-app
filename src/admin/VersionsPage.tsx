@@ -68,6 +68,13 @@ function WallCard({ v, detail, disabled, onRename, onMenu, toggle }: {
   )
 }
 
+/** Al sustituir una pared por otra, quién verá la nueva. */
+function SwapNote({ next, now }: { next: VersionWithPanels; now: VersionWithPanels[] }) {
+  if (next.is_private && now.some((v) => !v.is_private)) return <p className="muted">Ojo: la de ahora es pública y esta es privada. Solo la verá quien tenga su código.</p>
+  if (next.is_private) return <p className="muted">Quien ya entraba entra también en la nueva, y {now.length === 1 ? 'el cartel de siempre sigue valiendo' : 'hará falta un cartel nuevo'}.</p>
+  return now.some((v) => v.is_private) ? <p className="muted">Ojo: la de ahora es privada y esta es pública. La verá cualquiera, sin código.</p> : null
+}
+
 export function VersionsPage() {
   const { siteId = '' } = useParams()
   const { profile } = useAuth()
@@ -90,7 +97,7 @@ export function VersionsPage() {
   /** La pared cuyo «⋯» está abierto */
   const [menuId, setMenuId] = useState<string | null>(null)
   const [tab, setTab] = useState<'paredes' | 'acceso' | 'personas'>('paredes')
-  // Qué paredes se enseñan: las públicas o las privadas del sitio (empieza por cómo nacen sus paredes)
+  // Qué paredes se enseñan: las públicas o las privadas del sitio (empieza por donde está la que se usa)
   const [seeing, setSeeing] = useState<boolean | null>(null)
   const [addingTo, setAddingTo] = useState<VersionWithPanels | null>(null)
   const [arranging, setArranging] = useState<VersionWithPanels | null>(null)
@@ -260,7 +267,8 @@ export function VersionsPage() {
     const end: WallAction = { key: 'fin', label: v.ends_on ? 'Cambiar el último día' : 'Poner último día', icon: ICONS.fin, run: () => setEnding(v) }
     return [...all.filter((x): x is WallAction => x !== false), end, privacy]
   }
-  const priv = seeing ?? site?.is_private ?? true
+  const inUse = versions?.filter((v) => v.is_active) ?? []
+  const priv = seeing ?? (inUse.length ? inUse.some((v) => v.is_private) : site?.is_private) ?? true
   const drafts = versions?.filter((v) => !v.published_at && v.is_private === priv) ?? []
   const allPublished = versions?.filter((v) => v.published_at) ?? []
   const published = allPublished.filter((v) => v.is_private === priv)
@@ -404,6 +412,7 @@ export function VersionsPage() {
               o es otra pared más?
             </p>
           )}
+          {others(publishing).length > 0 && <SwapNote next={publishing} now={others(publishing)} />}
           <div className="sheet-actions">
             <button type="button" disabled={busy} onClick={() => run(() => publishVersion(publishing.id))}>{others(publishing).length ? 'Sustituir' : 'Sí, publicar'}</button>
             {others(publishing).length > 0 && <button type="button" disabled={busy} onClick={() => run(() => publishVersion(publishing.id, true))}>Es otra pared</button>}
@@ -440,6 +449,7 @@ export function VersionsPage() {
       {activating && (
         <Sheet title={`Activar «${activating.name}»`} onClose={() => setActivating(null)}>
           <p>Ya hay otra pared activa. ¿La sustituye o es otra pared más?</p>
+          <SwapNote next={activating} now={others(activating)} />
           <div className="sheet-actions">
             <button type="button" onClick={() => { const v = activating; setActivating(null); run(() => setVersionActive(v.id, true)) }}>Sustituir</button>
             <button type="button" onClick={() => { const v = activating; setActivating(null); run(() => setVersionActive(v.id, true, true)) }}>Es otra pared</button>

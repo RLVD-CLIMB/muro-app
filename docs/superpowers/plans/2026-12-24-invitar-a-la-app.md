@@ -59,3 +59,5 @@ Sonnet 1 y 2 a la vez: comparten solo los nombres de este plan. Ninguno hace com
 - En la base **de pruebas** aplican `20270119100000`, `20270119110000` y `20270122100000`. Antes de ensayar, mirar cuáles constan ya: las que estén no se incluyen en el ensayo (antes hacía falta añadir las dos del chat).
 - Si alguna suya ya consta en la base real por delante de las nuestras, `db push` pedirá `--include-all`: comprobar con `lista` que solo entran las de esta rama. Nunca `migration repair`.
 - Adelantan `rediseno` en GitHub: no usarla sin `git fetch`.
+- **Orden de publicación:** la rama `ajustes/entrenador` sale a las 22:45 con `20270119120000`, antes que esta (su número va delante y aquí falta programar). Antes del apartado 4, `git fetch` y `lista`: esperar a que su publicación haya terminado en `main` y en la base, nunca dos `db push` a la vez. Si no ha salido ni está en marcha, publicar esta y avisar a esa sesión de que necesitará `--include-all`.
+- Al rebasar chocará `src/maquetas.css`: conservar los dos bloques, y repetir todas las pruebas y la comparación con la maqueta.

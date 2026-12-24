@@ -73,13 +73,15 @@ test('del QR solo vale el código de pared', async () => {
   expect(codeFromQr('1234567')).toBeNull()
 })
 
-test('sin Básica no se puede meter un código', async () => {
+test('con la cuenta gratuita también se entra con el código', async () => {
   const user = userEvent.setup()
   basic.value = false
+  sites.redeemWallCode.mockResolvedValueOnce({ site_id: 's2' })
   open()
   await user.click(await screen.findByRole('button', { name: /Tengo un código/ }))
-  expect(screen.queryByLabelText('Código de la pared')).not.toBeInTheDocument()
-  expect(screen.getByText(/hace falta la Básica/)).toBeInTheDocument()
+  await user.type(screen.getByLabelText('Código de la pared'), '654321')
+  await user.click(screen.getByRole('button', { name: 'Entrar' }))
+  expect(await screen.findByText('Inicio')).toBeInTheDocument()
 })
 
 test('el corazón guarda un sitio como favorito y «Favoritos» enseña solo esos', async () => {

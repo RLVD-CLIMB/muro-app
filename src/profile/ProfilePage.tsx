@@ -4,6 +4,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { useBasic } from '../auth/useBasic.ts'
 import { listMyAscents, type MyAscent } from '../data/ascents.ts'
 import { listBadgeDefs } from '../data/badges.ts'
 import { listClimbs, listMySets, savePreferences } from '../data/community.ts'
@@ -115,6 +116,7 @@ export function ProfilePage() {
   const muted = useAppMuted()
   const vibration = useVibration()
   const back = (useLocation().state as { from?: string } | null)?.from ?? '/'
+  const basic = useBasic()
   const [hidden, setHidden] = useState(Boolean(profile?.hide_ranking))
   const [rankInfo, setRankInfo] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -212,9 +214,9 @@ export function ProfilePage() {
         <PushToggle />
         <div className="hide-row ranking-row">
           <span className="ico" aria-hidden="true">🏆</span>
-          <span>Salir en el ranking{rankInfo && <small className="muted" id="ranking-info">Si lo apagas, tus bloques no cuentan en Comunidad</small>}</span>
+          <span>Salir en el ranking{!basic && <small className="muted">Hace falta la Básica</small>}{rankInfo && <small className="muted" id="ranking-info">Si lo apagas, tus bloques no cuentan en Comunidad</small>}</span>
           <button type="button" className="info-btn" aria-label="Qué es salir en el ranking" aria-expanded={rankInfo} aria-controls={rankInfo ? 'ranking-info' : undefined} onClick={() => setRankInfo(!rankInfo)}>ⓘ</button>
-          <button type="button" role="switch" className="switch" aria-checked={!hidden} aria-label="Salir en el ranking" onClick={toggleRanking} />
+          <button type="button" role="switch" className="switch" aria-checked={basic && !hidden} disabled={!basic} aria-label="Salir en el ranking" onClick={toggleRanking} />
         </div>
         <Group icon="lock" title="Privacidad del entreno">
           <LevelPicker />

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { useAuth } from './auth/AuthProvider.tsx'
 import { GuestHome } from './problems/GuestHome.tsx'
+import { GuestSitePicker } from './problems/GuestMap.tsx'
 import { Loading, RequireAdmin, RequireMember, RequireNotMember, RequireSiteAdmin } from './auth/guards.tsx'
 import { JoinPage } from './auth/JoinPage.tsx'
 import { CommunityPage } from './community/CommunityPage.tsx'
@@ -73,7 +74,7 @@ export function AppRoutes() {
       {/* Cuenta sin unirse todavía al grupo */}
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
-      <Route path="/rocodromo" element={<RequireMember><Suspense fallback={<Loading />}><SitePickerPage /></Suspense></RequireMember>} />
+      <Route path="/rocodromo" element={<RequireMember guest={<GuestSitePicker />}><Suspense fallback={<Loading />}><SitePickerPage /></Suspense></RequireMember>} />
       <Route path="/mi-rocodromo" element={<RequireMember><Suspense fallback={<Loading />}><MySitePage /></Suspense></RequireMember>} />
       <Route path="/perfil" element={<RequireMember preview="perfil"><ProfilePage /></RequireMember>} />
       <Route path="/perfil/cuenta" element={<RequireMember><AccountPage /></RequireMember>} />

@@ -10,6 +10,9 @@ vi.mock('../data/wallsApi.ts', () => ({ panelImageUrl: () => 'blob:x', listPubli
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: null, session: null, loading: false }) }))
 vi.mock('../wall/WallViewer.tsx', () => ({ WallViewer: (p: { roles: Record<string, string> }) => <div>Muro con {Object.keys(p.roles).length} presas marcadas</div> }))
 
+const photo = vi.hoisted(() => vi.fn(async (): Promise<string | null> => '654321'))
+vi.mock('../sites/qr.ts', () => ({ codeFromPhoto: photo }))
+
 const { GuestHome } = await import('./GuestHome.tsx')
 const { MemoryRouter } = await import('react-router')
 
@@ -102,4 +105,37 @@ test('los sitios privados salen bloqueados: no dejan entrar y avisan de dónde s
   await user.click(await screen.findByRole('button', { name: /^Muro cerrado/ }))
   expect(screen.getByRole('dialog', { name: /Muro cerrado te está esperando/ })).toHaveTextContent('cartel de su pared')
   expect(m.guestWall).not.toHaveBeenCalled()
+})
+
+const crear = '/login?crear=1&volver=%2Frocodromo%3Fcodigo%3D654321'
+
+test('sin cuenta se puede poner el código de una pared: dice que hace falta la cuenta gratuita y lo guarda para después', async () => {
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('button', { name: /Tengo un código/ }))
+  await user.type(screen.getByLabelText('Código de la pared'), '654321')
+  await user.click(screen.getByRole('button', { name: 'Entrar' }))
+  expect(await screen.findByRole('dialog', { name: 'Te falta la cuenta' })).toHaveTextContent(/necesitas una cuenta gratuita/)
+  expect(screen.getByRole('link', { name: 'Crear cuenta gratis' })).toHaveAttribute('href', crear)
+  expect(screen.getByRole('link', { name: 'Ya tengo cuenta' })).toHaveAttribute('href', '/login?volver=%2Frocodromo%3Fcodigo%3D654321')
+})
+
+test('sin cuenta también vale la foto del QR, y si no se lee lo dice', async () => {
+  const user = userEvent.setup()
+  photo.mockResolvedValueOnce(null)
+  open()
+  await user.click(await screen.findByRole('button', { name: /Tengo un código/ }))
+  await user.upload(screen.getByLabelText('Foto del QR'), new File(['x'], 'qr.jpg', { type: 'image/jpeg' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se lee el QR')
+  await user.upload(screen.getByLabelText('Foto del QR'), new File(['x'], 'qr.jpg', { type: 'image/jpeg' }))
+  expect(await screen.findByRole('link', { name: 'Crear cuenta gratis' })).toHaveAttribute('href', crear)
+})
+
+test('desde un sitio bloqueado se pasa a poner su código', async () => {
+  const user = userEvent.setup()
+  m.guestLockedSites.mockResolvedValue([{ id: 's9', name: 'Muro cerrado', kind: 'rocodromo', lat: 43.2, lng: -2.9 }])
+  open()
+  await user.click(await screen.findByRole('button', { name: /^Muro cerrado/ }))
+  await user.click(screen.getByRole('button', { name: 'Ya tengo el código' }))
+  expect(screen.getByRole('dialog', { name: 'Código de Muro cerrado' })).toBeInTheDocument()
 })

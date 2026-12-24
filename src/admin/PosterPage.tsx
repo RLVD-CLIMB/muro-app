@@ -43,7 +43,7 @@ export default function PosterPage() {
           <article className="poster">
             <p>Spray<i>wall</i> · {state.wall}</p>
             <h1>{state.site}</h1>
-            <p>Con la Básica, abre Spraywall, toca «Tengo un código» y escanea o escribe:</p>
+            <p>Con tu cuenta gratuita, abre Spraywall, toca «Tengo un código» y escanea o escribe:</p>
             <img src={qrImage(codeUrl(state.code))} alt="Código QR de la pared" width="240" height="240" />
             <p className="wall-code">{spacedCode(state.code)}</p>
             <p>Código de esta pared</p>

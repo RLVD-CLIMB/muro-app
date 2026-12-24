@@ -633,7 +633,11 @@ div.pend .button { display: grid; place-items: center; min-height: 44px; padding
 .gm-title p { margin: 2px 0 0; }
 .gm-bottom { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; display: grid; gap: 16px; padding: 0 0 max(16px, env(safe-area-inset-bottom)); }
 .gm-bottom > p { margin: 0 16px; }
-.guest .gm-bottom .button-link { width: calc(100% - 32px); margin: 0 16px; }
+.guest .gm-bottom > :is(.button-link, button) { width: calc(100% - 32px); margin: 0 16px; }
+.guest .gm-bottom > .button-link + button { margin-top: -8px; }
+/* Sin cuenta hay dos botones: el mapa acaba 52 px antes */
+.guest-map:has(.button-link + button) .map { bottom: 274px; }
+.guest-map:has(.button-link + button) .locate { bottom: 290px; }
 .gm-strip { list-style: none; margin: 0; padding: 0 16px 4px; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; }
 .gm-strip li { flex: 0 0 auto; scroll-snap-align: start; }
 .guest .gm-card { width: 236px; min-height: 112px; padding: 12px 14px; display: grid; align-content: space-between; gap: 4px; text-align: left; background: var(--surface); color: var(--text); border: 2px solid transparent; }
@@ -670,7 +674,6 @@ div.pend .button { display: grid; place-items: center; min-height: 44px; padding
 .gp-stats dd { margin: 0; color: var(--muted); font-size: 0.8125rem; }
 
 /* Sitios para quien tiene cuenta: favoritos, bloqueados y código */
-.guest .gm-bottom > .code-btn { width: calc(100% - 32px); margin: 0 16px; }
 .gm-title .back-nav { margin: 0 0 2px -6px; }
 .gm-bottom .gm-legend { margin: 0; padding: 0 16px; border: 0; }
 .gm-strip li { position: relative; }

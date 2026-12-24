@@ -168,7 +168,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
     </button>
   )
   const doneButton = current && shown?.is_active
-    ? <Link to={donePath} data-guia={basic || !shown.is_private ? 'hecho' : undefined} className={done === current.id ? 'k-done hecho' : 'k-done'} onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
+    ? <Link to={donePath} data-guia="hecho" className={done === current.id ? 'k-done hecho' : 'k-done'} onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
     // El día que se estrena un muro no hay nada que apuntar, pero sí que crear
     : profile && basic && shown?.is_active && emptyText === NO_BLOCKS ? <Link to="/bloques/nuevo" className="k-done">Crear uno</Link>
     : <span className="k-done off" aria-disabled="true"><DoneIcon /><span>{current ? 'Solo lectura' : '¡Hecho!'}</span></span>
@@ -230,7 +230,6 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
           )}
         </div>
         {error && <p role="alert" className="error browser-error">{error}</p>}
-        {!basic && shown?.is_private && <p role="status" className="muted read-only"><b>Solo lectura.</b> Para apuntar y crear, pide la Básica a quien administra la app: ahora no cuesta nada. <Link to="/perfil/cuenta">Ver mi suscripción</Link></p>}
         {/* Arrastrar hacia arriba abre; otra vez, ya abierta, saca los filtros */}
         <ProblemCard open={pane !== null} onStep={step} head={head}
           onOpen={(open) => setPane(!open ? null : pane === null ? 'menu' : pane === 'menu' ? 'filtros' : pane)}>
@@ -283,7 +282,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
         </ProblemCard>
       </div>
       {logging && current?.id === logging && profile && (
-        <AscentSheet problemId={current.id} name={current.name} grade={problemGrade(current)} isPrivate={shown?.is_private}
+        <AscentSheet problemId={current.id} name={current.name} grade={problemGrade(current)}
           onNext={list.length > 1 ? () => { setLogging(null); step(1) } : undefined}
           onClose={() => setLogging(null)} onSaved={() => setDone(current.id)} />
       )}

@@ -607,6 +607,43 @@ describe('volver adonde se iba tras entrar o unirse', () => {
   })
 })
 
+describe('con el código de una pared', () => {
+  const cartel = '/rocodromo?codigo=654321', volver = encodeURIComponent(cartel)
+  /** Con «Pedir código» quitado se puede abrir la cuenta gratuita */
+  const free = () => fake.current!.client.rpc.mockImplementation(async (name: string) => ({ data: name === 'code_required' ? false : null, error: null }))
+
+  test('escanear el cartel sin cuenta avisa de que hace falta la gratuita, sin perder el código', async () => {
+    renderAt(cartel)
+    expect(await screen.findByRole('dialog', { name: 'Te falta la cuenta' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Crear cuenta gratis' })).toHaveAttribute('href', `/login?crear=1&volver=${volver}`)
+  })
+
+  test('al crear la cuenta gratuita no se pregunta por otro código', async () => {
+    free()
+    renderAt(`/login?crear=1&volver=${volver}`)
+    expect(await screen.findByLabelText('Tu nombre')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Código de invitación')).not.toBeInTheDocument()
+    expect(screen.getByText('Paso 1 de 2 · Tus datos')).toBeInTheDocument()
+  })
+
+  test('si hace falta invitación, dice que es otro código', async () => {
+    fake.current!.client.rpc.mockResolvedValue({ data: true, error: null })
+    renderAt(`/login?crear=1&volver=${volver}`)
+    expect(await screen.findByLabelText('Código de invitación')).toBeInTheDocument()
+    expect(screen.getByText(/No es el de la pared, que ya está guardado/)).toBeInTheDocument()
+  })
+
+  test('con sesión de Google y sin perfil, termina el alta sin preguntar por otro código y conserva el de la pared', async () => {
+    fake.current!.state.session = fakeSession()
+    free()
+    renderAt(cartel)
+    expect(await screen.findByRole('heading', { name: 'Tu cuenta gratuita' })).toBeInTheDocument()
+    expect(ruta()).toBe(`/unirse?volver=${volver}`)
+    await waitFor(() => expect(screen.queryByLabelText('Código de invitación')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+  })
+})
+
 test('un enlace directo a una página de miembros no acaba en la portada', async () => {
   fake.current!.state.session = fakeSession()
   const replies: ((v: unknown) => void)[] = []

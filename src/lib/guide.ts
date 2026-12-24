@@ -11,7 +11,7 @@ export const GUIDE: Record<GuideScreen, GuideStep[]> = {
     { id: 'muro-bloque', at: '.browser-wall [data-hold]', pad: 24, round: 22, title: 'Lee el bloque', text: 'Sales en la S verde y acabas en la T roja. Azul, para las manos; amarillo a rayas, para los pies.' },
     { id: 'muro-pasar', at: g('pasar'), round: 32, title: 'Pasa de bloque', text: 'Con las flechas o deslizando la ficha a los lados. Toca el nombre para verlo entero.' },
     { id: 'muro-buscar', at: '.pcard .grip', round: 14, title: 'Busca el tuyo', text: 'Sube la ficha para filtrar por grado, ver la lista o pedir uno al azar.' },
-    { id: 'muro-hecho', at: g('hecho'), round: 32, title: 'Apúntalo', text: 'Cuando lo hagas, toca aquí. Suma puntos y queda en tu progreso.' },
+    { id: 'muro-hecho', at: g('hecho'), round: 32, title: 'Apúntalo', text: 'Cuando lo hagas, toca aquí y queda en tu progreso.' },
   ],
   crear: [
     { id: 'crear-tipo', at: '.role-bar button', round: 16, title: 'Di qué presa es', text: 'Elige Salida, Mano, Pie o Top antes de tocar el muro.' },

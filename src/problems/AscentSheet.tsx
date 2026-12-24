@@ -1,6 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { useBasic } from '../auth/useBasic.ts'
 import { logAscent } from '../data/ascents.ts'
 import { MAX_ATTEMPTS } from '../lib/attempts.ts'
 import { FONT_GRADES } from '../lib/grades.ts'
@@ -12,7 +11,6 @@ type AscentSheetProps = {
   problemId: string
   name?: string
   grade: number
-  isPrivate?: boolean
   /** A dónde se vuelve al cerrar */
   back?: string
   /** Pasar al bloque siguiente, donde lo haya */
@@ -41,7 +39,7 @@ function Stepper({ label, value, min, max, show, less, more, onChange }: {
 }
 
 /** Apuntar una ascensión a pantalla completa: intentos, nota y grado; al guardar, lo que se ha ganado. */
-export function AscentSheet({ problemId, name, grade: initialGrade, isPrivate, back = 'Volver al muro', onNext, onClose, onSaved }: AscentSheetProps) {
+export function AscentSheet({ problemId, name, grade: initialGrade, back = 'Volver al muro', onNext, onClose, onSaved }: AscentSheetProps) {
   const [stars, setStars] = useState(0)
   const [grade, setGrade] = useState(initialGrade)
   const [attempts, setAttempts] = useState(0)
@@ -49,7 +47,6 @@ export function AscentSheet({ problemId, name, grade: initialGrade, isPrivate, b
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<'enviada' | 'en espera' | null>(null)
   const [won, setWon] = useState<DoneResult | null>(null)
-  const basic = useBasic()
   const userId = useAuth().profile?.id
 
   const missing = [!attempts && 'intentos', !stars && 'nota'].filter(Boolean).join(' y ')
@@ -74,16 +71,6 @@ export function AscentSheet({ problemId, name, grade: initialGrade, isPrivate, b
 
   // Mientras guarda no se cierra: reabrirla permitiría apuntar lo mismo dos veces
   const close = () => { if (!busy) onClose() }
-
-  // Sin Básica solo se apunta en paredes públicas. Avisar al abrir, no después de rellenarlo (la base lo rechaza igualmente)
-  if (!basic && isPrivate) {
-    return (
-      <Sheet title="¡Hecho!" onClose={onClose}>
-        <p>Esta pared es privada: puedes ver los bloques, pero para apuntar hace falta la Básica.</p>
-        <div className="sheet-actions"><button type="button" onClick={onClose}>Entendido</button></div>
-      </Sheet>
-    )
-  }
 
   if (saved) {
     const lines = saved === 'enviada' ? won?.lines ?? [] : [['📶', 'Se enviará sola cuando vuelva la red']]

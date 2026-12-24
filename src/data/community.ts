@@ -9,12 +9,14 @@ type Row = {
   problem_id: string
   climbed_on: string
   created_at: string
-  profiles: { display_name: string; hide_ranking: boolean } | null
+  /** Sin la Básica, o ha elegido no salir */
+  unranked: boolean
+  profiles: { display_name: string } | null
   problems: { setter_grade: number; consensus_grade: number | null; setter_id: string; no_sharing: boolean; version_id: string } | null
 }
 
-const SELECT = 'user_id, problem_id, climbed_on, created_at, attempts, '
-  + 'profiles!ascents_user_id_fkey(display_name, hide_ranking), '
+const SELECT = 'user_id, problem_id, climbed_on, created_at, attempts, unranked, '
+  + 'profiles!ascents_user_id_fkey(display_name), '
   + 'problems!ascents_problem_id_fkey(setter_grade, consensus_grade, setter_id, no_sharing, version_id)'
 
 /** Las ascensiones del grupo (solo miembros), de un periodo o de una persona. */
@@ -29,7 +31,7 @@ export async function listClimbs(filter: { from?: string; to?: string; userId?: 
   return (rows as unknown as Row[]).filter((r) => r.problems).map((r) => ({
     userId: r.user_id,
     name: r.profiles?.display_name ?? '',
-    hidden: Boolean(r.profiles?.hide_ranking),
+    hidden: r.unranked,
     problemId: r.problem_id,
     versionId: r.problems!.version_id,
     climbedOn: r.climbed_on,

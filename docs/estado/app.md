@@ -17,18 +17,21 @@ La app principal lleva todo lo de abajo marcado como publicado (`c0c8291`, 2026-
 - **Limpieza:** 133 clases CSS y seis funciones sin uso, y el respaldo sin `my_profile()`. 71 pantallas comparadas antes y después: iguales.
 - **Al unir con `claude/revision-2312-119eab`:** chocan `SiteRequestPage.tsx` y `maquetas.css` (allí quedarse sin las reglas de clases que ya nadie usa). Las migraciones no: las de aquí se renumeraron porque las dos ramas tenían `20270116110000`.
 
-## Tipos de cuenta: lo que decide qué puede hacer cada uno (2026-12-24, sin programar)
+## Tipos de cuenta: lo que decide qué puede hacer cada uno (2026-12-24, programado en `rediseno`, sin publicar)
 Decisión del usuario; sustituye a lo dicho antes sobre los socios. Los permisos dependen solo del tipo de cuenta: **un rocódromo no acepta a nadie ni da la Básica**, y el código de la pared solo abre la pared.
 
-| Cuenta | Puede | Hoy en la app |
+| Cuenta | Puede | Dónde está |
 |---|---|---|
-| Sin cuenta | Al poner el código, un aviso: hace falta la cuenta gratuita | No hay dónde escribirlo; el QR lleva a registrarse y luego vuelve a la pared |
-| Gratuita | Entrar en una pared privada con su código | La base lo rechaza: `redeem_wall_code` pide la Básica |
-| Básica | Además, crear bloques y salir en Comunidad | Crear ya la pide; en Comunidad sale también quien apunta con la gratuita |
-| Administrador | Pedir su rocódromo, montar y gestionar sus paredes | Igual |
+| Sin cuenta | Poner o escanear el código; sale «Te falta la cuenta» y el código se guarda para después | `GuestMap`; `/rocodromo?codigo=` sin sesión enseña el mismo aviso |
+| Gratuita | Entrar en una pared privada con su código y apuntar «¡Hecho!» en cualquiera que vea | `redeem_wall_code` ya no pide la Básica; `guard_plan` ya no mira las ascensiones |
+| Básica | Además, crear bloques, salir en Comunidad y guardar favoritos | `guard_plan` en `problems`; campo calculado `ascents.unranked` |
+| Administrador | Pedir su rocódromo, montar y gestionar sus paredes | Igual que antes |
 
-- Falta que el usuario apruebe el cambio y confirme si la gratuita puede apuntar «¡Hecho!» en una pared privada (hoy no).
-- Mientras «Pedir código» siga encendido nadie puede abrir una cuenta gratuita, y el código de invitación da la Básica.
+- **Base:** `20270118100000_tipos_de_cuenta.sql`, aplicada solo en la base de pruebas; pruebas en `470-tipos-de-cuenta.test.sql`. Va **antes** que la app: la nueva lee `unranked`; la publicada hoy sigue funcionando con la base cambiada.
+- **`unranked`** es verdadero para quien no tiene la Básica o ha apagado «Salir en el ranking». Esas ascensiones no dan puntos, puesto ni corona ni salen en «Lo último»; sí cuentan como repetición y salen en la ficha del bloque. Al pasar a la Básica, lo ya apuntado cuenta.
+- **Lo que ve la gratuita de los demás:** quién ha hecho los bloques de las paredes que ha abierto con código, no lo de otras.
+- **El código escrito sin cuenta no se comprueba**: decir si vale serviría para probar códigos sin límite.
+- **Con «Pedir código» encendido nadie puede abrir una cuenta gratuita** (el alta pide invitación, y la invitación da la Básica). Lo apaga el principal en Administración.
 - Las tres maquetas de socios quedan descartadas.
 
 ## Publicado (2026-12-24): la guía por pantallas
@@ -94,7 +97,7 @@ En Bloques, de 51.500 a ~11.000 ms; lo que queda es el difuminado de la cabecera
 
 ## Pendiente
 - **26-12:** apagar GitHub Pages (Settings → Pages), quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`) y `deploy.yml`.
-- **Tipos de cuenta:** falta su aprobación para programar el cambio (ver arriba).
+- **Tipos de cuenta:** programado; falta que lo vea y diga si se publica (ver arriba).
 - **Probar en iPhone con cuentas reales:** gestos y cierre de la ficha, hojas, mapa, favoritos, sitios bloqueados, alta con código, pared pública/privada y gráfica de progreso.
 - La política de privacidad no la ha revisado nadie con conocimientos legales; la app no comprueba la edad.
 1. **Android:** arreglado en `rediseno` según las medidas de arriba; falta que alguien lo pruebe en un Android de verdad.

@@ -2,26 +2,11 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
-const basic = vi.hoisted(() => ({ value: false }))
-vi.mock('../auth/useBasic.ts', () => ({ useBasic: () => basic.value }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'u1' } }) }))
 const logAscent = vi.hoisted(() => vi.fn())
 vi.mock('../data/ascents.ts', () => ({ logAscent }))
 vi.mock('./doneResult.ts', () => ({ doneResult: async () => ({ points: 13, lines: [['🏆', 'Subes al 3.º del mes']] }) }))
 const { AscentSheet } = await import('./AscentSheet.tsx')
-
-const open = (isPrivate?: boolean) => render(<AscentSheet problemId="p1" grade={10} isPrivate={isPrivate} onClose={() => {}} onSaved={() => {}} />)
-
-test('sin Básica se apunta en una pared pública', () => {
-  open(false)
-  expect(screen.getByRole('button', { name: 'Pon intentos y nota' })).toBeInTheDocument()
-})
-
-test('sin Básica, en una privada lo dice al abrir', () => {
-  open(true)
-  expect(screen.getByText(/hace falta la Básica/)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^Pon|Apuntar/ })).toBeNull()
-})
 
 async function log(onNext?: () => void) {
   const user = userEvent.setup()

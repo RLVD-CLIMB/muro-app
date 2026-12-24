@@ -30,5 +30,7 @@ begin
   perform tests.as_owner();
   delete from public.subscriptions where user_id = tests.uid('C');
   perform tests.as_user('C');
-  return next throws_ok(format($q$ select public.redeem_wall_code(%L) $q$, wall_code), '42501', 'Hace falta la Básica para entrar en una pared privada');
+  return next is(public.redeem_wall_code(wall_code) ->> 'site', 'Privado', 'sin la Básica también entra');
+  perform tests.as_user('O');
+  return next throws_ok(format($q$ select public.redeem_wall_code(%L) $q$, wall_code), '42501', 'Hace falta iniciar sesión', 'sin cuenta, no');
 end $$;

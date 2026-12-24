@@ -15,8 +15,8 @@ export async function doneResult(userId: string, problemId: string): Promise<Don
     listClimbs({ from: `${month}-01`, to: `${month}-${last}` }), listGradePoints(), listAscents(problemId)])
   const mine = climbs.filter((c) => c.userId === userId && c.problemId === problemId)
   const place = (list: typeof climbs) => league(list, table).findIndex((r) => r.userId === userId) + 1
-  // Repetir en el mismo mes no suma
-  const points = mine.length === 1 ? pointsFor(mine[0]!.grade, table) : 0
+  // Repetir en el mismo mes no suma; quien no sale en Comunidad tampoco
+  const points = mine.length === 1 && !mine[0]!.hidden ? pointsFor(mine[0]!.grade, table) : 0
   const now = place(climbs), before = points ? place(climbs.filter((c) => c !== mine[0])) : now
   const lines: DoneResult['lines'] = []
   if (now) lines.push(['🏆', now < before || !before ? `Subes al ${now}.º del mes` : `Vas ${now}.º este mes`])

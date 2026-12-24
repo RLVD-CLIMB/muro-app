@@ -27,6 +27,8 @@ vi.mock('../data/supabase.ts', () => ({
   },
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => m.auth }))
+const basic = vi.hoisted(() => ({ value: true }))
+vi.mock('../auth/useBasic.ts', () => ({ useBasic: () => basic.value }))
 vi.mock('../data/profiles.ts', () => ({
   loadInviteCode: m.loadInviteCode, rotateInviteCode: m.rotateInviteCode,
 }))
@@ -195,6 +197,17 @@ test('«Salir en el ranking» se apaga y se guarda', async () => {
   renderPage()
   await user.click(await screen.findByRole('switch', { name: 'Salir en el ranking' }))
   expect(m.savePreferences).toHaveBeenCalledWith('u1', { hide_ranking: true })
+})
+
+test('con la cuenta gratuita, «Salir en el ranking» sale apagado y dice por qué', async () => {
+  basic.value = false
+  asMember()
+  renderPage()
+  const box = await screen.findByRole('switch', { name: 'Salir en el ranking' })
+  expect(box).toBeDisabled()
+  expect(box).not.toBeChecked()
+  expect(screen.getByText('Hace falta la Básica')).toBeInTheDocument()
+  basic.value = true
 })
 
 test('la cuenta, la contraseña y la suscripción van juntas en «Mi cuenta»', async () => {

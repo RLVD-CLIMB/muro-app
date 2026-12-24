@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
@@ -9,7 +9,7 @@ import { listPublishedWalls, panelImageUrl, signPhotos, type PublishedWall } fro
 import { SitesMap, type Place } from '../problems/SitesMap.tsx'
 import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
-import { codeFromPhoto } from './qr.ts'
+import { WallCodeForm } from './WallCodeForm.tsx'
 import { ask } from '../ui/ask.ts'
 
 /** `/rocodromo`: el mapa para elegir el sitio que se ve, con favoritos, sitios bloqueados y el código de pared */
@@ -25,9 +25,6 @@ export function SitePickerPage() {
   const [params] = useSearchParams()
   const scanned = params.get('codigo')?.replace(/\D/g, '').slice(0, 6) ?? ''
   const [asking, setAsking] = useState<string | null>(scanned ? '' : null)
-  const [code, setCode] = useState(scanned)
-  const [busy, setBusy] = useState(false)
-  const camera = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(() => Promise.all([listSites(), listPublishedWalls(), listMyAccess(userId), listFavoriteSites().catch(() => [] as string[])])
@@ -61,32 +58,10 @@ export function SitePickerPage() {
   }
 
   async function redeem(value: string) {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const found = await redeemWallCode(value)
-      if (!found) return setError(await wrongCode('Ese código no es de ninguna pared'))
-      setCurrentSite(found.site_id)
-      void navigate('/')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Algo ha fallado')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    void redeem(code)
-  }
-
-  async function scan(file: File) {
-    setError(null)
-    const found = await codeFromPhoto(file).catch(() => null)
-    if (!found) return setError('No se lee el QR en la foto. Acércate, que salga entero, o escribe el código.')
-    setCode(found)
-    await redeem(found)
+    const found = await redeemWallCode(value)
+    if (!found) throw new Error(await wrongCode('Ese código no es de ninguna pared'))
+    setCurrentSite(found.site_id)
+    void navigate('/')
   }
 
   async function leave(s: Site) {
@@ -98,8 +73,6 @@ export function SitePickerPage() {
       setError(err instanceof Error ? err.message : 'Algo ha fallado')
     }
   }
-
-  const closeSheet = () => { setAsking(null); setCode(''); setError(null) }
 
   const activeWalls = (s: Site) => walls.filter((w) => w.site_id === s.id && w.is_active)
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -134,7 +107,7 @@ export function SitePickerPage() {
         extra={(p) => { const s = byId(p.id); return enteredPrivate(s) ? <button type="button" className="link danger gm-leave" aria-label={`Quitar ${s.name}`} onClick={() => void leave(s)}>Quitar</button> : null }}
         status={<>
           {data === null && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-          {error && asking === null && <p role="alert" className="error">{error}</p>}
+          {error && <p role="alert" className="error">{error}</p>}
           {data && onlyFavs && places.length === 0 && <p>Todavía no tienes favoritos. Toca el corazón de un sitio para guardarlo.</p>}
         </>}
         cta={<button type="button" className="code-btn" onClick={() => setAsking('')}>🔒 Tengo un código</button>} />
@@ -148,29 +121,8 @@ export function SitePickerPage() {
         </Sheet>
       )}
       {asking !== null && (
-        <Sheet title={asking ? `Código de ${asking}` : 'Tengo un código'} onClose={closeSheet}>
-          {basic ? (
-            <form onSubmit={submit}>
-              <label htmlFor="wall-code">Código de la pared</label>
-              <div className="pw">
-                <input id="wall-code" inputMode="numeric" autoComplete="off" required maxLength={7} pattern="[0-9]{6}" placeholder="6 cifras"
-                  value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
-                <button type="button" className="pw-eye" aria-label="Hacer una foto al QR" onClick={() => camera.current?.click()}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4ZM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" /></svg>
-                </button>
-              </div>
-              <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Foto del QR"
-                onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void scan(file) }} />
-              <p className="muted">Está en el cartel de la pared. Toca la cámara y haz una foto a su QR.</p>
-              {error && <p role="alert" className="error">{error}</p>}
-              <div className="sheet-actions"><button type="submit" disabled={busy || code.length < 6}>Entrar</button></div>
-            </form>
-          ) : (
-            <>
-              <p>Para entrar en paredes privadas hace falta la Básica.</p>
-              <div className="sheet-actions"><button type="button" onClick={closeSheet}>Entendido</button></div>
-            </>
-          )}
+        <Sheet title={asking ? `Código de ${asking}` : 'Tengo un código'} onClose={() => setAsking(null)}>
+          <WallCodeForm initial={scanned} onCode={redeem} />
         </Sheet>
       )}
     </>

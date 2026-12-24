@@ -333,7 +333,7 @@ test('un admin que no es el principal solo cambia los de entrenamiento, y un gen
   auth.profile = { id: 'x', is_owner: false }
   renderPage()
   const user = userEvent.setup()
-  expect(await row('Antiguos')).not.toHaveTextContent('Sin suscripción')
+  expect(await row('Antiguos')).not.toHaveTextContent('Cuenta gratuita')
   const zoe = await acciones(user, 'Zoe')
   expect(within(zoe).getAllByRole('switch').map((b) => b.getAttribute('aria-label'))).toEqual(['Entrenamiento: Zoe', 'Entrenador: Zoe'])
   await user.click(within(zoe).getByRole('button', { name: 'Listo' }))

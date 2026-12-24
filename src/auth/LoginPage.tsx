@@ -24,6 +24,9 @@ export function withReturn(path: string, volver: string): string {
   return volver === '/' ? path : `${path}?volver=${encodeURIComponent(volver)}`
 }
 
+/** Vuelve a poner el código de una pared: quien viene del cartel no lleva invitación */
+export const withWallCode = (volver: string) => volver.startsWith('/rocodromo?codigo=')
+
 export function resetRedirectUrl(): string {
   return `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/restablecer`
 }
@@ -44,10 +47,13 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
 
   /** Viene con un enlace para llevar un rocódromo: sin código, y el alta se completa allí */
   const invited = volver === INVITE_PATH
-  const first = invited ? 2 : 1
+  const wallCode = withWallCode(volver)
+  const [needsCode, setNeedsCode] = useState(true)
+  const first = invited || (wallCode && !needsCode) ? 2 : 1
 
   const [mode, setMode] = useState<Mode>(initial)
-  const [step, setStep] = useState(first)
+  const [reached, setStep] = useState(first)
+  const step = Math.max(reached, first)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -58,7 +64,6 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [needsCode, setNeedsCode] = useState(true)
   useEffect(() => { codeRequired().then(setNeedsCode, () => {}) }, [])
 
   // Con sesión: a la pantalla de origen si ya es miembro, o a unirse si no
@@ -224,12 +229,12 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
                 <input className="code-in" inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="000 000" required value={code}
                   onChange={(e) => setCode(e.target.value)} />
               </label>
-              <p className="muted">Te lo da quien administra el muro. Sirve para una persona.</p>
+              <p className="muted">Te lo da quien administra el muro. Sirve para una persona.{wallCode && ' No es el de la pared, que ya está guardado.'}</p>
               <button type="submit">Siguiente</button>
               {needsCode ? <p className="muted">Estamos terminando la app: de momento solo se entra con código, también con Google.</p> : (
                 <>
                   <button type="button" className="secondary" onClick={() => { setCode(''); setStep(2) }}>No tengo código</button>
-                  <p className="muted">Sin código la cuenta es gratuita: ves los muros públicos y apuntas en ellos.</p>
+                  <p className="muted">Sin código la cuenta es gratuita: apuntas lo que haces y entras en paredes privadas con el código de su cartel.</p>
                 </>
               )}
               <GoogleButton onClick={google} />
@@ -250,7 +255,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
                   </label>
                   <label>
                     <span>Nombre de usuario <span className="opt">(opcional)</span></span>
-                    <input autoComplete="nickname" maxLength={40} placeholder="Así te verán en el ranking" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+                    <input autoComplete="nickname" maxLength={40} placeholder="Así te verán los demás" value={nickname} onChange={(e) => setNickname(e.target.value)} />
                   </label>
                 </>
               )}

@@ -28,14 +28,14 @@ export function useLoginPath(): string {
 }
 
 /** Solo para quien tiene sesión y se ha unido al grupo. */
-export function RequireMember({ children, preview }: { children: ReactNode; preview?: PreviewKind }) {
+export function RequireMember({ children, preview, guest }: { children: ReactNode; preview?: PreviewKind; guest?: ReactNode }) {
   const { session, profile, loading, profileFailed } = useAuth()
   const loginPath = useLoginPath()
   if (loading) return <Loading />
   // Sin cuenta, las pestañas enseñan una muestra y piden crear cuenta; el resto manda a entrar
-  if (!session) return preview ? <GuestPreview kind={preview} /> : <Navigate to={loginPath} replace />
+  if (!session) return guest ?? (preview ? <GuestPreview kind={preview} /> : <Navigate to={loginPath} replace />)
   if (!profile && profileFailed) return <ProfileFailed />
-  if (!profile) return <Navigate to="/unirse" replace />
+  if (!profile) return <Navigate to={loginPath.replace('/login', '/unirse')} replace />
   return children
 }
 

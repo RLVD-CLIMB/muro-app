@@ -254,6 +254,7 @@ export function AccountPage() {
             <>
               <p className="sub">De momento no se cobra nada. La gestiona quien administra la app: si te falta algo, pídeselo.</p>
               <ul className="incluye">
+                <li><strong>Cuenta gratuita</strong><small>Entrar en las paredes con su código y apuntar</small></li>
                 {PLANS.map((x) => {
                   const on = plans?.includes(x.id) ?? false
                   return <li key={x.id} className={on ? undefined : 'no'}><strong>{x.name}</strong>{!on && <span className="sr-only"> (no incluida)</span>}<small>{x.hint}</small></li>

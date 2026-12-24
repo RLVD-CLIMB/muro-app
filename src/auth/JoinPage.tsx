@@ -1,8 +1,10 @@
 import type { Session } from '@supabase/supabase-js'
 import { TabBar } from '../ui/TabBar.tsx'
 import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { codeRequired, joinGroup, openAccount, JoinError } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
+import { withWallCode } from './LoginPage.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
 
 /** El nombre que ya trae la cuenta: el de Google, o el que se escribió al crearla con una invitación */
@@ -22,6 +24,9 @@ export function JoinPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [needsCode, setNeedsCode] = useState(true)
+  const wallCode = withWallCode(useSearchParams()[0].get('volver') ?? '')
+  /** Viene del cartel de una pared y no hace falta invitación: solo le falta el nombre */
+  const free = wallCode && !needsCode
   useEffect(() => { codeRequired().then(setNeedsCode, () => {}) }, [])
 
   async function submit(e: FormEvent) {
@@ -41,13 +46,15 @@ export function JoinPage() {
 
   return (
     <main className="narrow">
-      <h1>Unirse al grupo</h1>
+      <h1>{free ? 'Tu cuenta gratuita' : 'Unirse al grupo'}</h1>
       <form onSubmit={submit}>
-        <label>
-          Código de invitación
-          <input inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} required={needsCode} placeholder={needsCode ? '000 000' : 'Si te han dado uno'} value={code}
-            onChange={(e) => setCode(e.target.value)} />
-        </label>
+        {!free && (
+          <label>
+            Código de invitación
+            <input inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} required={needsCode} placeholder={needsCode ? '000 000' : 'Si te han dado uno'} value={code}
+              onChange={(e) => setCode(e.target.value)} />
+          </label>
+        )}
         <label>
           Tu nombre
           <input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
@@ -60,10 +67,11 @@ export function JoinPage() {
           Nombre de usuario
           <input autoComplete="nickname" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} />
         </label>
-        <button type="submit" disabled={busy}>{needsCode || code.trim() ? 'Unirme' : 'Entrar sin código'}</button>
+        <button type="submit" disabled={busy}>{free ? 'Entrar' : needsCode || code.trim() ? 'Unirme' : 'Entrar sin código'}</button>
       </form>
-      <p className="muted">{needsCode ? 'Estamos terminando la app: de momento solo se entra con código (6 cifras). Te lo da quien administra el muro.'
-        : 'Ya tienes cuenta. Con el código del grupo (6 cifras) entras en sus paredes; sin él, la cuenta es gratuita: muros públicos.'}</p>
+      <p className="muted">{free ? 'Al terminar entras en la pared: su código ya está guardado.'
+        : needsCode ? `Estamos terminando la app: de momento solo se entra con código (6 cifras). Te lo da quien administra el muro.${wallCode ? ' No es el de la pared, que ya está guardado.' : ''}`
+        : 'Con el código de invitación (6 cifras) tienes la Básica; sin él, la cuenta es gratuita: apuntas lo que haces y entras en paredes privadas con el código de su cartel.'}</p>
       {error && <p role="alert" className="error">{error}</p>}
       <PrivacyNote />
       <button type="button" className="link" onClick={signOut}>Usar otro email</button>

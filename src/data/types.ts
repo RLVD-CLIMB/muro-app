@@ -74,8 +74,9 @@ export type Database = {
           problem_id: string
           stars: number
           user_id: string
+          unranked: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "unranked"
         Insert: {
           attempts?: number | null
           climbed_on?: string

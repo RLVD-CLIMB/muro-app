@@ -40,6 +40,7 @@ test('de entrada no sale ningún campo; la suscripción se ve arriba y dice qué
   await abrir(user, /Tu suscripción/)
   const hoja = screen.getByRole('dialog', { name: 'Tu suscripción' })
   expect(within(hoja).getByText('Entrenamiento').closest('li')).toHaveTextContent('no incluida')
+  expect(within(hoja).getByText('Cuenta gratuita').closest('li')).toHaveTextContent('Entrar en las paredes con su código y apuntar')
 })
 
 describe('borrar mi cuenta', () => {

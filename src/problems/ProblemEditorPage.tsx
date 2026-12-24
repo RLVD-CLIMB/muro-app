@@ -203,8 +203,8 @@ export function ProblemEditorPage() {
     return (
       <main className="narrow">
         <div className="nav-top"><BackLink to="/" label="Muro" name="Volver al muro" /></div>
-        <h1>Crear está en pausa</h1>
-        <p>Para crear bloques hace falta la Básica. Pídesela a quien administra la app: ahora no cuesta nada. Tus bloques y tus marcas siguen guardados.</p>
+        <h1>Para crear hace falta la Básica</h1>
+        <p>Con la cuenta gratuita entras en las paredes y apuntas lo que haces. Con la Básica, además, creas tus bloques y sales en Comunidad. Pídesela a quien administra la app: ahora no cuesta nada.</p>
         <Link className="button" to="/perfil/cuenta">Ver mi suscripción</Link>
         <TabBar />
       </main>

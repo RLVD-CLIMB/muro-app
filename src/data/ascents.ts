@@ -30,7 +30,7 @@ export type NewAscent = {
 }
 
 /** Motivos que da la base de datos y que se pueden enseñar tal cual */
-const KNOWN_MESSAGES = ['La versión está archivada y es de solo lectura', 'Este bloque es un borrador', 'Hace falta la Básica para apuntar en esta pared']
+const KNOWN_MESSAGES = ['La versión está archivada y es de solo lectura', 'Este bloque es un borrador']
 
 /** Apunta una ascensión propia. La base actualiza las estadísticas del bloque. Sin conexión queda guardada: 'pendiente'. */
 export async function logAscent(a: NewAscent): Promise<'pendiente' | undefined> {
@@ -59,18 +59,18 @@ export async function deleteAscent(id: string): Promise<void> {
 export async function listAscents(problemId: string): Promise<Ascent[]> {
   const data = await allRows((from, to) => supabase
     .from('ascents')
-    .select('id, user_id, climbed_on, created_at, stars, grade, attempts, profiles!ascents_user_id_fkey(display_name, hide_ranking)')
+    .select('id, user_id, climbed_on, created_at, stars, grade, attempts, unranked, profiles!ascents_user_id_fkey(display_name)')
     .eq('problem_id', problemId)
     .order('climbed_on', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id')
     .range(from, to))
-  type Row = { id: string; user_id: string; climbed_on: string; created_at: string; stars: number; grade: number; attempts: number | null; profiles: { display_name: string; hide_ranking: boolean } | null }
+  type Row = { id: string; user_id: string; climbed_on: string; created_at: string; stars: number; grade: number; attempts: number | null; unranked: boolean; profiles: { display_name: string } | null }
   return (data as unknown as Row[]).map((r) => ({
     id: r.id,
     userId: r.user_id,
     name: r.profiles?.display_name ?? '',
-    hidden: Boolean(r.profiles?.hide_ranking),
+    hidden: r.unranked,
     createdAt: r.created_at,
     climbedOn: r.climbed_on,
     stars: r.stars,

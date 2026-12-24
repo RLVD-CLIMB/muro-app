@@ -1,4 +1,4 @@
--- Sitios y planes: sin Básica, solo lectura; nadie se da planes a sí mismo.
+-- Sitios y planes: sin Básica no se crea; nadie se da planes a sí mismo.
 create function tests.test_240_sitios_y_planes() returns setof text language plpgsql as $$
 begin
   perform tests.as_owner();
@@ -27,12 +27,7 @@ begin
   perform tests.as_user('B');
   return next throws_ok(format($q$ insert into public.problems (version_id, setter_id, name, setter_grade) values (%L, %L, 'Nuevo', 10) $q$, tests.id('V1'), tests.uid('B')), '42501', 'Hace falta la Básica para crear bloques', 'sin Básica no crea');
   return next throws_ok(format($q$ select public.save_problem(null, 'Otro', 10::smallint, '', 'marked', '[{"hold_id":"%s","role":"start"},{"hold_id":"%s","role":"top"}]'::jsonb) $q$, tests.id('H1'), tests.id('H2')), '42501', 'Hace falta la Básica para crear bloques', 'tampoco con la función de guardar');
-  return next throws_ok(format($q$ insert into public.ascents (problem_id, user_id, stars, grade) values (%L, %L, 3, 10) $q$, tests.id('PR1'), tests.uid('B')), '42501', 'Hace falta la Básica para apuntar en esta pared', 'ni apunta en un sitio privado');
-
-  perform tests.as_owner();
-  update public.wall_versions set is_private = false where id = tests.id('V1');
-  perform tests.as_user('B');
-  return next lives_ok(format($q$ insert into public.ascents (problem_id, user_id, stars, grade) values (%L, %L, 3, 10) $q$, tests.id('PR1'), tests.uid('B')), 'en un muro público basta la cuenta');
+  return next lives_ok(format($q$ insert into public.ascents (problem_id, user_id, stars, grade) values (%L, %L, 3, 10) $q$, tests.id('PR1'), tests.uid('B')), 'pero apunta, también en una pared privada');
 
   perform tests.as_user('A');
   perform public.set_subscription(tests.uid('B'), '{entrenador}');

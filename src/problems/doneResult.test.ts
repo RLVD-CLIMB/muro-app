@@ -25,3 +25,10 @@ test('la primera del mes sube; repetir no suma; el rey puede ser uno mismo', asy
   m.climbs.mockResolvedValue([climb('yo', 'p1', 5, 1), climb('yo', 'p1', 5, 2)])
   expect(await doneResult('yo', 'p1')).toMatchObject({ points: 0, lines: [['🏆', 'Vas 1.º este mes'], expect.anything()] })
 })
+
+test('quien no sale en Comunidad no gana puntos ni corona', async () => {
+  const mine = { ...climb('yo', 'p1', 5), hidden: true }
+  m.climbs.mockResolvedValue([mine])
+  m.ascents.mockResolvedValue([mine])
+  expect(await doneResult('yo', 'p1')).toEqual({ points: 0, lines: [] })
+})

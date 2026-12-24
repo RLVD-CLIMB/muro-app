@@ -14,6 +14,8 @@ vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: vi.fn(async () => wa
 vi.mock('../data/problems.ts', () => ({ listProblems: vi.fn(async () => []) }))
 const auth = vi.hoisted(() => ({ profile: {} as Record<string, unknown>, refreshProfile: vi.fn(async () => {}) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
+const basic = vi.hoisted(() => ({ value: true }))
+vi.mock('../auth/useBasic.ts', () => ({ useBasic: () => basic.value }))
 
 const { CommunityPage } = await import('./CommunityPage.tsx')
 
@@ -30,6 +32,7 @@ const table = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  basic.value = true
   auth.profile = { id: 'u1', display_name: 'Yo', hide_ranking: false, challenges: {} }
   api.listClimbs.mockImplementation(async (f: { userId?: string }) => (f.userId ? climbs.filter((x) => x.userId === f.userId) : climbs))
 })
@@ -52,6 +55,34 @@ test('quien no quiere salir no sale', async () => {
   renderPage()
   await table()
   expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50pts'])
+})
+
+test('con la cuenta gratuita no se sale: lo dice, y sigue viendo el ranking de los demás', async () => {
+  basic.value = false
+  renderPage()
+  await table()
+  expect(rows()).toEqual(['1PAPau1 bloque · máx. 7B50pts'])
+  expect(screen.getByText('No sales en el ranking: para eso hace falta la Básica')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Ver mi suscripción' })).toHaveAttribute('href', '/perfil/cuenta')
+  expect(within(screen.getByRole('list', { name: 'Actividad del grupo' })).queryByText(/^Yo ·/)).not.toBeInTheDocument()
+})
+
+test('con la cuenta gratuita y sin nadie a quien ver, no dice que nadie haya apuntado', async () => {
+  basic.value = false
+  api.listClimbs.mockResolvedValue([climbs[0]!])
+  renderPage()
+  expect(await screen.findByText(/Para salir en el ranking hace falta la Básica/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Ver mi suscripción' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /reto/i })).toBeInTheDocument()
+  expect(screen.queryByText(/Nadie ha apuntado/)).not.toBeInTheDocument()
+})
+
+test('en «Lo último» solo sale quien cuenta en Comunidad', async () => {
+  api.listClimbs.mockImplementation(async (f: { userId?: string }) => (f.userId ? [] : [climbs[0]!, { ...climbs[2]!, hidden: true }]))
+  renderPage()
+  const feed = within(await screen.findByRole('list', { name: 'Actividad del grupo' }))
+  expect(feed.getByText(/^Yo ·/)).toBeInTheDocument()
+  expect(feed.queryByText(/^Pau ·/)).not.toBeInTheDocument()
 })
 
 test('solo cuentan los bloques del sitio actual', async () => {

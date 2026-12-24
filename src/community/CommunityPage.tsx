@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { useBasic } from '../auth/useBasic.ts'
 import { listClimbs, listMySets, savePreferences, type Challenges } from '../data/community.ts'
 import { siteWalls } from '../data/currentSite.ts'
 import { listGradePoints } from '../data/gradePoints.ts'
@@ -43,13 +44,14 @@ function Podium({ rows }: { rows: LeagueRow[] }) {
 }
 
 /** Tu puesto y lo que te falta para subir */
-function MyPlace({ rows, userId, hidden, table, open, onToggle }: { rows: LeagueRow[]; userId: string; hidden: boolean; table: GradePoints; open: boolean; onToggle: () => void }) {
+function MyPlace({ rows, userId, basic, hidden, table, open, onToggle }: { rows: LeagueRow[]; userId: string; basic: boolean; hidden: boolean; table: GradePoints; open: boolean; onToggle: () => void }) {
   const at = rows.findIndex((r) => r.userId === userId)
   // Sin puesto (oculto o sin ascensiones) la tarjeta sigue sirviendo para abrir el ranking
   if (at < 0) {
     return (
       <button type="button" className="me-card" aria-expanded={open} onClick={onToggle}>
-        <p className="muted">{hidden ? 'No sales en el ranking: así lo has elegido en tu perfil' : 'Sin puntos este mes: apunta un bloque y entras en el ranking'}</p>
+        <p className="muted">{!basic ? 'No sales en el ranking: para eso hace falta la Básica'
+          : hidden ? 'No sales en el ranking: así lo has elegido en tu perfil' : 'Sin puntos este mes: apunta un bloque y entras en el ranking'}</p>
         <span className="rank-open">{open ? 'Ocultar el ranking ▴' : 'Ver el ranking ▾'}</span>
       </button>
     )
@@ -75,6 +77,8 @@ function MyPlace({ rows, userId, hidden, table, open, onToggle }: { rows: League
 export function CommunityPage({ today = todayLocal() }: { today?: string }) {
   const { profile, refreshProfile } = useAuth()
   const userId = profile!.id
+  const basic = useBasic()
+  const plan = <Link to="/perfil/cuenta">Ver mi suscripción</Link>
   const current = today.slice(0, 7)
   const [month, setMonth] = useState(current)
   const [loaded, setLoaded] = useState<{ month: string; climbs: GroupClimb[] }>()
@@ -118,7 +122,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
     return () => { alive = false }
   }, [userId])
 
-  const hidden = Boolean(profile!.hide_ranking)
+  const hidden = Boolean(profile!.hide_ranking) || !basic
   const here = (list: GroupClimb[]) => list
     .filter((c) => !walls?.size || !c.versionId || walls.has(c.versionId))
     .map((c) => (c.userId === userId ? { ...c, hidden } : c))
@@ -148,10 +152,12 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       </div>
 
       {!rows && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      {rows?.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
+      {!basic && rows?.length === 0 && <p className="muted read-only">Para salir en el ranking hace falta la Básica. Lo que apuntas queda en tu progreso. {plan}</p>}
+      {basic && rows?.length === 0 && <p className="muted">Nadie ha apuntado ascensiones este mes</p>}
       {rows && rows.length > 0 && (
         <>
-          <MyPlace rows={rows} userId={userId} hidden={Boolean(profile!.hide_ranking)} table={table ?? {}} open={showRank} onToggle={() => setShowRank(!showRank)} />
+          <MyPlace rows={rows} userId={userId} basic={basic} hidden={hidden} table={table ?? {}} open={showRank} onToggle={() => setShowRank(!showRank)} />
+          {!basic && <p className="muted read-only">{plan}</p>}
           <Podium rows={rows} />
           {showRank && (<>
           <ol className="ranking pts" aria-label="Ranking por puntos">
@@ -183,7 +189,7 @@ export function CommunityPage({ today = todayLocal() }: { today?: string }) {
       </section>
 
       <Kings climbs={here(recent)} today={today} userId={userId} />
-      {climbs && <Activity climbs={climbs} recent={here(recent)} today={today} />}
+      {climbs && <Activity climbs={climbs.filter((c) => !c.hidden)} recent={here(recent)} today={today} />}
 
       {explain && (
         <Sheet title="¿Cómo se cuentan los puntos?" onClose={() => setExplain(false)}>

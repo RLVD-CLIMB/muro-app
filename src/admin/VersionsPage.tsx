@@ -305,7 +305,7 @@ export function VersionsPage() {
               <button type="button" aria-pressed={!priv} onClick={() => setSeeing(false)}>Público</button>
               <button type="button" aria-pressed={priv} onClick={() => setSeeing(true)}>🔒 Privado</button>
             </div>
-            <p className="muted vis-exp">{priv ? 'Paredes privadas: hace falta la Básica y el código de cada pared.' : 'Paredes públicas: cualquiera con cuenta las ve sin código.'} Cambia una desde sus opciones (⋯).</p>
+            <p className="muted vis-exp">{priv ? 'Paredes privadas: hacen falta una cuenta y el código de cada pared.' : 'Paredes públicas: cualquiera con cuenta las ve sin código.'} Cambia una desde sus opciones (⋯).</p>
             {site.status !== 'aprobado' && (
               <div className="review">
                 <p><strong>En revisión</strong><small className="muted">Todavía no lo ve nadie más.</small></p>

@@ -5,19 +5,19 @@ Rama `carril/app`, carpeta `../muro-app-general`. Actualizado: 2026-12-24.
 El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `rediseno` (carpeta `../muro-rediseno`) sigue enlazada a la base de pruebas `spraywall-pruebas` y su vista previa es `https://rediseno.spraywall-3sg.pages.dev`: sirve para probar lo siguiente antes de publicarlo.
 
 ## Estado
-La app principal lleva todo lo de abajo marcado como publicado (`c0c8291`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270116100000_guia.sql`. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
+La app principal lleva todo lo de abajo marcado como publicado (`2ae13c8`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270117130000_tipos_de_cuenta.sql`; la base de pruebas, a la par. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
 
-## Hecho sin publicar (2026-12-24, rama `rediseno`): ensayo general, Android y limpieza
-**Falta el permiso del usuario.** En la base real: `20270117100000_sustituir_pared.sql` y `20270117110000_bloque_de_pared_sustituida.sql`. Solo cambian funciones; primero la base y después la app. No rompe versiones abiertas.
-- **Cambio de muro.** Hoy, en la app publicada, «+ Pared nueva» copia el público/privado del **sitio**, no el de la pared activa. Si la pared es pública y el sitio privado, la nueva nace privada y al sustituir nadie la ve sin código. En la rama: la nueva empieza como la activa, se avisa si cambia quién la ve, y entre privadas pasan los accesos y vale el cartel ya impreso (`private.replace_walls`). **Hasta publicarlo, elegir «Público» antes de pulsar «+ Pared nueva».**
+## Publicado (2026-12-24): ensayo general, Android y limpieza
+En la base real: `20270117100000_sustituir_pared.sql`, `20270117110000_bloque_de_pared_sustituida.sql` y `20270117120000_identificador_de_pared.sql` (el identificador de una pared lo pone la base, no quien la crea; pruebas en `480-ataques-administrador`). **Falta que alguien pruebe Crear en un Android de verdad.**
+- **Cambio de muro.** «+ Pared nueva» copiaba el público/privado del **sitio**, no el de la pared activa: con la pared pública y el sitio privado, la nueva nacía privada y nadie la veía sin código. Ahora la nueva empieza como la activa, se avisa si cambia quién la ve, y entre privadas pasan los accesos y vale el cartel ya impreso (`private.replace_walls`). Ya no hace falta elegir «Público» antes.
 - **Bloque marcado en la pared recién sustituida:** el mensaje dice que el muro ha cambiado.
 - **Alta de un rocódromo:** «Montar la pared» retoma la pared vacía que quedó a medias en vez de crear otra; el cartel ya no dice que el código cambia; un muro recién estrenado ofrece «Crear uno»; un bloque de una pared antigua dice que es solo para consultar.
 - **Probado:** los dos recorridos enteros en la copia local (490 presas detectadas con foto real) y en la base de pruebas (`450-cambio-de-muro`, `460-alta-completa`). Sin probar: entrar con contraseña y subir las fotos contra un servidor real.
 - **Android:** ver «Rendimiento al marcar presas».
 - **Limpieza:** 133 clases CSS y seis funciones sin uso, y el respaldo sin `my_profile()`. 71 pantallas comparadas antes y después: iguales.
-- **Al unir con `claude/revision-2312-119eab`:** chocan `SiteRequestPage.tsx` y `maquetas.css` (allí quedarse sin las reglas de clases que ya nadie usa). Las migraciones no: las de aquí se renumeraron porque las dos ramas tenían `20270116110000`.
+- **Al unir con `claude/revision-2312-119eab`:** chocan `SiteRequestPage.tsx` y `maquetas.css` (allí quedarse sin las reglas de clases que ya nadie usa). Las migraciones no chocan, pero su `20270116110000` es anterior a las ya aplicadas y necesitará `--include-all`. Los tipos de cuenta tocan también `VersionsPage`, `AscentSheet` y `SitePickerPage`: revisar ahí.
 
-## Tipos de cuenta: lo que decide qué puede hacer cada uno (2026-12-24, programado en `rediseno`, sin publicar)
+## Tipos de cuenta: lo que decide qué puede hacer cada uno (publicado el 2026-12-24)
 Decisión del usuario; sustituye a lo dicho antes sobre los socios. Los permisos dependen solo del tipo de cuenta: **un rocódromo no acepta a nadie ni da la Básica**, y el código de la pared solo abre la pared.
 
 | Cuenta | Puede | Dónde está |
@@ -27,8 +27,7 @@ Decisión del usuario; sustituye a lo dicho antes sobre los socios. Los permisos
 | Básica | Además, crear bloques, salir en Comunidad y guardar favoritos | `guard_plan` en `problems`; campo calculado `ascents.unranked` |
 | Administrador | Pedir su rocódromo, montar y gestionar sus paredes | Igual que antes |
 
-- **Base:** `20270117130000_tipos_de_cuenta.sql`, aplicada solo en la base de pruebas; pruebas en `470-tipos-de-cuenta.test.sql`. Va **antes** que la app: la nueva lee `unranked`; la publicada hoy sigue funcionando con la base cambiada.
-- **Ojo, base de pruebas:** se aplicó allí con el número `20270118100000`, que también usa otra rama (`varias_solicitudes`). El archivo pasó a `20270117130000`; falta corregir el registro con `migration repair` antes del próximo `db push` a pruebas. En la base real no hay nada que corregir.
+- **Base:** `20270117130000_tipos_de_cuenta.sql`, aplicada en `muro-dev`; pruebas en `470-tipos-de-cuenta.test.sql`. Al publicarla, las 10 personas con cuenta tenían plan: a nadie le cambió nada.
 - **`unranked`** es verdadero para quien no tiene la Básica o ha apagado «Salir en el ranking». Esas ascensiones no dan puntos, puesto ni corona ni salen en «Lo último»; sí cuentan como repetición y salen en la ficha del bloque. Al pasar a la Básica, lo ya apuntado cuenta.
 - **Lo que ve la gratuita de los demás:** quién ha hecho los bloques de las paredes que ha abierto con código, no lo de otras.
 - **El código escrito sin cuenta no se comprueba**: decir si vale serviría para probar códigos sin límite.
@@ -98,10 +97,10 @@ En Bloques, de 51.500 a ~11.000 ms; lo que queda es el difuminado de la cabecera
 
 ## Pendiente
 - **26-12:** apagar GitHub Pages (Settings → Pages), quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`) y `deploy.yml`.
-- **Tipos de cuenta:** programado; falta que lo vea y diga si se publica (ver arriba).
+- **Tipos de cuenta:** publicado; falta probar con un móvil un alta gratuita desde el cartel (hay que apagar antes «Pedir código»).
 - **Probar en iPhone con cuentas reales:** gestos y cierre de la ficha, hojas, mapa, favoritos, sitios bloqueados, alta con código, pared pública/privada y gráfica de progreso.
 - La política de privacidad no la ha revisado nadie con conocimientos legales; la app no comprueba la edad.
-1. **Android:** arreglado en `rediseno` según las medidas de arriba; falta que alguien lo pruebe en un Android de verdad.
+1. **Android:** arreglado y publicado según las medidas de arriba; falta que alguien lo pruebe en un Android de verdad.
 2. **Insignias** «25 bloques» y «5 en un día» solo existen en la copia 5190; en la base real están las 4 de siempre.
 
 ## Auditoría del 2026-12-04: hallazgos medios (revisado 2026-12-13)

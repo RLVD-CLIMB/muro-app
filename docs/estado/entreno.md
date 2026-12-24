@@ -6,7 +6,7 @@ Rama `carril/entreno`, carpeta `../muro-entreno`. Actualizado: 2026-12-24. Antes
 Entrenador y autoentrenados: planes → bloques → semana tipo (o semana retocada) → sesiones → ejercicios con prescripción. Calendario día/semana/mes, sesión con temporizador, marcas y tests máximos, cargas en % del último test, panel del entrenador con cumplimiento, comentarios y chat en vivo. Boulders del muro dentro de las sesiones.
 
 ## Estado
-Publicado en `main` hasta `897e868` (2026-12-23): sesión con temporizador, «Hoy» del entrenador, grupos, cuestionarios del entrenador, adjuntos en el chat, estilo Cristal y figura 3D de los ejercicios (`personaje-3d.md`).
+Publicado en `main` y en Cloudflare hasta `4355496` (2026-12-24), con las tandas 2 y 3 de abajo. Antes, hasta `897e868` (2026-12-23): sesión con temporizador, «Hoy» del entrenador, grupos, cuestionarios del entrenador, adjuntos en el chat, estilo Cristal y figura 3D de los ejercicios (`personaje-3d.md`).
 
 **Siete fallos arreglados (2026-12-23), con el commit «Entreno: siete fallos arreglados…». Sin probar en iPhone.**
 1. «Mover sesiones» del entrenador abre el día saltado y la pasa a otro día (hoy y los seis siguientes). Usa `move_session`, migración `20270114120000_mover_sesion.sql`, aplicada en `muro-dev` el 2026-12-23. En `spraywall-pruebas` (versión `rediseno`) no está: allí el botón dirá «No se pudo mover la sesión».
@@ -19,7 +19,7 @@ Publicado en `main` hasta `897e868` (2026-12-23): sesión con temporizador, «Ho
 
 Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `src/ui/OfflineBanner.tsx` y `public/privacidad.html`.
 
-**Sesión del cliente (tanda 2): programada el 2026-12-23 en `carril/entreno`, sin publicar.** Commits `31355b2`, `8138868`, `993849d` y el que lleva esta ficha. Sin cambios en la base de datos. Plan: `2026-12-23-sesion-del-cliente.md`.
+**Sesión del cliente (tanda 2): publicada el 2026-12-24.** Commits `31355b2`, `8138868`, `993849d` y el que lleva esta ficha. Sin cambios en la base de datos. Plan: `2026-12-23-sesion-del-cliente.md`.
 - Durante: la figura 3D en grande mientras no hay cuenta atrás (`LiveFigure`; con el reloj en marcha no pinta nada, medido) y la pregunta una sola vez, sobre el último descanso, con los kilos ya puestos. No se pasa solo al siguiente ejercicio.
 - Final en una pantalla: lo mejorado, la semana, la sesión entera y las molestias. La × guarda; la flecha vuelve al último ejercicio (`onBack` en `Sheet`).
 - «Hoy»: aviso de la sesión saltada (se quita y se recuerda en el móvil, clave `spraywall-sin-hacer`) y «Ver lo que hiciste». El entrenador ve cada ejercicio con su esfuerzo y sus kilos.
@@ -27,8 +27,8 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - La lógica está en `src/lib/session.ts`.
 - Dos diferencias con la maqueta, a propósito: la «i» sigue en su sitio con el reloj en marcha (desde ahí se da por terminado un ejercicio), y si ningún día respeta las 48 h de dedos, el aviso solo ofrece «Otro día».
 
-**Editor del entrenador (tanda 3): programado el 2026-12-24 en `carril/entreno`, sin publicar.** Plan: `2026-12-23-editor-del-entrenador.md`.
-- **Base:** migración `20270115140000_subida_por_semana.sql` (columna `session_exercises.load_step` y `copy_plan` que la copia). Escrita, sin ensayar ni aplicar, y su prueba `430` sin ejecutar. Va **antes** que la app: sin ella, añadir un ejercicio o copiar una sesión falla. El número deja sitio a `20270116100000_guia.sql`, de `rediseno`.
+**Editor del entrenador (tanda 3): publicado el 2026-12-24.** Plan: `2026-12-23-editor-del-entrenador.md`.
+- **Base:** migración `20270115140000_subida_por_semana.sql` (columna `session_exercises.load_step` y `copy_plan` que la copia). Aplicada en `muro-dev` el 2026-12-24; antes se ensayó deshaciéndola, con las pruebas `430`, `200` y `210` en verde. En la base de pruebas (versión `rediseno`) no está. Va **antes** que la app: sin ella, añadir un ejercicio o copiar una sesión falla. El número deja sitio a `20270116100000_guia.sql`, de `rediseno`.
 - **Carga de la semana:** se calcula siempre con `inWeek` / `exercisesOf` (`src/lib/training.ts`). Retocar una semana copia el peso que tocaba, ya sin subida.
 - **Sesión** (`SessionEditor.tsx`): se guarda sola y se ordena arrastrando (`useSortable.ts`). Buscador en `ExercisePicker.tsx`; números en `ExerciseNumbers.tsx` y `src/lib/numbers.ts`.
 - **Planes** (`CoachPlans.tsx`): «De clientes» y «Plantillas». Una sola hoja para asignar (`AssignSheet.tsx`); siempre crea una copia.
@@ -66,8 +66,8 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 
 ## Mejoras propuestas el 2026-12-23, sin aprobar
 Con maqueta antes de programar, en este orden:
-- **Sesión del cliente.** Hecha, sin publicar (arriba).
-- **Editor del entrenador.** Maqueta hecha el 2026-12-23, a la espera de que el usuario elija (`dev-demo/maqueta-editor/`, fuera de git). Añadir ejercicio con buscador, categorías y figura (hoy, una lista de más de 100). Solo los campos que necesita cada ejercicio (hoy, nueve siempre). Ver el plan como lo ve el cliente. Plantillas aparte de los planes de clientes. Una sola forma de asignar (hay cinco). Copiar una sesión a otro día y subir la carga cada semana sin retocarlas una a una.
+- **Sesión del cliente.** Publicada (arriba).
+- **Editor del entrenador.** Publicado (arriba).
 - **Ficha, plan y cuestionario.** Quitar «Su calendario», los emojis (iconos de línea), «Horas por semana» y «Escalada» repetida. Llamar «fase» a la fase, no «bloque». Cuestionario de 33 preguntas a unas 15.
 - **Consejos de la primera vez**, al final.
 
@@ -78,4 +78,5 @@ Con maqueta antes de programar, en este orden:
 - Color de fase: Base verde, Fuerza morado, Descarga gris. El usuario fija el color de sus objetivos con un deslizador de tono.
 
 ## Cómo probar
+- `npm run build` sin `.env.local` termina bien pero deja casi toda la app fuera del paquete: para mirar el resultado, dar valores de mentira a `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
 Copia propia en esta carpeta (`dev-demo/`) con vista previa `entrenamientos` (puerto 5280), roles `?rol=cliente|solo|entrenador|admin|miembro|visitante`. Prototipos de diseño en el 5290. Nunca contra la base real sin OK.

@@ -1,6 +1,6 @@
 # Entreno: el editor del entrenador (tanda 3)
 
-Estado: **aprobado por el usuario el 2026-12-24; programado en `carril/entreno`.** Falta ensayar y aplicar la migración, publicarlo y probarlo en iPhone, con su permiso.
+Estado: **aprobado por el usuario el 2026-12-24; publicado el 2026-12-24 (`4355496`), con su migración aplicada.** Falta probarlo en iPhone.
 
 > **Para quien lo programe:** usar `superpowers:executing-plans` (o `subagent-driven-development`) tarea a tarea. Los pasos llevan casillas `- [ ]`.
 

@@ -51,7 +51,7 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - La demo entiende dos pestañas a la vez: `dev-demo/maqueta-chat/vivo.mjs` (los dos en vivo), `gestos.mjs` (con el dedo), `arreglos.mjs` (cola, carga fallida, teclado) y `r1`–`r6.mjs` (comparar con la maqueta).
 - Sin probar en Safari ni en iPhone, ni con cuentas reales.
 
-**Chat, entrega 2 «Fotos y vídeos en R2»: hecha el 2026-12-24, SIN PUBLICAR** (`38595a9` en adelante). Espera a que el usuario active R2 (`docs/almacen-r2.md`) y pruebe en su iPhone.
+**Chat, entrega 2 «Fotos y vídeos en R2»: hecha el 2026-12-24, SIN PUBLICAR** (`38595a9` en adelante). R2 activado y los dos almacenes creados con sus reglas; faltan la llave y los secretos, que pone el usuario (`docs/almacen-r2.md`, pasos 4 y 5), y la prueba en su iPhone.
 - **Quién decide:** la base (`20270120100000_chat_archivos.sql`): `reserve_chat_files` (quién sube, qué y cuánto: 1 GB por persona, 8 GB en total), `chat_files_to_see`, `chat_files_to_clean`, `forget_chat_files`. La función `supabase/functions/archivos/` solo firma direcciones y borra; sin sus tres secretos contesta «aún no están activados». Prueba `500-chat-archivos` 32/32, ensayada en la base de pruebas y deshecha. Lo apuntado no se borra ni se rebaja al repetir la reserva: si no, el tope se saltaba.
 - **Limpieza:** no hay nada programado. La función borra lo que sobra en cada subida, cada vez que alguien abre un chat con archivos, al eliminar un mensaje y al borrar una cuenta.
 - **Envío:** lo que lleva archivos sale de uno en uno (memoria del iPhone, y así llega en su orden); los textos no esperan. Un minuto sin avanzar cuenta como quedarse sin red.

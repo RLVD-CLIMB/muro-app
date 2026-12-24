@@ -1,5 +1,7 @@
 # Fotos y vídeos del chat en Cloudflare R2
 
+**Estado (2026-12-24):** pasos 1 a 3 hechos en los dos almacenes (comprobado desde fuera: cada uno solo admite su dirección, no deja borrar desde la web y sin llave no enseña nada). Faltan la llave (4), los secretos (5) y publicar (6).
+
 Lo hace una vez el dueño del proyecto. Las llaves van directas de Cloudflare a Supabase: **ni en el repositorio, ni en un chat, ni en una captura**.
 
 Hay dos almacenes con los mismos pasos: `spraywall-chat-pruebas` (para la versión de pruebas) y `spraywall-chat` (el de verdad).
@@ -37,7 +39,7 @@ En `spraywall-chat-pruebas`:
 ```
 
 ## 4. La llave
-**R2 → Overview → Account Details → API Tokens → Manage → Create Account API token**
+**R2 → Overview → Account Details → Manage API Tokens → Create Account API token**
 - Permiso: **Object Read & Write**.
 - Solo para ese almacén (**Apply to specific buckets only**).
 - Sin caducidad.
@@ -49,7 +51,7 @@ En el proyecto que toca (el de pruebas para `spraywall-chat-pruebas`, el de verd
 
 | Nombre | Qué se pega |
 |---|---|
-| `R2_URL` | La dirección «S3 API» del almacén (en **Settings**), con esta forma: `https://<número de cuenta>.eu.r2.cloudflarestorage.com/spraywall-chat`. Al crear la llave también sale, sin el nombre del final: se añade a mano |
+| `R2_URL` | La dirección «S3 API» del almacén (en **Settings**), con esta forma: `https://<número de cuenta>.eu.r2.cloudflarestorage.com/spraywall-chat`. No vale la de **Overview → Account Details**: a esa le falta `.eu.` |
 | `R2_KEY_ID` | «Access Key ID» |
 | `R2_SECRET` | «Secret Access Key» |
 

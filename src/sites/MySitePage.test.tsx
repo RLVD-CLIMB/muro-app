@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'u1', is_admin: false } }) }))
 vi.mock('../data/siteAdmin.ts', () => ({ listMySites: m.listMySites }))
 vi.mock('../data/subscriptions.ts', () => ({ getPlans: m.getPlans }))
+const paid = vi.hoisted(() => ({ value: null as null | { asked: Map<string, string>; want: (plan: string) => Promise<void>; drop?: (plan: string) => Promise<void> } }))
+vi.mock('../auth/usePaid.ts', () => ({ usePaid: () => paid.value }))
 vi.mock('../data/siteRequests.ts', () => ({ MAX_REQUEST_PHOTOS: 6, listMyRequests: m.listMyRequests, sitesInApp: m.sitesInApp, getRequest: m.getRequest, asksManager: m.asksManager, sendSiteRequest: m.sendSiteRequest, replacePhoto: m.replacePhoto, withdrawRequest: m.withdrawRequest }))
 vi.mock('../lib/image/requestPhoto.ts', () => ({ requestPhoto: m.requestPhoto, thumbnail: m.thumbnail }))
 vi.mock('../admin/SiteMap.tsx', () => ({ default: ({ onPick }: { onPick: (p: { lat: number; lng: number }) => void }) => <button type="button" onClick={() => onPick({ lat: 1, lng: 2 })}>Mapa</button> }))
@@ -32,6 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   URL.createObjectURL = () => 'blob:x'
   URL.revokeObjectURL = () => {}
+  paid.value = null
   m.listMySites.mockResolvedValue([])
   m.listMyRequests.mockResolvedValue([])
   m.getRequest.mockResolvedValue(null)
@@ -99,6 +102,70 @@ describe('pedirlo', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar a revisión' })).toBeEnabled())
     await user.click(screen.getByRole('button', { name: 'Enviar a revisión' }))
     expect(m.sendSiteRequest).toHaveBeenCalledWith(expect.objectContaining({ runsIt: true }))
+  })
+
+  describe('con las cuentas de pago activadas', () => {
+    const TITLE = '¿Quieres gestionar tú los futuros cambios del rocódromo?'
+    const want = vi.fn(async (_plan: string) => {})
+    beforeEach(() => { want.mockReset(); paid.value = { asked: new Map(), want } })
+
+    test('avisa de que para gestionarlo hace falta el plan, y se pide ahí mismo', async () => {
+      const user = userEvent.setup()
+      const { rerender } = open()
+      expect(await screen.findByText(TITLE)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Ver qué incluye' }))
+      const sheet = screen.getByRole('dialog', { name: 'Administrador de sitio' })
+      expect(sheet).toHaveTextContent('Códigos y carteles')
+      want.mockRejectedValueOnce(new Error('No se pudo pedir. Vuelve a intentarlo'))
+      await user.click(within(sheet).getByRole('button', { name: 'Quiero este plan' }))
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent('No se pudo pedir')
+      await user.click(within(sheet).getByRole('button', { name: 'Quiero este plan' }))
+      expect(want).toHaveBeenLastCalledWith('sitio')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      paid.value = { asked: new Map([['sitio', '2026-12-24T10:00:00Z']]), want }
+      rerender(<MemoryRouter initialEntries={['/mi-rocodromo']}><Routes><Route path="/mi-rocodromo/:id?" element={<MySitePage />} /></Routes></MemoryRouter>)
+      expect(await screen.findByText(/Pediste el plan el 24 dic/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ver qué incluye' })).toBeNull()
+    })
+
+    test('a quien ya es administrador de sitio no se le dice nada', async () => {
+      m.getPlans.mockResolvedValue(['basica', 'sitio'])
+      open()
+      expect(await screen.findByLabelText('Nombre')).toBeInTheDocument()
+      expect(screen.queryByText(TITLE)).toBeNull()
+    })
+
+    test('si se pregunta quién lo lleva, solo sale a quien dice que sí', async () => {
+      m.asksManager.mockResolvedValue(true)
+      const user = userEvent.setup()
+      open()
+      const mine = await screen.findByRole('switch', { name: '¿Lo llevas tú?' })
+      expect(screen.queryByRole('button', { name: 'Ver qué incluye' })).toBeNull()
+      await user.click(mine)
+      expect(screen.getByText('Para gestionarlo te falta el plan')).toBeInTheDocument()
+    })
+
+    test('quien ya lo lleva y no tiene el plan lo puede pedir', async () => {
+      m.listMySites.mockResolvedValue([{ id: 's1', name: 'Roco nuevo', active: false }])
+      m.getRequest.mockResolvedValue(request({ state: 'aprobado' }))
+      open('/mi-rocodromo/r1')
+      expect(await screen.findByText('Para gestionarlo te falta el plan')).toBeInTheDocument()
+      expect(screen.queryByText('Ya casi está')).toBeNull()
+    })
+
+    test('sin la Básica, se pide desde la suscripción', async () => {
+      m.getPlans.mockResolvedValue([])
+      open()
+      expect(await screen.findByText('Pídela desde tu suscripción.')).toBeInTheDocument()
+      expect(screen.queryByText(/no cuesta nada/)).toBeNull()
+    })
+  })
+
+  test('apagadas, no se nombra ningún plan', async () => {
+    open()
+    expect(await screen.findByLabelText('Nombre')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver qué incluye' })).toBeNull()
+    expect(screen.queryByText(/plan/)).toBeNull()
   })
 
   test('si no se sabe si hay que preguntar, se puede pedir igual', async () => {

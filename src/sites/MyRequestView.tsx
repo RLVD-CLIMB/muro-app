@@ -6,6 +6,7 @@ import { requestPhoto } from '../lib/image/requestPhoto.ts'
 import { shortDay } from '../lib/today.ts'
 import { ask } from '../ui/ask.ts'
 import { PhotoGrid } from '../ui/PhotoGrid.tsx'
+import { PlanNotice } from './PlanNotice.tsx'
 
 /** Lo que marca quien revisa, contado a quien hizo la foto */
 const ISSUES: Record<string, string> = { Movida: 'Sale movida', Torcida: 'Sale torcida', Oscura: 'Sale oscura' }
@@ -74,7 +75,7 @@ export function MyRequestView({ request, site, inApp, plan, asks, onChange }: Pr
             {request ? <Lane title="Tu solicitud" {...STATES[state]} /> : <Lane title="Tu rocódromo" {...STATES.aprobado} tag="Aprobado" />}
             {runs && <Lane title="Tu suscripción" hint="La de administrador va aparte" {...(plan ? { tag: 'Activa', tone: 'ok' } : open ? { tag: 'Sin activar', tone: '' } : { tag: 'Falta', tone: 'priv' })} />}
           </ul>
-          {state === 'aprobado' && (site ? <Note title="Ya casi está">Cuando se active tu suscripción de administrador podrás crear las paredes. Hasta entonces no lo ve nadie más.</Note>
+          {state === 'aprobado' && (site ? <PlanNotice mine off={<Note title="Ya casi está">Cuando se active tu suscripción de administrador podrás crear las paredes. Hasta entonces no lo ve nadie más.</Note>} />
             : !request!.siteId ? <Note title="Ya no está en la app" />
               : inApp ? <Note title="Ya está en la app">Su primera pared ya está montada.</Note>
                 : <Note title="Ya casi está">Aparecerá en la app cuando su primera pared esté montada.</Note>)}

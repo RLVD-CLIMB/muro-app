@@ -82,7 +82,7 @@ export function VersionsPage() {
   const admin = Boolean(profile?.is_admin)
   const [site, setSite] = useState<Site | null>(null)
   /** De qué solicitud salió este sitio (undefined: aún no se sabe); solo le sirve al principal */
-  const [request, setRequest] = useState<{ id: string; state: RequestState } | null | undefined>(undefined)
+  const [request, setRequest] = useState<{ id: string; userId: string; state: RequestState } | null | undefined>(undefined)
   useEffect(() => { if (owner) requestOfSite(siteId).then(setRequest, () => {}) }, [owner, siteId])
   const [codes, setCodes] = useState<ReadonlyMap<string, string>>(new Map())
   const [renaming, setRenaming] = useState<{ title: string; name: string; save: (name: string) => Promise<void> } | null>(null)
@@ -319,7 +319,7 @@ export function VersionsPage() {
               </div>
             )}
           </div>
-          {owner && site.status === 'aprobado' && <SiteAdmins key={site.id} site={site} />}
+          {owner && site.status === 'aprobado' && <SiteAdmins key={site.id} site={site} askedBy={request?.userId} />}
         </>
       )}
       {priv && published.length > 0 && (

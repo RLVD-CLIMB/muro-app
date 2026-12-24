@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { menuValue } from '../test/menu.ts'
@@ -17,6 +17,9 @@ const subs = vi.hoisted(() => ({
   setSubscription: vi.fn(async (_id: string, _plans: string[]) => {}),
   listCharged: vi.fn(async () => new Set<string>()),
   setCharge: vi.fn(async (_id: string, _v: boolean) => {}),
+  paidAccounts: vi.fn(async () => false),
+  listPlanRequests: vi.fn(async () => [] as { userId: string; plan: string; since: string }[]),
+  dropPlanRequests: vi.fn(async (_id: string) => {}),
 }))
 vi.mock('../data/subscriptions.ts', () => subs)
 const auth = vi.hoisted(() => ({ profile: { id: 'a', is_owner: true } }))
@@ -51,6 +54,7 @@ const row = async (name: string) =>
 beforeEach(() => {
   vi.clearAllMocks()
   auth.profile = { id: 'a', is_owner: true }
+  subs.paidAccounts.mockResolvedValue(false)
   api.listMembers.mockResolvedValue(members)
 })
 afterEach(() => vi.restoreAllMocks())
@@ -305,7 +309,32 @@ test('la hoja lleva las suscripciones; las de entrenamiento dan también el rol'
   expect(api.setTrainingRoles).toHaveBeenCalledWith('z', true, false)
 })
 
+test('con las cuentas de pago apagadas no se habla de cobrar', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  expect(await row('Zoe')).not.toHaveTextContent('gratis')
+  expect(screen.queryByText(/cobra/i)).toBeNull()
+  const sheet = await acciones(user, 'Zoe')
+  expect(within(sheet).queryByRole('switch', { name: /Cobrar/ })).toBeNull()
+  expect(within(sheet).getByRole('switch', { name: 'Básica: Zoe' })).toBeInTheDocument()
+  expect(subs.listPlanRequests).not.toHaveBeenCalled()
+})
+
+test('lo que ha pedido se ve en su hoja, y se puede quitar sin activarlo', async () => {
+  subs.paidAccounts.mockResolvedValue(true)
+  subs.listPlanRequests.mockResolvedValueOnce([{ userId: 'z', plan: 'entrenador', since: '2026-12-24T10:00:00Z' }])
+  const user = userEvent.setup()
+  renderPage()
+  const sheet = await acciones(user, 'Zoe')
+  expect(await within(sheet).findByText('Lo ha pedido el 24 dic')).toBeInTheDocument()
+  await user.click(within(sheet).getByRole('button', { name: 'Quitar lo que ha pedido' }))
+  expect(subs.dropPlanRequests).toHaveBeenCalledWith('z')
+  await waitFor(() => expect(within(sheet).queryByText(/Lo ha pedido/)).toBeNull())
+  expect(within(sheet).queryByRole('button', { name: 'Quitar lo que ha pedido' })).toBeNull()
+})
+
 test('«Cobrar» está apagado y el principal lo enciende', async () => {
+  subs.paidAccounts.mockResolvedValue(true)
   const user = userEvent.setup()
   renderPage()
   expect(await row('Zoe')).toHaveTextContent('Básica gratis')
@@ -344,6 +373,6 @@ test('desde «Por hacer» se abre directamente su hoja, y dice que su rocódromo
   listSiteAdmins.mockResolvedValueOnce([{ siteId: 's1', userId: 'z' }])
   render(<MemoryRouter initialEntries={['/admin/usuarios?usuario=z']}><UsersPage /></MemoryRouter>)
   const sheet = await screen.findByRole('dialog', { name: 'Zoe' })
-  await within(sheet).findByText(/Básica gratis · Rocódromo aprobado/)
+  await within(sheet).findByText(/Básica · Rocódromo aprobado/)
   expect(within(sheet).getByRole('switch', { name: 'Administrador de sitio: Zoe' })).toHaveAttribute('aria-checked', 'false')
 })

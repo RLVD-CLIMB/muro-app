@@ -1,3 +1,4 @@
+import { dbMessage } from './dbMessage.ts'
 import { getPlans } from './subscriptions.ts'
 import { supabase } from './supabase.ts'
 
@@ -40,17 +41,15 @@ export async function listSiteAdmins(): Promise<{ siteId: string; userId: string
   return data.map((r) => ({ siteId: r.site_id, userId: r.user_id }))
 }
 
-export async function listAdminsOf(siteId: string): Promise<{ id: string; name: string }[]> {
-  const { data, error } = await supabase.from('site_admins').select('user_id').eq('site_id', siteId)
+/** Quién lleva un rocódromo y desde cuándo, de quien más tiempo lleva a quien menos */
+export async function listAdminsOf(siteId: string): Promise<{ id: string; since: string }[]> {
+  const { data, error } = await supabase.from('site_admins').select('user_id, created_at').eq('site_id', siteId).order('created_at')
   if (error) throw new Error('No se pudo cargar quién lo lleva')
-  if (data.length === 0) return []
-  const people = await supabase.from('profiles').select('id, display_name').in('id', data.map((d) => d.user_id)).order('display_name')
-  if (people.error) throw new Error('No se pudo cargar quién lo lleva')
-  return people.data.map((p) => ({ id: p.id, name: p.display_name }))
+  return data.map((r) => ({ id: r.user_id, since: r.created_at }))
 }
 
-/** Deja de llevarlo; su suscripción va aparte y sigue igual */
-export async function removeSiteAdmin(siteId: string, userId: string): Promise<void> {
-  const { error } = await supabase.rpc('remove_site_admin', { s: siteId, u: userId })
-  if (error) throw new Error('No se pudo quitar')
+/** Quién empieza, quién lo deja y a quién se le activa la suscripción «sitio», todo a la vez. Quien lo deja conserva la suya. */
+export async function changeSiteAdmins(siteId: string, { added, removed, withPlan }: { added: string[]; removed: string[]; withPlan: string[] }): Promise<void> {
+  const { error } = await supabase.rpc('change_site_admins', { s: siteId, added, removed, with_plan: withPlan })
+  if (error) throw new Error(dbMessage(error, 'No se pudo guardar. Vuelve a intentarlo'))
 }

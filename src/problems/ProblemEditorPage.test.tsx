@@ -11,6 +11,10 @@ const m = vi.hoisted(() => ({
   loadProblem: vi.fn(),
   profile: { id: 'u1', display_name: 'Yo', is_admin: false } as { id: string; display_name: string; is_admin: boolean; guides_seen?: string[] },
 }))
+const basic = vi.hoisted(() => ({ value: true }))
+vi.mock('../auth/useBasic.ts', () => ({ useBasic: () => basic.value }))
+const paid = vi.hoisted(() => ({ value: null as null | object }))
+vi.mock('../auth/usePaid.ts', () => ({ usePaid: () => paid.value }))
 const activeWalls = vi.hoisted(() => ({ list: [] as { id: string; name: string; is_active: boolean }[] }))
 vi.mock('../data/wallsApi.ts', () => ({ listPublishedWalls: async () => activeWalls.list, loadVersion: m.loadVersion, panelImageUrl: () => 'blob:x' }))
 vi.mock('../data/problems.ts', async (orig) => ({
@@ -68,6 +72,20 @@ beforeEach(() => {
   vi.clearAllMocks()
   m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
   m.loadVersion.mockResolvedValue(wall)
+})
+
+test('sin la Básica no se crea: se dice cómo tenerla, y con las cuentas de pago se pide', () => {
+  basic.value = false
+  const { unmount } = renderAt('/bloques/nuevo')
+  expect(screen.getByRole('heading', { name: 'Para crear hace falta la Básica' })).toBeInTheDocument()
+  expect(screen.getByText(/ahora no cuesta nada/)).toBeInTheDocument()
+  unmount()
+  paid.value = {}
+  renderAt('/bloques/nuevo')
+  expect(screen.getByText(/Pídela desde tu suscripción/)).toBeInTheDocument()
+  expect(screen.queryByText(/no cuesta nada/)).toBeNull()
+  basic.value = true
+  paid.value = null
 })
 
 describe('marcar presas con la paleta', () => {

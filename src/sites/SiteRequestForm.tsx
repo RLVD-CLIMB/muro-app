@@ -6,12 +6,13 @@ import type { SiteKind } from '../data/sites.ts'
 import { requestPhoto, thumbnail } from '../lib/image/requestPhoto.ts'
 import { PhotoGrid } from '../ui/PhotoGrid.tsx'
 import { Switch } from '../ui/Switch.tsx'
+import { PlanNotice } from './PlanNotice.tsx'
 
 type Shot = { id: string; blob: Blob; src: string }
 const join = (list: string[]) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} y ${list.at(-1)}`)
 
-/** Pedir que un rocódromo entre en la app: dónde está y sus fotos. `asks`: si se pregunta quién lo lleva */
-export function SiteRequestForm({ userId, asks, onSent }: { userId: string; asks: boolean; onSent: () => Promise<unknown> }) {
+/** Pedir que un rocódromo entre en la app: dónde está y sus fotos. `asks`: si se pregunta quién lo lleva; `lacksPlan`: no podría gestionarlo */
+export function SiteRequestForm({ userId, asks, lacksPlan, onSent }: { userId: string; asks: boolean; lacksPlan: boolean; onSent: () => Promise<unknown> }) {
   // El mismo identificador en cada intento: si se corta la conexión, reenviar no crea otra
   const [id] = useState(() => crypto.randomUUID())
   const [name, setName] = useState('')
@@ -94,6 +95,7 @@ export function SiteRequestForm({ userId, asks, onSent }: { userId: string; asks
           <Switch label="¿Lo llevas tú?" name="¿Lo llevas tú?" hint="Enciéndelo si es tuyo o trabajas allí" on={runsIt} disabled={busy} onClick={() => setRunsIt(!runsIt)} />
         </ul>
       )}
+      {lacksPlan && (runsIt || !asks) && <PlanNotice mine={runsIt} />}
       <p className="muted">Lo revisamos antes de publicarlo. Hasta entonces, las fotos solo las ve quien lo revisa.</p>
       {missing.length > 0 && <p className="muted">Te falta: {join(missing)}.</p>}
       {error && <p role="alert" className="error">{error}</p>}

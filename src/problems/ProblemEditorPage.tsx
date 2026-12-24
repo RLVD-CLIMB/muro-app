@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
+import { usePaid } from '../auth/usePaid.ts'
 import { siteWalls } from '../data/currentSite.ts'
 import { setProblemParent } from '../data/variants.ts'
 import { loadProblem, saveProblem, ProblemSaveError, type FeetRule } from '../data/problems.ts'
@@ -49,6 +50,7 @@ export function ProblemEditorPage() {
   const { profile } = useAuth()
   const navigate = useNavigate()
   const basic = useBasic()
+  const paid = usePaid()
 
   const [loaded, setLoaded] = useState<Loaded>({ state: 'cargando' })
   const [roles, setRoles] = useState<Record<string, HoldRole>>({})
@@ -204,7 +206,7 @@ export function ProblemEditorPage() {
       <main className="narrow">
         <div className="nav-top"><BackLink to="/" label="Muro" name="Volver al muro" /></div>
         <h1>Para crear hace falta la Básica</h1>
-        <p>Con la cuenta gratuita entras en las paredes y apuntas lo que haces. Con la Básica, además, creas tus bloques y sales en Comunidad. Pídesela a quien administra la app: ahora no cuesta nada.</p>
+        <p>Con la cuenta gratuita entras en las paredes y apuntas lo que haces. Con la Básica, además, creas tus bloques y sales en Comunidad. {paid ? 'Pídela desde tu suscripción.' : 'Pídesela a quien administra la app: ahora no cuesta nada.'}</p>
         <Link className="button" to="/perfil/cuenta">Ver mi suscripción</Link>
         <TabBar />
       </main>

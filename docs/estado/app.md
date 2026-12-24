@@ -7,10 +7,20 @@ El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `red
 ## Estado
 La app principal lleva todo lo de abajo marcado como publicado (`2ae13c8`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270117130000_tipos_de_cuenta.sql`; la base de pruebas, a la par. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
 
+## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): quién lleva cada rocódromo y cuentas de pago
+**Falta el permiso del usuario para publicar.** Migraciones `20270120120000_quien_lo_lleva.sql` y `20270120130000_cuentas_de_pago.sql`, **sin aplicar**; van antes que la app, detrás de las otras dos `202701201*`.
+- **El administrador principal elige quién lleva cada rocódromo**, una o varias personas, al aprobar la solicitud y después en la carpeta del sitio (`ManagersSheet`): marcar suma, desmarcar quita. Siempre queda alguien. Quien lo deja conserva su suscripción.
+- **De entrada** lo lleva el principal; quien lo pide, solo si ya es administrador (`is_admin` o plan `sitio`) y no ha dicho que no. La misma regla está en la base (`approve_site_request` sin `managers`) para las versiones de la app que sigan abiertas.
+- **Para gestionarlo hace falta el plan `sitio`:** se activa en la misma hoja; si se deja apagado, la carpeta avisa. Un administrador no lo necesita.
+- **`change_site_admins` recibe quién entra y quién sale**, no la lista entera: así no se borra a quien acepta un enlace mientras tanto. El enlace de invitación **suma**, no sustituye.
+- **«Activar cuentas de pago»** (`/admin`, solo el principal, apagado): enciende a la vez «Quiero este plan» (Mi cuenta y aviso al pedir un rocódromo), los planes pedidos en «Por hacer» y todo lo de «Cobrar» en Usuarios. Apagado no se ve nada de eso. En la app, siempre a través de `usePaid()` (`null` = apagado); lo pedido está en `plan_requests` y se borra solo al activar el plan. **No hay pasarela de pago ni precios:** nadie paga nada dentro de la app.
+- **Comparado con la maqueta** a 390 px (claro y oscuro) y 320 px: iguales las 11 pantallas, salvo el botón «Quiero este plan», que en la maqueta era «Entendido». Sin probar en iPhone.
+- **Sin aviso** a quien empieza a llevar un rocódromo: lo ve al entrar en la app.
+
 ## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): pedir varios rocódromos
 Maqueta aprobada por el usuario. **Falta su permiso para publicar.** Migración `20270120110000_varias_solicitudes.sql`, **sin aplicar**; va antes que la app.
 - **Quien tenga la Básica pide los que quiera** y cada solicitud va por su cuenta: `/mi-rocodromo` es la lista, `/nuevo` el formulario y `/:id` una solicitud (o el sitio que se lleva por invitación y al que le falta la suscripción). Topes: 20 al día por persona, 12 archivos por solicitud y 150 fotos al día.
-- **Quién lo lleva:** al aprobar, `site_admins` recibe al administrador principal. Solo recibe a quien lo pide si `group_settings.ask_site_manager` está encendido **y** la solicitud dice `runs_it`. Lo decide la base al aprobar, no al enviar: apagar la pregunta vale también para las que ya esperan.
+- **Quién lo lleva:** ver el apartado de arriba. La pregunta «¿Lo llevas tú?» se mira al aprobar, no al enviar: apagarla vale también para las que ya esperan.
 - **El interruptor** está en el Perfil del principal, bajo «Administración», y nace apagado.
 - **Miniatura** de la lista dentro de la solicitud (`site_requests.thumb`, menos de 16.000 caracteres), para no descargar las fotos enteras. Es la primera foto enviada: si se cambia esa foto, la miniatura no cambia.
 - **«Por hacer»** enseña tres y «Ver N más».

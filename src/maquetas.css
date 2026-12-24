@@ -729,3 +729,14 @@ main .grupo.pedidos.toca { box-shadow: inset 0 0 0 2px var(--accent) !important;
 .foto-zoom img { width: 100%; height: 100%; object-fit: contain; }
 .foto-zoom .icon-btn { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; background: rgb(0 0 0 / 0.62); color: #fff; font-size: 1.5rem; }
 .enlace { overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; padding: 10px 14px; border-radius: 14px; background: var(--fill); font-size: 0.8125rem; }
+/* Quién lleva un rocódromo, y pedir un plan */
+.sheet .buscar { margin-bottom: 10px; }
+.sheet .ulist + .estado, .sheet .invitar { margin-top: 12px; }
+.sheet .resumen { margin: 12px 0 0; }
+.solicitud .lleva { margin: 14px 0 22px; }
+.solicitud .lleva:has(+ p) { margin-bottom: 10px; }
+.aviso-plan { margin: 0 0 -8px; padding-bottom: 4px; }
+.aviso-plan:has([role='status']) { padding-bottom: 16px; }
+.aviso-plan .link { padding: 0; margin: 0; min-height: 44px; }
+.incluye :is(li > .link, .pedido, .pedido .link) { grid-column: 2; justify-self: start; width: auto; min-height: 44px; padding: 0; margin: 0; display: flex; align-items: center; font-weight: 600; }
+.incluye .pedido { color: var(--muted); gap: 16px; }

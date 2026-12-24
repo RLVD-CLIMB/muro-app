@@ -3,12 +3,13 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { listCharged, listSubscriptions, setCharge, setSubscription } from '../data/subscriptions.ts'
+import { dropPlanRequests, listCharged, listPlanRequests, listSubscriptions, paidAccounts, setCharge, setSubscription, type PlanRequest } from '../data/subscriptions.ts'
 import { PLANS, planSummary, type Plan } from '../lib/plans.ts'
 import { createGenericUser, deleteUser, listMembers, resetPassword, setAdmin, setTrainingRoles, type Member } from '../data/members.ts'
 import { listSiteAdmins } from '../data/siteAdmin.ts'
 import { PASSWORD_HINT, passwordProblem } from '../auth/password.ts'
 import { initials } from '../lib/initials.ts'
+import { shortDay } from '../lib/today.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Switch } from '../ui/Switch.tsx'
 import { joinedBetween, matchesSearch, shortDate } from './userSearch.ts'
@@ -60,6 +61,8 @@ export function UsersPage() {
   const [password, setPassword] = useState('')
   const [plans, setPlans] = useState<Map<string, Plan[]>>(new Map())
   const [notice, setNotice] = useState<string | null>(null)
+  /** Los planes pedidos; `null` con las cuentas de pago apagadas, y entonces no se habla de cobrar */
+  const [wanted, setWanted] = useState<PlanRequest[] | null>(null)
   const [runsSite, setRunsSite] = useState<ReadonlySet<string>>(new Set())
 
   const reload = useCallback(
@@ -67,6 +70,7 @@ export function UsersPage() {
       listMembers().then(setMembers),
       listSubscriptions().then(setPlans),
       listCharged().then(setCharged),
+      paidAccounts().then((on) => (on ? listPlanRequests() : null)).catch(() => null).then(setWanted),
       listSiteAdmins().then((a) => setRunsSite(new Set(a.map((x) => x.userId)))),
     ]).then(() => {}, () => setError('No se pudieron cargar los usuarios')),
     [],
@@ -153,6 +157,7 @@ export function UsersPage() {
   const plansOf = (m: Member) => plans.get(m.id) ?? []
   /** El entrenamiento tiene además un rol: la suscripción y el rol van juntos en el mismo interruptor */
   const has = (m: Member, plan: Plan) => plansOf(m).includes(plan) || (plan === 'entrenador' && m.isCoach) || (plan === 'entrenamiento' && m.isSelfCoached)
+  const asks = (plan: Plan) => (one ? wanted?.find((r) => r.userId === one.id && r.plan === plan) : undefined)
   const allHave = (plan: Plan) => persons.every((m) => has(m, plan))
 
   async function setPlan(plan: Plan) {
@@ -184,7 +189,7 @@ export function UsersPage() {
       `Desde ${shortDate(m.joinedAt)}`,
       `${m.problems} ${m.problems === 1 ? 'bloque' : 'bloques'}`,
       kind(m),
-      !m.isGeneric && `${planSummary(mine)}${mine.length && !charged.has(m.id) ? ' gratis' : ''}`,
+      !m.isGeneric && `${planSummary(mine)}${wanted && mine.length && !charged.has(m.id) ? ' gratis' : ''}`,
       runsSite.has(m.id) && 'Rocódromo aprobado',
     ].filter(Boolean).join(' · ')
   }
@@ -199,12 +204,12 @@ export function UsersPage() {
     <main className="narrow">
       <div className="nav-top"><BackLink to="/admin" label="Administración" /></div>
       <h1>Usuarios</h1>
-      <div className="cobro-aviso">
+      {wanted && <div className="cobro-aviso">
         <span aria-hidden="true">💸</span>
         <span>{charged.size === 0
           ? <><strong>Ahora mismo no se cobra a nadie.</strong> «Cobrar» está apagado para todos; enciéndelo persona a persona cuando toque.</>
           : <><strong>«Cobrar» está encendido para {people(charged.size)}.</strong> Todavía no hay pasarela de pago: no se le cobra nada.</>}</span>
-      </div>
+      </div>}
       <div className="search-filter">
         <input type="search" className="user-search" aria-label="Buscar usuarios" placeholder="Nombre o usuario"
           value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -265,10 +270,11 @@ export function UsersPage() {
               <p className="grupo-titulo">Suscripciones</p>
               <ul className="grupo">
                 {PLANS.filter((p) => owner || p.id === 'entrenamiento' || p.id === 'entrenador').map((p) => (
-                  <Switch key={p.id} label={p.name} hint={p.hint} name={`${p.name}: ${who}`} on={allHave(p.id)} disabled={busy} onClick={() => setPlan(p.id)} />
+                  <Switch key={p.id} label={p.name} hint={asks(p.id) ? `Lo ha pedido el ${shortDay(asks(p.id)!.since)}` : p.hint} name={`${p.name}: ${who}`} on={allHave(p.id)} disabled={busy} onClick={() => setPlan(p.id)} />
                 ))}
               </ul>
-              {owner && (
+              {owner && one && wanted?.some((r) => r.userId === one.id) && <button type="button" className="link" disabled={busy} onClick={() => run(() => dropPlanRequests(one.id))}>Quitar lo que ha pedido</button>}
+              {owner && wanted && (
                 <ul className="grupo">
                   <Switch label="Cobrar" hint={allCharged ? 'Encendido: aún no hay pasarela de pago' : 'Apagado: tiene lo de arriba gratis'} name={`Cobrar: ${who}`} on={allCharged} disabled={busy} onClick={toggleCharge} />
                 </ul>

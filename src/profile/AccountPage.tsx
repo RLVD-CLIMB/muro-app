@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { PasswordField } from '../auth/PasswordField.tsx'
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '../auth/password.ts'
+import { usePaid } from '../auth/usePaid.ts'
 import { deleteMyAccount, updateNames } from '../data/profiles.ts'
 import { supabase } from '../data/supabase.ts'
 import { getPlans } from '../data/subscriptions.ts'
 import { PLANS, planSummary, type Plan } from '../lib/plans.ts'
+import { shortDay } from '../lib/today.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
@@ -197,11 +199,44 @@ function Row({ label, value, danger, onClick }: { label: string; value?: string;
   )
 }
 
+/** Qué incluye cada plan; con las cuentas de pago activadas, los que faltan se piden aquí */
+function PlanSheet({ plans, paid, onDone }: { plans: readonly Plan[]; paid: ReturnType<typeof usePaid>; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function run(action: Promise<void>) {
+    setBusy(true)
+    setError(null)
+    try { await action } catch (e) { setError((e as Error).message) }
+    setBusy(false)
+  }
+  return (
+    <>
+      <p className="sub">{paid ? 'Elige el que te falte: le llega a quien administra la app, que te lo activa.' : 'De momento no se cobra nada. La gestiona quien administra la app: si te falta algo, pídeselo.'}</p>
+      <ul className="incluye">
+        <li><strong>Cuenta gratuita</strong><small>Entrar en las paredes con su código y apuntar</small></li>
+        {PLANS.map((x) => {
+          const on = plans.includes(x.id), since = paid?.asked.get(x.id)
+          return (
+            <li key={x.id} className={on ? undefined : 'no'}>
+              <strong>{x.name}</strong>{!on && <span className="sr-only"> (no incluida)</span>}<small>{x.hint}</small>
+              {paid && !on && (since ? <span className="pedido"><span role="status">Pedido el {shortDay(since)}</span><button type="button" className="link" disabled={busy} aria-label={`Quitar: ${x.name}`} onClick={() => void run(paid.drop(x.id))}>Quitar</button></span>
+                : <button type="button" className="link" disabled={busy} aria-label={`Quiero este plan: ${x.name}`} onClick={() => void run(paid.want(x.id))}>Quiero este plan</button>)}
+            </li>
+          )
+        })}
+      </ul>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="sheet-actions"><button type="button" className={paid ? 'secondary' : undefined} onClick={onDone}>Listo</button></div>
+    </>
+  )
+}
+
 const TITLES = { name: 'Nombre', nick: 'Nombre de usuario', password: 'Cambiar contraseña', plan: 'Tu suscripción', erase: '¿Borrar tu cuenta?' }
 
 /** `/perfil/cuenta`: el plan arriba y cada dato en su fila; al tocarla sale solo ese campo. */
 export function AccountPage() {
   const { profile, session, refreshProfile } = useAuth()
+  const paid = usePaid()
   const [sheet, setSheet] = useState<keyof typeof TITLES | null>(null)
   const [plans, setPlans] = useState<Plan[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -212,6 +247,8 @@ export function AccountPage() {
 
   if (!profile) return null
   const providers = (session?.user.app_metadata?.providers as string[] | undefined) ?? ['email']
+  // A un administrador no le falta ninguno; y sin saber cuáles tiene, no se le ofrece pedirlos
+  const canAsk = plans && !profile.is_admin ? paid : null
   const ways = providers.map((p) => (p === 'google' ? 'Google' : 'email y contraseña')).join(' y ')
   const p: NamesProfile = profile
   const fullName = [p.first_name ?? (p.nickname ? '' : p.display_name), p.last_name].filter(Boolean).join(' ')
@@ -227,7 +264,7 @@ export function AccountPage() {
       <button type="button" className="plan-card" onClick={() => open('plan')}>
         <small>Tu suscripción</small>
         <strong>{plans ? planSummary(plans) : '…'}</strong>
-        <small>Ahora no se cobra nada · Ver qué incluye ›</small>
+        <small>{canAsk ? 'Ver qué incluye y pedir otro ›' : paid ? 'Ver qué incluye ›' : 'Ahora no se cobra nada · Ver qué incluye ›'}</small>
       </button>
       {notice && <p role="status">{notice}</p>}
       <h2 className="grupo-titulo">Tus datos</h2>
@@ -251,17 +288,7 @@ export function AccountPage() {
           {sheet === 'password' && <PasswordForm onChanged={refreshProfile} />}
           {sheet === 'erase' && <DeleteForm userId={profile.id} coach={Boolean(profile.is_coach)} onCancel={() => setSheet(null)} />}
           {sheet === 'plan' && (
-            <>
-              <p className="sub">De momento no se cobra nada. La gestiona quien administra la app: si te falta algo, pídeselo.</p>
-              <ul className="incluye">
-                <li><strong>Cuenta gratuita</strong><small>Entrar en las paredes con su código y apuntar</small></li>
-                {PLANS.map((x) => {
-                  const on = plans?.includes(x.id) ?? false
-                  return <li key={x.id} className={on ? undefined : 'no'}><strong>{x.name}</strong>{!on && <span className="sr-only"> (no incluida)</span>}<small>{x.hint}</small></li>
-                })}
-              </ul>
-              <div className="sheet-actions"><button type="button" onClick={() => setSheet(null)}>Listo</button></div>
-            </>
+            <PlanSheet plans={plans ?? []} paid={canAsk} onDone={() => setSheet(null)} />
           )}
         </Sheet>
       )}

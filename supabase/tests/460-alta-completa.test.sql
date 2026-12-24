@@ -33,9 +33,9 @@ begin
   insert into storage.objects (bucket_id, name) values ('site-requests', photo);
   s := public.request_site(r, 'Roco nuevo', 'rocodromo', 43.3, -2.9, array[photo]);
 
-  -- Se aprueba, y aparte se le da el plan
+  -- Se aprueba para que lo lleve quien lo pidió, y aparte se le da el plan
   perform tests.as_user('A');
-  perform public.approve_site_request(r);
+  perform public.approve_site_request(r, array[tests.uid('B')]);
   perform tests.as_user('B');
   return next throws_ok(format($q$ select tests.alta_pared('Sin plan', %L) $q$, s), '42501', null, 'aprobado, pero sin el plan todavía no monta paredes');
   perform tests.as_user('A');

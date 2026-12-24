@@ -7,12 +7,14 @@ import { approveRequest, askPhotos, asksManager, getRequest, rejectRequest, requ
 import { listSites, type Site } from '../data/sites.ts'
 import { listSubscriptions } from '../data/subscriptions.ts'
 import { initials } from '../lib/initials.ts'
+import { canRun, missingPlan, planNote, runNames } from '../lib/managers.ts'
 import { planSummary, type Plan } from '../lib/plans.ts'
 import { shortDay } from '../lib/today.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { PhotoGrid } from '../ui/PhotoGrid.tsx'
 import { PhotoZoom } from '../ui/PhotoZoom.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
+import { ManagersSheet, personOf } from './ManagersSheet.tsx'
 import { PanelWizard } from './PanelWizard.tsx'
 import { AskPhotosSheet, MountWallSheet, RejectSheet } from './RequestSheets.tsx'
 
@@ -23,14 +25,15 @@ const STATE = { pendiente: 'enviado', cambios: 'enviado', aprobado: 'aprobado', 
 export function SiteRequestPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const owner = useAuth().profile?.is_owner
+  const { id: me = '', is_owner: owner } = useAuth().profile ?? {}
   const [request, setRequest] = useState<SiteRequest | null | undefined>(undefined)
   const [site, setSite] = useState<Site | null>(null)
-  const [who, setWho] = useState<{ member?: Member; plans: Plan[] } | null>(null)
+  const [who, setWho] = useState<{ members: Member[]; plans: Map<string, Plan[]> } | null>(null)
   const [asks, setAsks] = useState<boolean | null>(null)
+  const [chosen, setChosen] = useState<{ ids: string[]; withPlan: string[]; activate: boolean } | null>(null)
   const [at, setAt] = useState(0)
   const [zoom, setZoom] = useState(false)
-  const [sheet, setSheet] = useState<'otras' | 'montar' | 'rechazar' | null>(null)
+  const [sheet, setSheet] = useState<'otras' | 'montar' | 'rechazar' | 'lleva' | null>(null)
   const [mounting, setMounting] = useState<{ versionId: string; files: File[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -43,7 +46,7 @@ export function SiteRequestPage() {
   // Lo que acompaña: si algo falla, las fotos se pueden revisar igual
   useEffect(() => {
     if (siteId) listSites().then((all) => setSite(all.find((s) => s.id === siteId) ?? null), () => {})
-    if (userId) Promise.all([listMembers(), listSubscriptions()]).then(([members, plans]) => setWho({ member: members.find((m) => m.id === userId), plans: plans.get(userId) ?? [] }), () => {})
+    if (userId) Promise.all([listMembers(), listSubscriptions()]).then(([members, plans]) => setWho({ members, plans }), () => {})
   }, [siteId, userId])
 
   async function run(action: () => Promise<unknown>) {
@@ -71,12 +74,17 @@ export function SiteRequestPage() {
     )
   }
 
-  const name = who?.member?.name ?? 'Quien lo pide'
+  const asker = who?.members.find((m) => m.id === userId)
+  const name = asker?.name ?? 'Quien lo pide'
   const photo = request?.photos[at] ?? request?.photos[0]
   const n = photo ? request!.photos.indexOf(photo) + 1 : 0
   const waiting = request?.state === 'cambios' ? request.photos.filter((p) => p.issue) : []
-  // Con la pregunta apagada lo lleva siempre el administrador principal, diga lo que diga la solicitud
-  const theirs = asks === true && request?.runsIt === true
+  const says = asks === true && request?.runsIt === true
+  // La misma regla que la base: quien lo pide si ya es administrador y no ha dicho que no; si no, el principal. Sin saberlo todo, decide ella
+  const usual = who && asks !== null ? [asker && canRun(personOf(asker, who.plans)) && (says || !asks) ? asker.id : me] : null
+  const managers = chosen ?? (usual && { ids: usual, withPlan: [], activate: true })
+  const people = who && managers ? managers.ids.flatMap((x) => who.members.filter((m) => m.id === x)).map((m) => personOf(m, who.plans)) : []
+  const missing = missingPlan(people)
   const open_ = request?.state === 'pendiente' || request?.state === 'cambios'
 
   return (
@@ -103,27 +111,24 @@ export function SiteRequestPage() {
               <Suspense fallback={<p className="muted" aria-busy="true">Cargando el mapa…</p>}><SiteMap picked={{ lat: site.lat, lng: site.lng }} /></Suspense>
             </>
           )}
-          {who?.member && (
+          {who && asker && (
             <>
               <h2 className="grupo-titulo" id="quien">Quién lo pide</h2>
               <ul className="rows ulist" aria-labelledby="quien">
-                <li><span className="sel"><span className="av" aria-hidden="true">{initials(who.member.name)}</span><span><strong>{who.member.name}</strong><small>Desde el {shortDay(who.member.joinedAt)} · {planSummary(who.plans)}</small></span></span></li>
+                <li><span className="sel"><span className="av" aria-hidden="true">{initials(name)}</span><span><strong>{name}</strong><small>{says ? 'Dice que lo lleva' : `Desde el ${shortDay(asker.joinedAt)}`} · {planSummary(who.plans.get(asker.id) ?? [])}</small></span></span></li>
               </ul>
             </>
           )}
           {open_ && (
             <>
-              {asks !== null && (
-                <>
-                  <h2 className="grupo-titulo" id="lleva">Quién lo llevará</h2>
-                  <ul className="rows ulist" aria-labelledby="lleva">
-                    <li><span className="sel"><span className="av" aria-hidden="true">{theirs ? initials(name) : 'TÚ'}</span><span><strong>{theirs ? name : 'Tú'}</strong><small>{theirs ? 'Dice que lo lleva' : 'Podrás invitar a otra persona cuando quieras'}</small></span></span></li>
-                  </ul>
-                </>
+              {people.length > 0 && (
+                <ul className="grupo lleva">
+                  <li><button type="button" className="rowlink" disabled={busy} onClick={() => open('lleva')}><span className="txt">Quién lo llevará<small>{runNames(people, { me })}</small></span></button></li>
+                </ul>
               )}
-              {theirs && <p className="muted">Aprobarlo no cambia su suscripción: eso va aparte, en Usuarios.</p>}
+              {missing.length > 0 && (managers!.activate ? <p className="muted">Al aprobar se activa la suscripción de {runNames(missing, { me })}.</p> : <p className="error">{planNote(missing)}</p>)}
               {error && !sheet && <p role="alert" className="error">{error}</p>}
-              <button type="button" className="ancho" disabled={busy} onClick={async () => { if (await run(() => approveRequest(id))) navigate(folder) }}>Aprobar rocódromo</button>
+              <button type="button" className="ancho" disabled={busy} onClick={async () => { if (await run(() => approveRequest(id, managers ? { managers: managers.ids, withPlan: managers.withPlan } : undefined))) navigate(folder) }}>Aprobar rocódromo</button>
               <div className="dual-actions">
                 <button type="button" className="secondary" disabled={busy} onClick={() => open('otras')}>Pedir otras fotos</button>
                 <button type="button" className="secondary danger" disabled={busy} onClick={() => open('rechazar')}>Rechazar</button>
@@ -137,6 +142,10 @@ export function SiteRequestPage() {
       {request && sheet === 'otras' && (
         <AskPhotosSheet request={request} who={name} busy={busy} error={error} onClose={close}
           onSend={async (issues, note) => { if (await run(() => askPhotos(id, issues, note))) { setSheet(null); await load() } }} />
+      )}
+      {who && managers && sheet === 'lleva' && (
+        <ManagersSheet title="¿Quién lo llevará?" members={who.members} plans={who.plans} me={me} current={managers.ids} activate={managers.activate}
+          asked={userId ? { id: userId, text: says ? 'Dice que lo lleva' : 'Lo ha pedido' } : undefined} busy={busy} error={error} onClose={close} onSave={(x) => { setChosen(x); setSheet(null) }} />
       )}
       {request && sheet === 'montar' && (
         <MountWallSheet request={request} busy={busy} error={error} onClose={close}

@@ -161,15 +161,15 @@ export async function getRequest(id: string): Promise<SiteRequest | null> {
 }
 
 /** La solicitud de la que salió un sitio, si alguien lo pidió. Solo la lee el administrador principal. */
-export async function requestOfSite(siteId: string): Promise<{ id: string; state: RequestState } | null> {
-  const { data, error } = await supabase.from('site_requests').select('id, state').eq('site_id', siteId)
+export async function requestOfSite(siteId: string): Promise<{ id: string; userId: string; state: RequestState } | null> {
+  const { data, error } = await supabase.from('site_requests').select('id, user_id, state').eq('site_id', siteId)
   if (error) throw new Error('No se pudo comprobar la solicitud')
-  return data[0] ? { id: data[0].id, state: data[0].state as RequestState } : null
+  return data[0] ? { id: data[0].id, userId: data[0].user_id, state: data[0].state as RequestState } : null
 }
 
-/** No toca la suscripción de quien lo pide: ese carril va aparte, en Usuarios */
-export async function approveRequest(id: string): Promise<void> {
-  const { error } = await supabase.rpc('approve_site_request', { r: id })
+/** `chosen`: quién lo llevará y a quién se le activa la suscripción. Sin decirlo, lo decide la base: el principal, o quien lo pide si ya es administrador */
+export async function approveRequest(id: string, chosen?: { managers: string[]; withPlan: string[] }): Promise<void> {
+  const { error } = await supabase.rpc('approve_site_request', { r: id, ...(chosen && { managers: chosen.managers, with_plan: chosen.withPlan }) })
   fail(error, 'No se pudo aprobar. Vuelve a intentarlo')
 }
 

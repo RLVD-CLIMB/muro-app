@@ -9,7 +9,8 @@ import { codeRequired, loadInviteCode, rotateInviteCode, setCodeRequired } from 
 import { listSiteAdmins } from '../data/siteAdmin.ts'
 import { listOpenRequests, type SiteRequest } from '../data/siteRequests.ts'
 import { listSites, type Site } from '../data/sites.ts'
-import { listSubscriptions } from '../data/subscriptions.ts'
+import { listPlanRequests, listSubscriptions, paidAccounts, setPaidAccounts, type PlanRequest } from '../data/subscriptions.ts'
+import { PLANS } from '../lib/plans.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Switch } from '../ui/Switch.tsx'
@@ -18,6 +19,7 @@ import { ask } from '../ui/ask.ts'
 
 /** Las que se ven de entrada en «Por hacer» */
 const SHOWN = 3
+const names = new Intl.ListFormat('es')
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 const ICONS = {
@@ -27,12 +29,13 @@ const ICONS = {
   puntos: 'M8 4h8v6a4 4 0 0 1-8 0ZM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 14v4M8 21h8',
   codigo: 'M14 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM9.8 14.2 4 20v1h4v-3h3v-3',
   candado: 'M6 11h12v9H6ZM8 11V8a4 4 0 0 1 8 0v3',
+  pago: 'M3 6h18v12H3ZM3 10.5h18M7 14.5h3',
 }
 const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   <span className="ico2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg></span>
 )
 
-type Status = { versions?: VersionWithPanels[]; sites?: Site[]; members?: Pick<Member, 'id' | 'name'>[]; requests?: SiteRequest[]; unpaid?: string[]; badges?: number; code?: string }
+type Status = { versions?: VersionWithPanels[]; sites?: Site[]; members?: Pick<Member, 'id' | 'name' | 'isAdmin'>[]; requests?: SiteRequest[]; wanted?: PlanRequest[]; unpaid?: string[]; badges?: number; code?: string }
 
 /** La portada de Administración: primero lo que espera algo del administrador y debajo lo que se gestiona. */
 export function AdminPage() {
@@ -43,6 +46,7 @@ export function AdminPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const { is_owner: owner = false, id: me } = useAuth().profile ?? {}
   const [needsCode, setNeedsCode] = useState<boolean | null>(null)
+  const [paid, setPaid] = useState<boolean | null>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -56,17 +60,29 @@ export function AdminPage() {
     codeRequired().then(setNeedsCode).catch(() => {})
     if (!owner) return
     listOpenRequests().then((requests) => patch({ requests })).catch(() => {})
+    paidAccounts().then(setPaid).catch(() => {})
     // El otro carril: llevan un rocódromo aprobado y les falta la suscripción
     Promise.all([listSiteAdmins(), listSubscriptions()]).then(([admins, plans]) =>
       patch({ unpaid: [...new Set(admins.map((a) => a.userId))].filter((u) => u !== me && !plans.get(u)?.includes('sitio')) })).catch(() => {})
   }, [owner, me])
 
-  async function toggleCode() {
-    const next = !needsCode
-    if (!next && !await ask('¿Dejar que cualquiera cree una cuenta sin código?', 'Dejar de pedirlo')) return
-    setNeedsCode(next)
+  useEffect(() => {
+    if (paid) listPlanRequests().then((wanted) => setS((old) => ({ ...old, wanted })), () => {})
+  }, [paid])
+
+  /** Se ve ya cambiado; si no se guarda, vuelve atrás y lo dice */
+  async function turn(next: boolean, show: (v: boolean) => void, save: (v: boolean) => Promise<void>) {
+    show(next)
     setFailed(false)
-    try { await setCodeRequired(next) } catch { setNeedsCode(!next); setFailed(true) }
+    try { await save(next) } catch { show(!next); setFailed(true) }
+  }
+  async function toggleCode() {
+    if (needsCode && !await ask('¿Dejar que cualquiera cree una cuenta sin código?', 'Dejar de pedirlo')) return
+    await turn(!needsCode, setNeedsCode, setCodeRequired)
+  }
+  async function togglePaid() {
+    if (!paid && !await ask('¿Activar las cuentas de pago? Todos podrán ver los planes y pedir el que les falte, y te llegará aquí. La app todavía no cobra: falta la pasarela de pago.', 'Activar')) return
+    await turn(!paid, setPaid, setPaidAccounts)
   }
 
   async function renew() {
@@ -96,11 +112,18 @@ export function AdminPage() {
   }
 
   const nameOf = (id: string) => s.members?.find((m) => m.id === id)?.name ?? 'alguien'
+  const asks = paid ? s.wanted ?? [] : []
+  // Quien ya ha pedido el plan sale una sola vez, y a un administrador no le hace falta
+  const unpaid = (s.unpaid ?? []).filter((u) => !asks.some((r) => r.userId === u && r.plan === 'sitio') && !s.members?.find((m) => m.id === u)?.isAdmin)
   const asked = new Set(s.requests?.map((r) => r.siteId))
   const review = (name: string) => ({ name, action: 'Revisar', label: `Revisar ${name}` })
   const pending = [
     ...(s.requests ?? []).map((r) => ({ key: r.id, to: `/admin/solicitudes/${r.id}`, ...review(r.name), why: r.state === 'cambios' ? `Esperando otras fotos de ${nameOf(r.userId)}` : `Lo pide ${nameOf(r.userId)} · ${count(r.photos.length, 'foto', 'fotos')}` })),
-    ...(s.unpaid ?? []).map((u) => ({ key: u, to: `/admin/usuarios?usuario=${u}`, name: nameOf(u), why: 'Rocódromo aprobado, sin suscripción', action: 'Activar', label: `Activar la suscripción de ${nameOf(u)}` })),
+    ...[...new Set(asks.map((r) => r.userId))].map((u) => {
+      const list = asks.filter((r) => r.userId === u).map((r) => PLANS.find((p) => p.id === r.plan)!.name)
+      return { key: `plan-${u}`, to: `/admin/usuarios?usuario=${u}`, name: nameOf(u), why: `${list.length === 1 ? 'Quiere el plan' : 'Quiere los planes'} ${names.format(list)}`, action: 'Activar', label: `Activar lo que pide ${nameOf(u)}` }
+    }),
+    ...unpaid.map((u) => ({ key: u, to: `/admin/usuarios?usuario=${u}`, name: nameOf(u), why: 'Rocódromo aprobado, sin suscripción', action: 'Activar', label: `Activar la suscripción de ${nameOf(u)}` })),
     ...(s.sites ?? []).filter((x) => x.status !== 'aprobado' && !asked.has(x.id)).map((x) => ({ key: x.id, to: `/admin/paredes/${x.id}`, ...review(x.name), why: 'Espera aprobación' })),
     ...(s.versions ?? []).filter((v) => !v.published_at).map((v) => ({ key: v.id, to: `/admin/paredes/${v.site_id}`, ...review(v.name), why: 'Pared sin publicar' })),
   ]
@@ -144,6 +167,10 @@ export function AdminPage() {
         {owner && needsCode !== null && (
           <Switch icon={<Icon name="candado" />} label="Pedir código" name="Pedir código para registrarse" on={needsCode} disabled={false} onClick={toggleCode}
             hint={needsCode ? 'Solo entra quien tenga un código' : 'Cualquiera puede crear su cuenta'} />
+        )}
+        {owner && paid !== null && (
+          <Switch icon={<Icon name="pago" />} label="Activar cuentas de pago" name="Activar cuentas de pago" on={paid} disabled={false} onClick={togglePaid}
+            hint={paid ? 'Los planes se ven y se piden' : 'Nadie ve opciones de pago'} />
         )}
       </ul>
       {failed && <p role="alert" className="error">No se pudo guardar. Inténtalo de nuevo.</p>}

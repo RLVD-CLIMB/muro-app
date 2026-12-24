@@ -13,6 +13,8 @@ vi.mock('../data/supabase.ts', () => ({ get supabase() { return fake.current!.cl
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => m.auth }))
 vi.mock('../data/profiles.ts', () => ({ updateNames: m.updateNames, deleteMyAccount: m.deleteMyAccount }))
 vi.mock('../data/subscriptions.ts', () => ({ getPlans: vi.fn(async () => ['basica']) }))
+const paid = vi.hoisted(() => ({ value: null as null | { asked: Map<string, string>; want: (plan: string) => Promise<void>; drop?: (plan: string) => Promise<void> } }))
+vi.mock('../auth/usePaid.ts', () => ({ usePaid: () => paid.value }))
 
 const { AccountPage } = await import('./AccountPage.tsx')
 const renderPage = () => render(<MemoryRouter><AccountPage /></MemoryRouter>)
@@ -41,6 +43,51 @@ test('de entrada no sale ningún campo; la suscripción se ve arriba y dice qué
   const hoja = screen.getByRole('dialog', { name: 'Tu suscripción' })
   expect(within(hoja).getByText('Entrenamiento').closest('li')).toHaveTextContent('no incluida')
   expect(within(hoja).getByText('Cuenta gratuita').closest('li')).toHaveTextContent('Entrar en las paredes con su código y apuntar')
+})
+
+describe('pedir un plan', () => {
+  const want = vi.fn(async (_plan: string) => {})
+  const drop = vi.fn(async (_plan: string) => {})
+  afterEach(() => { paid.value = null })
+
+  test('con las cuentas de pago apagadas no se puede ni se nombra', async () => {
+    const user = userEvent.setup()
+    asMember()
+    renderPage()
+    expect(await screen.findByRole('button', { name: /Ahora no se cobra nada/ })).toBeInTheDocument()
+    await abrir(user, /Tu suscripción/)
+    expect(screen.queryByRole('button', { name: /Quiero este plan/ })).toBeNull()
+  })
+
+  test('encendidas: los que faltan se piden, y lo pedido se ve', async () => {
+    paid.value = { asked: new Map([['entrenador', '2026-12-24T10:00:00Z']]), want, drop }
+    const user = userEvent.setup()
+    asMember()
+    renderPage()
+    expect(await screen.findByRole('button', { name: /Tu suscripción\s*Básica\s*Ver qué incluye y pedir otro/ })).toBeInTheDocument()
+    await abrir(user, /Tu suscripción/)
+    const hoja = screen.getByRole('dialog', { name: 'Tu suscripción' })
+    expect(within(hoja).queryByText(/no se cobra/)).toBeNull()
+    expect(within(hoja).getByText('Pedido el 24 dic')).toBeInTheDocument()
+    // Ni la que ya tiene ni la que ya ha pedido
+    expect(within(hoja).getAllByRole('button', { name: /Quiero este plan/ })).toHaveLength(2)
+    await user.click(within(hoja).getByRole('button', { name: 'Quiero este plan: Administrador de sitio' }))
+    expect(want).toHaveBeenCalledWith('sitio')
+    await user.click(within(hoja).getByRole('button', { name: 'Quitar: Entrenador' }))
+    expect(drop).toHaveBeenCalledWith('entrenador')
+    want.mockRejectedValueOnce(new Error('No se pudo pedir. Vuelve a intentarlo'))
+    await user.click(within(hoja).getByRole('button', { name: 'Quiero este plan: Entrenamiento' }))
+    expect(await within(hoja).findByRole('alert')).toHaveTextContent('No se pudo pedir')
+  })
+
+  test('un administrador no tiene nada que pedir', async () => {
+    paid.value = { asked: new Map(), want }
+    const user = userEvent.setup()
+    m.auth.profile = { id: 'u1', display_name: 'Ana', is_admin: true }
+    renderPage()
+    await abrir(user, /Tu suscripción/)
+    expect(screen.queryByRole('button', { name: /Quiero este plan/ })).toBeNull()
+  })
 })
 
 describe('borrar mi cuenta', () => {

@@ -14,10 +14,10 @@ vi.mock('../data/badges.ts', () => ({ listBadgeDefs: api.listBadgeDefs }))
 vi.mock('../data/members.ts', () => ({ listMembers: api.listMembers }))
 vi.mock('../data/profiles.ts', () => ({ loadInviteCode: api.loadInviteCode, rotateInviteCode: api.rotateInviteCode, codeRequired: api.codeRequired, setCodeRequired: api.setCodeRequired }))
 
-const requests = vi.hoisted(() => ({ listOpenRequests: vi.fn(async () => [] as unknown[]), listSiteAdmins: vi.fn(async () => [] as unknown[]), listSubscriptions: vi.fn(async () => new Map<string, string[]>()) }))
+const requests = vi.hoisted(() => ({ listOpenRequests: vi.fn(async () => [] as unknown[]), listSiteAdmins: vi.fn(async () => [] as unknown[]), listSubscriptions: vi.fn(async () => new Map<string, string[]>()), paidAccounts: vi.fn(async () => false), setPaidAccounts: vi.fn(async (_v: boolean) => {}), listPlanRequests: vi.fn(async () => [] as unknown[]) }))
 vi.mock('../data/siteRequests.ts', () => ({ listOpenRequests: requests.listOpenRequests }))
 vi.mock('../data/siteAdmin.ts', () => ({ listSiteAdmins: requests.listSiteAdmins }))
-vi.mock('../data/subscriptions.ts', () => ({ listSubscriptions: requests.listSubscriptions }))
+vi.mock('../data/subscriptions.ts', () => ({ listSubscriptions: requests.listSubscriptions, paidAccounts: requests.paidAccounts, setPaidAccounts: requests.setPaidAccounts, listPlanRequests: requests.listPlanRequests }))
 
 const { AdminPage } = await import('./AdminPage.tsx')
 const page = () => render(<MemoryRouter><AdminPage /></MemoryRouter>)
@@ -164,11 +164,89 @@ describe('Los dos carriles de un rocódromo', () => {
     expect(within(todo).getByRole('link', { name: 'Revisar Pedido 3' })).toHaveFocus()
   })
 
+  test('a un administrador no le hace falta la suscripción', async () => {
+    api.listMembers.mockResolvedValue([{ id: 'u1', name: 'Nerea' }, { id: 'u2', name: 'Iker', isAdmin: true }])
+    page()
+    const todo = await screen.findByRole('region', { name: 'Por hacer' })
+    expect(await within(todo).findByText('Lo pide Nerea · 3 fotos')).toBeInTheDocument()
+    await within(await screen.findByRole('navigation', { name: 'Secciones de administración' })).findByText('2 personas')
+    expect(within(todo).queryByRole('link', { name: 'Activar la suscripción de Iker' })).toBeNull()
+  })
+
   test('otro administrador no ve las solicitudes ni activa nada', async () => {
     auth.profile.is_owner = false
     page()
     await screen.findByRole('region', { name: 'Por hacer' })
     expect(requests.listOpenRequests).not.toHaveBeenCalled()
     expect(requests.listSiteAdmins).not.toHaveBeenCalled()
+  })
+})
+
+describe('Activar cuentas de pago', () => {
+  const interruptor = () => screen.findByRole('switch', { name: 'Activar cuentas de pago' })
+  beforeEach(() => {
+    api.listMembers.mockResolvedValue([{ id: 'u1', name: 'Nerea' }, { id: 'u2', name: 'Iker' }])
+    requests.listOpenRequests.mockResolvedValue([])
+    requests.listSiteAdmins.mockResolvedValue([])
+    requests.listSubscriptions.mockResolvedValue(new Map())
+    requests.paidAccounts.mockResolvedValue(false)
+    requests.listPlanRequests.mockResolvedValue([])
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  test('nace apagado; al encenderlo explica qué aparece y que la app no cobra', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const user = userEvent.setup()
+    page()
+    const pagos = await interruptor()
+    expect(pagos).not.toBeChecked()
+    expect(requests.listPlanRequests).not.toHaveBeenCalled()
+    await user.click(pagos)
+    expect(confirm.mock.calls[0]![0]).toMatch(/pedir.*no cobra/i)
+    expect(requests.setPaidAccounts).not.toHaveBeenCalled()
+    await user.click(pagos)
+    expect(requests.setPaidAccounts).toHaveBeenCalledWith(true)
+    expect(pagos).toBeChecked()
+    // Apagarlo no pregunta: no se pierde nada
+    await user.click(pagos)
+    expect(requests.setPaidAccounts).toHaveBeenLastCalledWith(false)
+    expect(confirm).toHaveBeenCalledTimes(2)
+  })
+
+  test('si no se guarda, vuelve a como estaba', async () => {
+    requests.paidAccounts.mockResolvedValue(true)
+    requests.setPaidAccounts.mockRejectedValueOnce(new Error('x'))
+    const user = userEvent.setup()
+    page()
+    const pagos = await interruptor()
+    await user.click(pagos)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
+    expect(pagos).toBeChecked()
+  })
+
+  test('encendido, lo que pide cada persona sale en «Por hacer», una vez por persona', async () => {
+    requests.paidAccounts.mockResolvedValue(true)
+    requests.listSiteAdmins.mockResolvedValue([{ siteId: 's1', userId: 'u2' }])
+    requests.listPlanRequests.mockResolvedValue([
+      { userId: 'u1', plan: 'entrenador', since: '2026-12-24' }, { userId: 'u2', plan: 'sitio', since: '2026-12-24' }, { userId: 'u1', plan: 'basica', since: '2026-12-25' },
+    ])
+    const user = userEvent.setup()
+    page()
+    const todo = await screen.findByRole('region', { name: 'Por hacer' })
+    expect(await within(todo).findByText('Quiere los planes Entrenador y Básica')).toBeInTheDocument()
+    expect(within(todo).getByText('Quiere el plan Administrador de sitio')).toBeInTheDocument()
+    expect(within(todo).getByRole('link', { name: 'Activar lo que pide Nerea' })).toHaveAttribute('href', '/admin/usuarios?usuario=u1')
+    // Iker lleva un rocódromo sin suscripción, pero ya la ha pedido: no sale dos veces
+    expect(within(todo).queryByText('Rocódromo aprobado, sin suscripción')).toBeNull()
+    // Al apagarlo desaparecen
+    await user.click(await interruptor())
+    expect(within(todo).queryByText(/Quiere/)).toBeNull()
+  })
+
+  test('otro administrador no lo ve', async () => {
+    auth.profile.is_owner = false
+    page()
+    expect(await screen.findByText('K7M2Q9XB')).toBeInTheDocument()
+    expect(screen.queryByRole('switch')).toBeNull()
   })
 })

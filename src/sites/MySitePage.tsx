@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { usePaid } from '../auth/usePaid.ts'
 import { listMySites, type MySite } from '../data/siteAdmin.ts'
 import { asksManager, getRequest, listMyRequests, sitesInApp, type MyRequest } from '../data/siteRequests.ts'
 import { getPlans } from '../data/subscriptions.ts'
@@ -49,6 +50,17 @@ function hintOf(r: MyRequest, mine: MySite | undefined): string {
   return mine ? 'Lo llevas tú' : r.inApp ? 'Ya está en la app' : 'Falta montar su pared'
 }
 
+function NeedsBasic() {
+  const paid = usePaid()
+  return (
+    <div className="empty">
+      <h2>Hace falta la Básica</h2>
+      <p>{paid ? 'Pídela desde tu suscripción.' : 'Pídesela a quien administra la app: ahora no cuesta nada.'}</p>
+      <Link className="button" to="/perfil/cuenta">Ver mi suscripción</Link>
+    </div>
+  )
+}
+
 const SECTIONS = [['cambios', 'Te toca a ti'], ['pendiente', 'En revisión'], ['aprobado', 'Aprobados'], ['rechazado', 'No aprobados']] as const
 
 function Requests({ asking }: { asking: boolean }) {
@@ -57,7 +69,7 @@ function Requests({ asking }: { asking: boolean }) {
   const { data, wait, reload } = useLoad(useCallback(async () => {
     // Si no se sabe si hay que preguntar, no se pregunta: la base decide igualmente
     const [list, sites, plans, asks] = await Promise.all([listMyRequests(userId), listMySites(userId), getPlans(userId), asksManager().catch(() => false)])
-    return { list, sites, basic: admin || plans.length > 0, asks }
+    return { list, sites, basic: admin || plans.length > 0, lacksPlan: !admin && !plans.includes('sitio'), asks }
   }, [userId, admin]))
 
   if (!data) return <Page back={PROFILE}>{asking && <h1>Pedir un rocódromo</h1>}{wait}</Page>
@@ -66,13 +78,9 @@ function Requests({ asking }: { asking: boolean }) {
       <Page back={data.list.length ? LIST : PROFILE}>
         <h1>Pedir un rocódromo</h1>
         {data.basic ? (
-          <SiteRequestForm userId={userId} asks={data.asks} onSent={async () => { if (asking) await navigate('/mi-rocodromo', { replace: true }); else await reload() }} />
+          <SiteRequestForm userId={userId} asks={data.asks} lacksPlan={data.lacksPlan} onSent={async () => { if (asking) await navigate('/mi-rocodromo', { replace: true }); else await reload() }} />
         ) : (
-          <div className="empty">
-            <h2>Hace falta la Básica</h2>
-            <p>Pídesela a quien administra la app: ahora no cuesta nada.</p>
-            <Link className="button" to="/perfil/cuenta">Ver mi suscripción</Link>
-          </div>
+          <NeedsBasic />
         )}
       </Page>
     )

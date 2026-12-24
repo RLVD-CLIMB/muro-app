@@ -58,6 +58,8 @@ const ascents = vi.hoisted(() => ({ logAscent: vi.fn(async (..._a: unknown[]) =>
 vi.mock('../data/ascents.ts', () => ascents)
 vi.mock('../problems/doneResult.ts', () => ({ doneResult: async () => ({ points: 0, lines: [] }) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
+const paid = vi.hoisted(() => ({ value: null as null | object }))
+vi.mock('../auth/usePaid.ts', () => ({ usePaid: () => paid.value }))
 
 const { TrainingPage } = await import('./TrainingPage.tsx')
 
@@ -87,6 +89,14 @@ test('quien no entrena ve la presentación', async () => {
   expect(screen.queryByRole('tab')).not.toBeInTheDocument()
   // Relee el perfil: un rol que le haya dado el admin vale sin cerrar sesión
   expect(auth.refreshProfile).toHaveBeenCalledTimes(1)
+})
+
+test('con las cuentas de pago activadas, la presentación lleva a pedir la suscripción', async () => {
+  paid.value = {}
+  renderPage()
+  expect(await screen.findByRole('link', { name: 'Pedir la mía' })).toHaveAttribute('href', '/perfil/cuenta')
+  expect(screen.queryByText(/no se cobra/)).toBeNull()
+  paid.value = null
 })
 
 test('el cliente acepta la invitación de su entrenador', async () => {

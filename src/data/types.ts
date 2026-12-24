@@ -57,6 +57,12 @@ export type Database = {
         Update: { created_at?: string; site_id?: string; user_id?: string }
         Relationships: []
       }
+      plan_requests: {
+        Row: { created_at: string; plan: string; user_id: string }
+        Insert: { created_at?: string; plan: string; user_id?: string }
+        Update: { created_at?: string; plan?: string; user_id?: string }
+        Relationships: []
+      }
       subscriptions: {
         Row: { charge: boolean; plans: string[]; updated_at: string; user_id: string }
         Insert: { charge?: boolean; plans?: string[]; updated_at?: string; user_id: string }
@@ -434,6 +440,7 @@ export type Database = {
           failed_attempts: number
           id: number
           invite_code: string
+          paid_accounts: boolean
           require_code: boolean
         }
         ComputedFields: never
@@ -443,6 +450,7 @@ export type Database = {
           failed_attempts?: number
           id?: number
           invite_code: string
+          paid_accounts?: boolean
           require_code?: boolean
         }
         Update: {
@@ -451,6 +459,7 @@ export type Database = {
           failed_attempts?: number
           id?: number
           invite_code?: string
+          paid_accounts?: boolean
           require_code?: boolean
         }
         Relationships: []
@@ -1412,7 +1421,10 @@ export type Database = {
       request_site: { Args: { id: string; name: string; kind: string; lat: number; lng: number; photos: string[]; runs_it?: boolean; thumb?: string }; Returns: string }
       replace_request_photo: { Args: { r: string; old: string; new: string }; Returns: undefined }
       withdraw_site_request: { Args: { r: string }; Returns: string[] }
-      approve_site_request: { Args: { r: string }; Returns: undefined }
+      approve_site_request: { Args: { managers?: string[]; r: string; with_plan?: string[] }; Returns: undefined }
+      change_site_admins: { Args: { added: string[]; removed: string[]; s: string; with_plan?: string[] }; Returns: undefined }
+      paid_accounts: { Args: Record<PropertyKey, never>; Returns: boolean }
+      set_paid_accounts: { Args: { value: boolean }; Returns: undefined }
       ask_request_photos: { Args: { r: string; issues: Json; note?: string }; Returns: undefined }
       reject_site_request: { Args: { r: string; note: string }; Returns: string[] }
       create_site_invite: { Args: { s: string; with_plan: boolean }; Returns: string }

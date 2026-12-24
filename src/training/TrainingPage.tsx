@@ -2,8 +2,9 @@ import { CoachQuestionnaires, PendingQuestionnaires } from './Questionnaires.tsx
 import { Sheet } from '../ui/Sheet.tsx'
 import { kindLabel, todayLocal } from '../lib/training.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link as To, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { usePaid } from '../auth/usePaid.ts'
 import { listMembers } from '../data/members.ts'
 import { listLastMessages, listUnread, watchInbox } from '../data/chat.ts'
 import type { Message } from '../lib/chat.ts'
@@ -57,6 +58,7 @@ const SHOWCASE = [
 ] as const
 
 function Intro({ name }: { name: string }) {
+  const paid = usePaid()
   const [invited, setInvited] = useState(false)
   const [copied, setCopied] = useState(false)
   return (
@@ -71,7 +73,8 @@ function Intro({ name }: { name: string }) {
         ))}
       </ul>
       <button type="button" className="today-go" onClick={() => setInvited(true)}>Tengo una invitación de entrenador</button>
-      <p className="muted">Entreno será una suscripción aparte de la de bloques. Todavía no se cobra nada.</p>
+      {paid ? <p className="muted">Entreno es una suscripción aparte de la de bloques. <To to="/perfil/cuenta">Pedir la mía</To></p>
+        : <p className="muted">Entreno será una suscripción aparte de la de bloques. Todavía no se cobra nada.</p>}
       {invited && (
         <Sheet title="Entrar con tu entrenador" onClose={() => setInvited(false)}>
           <p className="muted">Tu entrenador te invita desde su app con tu nombre de usuario. La invitación te saldrá aquí, en Entreno, para aceptarla.</p>

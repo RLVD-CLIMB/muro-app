@@ -144,36 +144,31 @@ begin
   return next is((select state from public.site_requests), 'aprobado', 'pero ve que está aprobado');
 end $$;
 
+-- Solo si ya tiene la suscripción de administrador (y no ha dicho que no): el resto, en 510
 create function tests.test_400_aprobar_a_quien_lo_lleva() returns setof text language plpgsql as $$
 declare
   mine uuid;
   found_ uuid;
-  before text[];
 begin
   perform tests.req_start();
   insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(1, 2));
   perform tests.as_user('A');
   perform public.set_ask_site_manager(true);
+  perform public.set_subscription(tests.uid('B'), '{basica,sitio}');
   perform tests.as_user('B');
   mine := public.request_site(tests.req(1), 'El mío', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1)], runs_it => true);
   found_ := public.request_site(tests.req(2), 'Lo he visto', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1, 2)]);
   return next results_eq($q$ select runs_it from public.site_requests order by id $q$, $q$ values (true), (false) $q$, 'si no dice nada, no lo lleva');
-  perform tests.as_owner();
-  select plans into before from public.subscriptions where user_id = tests.uid('B');
   perform tests.as_user('A');
   perform public.approve_site_request(tests.req(1));
   perform public.approve_site_request(tests.req(2));
   perform tests.as_owner();
   return next results_eq(format($q$ select user_id from public.site_admins where site_id = %L $q$, mine), $q$ values (tests.uid('B')) $q$, 'el que dice que lleva es suyo');
   return next results_eq(format($q$ select user_id from public.site_admins where site_id = %L $q$, found_), $q$ values (tests.uid('A')) $q$, 'el otro, del principal');
-  return next is((select plans from public.subscriptions where user_id = tests.uid('B')), before, 'su suscripción no cambia');
-  perform tests.as_user('B');
-  return next ok(not private.manages_site(mine), 'así que aún no gestiona');
   perform tests.as_user('A');
-  perform public.set_subscription(tests.uid('B'), '{basica,sitio}');
   perform public.set_ask_site_manager(false);
   perform tests.as_user('B');
-  return next ok(private.manages_site(mine), 'con la suscripción ya sí, aunque se apague la pregunta');
+  return next ok(private.manages_site(mine), 'lo gestiona, aunque se apague la pregunta');
   return next ok(not private.manages_site(found_), 'solo el suyo');
 end $$;
 

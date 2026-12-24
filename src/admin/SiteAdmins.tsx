@@ -1,21 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
-import { listAdminsOf, removeSiteAdmin } from '../data/siteAdmin.ts'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { listMembers, type Member } from '../data/members.ts'
+import { changeSiteAdmins, listAdminsOf } from '../data/siteAdmin.ts'
 import { createInviteLink } from '../data/siteInvites.ts'
-import { ask } from '../ui/ask.ts'
+import { listSubscriptions } from '../data/subscriptions.ts'
+import { missingPlan, nowRun, planNote, runNames } from '../lib/managers.ts'
+import type { Plan } from '../lib/plans.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Switch } from '../ui/Switch.tsx'
+import { toast } from '../ui/toast.ts'
+import { ManagersSheet, personOf } from './ManagersSheet.tsx'
 
-/** Quién lleva un rocódromo, invitar a alguien y quitarlo. Solo para el administrador principal. */
-export function SiteAdmins({ site }: { site: { id: string; name: string } }) {
-  const [people, setPeople] = useState<{ id: string; name: string }[] | null>(null)
+type Data = { admins: { id: string; since: string }[]; members: Member[]; plans: Map<string, Plan[]> }
+
+/** Quién lleva un rocódromo: sumar, quitar, pasárselo a otra persona o invitar a quien no tiene cuenta. Solo para el administrador principal. */
+export function SiteAdmins({ site, askedBy }: { site: { id: string; name: string }; askedBy?: string }) {
+  const me = useAuth().profile!.id
+  const [data, setData] = useState<Data | null>(null)
   const [open, setOpen] = useState<'lista' | 'invitar' | null>(null)
   const [withPlan, setWithPlan] = useState(true)
   const [link, setLink] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const load = useCallback(() => listAdminsOf(site.id).then(setPeople, (e: Error) => setError(e.message)), [site.id])
-  useEffect(() => { void load() }, [load])
+  const load = useCallback((): Promise<Data> => Promise.all([listAdminsOf(site.id), listMembers(), listSubscriptions()])
+    .then(([admins, members, plans]) => ({ admins, members, plans })), [site.id])
+  useEffect(() => { load().then(setData, (e: Error) => setError(e.message)) }, [load])
 
   function show(next: typeof open) {
     setOpen(next)
@@ -43,40 +53,42 @@ export function SiteAdmins({ site }: { site: { id: string; name: string } }) {
     await navigator.clipboard.writeText(url).then(() => setNotice('Enlace copiado'), () => setNotice('Mantén pulsado el enlace para copiarlo'))
   })
 
-  if (!people) return error && <p role="alert" className="error">{error}</p>
+  if (!data) return error && <p role="alert" className="error">{error}</p>
+  // Sin nadie apuntado, lo gestiona quien mira
+  const idsOf = ({ admins }: Data) => (admins.length ? admins.map((a) => a.id) : [me])
+  const peopleOf = (d: Data) => idsOf(d).flatMap((id) => d.members.filter((m) => m.id === id)).map((m) => personOf(m, d.plans))
+  const people = peopleOf(data)
+  const missing = missingPlan(people)
+
+  const save = ({ ids, withPlan: activate }: { ids: string[]; withPlan: string[] }) => run(async () => {
+    const before = data.admins.map((a) => a.id)
+    await changeSiteAdmins(site.id, { added: ids.filter((id) => !before.includes(id)), removed: before.filter((id) => !ids.includes(id)), withPlan: activate })
+    const fresh = await load()
+    setData(fresh)
+    show(null)
+    toast(nowRun(peopleOf(fresh), { me }))
+  })
+
   return (
     <>
       <ul className="grupo">
         <li>
-          <button type="button" className="rowlink" onClick={() => show(people.length ? 'lista' : 'invitar')}>
-            <span className="txt">Quién lo lleva<small>{people.map((p) => p.name).join(', ') || 'Nadie todavía'}</small></span>
+          <button type="button" className="rowlink" onClick={() => show('lista')}>
+            <span className="txt">Quién lo lleva<small>{runNames(people, { me })}</small></span>
           </button>
         </li>
       </ul>
+      {missing.length > 0 && <p className="error">{planNote(missing)}</p>}
       {open === 'lista' && (
-        <Sheet title="Quién lo lleva" onClose={() => { if (!busy) show(null) }}>
-          <p className="sub">Gestiona las paredes, los códigos y las personas de {site.name}.</p>
-          <ul className="grupo">
-            {people.map((p) => (
-              <li key={p.id}><span className="switch-row"><span className="txt">{p.name}</span>
-                <button type="button" className="secondary danger quitar" disabled={busy} aria-label={`Quitar a ${p.name}`} onClick={async () => {
-                  if (!await ask(`¿Quitar a ${p.name}? Dejará de gestionar ${site.name}. Su suscripción no cambia.`, 'Quitar')) return
-                  void run(async () => { await removeSiteAdmin(site.id, p.id); await load(); show(null) })
-                }}>Quitar</button></span></li>
-            ))}
-          </ul>
-          {error && <p role="alert" className="error">{error}</p>}
-          <div className="sheet-actions">
-            <button type="button" disabled={busy} onClick={() => show('invitar')}>Invitar a otra persona</button>
-            <button type="button" className="link" disabled={busy} onClick={() => show(null)}>Cerrar</button>
-          </div>
-        </Sheet>
+        <ManagersSheet title="Quién lo lleva" members={data.members} plans={data.plans} me={me} current={idsOf(data)} activate={missing.length === 0} moving
+          since={new Map(data.admins.map((a) => [a.id, a.since]))} asked={askedBy ? { id: askedBy, text: 'Lo pidió' } : undefined}
+          busy={busy} error={error} onClose={() => show(null)} onSave={save} onInvite={() => show('invitar')} />
       )}
       {open === 'invitar' && (
-        <Sheet title="Invitar a quien lo lleva" onClose={() => { if (!busy) show(null) }}>
-          <p className="sub">Un enlace para una sola persona. Al abrirlo crea su cuenta y queda como responsable de {site.name}.</p>
+        <Sheet title="Invitar a alguien sin cuenta" onClose={() => { if (!busy) show(null) }}>
+          <p className="sub">Mándale este enlace. Cuando lo abra y cree su cuenta, llevará también {site.name}. Quien ya lo lleva sigue igual.</p>
           <ul className="grupo"><Switch label="Activar su suscripción" hint="Administrador de sitio" name="Activar su suscripción" on={withPlan} disabled={busy || link !== null} onClick={() => setWithPlan(!withPlan)} /></ul>
-          <p className="muted">Si lo dejas apagado, se la activas tú cuando toque. Quien crea ahora su cuenta entra con la Básica. El enlace caduca en 7 días.</p>
+          <p className="muted">Si lo dejas apagado, se la activas tú cuando toque. El enlace vale para una sola persona y caduca en 7 días.</p>
           {link && <p className="enlace">{link}</p>}
           {notice && <p role="status" className="muted">{notice}</p>}
           {error && <p role="alert" className="error">{error}</p>}

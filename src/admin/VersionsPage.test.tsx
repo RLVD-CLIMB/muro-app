@@ -25,8 +25,8 @@ const sites = vi.hoisted(() => ({
 }))
 vi.mock('../data/sites.ts', () => sites)
 const siteAdmin = vi.hoisted(() => ({
-  listAdminsOf: vi.fn(async () => [] as { id: string; name: string }[]),
-  removeSiteAdmin: vi.fn(async (..._a: unknown[]) => {}),
+  listAdminsOf: vi.fn(async () => [] as { id: string; since: string }[]),
+  changeSiteAdmins: vi.fn(async (..._a: unknown[]) => {}),
   renameSite: vi.fn(async (..._a: unknown[]) => {}),
   listSitePeople: vi.fn(async () => [
     { id: 'u1', name: 'Nerea', walls: ['Muro de noviembre'], since: '2026-01-12T10:00:00Z' },
@@ -35,11 +35,14 @@ const siteAdmin = vi.hoisted(() => ({
   removeFromSite: vi.fn(async (..._a: unknown[]) => {}),
 }))
 vi.mock('../data/siteAdmin.ts', () => siteAdmin)
+const person = vi.hoisted(() => (id: string, name: string, over = {}) => ({ id, name, isAdmin: false, isGeneric: false, isOwner: false, joinedAt: '2026-02-01T10:00:00Z', problems: 0, firstName: null, lastName: null, nickname: null, isCoach: false, isSelfCoached: false, ...over }))
+vi.mock('../data/members.ts', () => ({ listMembers: async () => [person('yo', 'Ana', { isAdmin: true, isOwner: true }), person('i', 'Iker'), person('j', 'Jon'), person('n', 'Nerea')] }))
+vi.mock('../data/subscriptions.ts', () => ({ listSubscriptions: async () => new Map([['i', ['basica', 'sitio']], ['j', ['basica']], ['n', ['basica']]]) }))
 const requestOfSite = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => null as unknown))
 vi.mock('../data/siteRequests.ts', () => ({ requestOfSite }))
 const createInviteLink = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => 'https://app.test/llevar-rocodromo#abc'))
 vi.mock('../data/siteInvites.ts', () => ({ createInviteLink }))
-const me = vi.hoisted(() => ({ profile: { is_owner: true, is_admin: true } }))
+const me = vi.hoisted(() => ({ profile: { id: 'yo', is_owner: true, is_admin: true } }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => me }))
 const walls = vi.hoisted(() => ({ loadVersion: vi.fn() }))
 vi.mock('../data/adminApi.ts', () => api)
@@ -99,7 +102,7 @@ const old = { is_private: true, id: 'v1', site_id: 's1', name: 'Muro de mayo pas
 
 beforeEach(() => {
   vi.clearAllMocks()
-  me.profile = { is_owner: true, is_admin: true }
+  me.profile = { id: 'yo', is_owner: true, is_admin: true }
   api.listVersions.mockResolvedValue([draft, active, old])
 })
 
@@ -549,7 +552,7 @@ describe('Personas del rocódromo', () => {
   })
 
   test('quien solo lleva su rocódromo vuelve al Perfil, y no ve avisos de fotos sin borrar', async () => {
-    me.profile = { is_owner: false, is_admin: false }
+    me.profile = { id: 'yo', is_owner: false, is_admin: false }
     api.deleteWall.mockResolvedValue({ photosLeft: 2 })
     const user = userEvent.setup()
     render(<VersionsPage />)
@@ -594,19 +597,75 @@ describe('Quién lo lleva', () => {
   beforeEach(() => { Object.defineProperty(navigator, 'share', { value: share, configurable: true }) })
   afterEach(() => { Reflect.deleteProperty(navigator, 'share') })
 
-  test('sin nadie, invita con un enlace: con la suscripción o sin ella', async () => {
+  const since = '2026-12-24T10:00:00Z'
+  const row = (name: RegExp) => screen.findByRole('button', { name })
+  const sheet = () => screen.getByRole('dialog', { name: 'Quién lo lleva' })
+  const invite = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await row(/Quién lo lleva/))
+    await user.click(within(sheet()).getByRole('button', { name: 'Invitar a alguien sin cuenta' }))
+    return screen.getByRole('dialog', { name: 'Invitar a alguien sin cuenta' })
+  }
+
+  test('sin nadie apuntado lo llevas tú; sumar a otra persona te apunta también', async () => {
     const user = userEvent.setup()
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: /Quién lo lleva.*Nadie todavía/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Invitar a quien lo lleva' })
-    const plan = within(sheet).getByRole('switch', { name: 'Activar su suscripción' })
+    await user.click(await row(/Quién lo lleva.*Tú/))
+    await user.type(within(sheet()).getByRole('searchbox'), 'iker')
+    await user.click(within(sheet()).getByRole('button', { name: /Iker/ }))
+    await user.click(within(sheet()).getByRole('button', { name: 'Guardar' }))
+    expect(siteAdmin.changeSiteAdmins).toHaveBeenCalledWith('s1', { added: ['yo', 'i'], removed: [], withPlan: [] })
+  })
+
+  test('pasárselo a otra persona: se guarda de una vez y se dice quién lo lleva ahora', async () => {
+    siteAdmin.listAdminsOf.mockResolvedValueOnce([{ id: 'i', since }]).mockResolvedValueOnce([{ id: 'j', since }])
+    requestOfSite.mockResolvedValue({ id: 'r1', userId: 'n', state: 'aprobado' })
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    await user.click(await row(/Quién lo lleva.*Iker/))
+    expect(sheet()).toHaveTextContent('Administrador de sitio · desde el 24 dic')
+    expect(await within(sheet()).findByText('Lo pidió · Básica')).toBeInTheDocument()
+    await user.click(within(sheet()).getByRole('button', { name: /Iker/ }))
+    await user.type(within(sheet()).getByRole('searchbox'), 'jon')
+    await user.click(within(sheet()).getByRole('button', { name: /Jon/ }))
+    await user.click(within(sheet()).getByRole('button', { name: 'Guardar' }))
+    expect(siteAdmin.changeSiteAdmins).toHaveBeenCalledWith('s1', { added: ['j'], removed: ['i'], withPlan: ['j'] })
+    expect(await row(/Quién lo lleva.*Jon/)).toBeInTheDocument()
+    expect(document.querySelector('.toast')).toHaveTextContent('Ahora lo lleva Jon')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  test('a quien le falta la suscripción, se avisa', async () => {
+    siteAdmin.listAdminsOf.mockResolvedValueOnce([{ id: 'i', since }, { id: 'j', since }])
+    render(<VersionsPage />)
+    expect(await row(/Quién lo lleva.*Iker y Jon/)).toBeInTheDocument()
+    expect(screen.getByText('Jon todavía no puede gestionarlo: le falta la suscripción de Administrador de sitio.')).toBeInTheDocument()
+  })
+
+  test('si no se puede guardar, lo dice y no se pierde lo marcado', async () => {
+    siteAdmin.listAdminsOf.mockResolvedValueOnce([{ id: 'i', since }])
+    siteAdmin.changeSiteAdmins.mockRejectedValueOnce(new Error('Esa persona ya no tiene cuenta'))
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    await user.click(await row(/Quién lo lleva/))
+    await user.click(within(sheet()).getByRole('button', { name: /Administrador principal/ }))
+    await user.click(within(sheet()).getByRole('button', { name: 'Guardar' }))
+    expect(await within(sheet()).findByRole('alert')).toHaveTextContent('Esa persona ya no tiene cuenta')
+    expect(within(sheet()).getByRole('button', { name: /Administrador principal/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('invitar a quien no tiene cuenta: se suma a quien ya lo lleva, con la suscripción o sin ella', async () => {
+    const user = userEvent.setup()
+    render(<VersionsPage />)
+    const invitar = await invite(user)
+    expect(invitar).toHaveTextContent('Quien ya lo lleva sigue igual.')
+    const plan = within(invitar).getByRole('switch', { name: 'Activar su suscripción' })
     expect(plan).toHaveAttribute('aria-checked', 'true')
     await user.click(plan)
-    await user.click(within(sheet).getByRole('button', { name: 'Compartir enlace' }))
+    await user.click(within(invitar).getByRole('button', { name: 'Compartir enlace' }))
     expect(createInviteLink).toHaveBeenCalledWith('s1', false)
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://app.test/llevar-rocodromo#abc' }))
     // Volver a tocar comparte el mismo: no crea otro
-    await user.click(within(sheet).getByRole('button', { name: 'Compartir enlace' }))
+    await user.click(within(invitar).getByRole('button', { name: 'Compartir enlace' }))
     expect(createInviteLink).toHaveBeenCalledTimes(1)
     expect(share).toHaveBeenCalledTimes(2)
   })
@@ -615,38 +674,25 @@ describe('Quién lo lleva', () => {
     Reflect.deleteProperty(navigator, 'share')
     const user = userEvent.setup()
     render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: /Quién lo lleva/ }))
-    await user.click(screen.getByRole('button', { name: 'Compartir enlace' }))
+    await user.click(within(await invite(user)).getByRole('button', { name: 'Compartir enlace' }))
     expect(await screen.findByText('Enlace copiado')).toBeInTheDocument()
     expect(await navigator.clipboard.readText()).toBe('https://app.test/llevar-rocodromo#abc')
   })
 
-  test('con alguien, lo enseña y se puede quitar', async () => {
-    siteAdmin.listAdminsOf.mockResolvedValueOnce([{ id: 'u1', name: 'Nerea' }])
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const user = userEvent.setup()
-    render(<VersionsPage />)
-    await user.click(await screen.findByRole('button', { name: /Quién lo lleva.*Nerea/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Quién lo lleva' })
-    await user.click(within(sheet).getByRole('button', { name: 'Quitar a Nerea' }))
-    expect(siteAdmin.removeSiteAdmin).toHaveBeenCalledWith('s1', 'u1')
-    expect(await screen.findByRole('button', { name: /Quién lo lleva.*Nadie todavía/ })).toBeInTheDocument()
-  })
-
   test('quien lleva el rocódromo no lo ve: nombrar a alguien es cosa del principal', async () => {
-    me.profile = { is_owner: false, is_admin: false }
+    me.profile = { id: 'yo', is_owner: false, is_admin: false }
     render(<VersionsPage />)
     await screen.findByRole('heading', { level: 1 })
     await waitFor(() => expect(api.listVersions).toHaveBeenCalled())
     expect(screen.queryByText('Quién lo lleva')).toBeNull()
-    me.profile = { is_owner: true, is_admin: true }
+    me.profile = { id: 'yo', is_owner: true, is_admin: true }
   })
 })
 
 describe('la guía de quien lleva un rocódromo', () => {
   const open = () => screen.findByRole('dialog', { name: 'Monta tus paredes' }, { timeout: 3000 })
-  beforeEach(() => { me.profile = { is_owner: false, is_admin: false, guides_seen: [] } as typeof me.profile })
-  afterEach(() => { me.profile = { is_owner: true, is_admin: true } })
+  beforeEach(() => { me.profile = { id: 'yo', is_owner: false, is_admin: false, guides_seen: [] } as typeof me.profile })
+  afterEach(() => { me.profile = { id: 'yo', is_owner: true, is_admin: true } })
 
   test('sin paredes solo explica cómo montarlas', async () => {
     api.listVersions.mockResolvedValue([])

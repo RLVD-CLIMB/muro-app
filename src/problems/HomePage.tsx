@@ -170,7 +170,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
   const doneButton = current && shown?.is_active
     ? <Link to={donePath} data-guia={basic || !shown.is_private ? 'hecho' : undefined} className={done === current.id ? 'k-done hecho' : 'k-done'} onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
     // El día que se estrena un muro no hay nada que apuntar, pero sí que crear
-    : profile && shown?.is_active && (basic || !shown.is_private) && emptyText === NO_BLOCKS ? <Link to="/bloques/nuevo" className="k-done">Crear uno</Link>
+    : profile && basic && shown?.is_active && emptyText === NO_BLOCKS ? <Link to="/bloques/nuevo" className="k-done">Crear uno</Link>
     : <span className="k-done off" aria-disabled="true"><DoneIcon /><span>{current ? 'Solo lectura' : '¡Hecho!'}</span></span>
   // Siempre las mismas dos filas y del mismo alto, haya bloque o no: al filtrar no se mueve nada
   const head = (

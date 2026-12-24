@@ -76,6 +76,8 @@ a { color: var(--accent); }
 .wall-viewer { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; touch-action: none; }
 .wall-viewport { width: 100% !important; height: 100% !important; }
 .wall-content { width: 100% !important; height: 100% !important; }
+/* Android: el muro se mueve en su propia capa en vez de repintarse en cada fotograma. En iPhone ya va fluido y no se toca */
+@supports not (-webkit-touch-callout: none) { .wall-content.moving { will-change: transform; } }
 .wall-svg { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
 .loupe {
   position: absolute; top: 12px; left: 12px; border-radius: 50%; overflow: hidden;

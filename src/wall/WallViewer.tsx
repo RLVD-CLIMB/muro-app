@@ -15,6 +15,8 @@ export const TAP_RADIUS_PX = 40
 /** Más movimiento que esto entre pulsar y soltar es arrastrar, no tocar. */
 const TAP_SLOP_PX = 8
 const LOUPE_DELAY_MS = 300
+/** Parado este rato, el muro deja su capa y se pinta nítido al tamaño nuevo */
+const STILL_MS = 160
 
 type Props = {
   data: WallData
@@ -97,6 +99,15 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
   const zoom = useRef<ReactZoomPanPinchRef>(null)
   useEffect(() => { if (recenter) zoom.current?.resetTransform() }, [recenter])
   const press = useRef<Press | null>(null)
+  const still = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(still.current), [])
+  /** Sin capa propia, Chrome vuelve a pintar el muro entero en cada fotograma del gesto (`.wall-content.moving`) */
+  function onMove() {
+    const layer = svgRef.current?.closest('.wall-content')
+    layer?.classList.add('moving')
+    clearTimeout(still.current)
+    still.current = setTimeout(() => layer?.classList.remove('moving'), STILL_MS)
+  }
   /** Arrastre de una presa: último punto en px y si ya ha pasado de un simple toque */
   const dragging = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const [lens, setLens] = useState<{ center: Point; k: number; target: Hold | null } | null>(null)
@@ -187,7 +198,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
   return (
     <div className="wall-viewer">
       <TransformWrapper ref={zoom} {...zoomOptions(Boolean(onHoldTap || onTap))} panning={{ excluded: ['hold-drag'] }}
-        onTransformed={(_ref, state) => onZoomChange?.(state.scale > 1.01)}>
+        onTransformed={(_ref, state) => { onMove(); onZoomChange?.(state.scale > 1.01) }}>
         <TransformComponent wrapperClass="wall-viewport" contentClass="wall-content">
           <svg
             ref={svgRef}

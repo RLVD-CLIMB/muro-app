@@ -75,4 +75,16 @@ describe('letras de salida y top', () => {
     expect(badge(ell, 'start', 10).querySelector('[data-badge]')!.getAttribute('transform')).toBe('translate(100 168)')
     expect(badge(poly, 'top', 10).querySelector('[data-badge]')!.getAttribute('transform')).toBe('translate(30 18)')
   })
+
+  test('la máscara solo abarca la presa y su trazo: si cubre el muro, cada toque lo repinta entero', () => {
+    const c = svg(<HoldShapeView shape={ellipse} role="hand" />)
+    const at = (el: Element) => ['x', 'y', 'width', 'height'].map((k) => Number(el.getAttribute(k)))
+    const [x, y, w, h] = at(c.querySelector('mask')!) as [number, number, number, number]
+    expect(x).toBeLessThan(40)
+    expect(y).toBeLessThan(50)
+    expect(x + w).toBeGreaterThan(60)
+    expect(y + h).toBeGreaterThan(70)
+    expect(Math.max(w, h)).toBeLessThan(700)
+    expect(at(c.querySelector('mask rect')!)).toEqual([x, y, w, h])
+  })
 })

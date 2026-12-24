@@ -12,6 +12,18 @@ function above(shape: HoldShape, gap: number) {
   return { x: top.x, y: top.y - gap }
 }
 
+/** Sitio para el trazo alrededor de la presa, en px de la foto: 2,5 px de pantalla son unos 30 con la pared entera */
+const ROOM = 300
+
+/** La presa con su trazo: lo que se repinta al marcarla */
+function around(shape: HoldShape) {
+  const r = shape.type === 'ellipse' ? Math.max(shape.rx, shape.ry) : 0
+  const xs = shape.type === 'ellipse' ? [shape.cx - r, shape.cx + r] : shape.points.map((p) => p.x)
+  const ys = shape.type === 'ellipse' ? [shape.cy - r, shape.cy + r] : shape.points.map((p) => p.y)
+  const x = Math.min(...xs) - ROOM, y = Math.min(...ys) - ROOM
+  return { x, y, width: Math.max(...xs) + ROOM - x, height: Math.max(...ys) + ROOM - y }
+}
+
 /** Solo la geometría (para recortes y máscaras). */
 export function ShapeGeometry({ shape, ...rest }: { shape: HoldShape } & React.SVGProps<SVGElement>) {
   if (shape.type === 'ellipse') {
@@ -37,9 +49,24 @@ export function shapePath(shape: HoldShape): string {
 
 /** Contorno de una presa con el color de su rol (el pie, además, discontinuo). */
 /** Trazo fino por fuera de la presa: se dibuja doble y una máscara oculta la mitad que cae encima, para no tapar presas pequeñas. */
-/** Contorno neutro de varias presas sin marcar en UN solo trazo: 474 elementos SVG sueltos hacían lento el zoom en móviles modestos. */
+/** Lado de una zona, en px de la foto (unos 40 px de pantalla con la pared entera) */
+const ZONE = 500
+
+/**
+ * Contorno neutro de las presas sin marcar, juntas por zonas. Sueltas (474 elementos) hacían lento el zoom en móviles
+ * modestos; y todas en un solo trazo, cada toque volvía a pintar el muro entero en vez de solo esa zona.
+ */
 export function NeutralHolds({ shapes }: { shapes: readonly HoldShape[] }) {
-  return <path data-neutral d={shapes.map(shapePath).join('')} fill="none" stroke={NEUTRAL} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+  const zones = new Map<string, string>()
+  for (const s of shapes) {
+    const at = s.type === 'ellipse' ? { x: s.cx, y: s.cy } : s.points[0]!
+    const zone = `${Math.floor(at.x / ZONE)},${Math.floor(at.y / ZONE)}`
+    zones.set(zone, (zones.get(zone) ?? '') + shapePath(s))
+  }
+  // En orden fijo: si marcar una presa cambiara el orden, React movería los trazos y se repintarían todos
+  return [...zones].sort(([a], [b]) => (a < b ? -1 : 1)).map(([zone, d]) => (
+    <path key={zone} data-neutral d={d} fill="none" stroke={NEUTRAL} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+  ))
 }
 
 const OUTER = 1.5
@@ -65,11 +92,12 @@ export const HoldShapeView = memo(function HoldShapeView({ shape, role, badge, g
   }
   if (role) {
     const st = ROLE_STYLE[role]
+    const area = around(shape)
     const at = badge && LETTER[role] ? above(shape, badge * 1.2) : null
     return (
       <g data-role={role}>
-        <mask id={maskId} maskUnits="userSpaceOnUse" x={-1e6} y={-1e6} width={2e6} height={2e6}>
-          <rect x={-1e6} y={-1e6} width={2e6} height={2e6} fill="#fff" />
+        <mask id={maskId} maskUnits="userSpaceOnUse" {...area}>
+          <rect {...area} fill="#fff" />
           <ShapeGeometry shape={shape} fill="#000" />
         </mask>
         <g mask={`url(#${maskId})`}>

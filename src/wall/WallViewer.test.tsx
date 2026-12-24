@@ -56,16 +56,26 @@ describe('WallViewer', () => {
     expect(container.querySelector('image[data-layer="color"]')).toBeNull()
   })
 
-  test('en modo edición se ven todas las presas: las sin marcar, en un solo trazo', () => {
-    const { container } = render(<WallViewer data={data} roles={{}} showAllHolds imageUrl={imageUrl} />)
-    const neutral = [...container.querySelectorAll('path[data-neutral]')] // uno por panel: p1 tiene 2 presas y p2, 1
-    expect(neutral.map((n) => n.getAttribute('d')!.match(/M/g)!.length)).toEqual([2, 1])
+  const neutral = (c: HTMLElement) => [...c.querySelectorAll('path[data-neutral]')]
+  const holdsIn = (paths: Element[]) => paths.reduce((n, p) => n + p.getAttribute('d')!.match(/M/g)!.length, 0)
+
+  test('en modo edición se ven todas las presas: las sin marcar, juntas por zonas', () => {
+    const near = { ...data, holds: [...data.holds, hold('h4', 'p1', 230, 330)] }
+    const { container } = render(<WallViewer data={near} roles={{}} showAllHolds imageUrl={imageUrl} />)
+    expect(holdsIn(neutral(container))).toBe(4)
+    expect(neutral(container)).toHaveLength(3) // h1 y h4 están juntas; h2, en otra zona; h3, en el otro panel
     expect(container.querySelectorAll('[data-hold]')).toHaveLength(0)
   })
 
-  test('una presa marcada sale del trazo común y se dibuja aparte', () => {
-    const { container } = render(<WallViewer data={data} roles={{ h1: 'hand' }} showAllHolds imageUrl={imageUrl} />)
-    expect(container.querySelector('path[data-neutral]')!.getAttribute('d')!.match(/M/g)).toHaveLength(1) // en p1 solo queda h2
+  test('una presa marcada sale del trazo de su zona y se dibuja aparte; las demás zonas ni se tocan', () => {
+    const near = { ...data, holds: [...data.holds, hold('h4', 'p1', 230, 330)] }
+    const { container, rerender } = render(<WallViewer data={near} roles={{}} showAllHolds imageUrl={imageUrl} />)
+    const before = neutral(container), paths = before.map((n) => n.getAttribute('d'))
+    rerender(<WallViewer data={near} roles={{ h1: 'hand' }} showAllHolds imageUrl={imageUrl} />)
+    const after = neutral(container)
+    expect(after).toEqual(before) // los mismos elementos: no se rehacen
+    expect(after.map((n, i) => n.getAttribute('d') === paths[i])).toEqual([false, true, true])
+    expect(holdsIn(after)).toBe(3)
     expect(container.querySelectorAll('[data-hold]')).toHaveLength(1)
   })
 
@@ -159,6 +169,19 @@ describe('WallViewer', () => {
     fireEvent.pointerUp(svg, { clientX: 205, clientY: 300 })
     expect(onHoldTap).not.toHaveBeenCalled()
   })
+})
+
+test('mientras se mueve, el muro va en su propia capa; al parar la suelta y se vuelve a pintar nítido', () => {
+  vi.useFakeTimers()
+  try {
+    const { container } = render(<WallViewer data={data} roles={{}} imageUrl={imageUrl} />)
+    const content = container.querySelector('.wall-content')!
+    expect(content).not.toHaveClass('moving')
+    act(() => { fireEvent.wheel(container.querySelector('.wall-viewport')!, { deltaY: -100, ctrlKey: true }) })
+    expect(content).toHaveClass('moving')
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(content).not.toHaveClass('moving')
+  } finally { vi.useRealTimers() }
 })
 
 describe('zoomOptions', () => {

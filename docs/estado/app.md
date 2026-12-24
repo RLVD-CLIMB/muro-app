@@ -149,7 +149,7 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Publicado con «Pedir código» (encendido; lo cambia solo el administrador principal en Administración), los siete arreglos de la revisión y las migraciones `20270111100000`, `20270111110000` y `20270112100000`. Ensayadas antes en una transacción deshecha; perfiles, bloques, ascensiones y accesos quedaron idénticos, y pasan todos los tests de base.
 - Falta: probar la app publicada en iPhone con una cuenta real.
 
-## Aviso del carril Detector (2026-12-24, en `carril/detector`, sin publicar)
+## Aviso del carril Detector (publicado el 2026-12-24, `c49a98f`)
 - `saveHolds` (`src/data/adminApi.ts`): `HoldInUseError` dice ahora qué presas están en bloques (`holdIds`), y el editor de presas las devuelve solas.
 - **Elegir presas con el dedo** (`WallViewer.tsx` con `loupe`, `ProblemEditorPage.tsx`, `HoldEditor.tsx`, texto de la guía `crear-tocar`), aprobado por el usuario:
   - Con dos dedos no hay lupa ni marcas. Antes, el segundo dedo no cancelaba el temporizador del primero: la lupa saltaba al pellizcar y un dedo quieto marcaba una presa. La lupa espera 0,5 s (antes 0,3).

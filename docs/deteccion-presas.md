@@ -342,7 +342,7 @@ Ojo con las etiquetas: en `muro-2026-11`, `examen-pared-nueva` y `spraywall-nino
 
 **Alternativa medida, sin modelo nuevo: señalar en vez de borrar.** De las 10 detecciones con menor confianza de cada pared, 72 de 210 son falsas (una de cada tres, el 39 % de todas las falsas). El clasificador, usado igual, encuentra 65. De ahí sale «Revisar dudosas».
 
-## «Revisar dudosas» (2026-12-24, sin publicar)
+## «Revisar dudosas» (publicado el 2026-12-24)
 Opción «Dudosas» del botón «+» del editor de presas. Vuelve a pasar el detector por la foto de cada panel, coge las 10 aceptadas con menor confianza (`REVIEW_PER_PANEL`, `leastSure` en `postprocess.ts`) y las empareja con las presas ya marcadas: la que tiene el centro dentro de la detección y más cerca del suyo. Luego pregunta por cada una, ampliada en la lupa: «Sí» o «No, borrar». No guarda sola y cada borrado se deshace.
 - No guarda confianzas en la base: por eso sirve también para paredes antiguas. Repetirlo vuelve a preguntar por las que se dejaron.
 - Una detección cuya presa ya se borró no se pregunta, ni se sustituye por la siguiente: la medida es sobre las 10 primeras.

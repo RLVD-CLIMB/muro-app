@@ -49,7 +49,7 @@ En el proyecto que toca (el de pruebas para `spraywall-chat-pruebas`, el de verd
 
 | Nombre | Qué se pega |
 |---|---|
-| `R2_URL` | La dirección «S3 API» que sale en **Settings** del almacén. Termina en el nombre del almacén y lleva `.eu.` en medio |
+| `R2_URL` | La dirección «S3 API» del almacén (en **Settings**), con esta forma: `https://<número de cuenta>.eu.r2.cloudflarestorage.com/spraywall-chat`. Al crear la llave también sale, sin el nombre del final: se añade a mano |
 | `R2_KEY_ID` | «Access Key ID» |
 | `R2_SECRET` | «Secret Access Key» |
 

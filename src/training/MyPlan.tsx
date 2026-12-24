@@ -29,6 +29,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
   const { details, marks, exercises, error, reload, refresh, allDays, logOf, move } = useTrainingData(plans, clientId)
   const [editing, setEditing] = useState(false)
   const [chosen, setChosen] = useState<string>()
+  const [made, setMade] = useState<string>() // el que ha salido de cambiar los días: puede empezar el lunes que viene
   const [view, setView] = useState<'agenda' | 'calendario'>('agenda')
   // El día abierto desde «Plan» va al historial; el que llega de «Hoy» ya tiene detrás su pantalla
   const [picked, setPicked] = useBackable('dia')
@@ -41,7 +42,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
 
   if (error && !details) return <p role="alert" className="error">{error}</p>
   if (!details) return <p className="muted" aria-busy="true">Cargando…</p>
-  const plan = plans.find((p) => p.id === chosen) ?? currentPlan(plans, ends, today)
+  const plan = (editing ? plans.find((p) => p.id === made && details.has(p.id)) : undefined) ?? plans.find((p) => p.id === chosen) ?? currentPlan(plans, ends, today)
   const detail = plan && details.get(plan.id)
   if (!plan || !detail) return <p className="muted">Todavía no tienes ningún plan.</p>
 
@@ -91,7 +92,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
       )}
       {editing ? (
         <PlanEdit detail={detail} me={clientId!} today={today} weeks={weeks} onChanged={refresh} onMore={onEdit!}
-          onReplaced={() => { setEditing(false); setChosen(undefined); onReplaced?.() }}
+          onReplaced={(id) => { setMade(id); setChosen(undefined); onReplaced?.() }}
           done={new Set(weeks.flatMap((w) => w.sessions).filter((s) => s.done).map((s) => s.scheduledDate))} />
       ) : day ? (
         <>

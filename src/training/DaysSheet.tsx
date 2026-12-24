@@ -7,7 +7,7 @@ import { moveDays, rebuild } from './replacePlan.ts'
 
 /** Qué días se entrena. Si el plan lo preparó la app, pregunta si rehacerlo entero. */
 export function DaysSheet({ detail, me, today, done, onClose, onChanged }: {
-  detail: PlanDetail; me: string; today: string; done: Set<string>; onClose: () => void; onChanged: () => void
+  detail: PlanDetail; me: string; today: string; done: Set<string>; onClose: () => void; onChanged: (id?: string) => void
 }) {
   const now = [...new Set(detail.sessions.filter((s) => s.week === null).map((s) => s.weekday))].sort((a, b) => a - b)
   const [days, setDays] = useState(now)

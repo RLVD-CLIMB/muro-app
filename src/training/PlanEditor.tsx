@@ -90,6 +90,9 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   const block = blocks.find((b) => b.id === blockId) ?? blocks[0]
   const totalWeeks = blocks.reduce((n, b) => n + b.weeks, 0)
   const custom = block && week !== null && block.custom_weeks.includes(week)
+  const follows = week !== null && !custom
+  // Dónde sale este plan en la lista
+  const list = `/entreno?tab=planes${coach && !plan.client_id && !plan.group_id ? '&ver=plantillas' : ''}`
   const shownSessions = block ? sessions.filter((s) => s.block_id === block.id && s.week === (custom ? week : null)) : []
   const name = plan.client_id && plan.client_id !== me ? data?.names.get(plan.client_id) ?? 'Tu cliente' : null
   const who = plan.group_id ? `Grupo ${data?.groups.find((g) => g.id === plan.group_id)?.name ?? ''}`.trim() : plan.client_id === me ? 'mí' : name
@@ -107,6 +110,11 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   })
   // Retocar una semana: copia la semana tipo para cambiarla solo ahí
   const retouch = (b: PlanBlock, n: number) => run(async () => { await retouchWeek(detail, b, n) })
+  /** Una semana que sigue la tipo se ve igual; para tocar uno de sus días hay que copiarla antes. */
+  const onDay = async (then: () => void) => {
+    if (!follows) return then()
+    if (await ask(`La semana ${week} es igual que la semana tipo. ¿La cambias solo aquí?`, 'Retocar esta semana')) await retouch(block!, week)
+  }
   const unretouch = (b: PlanBlock, n: number) => run(async () => {
     for (const s of sessions.filter((x) => x.block_id === b.id && x.week === n)) await deleteSession(s.id)
     await saveBlock({ custom_weeks: b.custom_weeks.filter((w) => w !== n) }, b.id)
@@ -155,7 +163,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   return (
     <main className="narrow training plan-editor">
       <div className="nav-top">
-        <BackLink to="/entreno?tab=planes" label="Planes" />
+        <BackLink to={list} label="Planes" />
         <button type="button" className="icon-btn" aria-label="Más opciones del plan" onClick={() => setPanel('menu')}>⋯</button>
       </div>
       <h1>{plan.name}</h1>
@@ -207,37 +215,35 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
               ))}
             </div>
             {sessions.length === 0 && <p className="warn">Toca + en un día para poner su primera sesión.</p>}
-            {week !== null && !custom && (
+            {follows && (
               <p className="muted">La semana {week} sigue la semana tipo.{' '}
-                <button type="button" className="link" disabled={busy} onClick={() => retouch(block, week)}>Retocar esta semana</button></p>
+                <button type="button" className="link" disabled={busy} onClick={() => retouch(block, week!)}>Retocar esta semana</button></p>
             )}
             {custom && (
               <p className="muted">Semana {week} retocada.{' '}
                 <button type="button" className="link" disabled={busy} onClick={() => unretouch(block, week!)}>Volver a la semana tipo</button></p>
             )}
-            {(week === null || custom) && (
-              <ul className="daylist" aria-label="Días">
-                {WEEKDAYS.map((day, wd) => {
-                  const on = shownSessions.filter((s) => s.weekday === wd)
-                  return (
-                    <li key={day}>
-                      <span aria-label={day}>{day === 'Miércoles' ? 'X' : day[0]}</span>
-                      <div>
-                        {on.map((s) => (
-                          <button key={s.id} type="button" title={kindLabel(s.kind)} onClick={() => openSession(s.id)}>
-                            <span className="ex-thumb" {...kindProps(s.kind)} aria-hidden="true"><KindIcon kind={s.kind} /></span>
-                            <span className="dos"><b>{s.title}</b><small>{sessionLine(detail.exercises.filter((e) => e.session_id === s.id))}</small></span>
-                          </button>
-                        ))}
-                        {on.length === 0 && <small className="muted">Descanso</small>}
-                      </div>
-                      <button type="button" className="add" aria-label={`Añadir al ${day.toLowerCase()}`} disabled={busy}
-                        onClick={() => (sessions.length ? setAdding(wd) : void addSession(wd, null))}>+</button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            <ul className="daylist" aria-label="Días">
+              {WEEKDAYS.map((day, wd) => {
+                const on = shownSessions.filter((s) => s.weekday === wd)
+                return (
+                  <li key={day}>
+                    <span aria-label={day}>{day === 'Miércoles' ? 'X' : day[0]}</span>
+                    <div>
+                      {on.map((s) => (
+                        <button key={s.id} type="button" title={kindLabel(s.kind)} onClick={() => void onDay(() => openSession(s.id))}>
+                          <span className="ex-thumb" {...kindProps(s.kind)} aria-hidden="true"><KindIcon kind={s.kind} /></span>
+                          <span className="dos"><b>{s.title}</b><small>{sessionLine(detail.exercises.filter((e) => e.session_id === s.id))}</small></span>
+                        </button>
+                      ))}
+                      {on.length === 0 && <small className="muted">Descanso</small>}
+                    </div>
+                    <button type="button" className="add" aria-label={`Añadir al ${day.toLowerCase()}`} disabled={busy}
+                      onClick={() => void onDay(() => (sessions.length ? setAdding(wd) : void addSession(wd, null)))}>+</button>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
         )}
       </section>
@@ -263,7 +269,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
               })}>{coach ? 'Duplicar plantilla' : 'Duplicar plan'}</button>
             )}
             <button type="button" className="secondary danger" disabled={busy}
-              onClick={async () => { if (await ask(`¿Borrar el plan «${plan.name}»?`, 'Borrar plan')) void run(async () => { await deletePlan(plan.id); navigate('/entreno?tab=planes', { replace: true }) }) }}>
+              onClick={async () => { if (await ask(`¿Borrar el plan «${plan.name}»?`, 'Borrar plan')) void run(async () => { await deletePlan(plan.id); navigate(list, { replace: true }) }) }}>
               Borrar plan…
             </button>
           </div>

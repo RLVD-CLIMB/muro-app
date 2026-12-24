@@ -178,8 +178,8 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
 
   const mode = data && coach && trains && (!view || current === 'planes') && (
     <div className="seg mode" role="group" aria-label="Mi entreno o mis clientes">
-      <button type="button" aria-pressed={!inClients} onClick={() => go('hoy')}>Mi entreno</button>
-      <button type="button" aria-pressed={inClients} onClick={() => go('resumen')}>Mis clientes</button>
+      <button type="button" aria-pressed={!inClients} onClick={() => { if (inClients) go('hoy') }}>Mi entreno</button>
+      <button type="button" aria-pressed={inClients} onClick={() => { if (!inClients) go('resumen') }}>Mis clientes</button>
     </div>
   )
 

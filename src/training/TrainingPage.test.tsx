@@ -775,8 +775,14 @@ test('el entrenador que además entrena cambia entre su entreno y sus clientes',
   expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Mis clientes' }))
   expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Hoy', 'Clientes', 'Mensajes', 'Planes'])
+  // Ya se está en «Mis clientes»: pulsarlo no saca de donde se estaba
+  await user.click(screen.getByRole('tab', { name: 'Clientes' }))
+  await user.click(screen.getByRole('button', { name: 'Mis clientes' }))
+  expect(screen.getByRole('tab', { name: 'Clientes' })).toHaveAttribute('aria-selected', 'true')
   await user.click(screen.getByRole('button', { name: 'Mi entreno' }))
-  expect(screen.getByRole('tab', { name: 'Hoy' })).toBeInTheDocument()
+  await user.click(screen.getByRole('tab', { name: 'Marcas' }))
+  await user.click(screen.getByRole('button', { name: 'Mi entreno' }))
+  expect(screen.getByRole('tab', { name: 'Marcas' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('quien se entrena solo edita sus planes y ejercicios desde Plan', async () => {
@@ -945,6 +951,29 @@ test('cambiar los días de un plan hecho por la app pregunta si reestructurarlo'
   await user.click(within(ask).getByRole('button', { name: 'No, solo cambiar los días' }))
   await waitFor(() => expect(api.saveSession.mock.calls.map((c) => (c[0] as { weekday: number }).weekday)).toEqual([0, 2, 4]))
   expect(api.savePlan).toHaveBeenCalledWith({ name: 'Temporada', start_date: '2027-01-04', client_id: 'u1', group_id: null })
+})
+
+test('al guardar los días de entreno se sigue editando, ya con el plan nuevo a la vista', async () => {
+  const user = userEvent.setup()
+  // Lo hecho esta semana se queda en el plan viejo: el nuevo empieza el lunes que viene
+  api.getAthlete.mockResolvedValue(null)
+  await editing(user)
+  api.listSessionLogs.mockResolvedValue([{ ...doneLog, date: '2027-01-06' }])
+  const next = { ...plan, owner_id: 'u1', id: 'nuevo', name: 'Días nuevos', start_date: '2027-01-11' }
+  await user.click(screen.getByRole('button', { name: 'Días de entreno' }))
+  const sheet = screen.getByRole('dialog', { name: 'Días de entreno' })
+  await user.click(within(sheet).getByRole('button', { name: 'Viernes' }))
+  api.listPlans.mockResolvedValue([{ ...plan, owner_id: 'u1' }, next])
+  api.getPlan.mockImplementation(async (id: string) => (id === 'nuevo'
+    ? { plan: next, blocks: [{ ...detail.blocks[0], id: 'b2' }], sessions: [{ ...detail.sessions[0], id: 'n1', block_id: 'b2', weekday: 4, title: 'Dedos en viernes' }], exercises: [] }
+    : { ...detail, plan: { ...plan, owner_id: 'u1' }, blocks: [{ ...detail.blocks[0], weeks: 1 }] }))
+  await user.click(within(sheet).getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByRole('button', { name: 'Viernes 15: Dedos en viernes, cambiar' })).toBeInTheDocument()
+  // Al terminar se ve lo de siempre: la semana en la que se está
+  await user.click(screen.getByRole('button', { name: 'Terminar de editar' }))
+  expect(screen.getByRole('region', { name: 'Esta semana' })).toBeInTheDocument()
+  api.getPlan.mockReset()
 })
 
 test('el jueves pregunta por la roca y deja el viernes libre sin perder lo ya hecho', async () => {

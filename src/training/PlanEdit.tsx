@@ -28,8 +28,8 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore, on
   detail: PlanDetail; me: string; today: string; weeks: { monday: string; name: string }[]
   /** Los días (según el plan) con una sesión hecha. */
   done: Set<string>; onChanged: () => void; onMore: () => void
-  /** El plan se ha sustituido por otro nuevo. */
-  onReplaced: () => void
+  /** El plan se ha sustituido por otro nuevo: su id. */
+  onReplaced: (id?: string) => void
 }) {
   const navigate = useNavigate()
   const [pick, setPick] = useState<Day | null>(null)
@@ -146,7 +146,7 @@ export function PlanEdit({ detail, me, today, weeks, done, onChanged, onMore, on
           <button type="button" className="link" onClick={() => setPhase(null)}>Cancelar</button>
         </Sheet>
       )}
-      {days && <DaysSheet detail={detail} me={me} today={today} done={done} onClose={() => setDays(false)} onChanged={() => { setDays(false); onReplaced() }} />}
+      {days && <DaysSheet detail={detail} me={me} today={today} done={done} onClose={() => setDays(false)} onChanged={(id) => { setDays(false); onReplaced(id) }} />}
       {templates && (
         <Sheet title="Plantillas" onClose={() => setTemplates(false)}>
           <p className="muted">Se crea un plan nuevo que luego puedes cambiar.</p>

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { choose } from '../test/menu.ts'
 
 const api = vi.hoisted(() => ({
@@ -26,9 +26,10 @@ vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
 const { PlanEditor } = await import('./PlanEditor.tsx')
 
+function Donde() { const l = useLocation(); return <output data-testid="donde">{l.pathname + l.search}</output> }
 const renderAt = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/entreno/planes/:id" element={<PlanEditor today="2027-01-06" />} /><Route path="/entreno" element={<p>Entreno</p>} /></Routes>
+    <Routes><Route path="/entreno/planes/:id" element={<PlanEditor today="2027-01-06" />} /><Route path="/entreno" element={<Donde />} /></Routes>
   </MemoryRouter>,
 )
 
@@ -188,4 +189,33 @@ test('editar la fase: las semanas se pueden borrar y reescribir, el nombre sigue
   await user.click(within(sheet).getByRole('button', { name: 'Guardar' }))
   expect(api.saveBlock).toHaveBeenCalledWith({ name: 'Resistencia', goal: 'resistencia', weeks: 8, custom_weeks: [] }, 'b')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('una semana sin retocar enseña lo de la semana tipo, y al tocar un día ofrece cambiarla solo ahí', async () => {
+  const user = userEvent.setup()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: 'Semana 2' }))
+  const days = within(screen.getByRole('list', { name: 'Días' }))
+  expect(days.getAllByRole('listitem')[0]).toHaveTextContent('LDedos máx1 ejercicio')
+  // Sin aceptar no se toca nada, ni se abre la sesión de la semana tipo creyendo que es la de esa semana
+  await user.click(days.getByRole('button', { name: /Dedos máx/ }))
+  expect(screen.getByRole('heading', { name: 'Temporada' })).toBeInTheDocument()
+  expect(api.saveSession).not.toHaveBeenCalled()
+  await user.click(days.getByRole('button', { name: 'Añadir al martes' }))
+  expect(api.saveSession).toHaveBeenCalledWith(expect.objectContaining({ block_id: 'b', week: 2, weekday: 0, title: 'Dedos máx' }))
+  expect(api.saveBlock).toHaveBeenLastCalledWith({ custom_weeks: [2] }, 'b')
+  confirm.mockRestore()
+})
+
+test.each([['una plantilla', null, '/entreno?tab=planes&ver=plantillas'], ['el plan de un cliente', 'c', '/entreno?tab=planes']])('al borrar %s se vuelve a su lista', async (_, client_id, list) => {
+  const user = userEvent.setup()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  api.getPlan.mockResolvedValue({ ...detail, plan: { ...detail.plan, client_id } })
+  renderAt('/entreno/planes/p')
+  await user.click(await screen.findByRole('button', { name: 'Más opciones del plan' }))
+  await user.click(screen.getByRole('button', { name: 'Borrar plan…' }))
+  expect(await screen.findByTestId('donde')).toHaveTextContent(list)
+  expect(api.deletePlan).toHaveBeenCalledWith('p')
+  confirm.mockRestore()
 })

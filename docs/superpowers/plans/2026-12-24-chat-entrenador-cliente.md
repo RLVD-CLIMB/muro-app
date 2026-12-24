@@ -71,7 +71,7 @@ Cuatro entregas. Cada una se puede publicar sola y deja el chat funcionando.
 ## Entrega 1 · La conversación
 
 ### Tarea 1: la base
-**Archivos:** `supabase/migrations/<siguiente>_chat.sql`; prueba `supabase/tests/460-chat.test.sql`.
+**Archivos:** `supabase/migrations/<siguiente>_chat.sql`; prueba `supabase/tests/490-chat.test.sql`.
 
 **Produce**
 - `messages`: `reply_to uuid`, `at_second numeric(5,2)` (0 a 600, solo con `reply_to`), `edited_at`, `deleted_at`, `coach_reaction text`, `client_reaction text` (una de las seis). `reply_to` es una clave a `(id, coach_id, client_id)`: solo se cita dentro de la misma conversación. Un mensaje eliminado puede estar vacío.

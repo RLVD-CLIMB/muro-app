@@ -12,7 +12,7 @@ begin
     ('61000000-0000-0000-0000-000000000004', tests.uid('B'), tests.uid('A'), tests.uid('A'), 'Otra conversación', '[]', now());
 end $$;
 
-create function tests.test_460_responder() returns setof text language plpgsql as $$
+create function tests.test_490_responder() returns setof text language plpgsql as $$
 begin
   perform tests.chat_base();
   perform tests.as_user('B');
@@ -38,7 +38,7 @@ begin
     values (tests.uid('B'), tests.uid('C'), 'x', now()) $q$, '42501', null, 'lo que pone la base no se manda');
 end $$;
 
-create function tests.test_460_cambiar() returns setof text language plpgsql as $$
+create function tests.test_490_cambiar() returns setof text language plpgsql as $$
 begin
   perform tests.chat_base();
   perform tests.as_user('C');
@@ -65,7 +65,7 @@ begin
   return next throws_ok($q$ select public.react_message('61000000-0000-0000-0000-000000000001', '👍') $q$, '42501', null, 'a lo eliminado no se reacciona');
 end $$;
 
-create function tests.test_460_nadie_mas() returns setof text language plpgsql as $$
+create function tests.test_490_nadie_mas() returns setof text language plpgsql as $$
 begin
   perform tests.chat_base();
   perform tests.as_user('C');
@@ -86,7 +86,7 @@ begin
   return next throws_ok($q$ select public.delete_message('61000000-0000-0000-0000-000000000003') $q$, '42501', null, 'sin cuenta, nada');
 end $$;
 
-create function tests.test_460_terminado() returns setof text language plpgsql as $$
+create function tests.test_490_terminado() returns setof text language plpgsql as $$
 begin
   perform tests.chat_base();
   update public.coach_clients set status = 'terminado' where client_id = tests.uid('C');

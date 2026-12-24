@@ -1,6 +1,6 @@
 # Chat entrenador–cliente: plan
 
-Estado: **aprobado el 2026-12-24.** Entrega 1 (tareas 1–5) programada en `carril/entreno`, sin publicar y sin sus dos migraciones aplicadas (la segunda, `chat_leido`, va después de la app). Las entregas 2–4 esperan a R2, a la prueba en iPhone y a los avisos.
+Estado: **aprobado el 2026-12-24.** Entrega 1 (tareas 1–5) publicada ese día (`50e8b73`), con sus dos migraciones aplicadas. Las entregas 2–4 esperan a R2, a la prueba en iPhone y a los avisos.
 
 > **Para quien lo programe:** usar `superpowers:executing-plans` (o `subagent-driven-development`) tarea a tarea. Los pasos llevan casillas `- [ ]`.
 

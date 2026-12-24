@@ -6,7 +6,7 @@ Rama `carril/entreno`, carpeta `../muro-entreno`. Actualizado: 2026-12-24. Antes
 Entrenador y autoentrenados: planes → bloques → semana tipo (o semana retocada) → sesiones → ejercicios con prescripción. Calendario día/semana/mes, sesión con temporizador, marcas y tests máximos, cargas en % del último test, panel del entrenador con cumplimiento, comentarios y chat en vivo. Boulders del muro dentro de las sesiones.
 
 ## Estado
-Publicado en `main` y en Cloudflare hasta `4355496` (2026-12-24), con las tandas 2 y 3 de abajo. Antes, hasta `897e868` (2026-12-23): sesión con temporizador, «Hoy» del entrenador, grupos, cuestionarios del entrenador, adjuntos en el chat, estilo Cristal y figura 3D de los ejercicios (`personaje-3d.md`).
+Publicado en `main` y en Cloudflare hasta `50e8b73` (2026-12-24, tarde), con la entrega 1 del chat; las tandas 2 y 3 de abajo, en `4355496` esa mañana. Antes, hasta `897e868` (2026-12-23): sesión con temporizador, «Hoy» del entrenador, grupos, cuestionarios del entrenador, adjuntos en el chat, estilo Cristal y figura 3D de los ejercicios (`personaje-3d.md`).
 
 **Siete fallos arreglados (2026-12-23), con el commit «Entreno: siete fallos arreglados…». Sin probar en iPhone.**
 1. «Mover sesiones» del entrenador abre el día saltado y la pasa a otro día (hoy y los seis siguientes). Usa `move_session`, migración `20270114120000_mover_sesion.sql`, aplicada en `muro-dev` el 2026-12-23. En `spraywall-pruebas` (versión `rediseno`) no está: allí el botón dirá «No se pudo mover la sesión».
@@ -36,11 +36,12 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - Diferencias con la maqueta, a propósito: sin «+» delante de los kilos; en «De clientes», la fila abre el plan y «Asignar» es un botón aparte; en «Asignar» se desliza la lista y no la hoja.
 - Sin probar en Safari ni en iPhone: arrastrar para ordenar y el teclado al escribir un número.
 
-**Chat, entrega 1 «La conversación»: hecha el 2026-12-24, SIN publicar.**
-- **Base, en dos migraciones y en este orden:**
-  1. `20270119100000_chat.sql` (responder, segundo, editar, eliminar, reaccionar, «escribiendo…»), **antes** que la app. Solo añade.
-  2. `20270119110000_chat_leido.sql` (ver hasta dónde ha leído el otro: ✓✓), **después** de publicar la app. La versión publicada hoy lee `message_reads` sin decir de quién y daría por sin leer mensajes ya leídos. Mientras falte, la app nueva enseña ✓.
-  - Ensayadas en la base de pruebas: `490-chat` 44/44, `200` 81/81, `280` 20/20; `490-chat` con la primera sola solo falla en lo que añade la segunda. En `muro-dev` no están. Al aplicarlas: `npm run db:types` y quitar el `db()` sin tipos de `src/data/chat.ts`.
+**Chat, entrega 1 «La conversación»: PUBLICADA el 2026-12-24 (`50e8b73`).**
+- **Base, en dos migraciones, aplicadas en `muro-dev` el 2026-12-24 (al hacerlo no había ningún mensaje):**
+  1. `20270119100000_chat.sql` (responder, segundo, editar, eliminar, reaccionar, «escribiendo…»), antes que la app. Solo añade.
+  2. `20270119110000_chat_leido.sql` (ver hasta dónde ha leído el otro: ✓✓), después de publicarla: la versión anterior lee `message_reads` sin decir de quién y daría por sin leer mensajes ya leídos. A quien la tenga abierta le pasa hasta que recargue.
+  - Ensayadas en la base de pruebas: `490-chat` 44/44, `200` 81/81, `280` 20/20; en la real, `490-chat` entera, deshecha.
+  - `src/data/types.ts` se mantiene a mano: regenerarlo entero cambia tipos de otros carriles y rompe sus pruebas. Se añade solo lo nuevo.
 - **Pantalla:** `src/training/chat/`. `Conversation.tsx` ocupa toda la pantalla; `useConversation.ts` junta lo guardado, lo que llega en vivo y lo que está por enviar; `Conversations.tsx` es la lista. La lógica pura está en `src/lib/chat.ts`.
 - **Envío:** `src/data/outbox.ts` guarda el mensaje y sus archivos en el móvil (IndexedDB) y lo manda al volver la red. El identificador nace en el móvil: reenviar no duplica. La cola arranca al abrir la app (`OfflineBanner`), no al abrir el chat, y solo envía con la sesión de quien lo escribió (`OtherAccount`): la base firma con la sesión abierta.
 - **Teclado y lector de pantalla:** cada mensaje tiene un botón «Opciones del mensaje» que solo se ve al enfocarlo, y lo que llega se dice en voz alta (`role="log"`).
@@ -51,7 +52,7 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - Sin probar en Safari ni en iPhone, ni con cuentas reales.
 
 ## Estado de los planes
-- `2026-12-24-chat-entrenador-cliente.md`: **aprobado el 2026-12-24.** Entrega 1 hecha, sin publicar (abajo). Maqueta elegida: como WhatsApp, barra suelta, etiqueta en el vídeo y comentarios en lista. La segunda entrega necesita R2 activado y una prueba en iPhone; la cuarta, los avisos configurados.
+- `2026-12-24-chat-entrenador-cliente.md`: **aprobado el 2026-12-24.** Entrega 1 publicada (arriba). Maqueta elegida: como WhatsApp, barra suelta, etiqueta en el vídeo y comentarios en lista. La segunda entrega necesita R2 activado y una prueba en iPhone; la cuarta, los avisos configurados.
 - `2026-12-04-entrenamientos.md`: entregas 1–4 hechas y publicadas (roles, biblioteca, editor; sesión y temporizador; panel del entrenador y chat; enlace con el muro y consentimiento).
 - `2026-12-10-entreno-a1.md`: entregas 1–9 en código y con sus migraciones aplicadas (colores, Hoy, Plan, Entrenando, mensaje sin leer, resumen de cliente, cuestionario, objetivos propios, avisos). La 9 (avisos al móvil) falta **configurarla en el servidor** (`docs/notificaciones.md`). Sin probar en iPhone.
 - `2026-12-11-entreno-ia.md`: entregas 1–5 hechas; la 6 (chat con IA gratuita) y la 7 (aprendizaje anónimo entre usuarios) pendientes. Falta del cuestionario: máximos a vista/trabajados.

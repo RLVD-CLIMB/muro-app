@@ -252,7 +252,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
       {data && current === 'mensajes' && <Conversations me={me} unread={fromClients}
         talks={data.links.filter((l) => l.coach_id === me && l.status !== 'invitado').map((l) => talk(me, l.client_id, l.status === 'terminado'))} />}
       {data && current === 'resumen' && <CoachHome data={data} me={me} unread={fromClients} today={today} view={view} mode={mode} />}
-      {data && current === 'clientes' && (view === 'grupos' || view === 'grupo' ? <Groups data={data} me={me} onChange={load} />
+      {data && current === 'clientes' && (view === 'grupos' || view === 'grupo' ? <Groups data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />
         : <Clients view={view} mode={mode} data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />)}
       {data && coach && current === 'planes' && <CoachPlans key={next} data={data} me={me} today={today} view={view} person={next} mode={mode} onChange={load} />}
       {data && !coach && current === 'planes' && asking && <Onboarding me={me} today={today} onCancel={() => setAsking(false)} onDone={() => { setAsking(false); void load(); go('plan') }} />}

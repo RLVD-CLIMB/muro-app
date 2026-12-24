@@ -376,6 +376,7 @@ test('desde Clientes, la selección llega a la misma hoja', async () => {
   api.getPlan.mockResolvedValue(detail)
   renderPage()
   await user.click(await screen.findByRole('tab', { name: 'Clientes' }))
+  await user.click(await screen.findByRole('link', { name: /Individuales/ }))
   await user.click(await screen.findByRole('button', { name: 'Seleccionar' }))
   await user.click(screen.getByRole('button', { name: /^.*Yo/, pressed: false }))
   await user.click(screen.getByRole('button', { name: 'Opciones' }))
@@ -391,8 +392,7 @@ test('al invitar no sale la lista de miembros: se busca por nombre, desde tres l
   members.listMembers.mockResolvedValueOnce([{ id: 'k', name: 'Coach' }, { id: 'u1', name: 'Íñigo' }, { id: 'u2', name: 'Marta' }])
   renderPage()
   await user.click(await screen.findByRole('tab', { name: 'Clientes' }))
-  await user.click(await screen.findByRole('button', { name: 'Añadir' }))
-  await user.click(screen.getByRole('button', { name: 'Cliente' }))
+  await user.click(await screen.findByRole('button', { name: 'Invitar cliente' }))
   const sheet = screen.getByRole('dialog', { name: 'Invitar cliente' })
   expect(within(sheet).queryByRole('listitem')).toBeNull()
   const search = within(sheet).getByRole('searchbox', { name: 'Buscar por nombre' })
@@ -785,6 +785,16 @@ test('el entrenador que además entrena cambia entre su entreno y sus clientes',
   expect(screen.getByRole('tab', { name: 'Marcas' })).toHaveAttribute('aria-selected', 'true')
 })
 
+test.each(['Clientes', 'Mensajes', 'Planes'])('en «%s» la flecha de arriba lleva a Hoy', async (name) => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name }))
+  expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: 'Volver a Hoy' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument()
+})
+
 test('quien se entrena solo edita sus planes y ejercicios desde Plan', async () => {
   const user = userEvent.setup()
   training()
@@ -838,6 +848,7 @@ test('el entrenador ve cada cliente con su semana y lo que pide atención', asyn
   const user = userEvent.setup()
   renderPage()
   await user.click(await screen.findByRole('tab', { name: 'Clientes' }))
+  await user.click(await screen.findByRole('link', { name: /Individuales/ }))
   const row = (await screen.findByRole('list', { name: 'Clientes' }))
   expect(await within(row).findByRole('img', { name: 'Esta semana: 1 de 2 hechas' })).toBeInTheDocument()
   expect(within(row).getByRole('button', { name: /Yo/ })).toHaveTextContent('Muy duro')

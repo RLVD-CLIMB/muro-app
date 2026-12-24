@@ -85,9 +85,3 @@ export function useWallsData(ids: readonly string[]): { walls: ReadonlyMap<strin
 
   return { walls, failed }
 }
-
-/** El muro de una pared */
-export function useWallData(versionId: string | undefined): { wall: WallData | null; failed: boolean } {
-  const { walls, failed } = useWallsData(versionId ? [versionId] : [])
-  return { wall: (versionId && walls.get(versionId)) || null, failed: versionId !== undefined && failed.has(versionId) }
-}

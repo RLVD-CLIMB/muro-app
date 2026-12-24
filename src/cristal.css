@@ -242,7 +242,7 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 
 /* ── Información del bloque ── */
 :root .detail-title { gap: 14px; margin: 4px 0 12px; }
-:root .detail-title .grade, .k-grade { flex: none; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent-text, var(--accent)); font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+:root .detail-title .grade { flex: none; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent-text, var(--accent)); font-weight: 800; letter-spacing: -.04em; line-height: 1; }
 :root .detail-title .grade { min-width: 76px; height: 72px; border-radius: 24px; font-size: 1.875rem; }
 :root .detail-title h1 { font-size: 1.625rem; font-weight: 800; letter-spacing: -.035em; line-height: 1.12; }
 :root .detail-title p { display: block; margin: 3px 0 0; color: var(--muted); font-size: 1rem; }

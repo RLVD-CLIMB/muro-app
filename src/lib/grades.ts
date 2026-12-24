@@ -16,13 +16,6 @@ export function gradeLabel(index: number): FontGrade {
   return label
 }
 
-/** Mediana de los grados propuestos; con un número par, la inferior. */
-export function medianGrade(grades: readonly number[]): number | null {
-  if (grades.length === 0) return null
-  const sorted = [...grades].sort((a, b) => a - b)
-  return sorted[Math.floor((sorted.length - 1) / 2)] ?? null
-}
-
 /** Los grados como opciones de un menú: el valor es el índice. */
 export const GRADE_OPTIONS = FONT_GRADES.map((g, i) => ({ value: String(i), label: g }))
 

@@ -1,14 +1,4 @@
-import { HOLD_ROLES, ROLE_STYLE, nextRole } from './roles.ts'
-
-describe('nextRole', () => {
-  test('recorre nada → mano → pie → salida → top → nada', () => {
-    expect(nextRole(null)).toBe('hand')
-    expect(nextRole('hand')).toBe('foot')
-    expect(nextRole('foot')).toBe('start')
-    expect(nextRole('start')).toBe('top')
-    expect(nextRole('top')).toBeNull()
-  })
-})
+import { HOLD_ROLES, ROLE_STYLE } from './roles.ts'
 
 describe('ROLE_STYLE', () => {
   test('cada rol tiene su color', () => {

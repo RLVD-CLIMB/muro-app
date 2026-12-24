@@ -23,15 +23,3 @@ export const ROLE_LABEL: Record<HoldRole, string> = {
   foot: 'Pie',
   top: 'Top',
 }
-
-const CYCLE: Record<HoldRole, HoldRole | null> = {
-  hand: 'foot',
-  foot: 'start',
-  start: 'top',
-  top: null,
-}
-
-/** Rol siguiente al tocar una presa: nada → mano → pie → salida → top → nada. */
-export function nextRole(role: HoldRole | null): HoldRole | null {
-  return role === null ? 'hand' : CYCLE[role]
-}

@@ -54,10 +54,6 @@ export function buildRectification(quad: Quad, outline: readonly Point[]): Recti
   return { pxPerStep: out.h / FACE_STEPS, h, out, outlineOut }
 }
 
-export function scalePoints(points: readonly Point[], factor: number): Point[] {
-  return points.map((p) => ({ x: p.x * factor, y: p.y * factor }))
-}
-
 export function nextPosition(panels: readonly { position: number }[]): number {
   return panels.reduce((max, p) => Math.max(max, p.position), 0) + 1
 }

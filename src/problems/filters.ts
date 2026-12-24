@@ -1,5 +1,5 @@
 import type { ProblemListItem } from '../data/problems.ts'
-import { FONT_GRADES, gradeLabel } from '../lib/grades.ts'
+import { FONT_GRADES } from '../lib/grades.ts'
 
 export type ProblemFilter = {
   gradeMin?: number
@@ -72,12 +72,6 @@ export function filterToParams(f: ProblemFilter): URLSearchParams {
 
 /** El grado que se muestra, filtra y ordena: el consenso si lo hay, o el del marcador. */
 export const problemGrade = (r: Pick<ProblemListItem, 'consensus_grade' | 'setter_grade'>) => r.consensus_grade ?? r.setter_grade
-
-/** «7A · ★4.2 · 12 rep.» (sin valoraciones, «★–») */
-export function problemSummary(r: ProblemListItem): string {
-  const stars = r.avg_stars === null ? '–' : Number(r.avg_stars).toFixed(1).replace('.', ',')
-  return `${gradeLabel(problemGrade(r))} · ★${stars} · ${r.repeats} rep.`
-}
 
 /** «★4.2 · 12 rep. · Marta» (sin valoraciones, «★–») */
 export function problemMeta(r: ProblemListItem): string {

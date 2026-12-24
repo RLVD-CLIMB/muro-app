@@ -19,16 +19,12 @@ function toJoinError(message: string): JoinError {
   return new JoinError(message.includes('Demasiados intentos') ? BLOCKED_MESSAGE : 'No se pudo comprobar el código')
 }
 
-export const getProfile = (userId: string): Promise<Profile | null> => cached(`perfil:${userId}`, () => fetchProfile(userId))
+export const getProfile = (userId: string): Promise<Profile | null> => cached(`perfil:${userId}`, fetchProfile)
 
-async function fetchProfile(userId: string): Promise<Profile | null> {
-  const own = await supabase.rpc('my_profile')
-  if (!own.error) return own.data?.[0] ?? null
-  // shortcut: la base aún sin my_profile(); quitarlo cuando la 20270114110000 esté en la principal
-  if (own.error.code !== 'PGRST202') throw own.error
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+async function fetchProfile(): Promise<Profile | null> {
+  const { data, error } = await supabase.rpc('my_profile')
   if (error) throw error
-  return data
+  return data[0] ?? null
 }
 
 export const NICKNAME_TAKEN = 'Ese nombre de usuario ya está cogido. Prueba con otro.'

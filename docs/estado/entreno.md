@@ -37,6 +37,7 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - Sin probar en Safari ni en iPhone: arrastrar para ordenar y el teclado al escribir un número.
 
 ## Estado de los planes
+- `2026-12-24-chat-entrenador-cliente.md`: **pendiente de aprobar.** Maqueta elegida: como WhatsApp, barra suelta, etiqueta en el vídeo y comentarios en lista. Cuatro entregas; la segunda necesita R2 activado. Antes hay que publicar los arreglos de la revisión del 23.
 - `2026-12-04-entrenamientos.md`: entregas 1–4 hechas y publicadas (roles, biblioteca, editor; sesión y temporizador; panel del entrenador y chat; enlace con el muro y consentimiento).
 - `2026-12-10-entreno-a1.md`: entregas 1–9 en código y con sus migraciones aplicadas (colores, Hoy, Plan, Entrenando, mensaje sin leer, resumen de cliente, cuestionario, objetivos propios, avisos). La 9 (avisos al móvil) falta **configurarla en el servidor** (`docs/notificaciones.md`). Sin probar en iPhone.
 - `2026-12-11-entreno-ia.md`: entregas 1–5 hechas; la 6 (chat con IA gratuita) y la 7 (aprendizaje anónimo entre usuarios) pendientes. Falta del cuestionario: máximos a vista/trabajados.

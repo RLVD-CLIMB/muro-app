@@ -10,13 +10,14 @@ import type { Source } from './assignPlan.ts'
 import { AssignSheet } from './AssignSheet.tsx'
 import { createFromSpec } from './createPlan.ts'
 import { Icon } from './icons.tsx'
+import { Library } from './Library.tsx'
 import { TemplateButton, useOwnTemplates, usePlanBlocks } from './TemplateButton.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 import { activeClients, initials } from './useCoachBoard.ts'
 
 type Row = { id: string; name: string; group?: boolean; gone?: boolean; plans: Plan[]; end: string | null }
 
-/** Planes del entrenador: los que sigue cada cliente y las plantillas. */
+/** Planes del entrenador: los que sigue cada cliente, las plantillas y los ejercicios. */
 export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
   data: TrainingData; me: string; today: string; view?: string; mode?: ReactNode
   /** «Asignar el siguiente»: llega con la persona puesta */
@@ -27,6 +28,7 @@ export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
   const { blocks, failed } = usePlanBlocks(data)
   const own = useOwnTemplates(data, me, blocks)
   const templates = view === 'plantillas'
+  const exercises = view === 'ejercicios'
   const [assigning, setAssigning] = useState<{ source?: Source; people?: string[] } | null>(person ? { people: [person] } : null)
   const [several, setSeveral] = useState<Row | null>(null)
   const [said, setSaid] = useState<string | null>(null)
@@ -75,19 +77,21 @@ export function CoachPlans({ data, me, today, view, person, mode, onChange }: {
     <>
       <div className="title-row coach-title clients-title">
         <h1>Planes</h1>
-        <button type="button" className="plus" aria-label={templates ? 'Plantilla nueva' : 'Asignar un plan'} disabled={busy} onClick={() => (templates ? create() : ask({}))}>+</button>
+        {!exercises && <button type="button" className="plus" aria-label={templates ? 'Plantilla nueva' : 'Asignar un plan'} disabled={busy} onClick={() => (templates ? create() : ask({}))}>+</button>}
       </div>
       <ProfileButton />
       {mode}
       <div className="seg" role="group" aria-label="Qué planes">
-        <button type="button" aria-pressed={!templates} onClick={() => void navigate('/entreno?tab=planes')}>De clientes</button>
+        <button type="button" aria-pressed={!templates && !exercises} onClick={() => void navigate('/entreno?tab=planes')}>De clientes</button>
         <button type="button" aria-pressed={templates} onClick={() => void navigate('/entreno?tab=planes&ver=plantillas')}>Plantillas</button>
+        <button type="button" aria-pressed={exercises} onClick={() => void navigate('/entreno?tab=planes&ver=ejercicios')}>Ejercicios</button>
       </div>
       {said && <p className="saved" role="status">✓ Asignado {said}</p>}
       {(error || failed) && <p role="alert" className="error">{error ?? 'No se pudieron leer los planes'}</p>}
-      {!blocks && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
+      {exercises && <Library me={me} />}
+      {!exercises && !blocks && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
 
-      {!templates && blocks && (
+      {!templates && !exercises && blocks && (
         <>
           {clients.length === 0 && groups.length === 0 && (
             <div className="empty">

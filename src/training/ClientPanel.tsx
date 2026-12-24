@@ -2,18 +2,20 @@ import { BackLink } from '../ui/BackLink.tsx'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { copyPlan, endCoaching, listUnread, removeFromGroup, setClientGoal, type SessionLog } from '../data/training.ts'
+import { listUnread } from '../data/chat.ts'
+import { copyPlan, endCoaching, removeFromGroup, setClientGoal, type SessionLog } from '../data/training.ts'
 import { doneText, effortWord } from '../lib/session.ts'
 import { addDays, CLIMB_LEVELS, mondayOf, shortDate, sortBySection, todayLocal, type ClimbLevel } from '../lib/training.ts'
 import { TrainingBar } from '../ui/TabBar.tsx'
 import { Calendar, longDate, useTrainingData } from './Calendar.tsx'
-import { Chat } from './Chat.tsx'
+import { Conversation } from './chat/Conversation.tsx'
+import { useBack } from './chat/useBack.ts'
 import { ClimbList } from './Climbs.tsx'
 import { ClientQuestionnaires } from './Questionnaires.tsx'
 import { WeekRow } from './kinds.tsx'
 import { Marks } from './Marks.tsx'
 import { COACH_TABS, loadTrainingData, plansFor, type TrainingData } from './TrainingPage.tsx'
-import { currentPlan, initials } from './useCoachBoard.ts'
+import { currentPlan } from './useCoachBoard.ts'
 import { hurts } from '../lib/coachBoard.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { phaseOf } from '../lib/training.ts'
@@ -29,34 +31,38 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
   const { profile } = useAuth()
   const [data, setData] = useState<TrainingData>()
   const [error, setError] = useState<string | null>(null)
-  const [unread, setUnread] = useState(0)
+  const [unread, setUnread] = useState<Awaited<ReturnType<typeof listUnread>>>([])
   const navigate = useNavigate()
+  const chatting = useSearchParams()[0].get('ver') === 'chat'
   const load = useCallback(() => loadTrainingData().then(setData).catch(() => setError('No se pudo cargar el panel')), [])
   useEffect(() => { void load() }, [load])
   const readUnread = useCallback(() => {
-    listUnread().then((l) => setUnread(l.filter((m) => m.coach_id === profile!.id).length)).catch(() => {})
+    listUnread().then((l) => setUnread(l.filter((m) => m.coach_id === profile!.id))).catch(() => {})
   }, [profile])
   useEffect(() => { readUnread() }, [readUnread])
 
-  const active = data?.links.some((l) => l.coach_id === profile!.id && l.client_id === id && l.status === 'activo')
+  const status = data?.links.find((l) => l.coach_id === profile!.id && l.client_id === id)?.status
+  // Con quien ya no se entrena queda la conversación, para leer
+  const open = status === 'activo' || (status === 'terminado' && chatting)
   return (
     <main className="narrow training client-page">
       {error && <p role="alert" className="error">{error}</p>}
       {!data && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      {data && !active && (
+      {data && !open && (
         <>
           <div className="nav-top"><BackLink to="/entreno?tab=clientes" label="Clientes" /></div>
           <p className="muted">No entrenas a esta persona.</p>
         </>
       )}
-      {data && active && <Panel data={data} id={id} me={profile!.id} today={today} onRead={readUnread} onChange={load} />}
-      <TrainingBar items={COACH_TABS} current="clientes" badges={{ resumen: unread }} onChange={(t) => navigate(`/entreno?tab=${t}`)} />
+      {data && open && <Panel data={data} id={id} me={profile!.id} today={today} ended={status === 'terminado'} others={unread.filter((m) => m.client_id !== id).length} onRead={readUnread} onChange={load} />}
+      {!(chatting && open) && <TrainingBar items={COACH_TABS} current="clientes" badges={{ mensajes: unread.length }} onChange={(t) => navigate(`/entreno?tab=${t}`)} />}
     </main>
   )
 }
 
-function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; id: string; me: string; today: string; onRead: () => void; onChange: () => Promise<unknown> }) {
+function Panel({ data, id, me, today, ended, others, onRead, onChange }: { data: TrainingData; id: string; me: string; today: string; ended: boolean; others: number; onRead: () => void; onChange: () => Promise<unknown> }) {
   const navigate = useNavigate()
+  const goBack = useBack()
   const [params, setParams] = useSearchParams()
   const view = params.get('ver')
   const go = (ver?: string) => setParams(ver ? { ver } : {})
@@ -97,15 +103,9 @@ function Panel({ data, id, me, today, onRead, onChange }: { data: TrainingData; 
 
   if (view === 'chat') {
     return (
-      <>
-        <div className="chat-top">
-          <BackLink to={`/entreno/clientes/${id}`} label="" name={`Volver a ${name}`} />
-          <span className="av" aria-hidden="true">{initials(name)}</span>
-          <div className="txt"><h1>{name}</h1><small>{[group?.name, weekLabel].filter(Boolean).join(' · ')}</small></div>
-          <RouterLink className="icon-btn" to={`/entreno/clientes/${id}`} aria-label={`Ficha de ${name}`}>{toolIcon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c1-4 4.5-6 8-6s7 2 8 6')}</RouterLink>
-        </div>
-        <Chat coachId={me} clientId={id} me={me} title={`Chat con ${name}`} reply={reply} onReplied={() => setReply(null)} sessionLabel={label} onRead={onRead} />
-      </>
+      <Conversation key={id} coachId={me} clientId={id} me={me} name={name} subtitle={ended ? 'Ya no entrenáis juntos' : [group?.name, weekLabel].filter(Boolean).join(' · ')} readOnly={ended} others={others}
+        reply={reply} onReplied={() => setReply(null)} sessionLabel={label} onRead={onRead}
+        onBack={() => goBack('/entreno?tab=mensajes')} onOpenProfile={ended ? undefined : () => go()} />
     )
   }
   if (view === 'marcas') {

@@ -36,10 +36,12 @@ export function dayLabel(at: string, now = Date.now(), short = false): string {
 }
 
 export type Row = { t: 'day'; at: string } | { t: 'unread'; n: number } | { t: 'msg'; m: Message; first: boolean; last: boolean }
-/** La conversación en orden, con sus días y la marca de «sin leer». `readAt`: hasta dónde había leído; null = nunca. */
-export function rows(list: Message[], me: string, readAt: string | null): Row[] {
+/** La conversación en orden, con sus días y la marca de «sin leer». `readAt`: hasta dónde había leído; null = nunca.
+    `until`: lo último que había al abrirla; lo que llega después ya se está viendo. */
+export function rows(list: Message[], me: string, readAt: string | null, until?: string): Row[] {
   const seen = readAt === null ? -Infinity : Date.parse(readAt)
-  const unread = list.filter((m) => m.sender_id !== me && !m.deleted_at && Date.parse(m.created_at) > seen)
+  const end = until ? Date.parse(until) : Infinity
+  const unread = list.filter((m) => m.sender_id !== me && !m.deleted_at && Date.parse(m.created_at) > seen && Date.parse(m.created_at) <= end)
   const together = (a?: Message, b?: Message) => Boolean(a && b && a.sender_id === b.sender_id && DATE(a.created_at) === DATE(b.created_at)
     && Date.parse(b.created_at) - Date.parse(a.created_at) < GROUP_MS && b !== unread[0])
   return list.flatMap((m, i) => {

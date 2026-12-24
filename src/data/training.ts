@@ -2,11 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ClimbLog } from '../lib/climbing.ts'
 import type { Past } from '../lib/review.ts'
 import type { Answers } from '../lib/onboarding.ts'
-import { unreadMessages, type Read } from '../lib/training.ts'
 import type { PlanBlock, PlanSession, Prescription, SessionLogRef, SetDone, WallProblem } from '../lib/training.ts'
 import { allRows, PAGE_SIZE } from './allRows.ts'
 import { cached } from './offlineCache.ts'
-import type { Attachment } from './chatMedia.ts'
 import { supabase } from './supabase.ts'
 
 // shortcut: tablas de entrenamiento sin tipos generados hasta aplicar la migración; tras `npm run db:types`, usar `supabase` tipado
@@ -264,57 +262,6 @@ export type Athlete = { answers: Answers; planId: string; weekend?: string; mond
 export const getAthlete = async () => (await rows<{ data: Athlete }>('athlete_profiles', 'data', undefined, ['user_id']))[0]?.data ?? null
 export async function saveAthlete(data: Athlete) {
   check((await db().from('athlete_profiles').upsert({ data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })).error)
-}
-
-// ───────── Chat entre entrenador y cliente
-
-export type Message = {
-  id: string; coach_id: string; client_id: string; sender_id: string; session_log_id: string | null; body: string; attachments?: Attachment[]; created_at: string
-}
-const MESSAGE_COLS = 'id,coach_id,client_id,sender_id,session_log_id,body,attachments,created_at'
-
-export const listMessages = (coach: string, client: string): Promise<Message[]> =>
-  cached(`mensajes:${coach}:${client}`, () => fetchMessages(coach, client))
-async function fetchMessages(coach: string, client: string): Promise<Message[]> {
-  const list = await allRows((from, to) => db().from('messages').select(MESSAGE_COLS)
-    .eq('coach_id', coach).eq('client_id', client).order('created_at').order('id').range(from, to))
-  return list as Message[]
-}
-export async function sendMessage(coach: string, client: string, body: string, sessionLog?: string | null, attachments: Attachment[] = []): Promise<Message> {
-  const { data, error } = await db().from('messages')
-    .insert({ coach_id: coach, client_id: client, body: body.trim(), session_log_id: sessionLog ?? null, ...(attachments.length && { attachments }) }).select(MESSAGE_COLS).single()
-  check(error, 'No se pudo enviar el mensaje')
-  return data as Message
-}
-/** Lo último hablado con mis clientes, lo más nuevo primero (para la lista de conversaciones). */
-export async function listRecentMessages(coach: string): Promise<Message[]> {
-  const { data, error } = await db().from('messages').select(MESSAGE_COLS).eq('coach_id', coach).order('created_at', { ascending: false }).limit(500)
-  if (error) throw error
-  return data as Message[]
-}
-/** Los mensajes que me han escrito y aún no he leído, del más nuevo al más viejo. */
-export async function listUnread(): Promise<Message[]> {
-  const me = (await supabase.auth.getSession()).data.session?.user.id
-  if (!me) return []
-  const [messages, reads, links] = await Promise.all([
-    db().from('messages').select(MESSAGE_COLS).neq('sender_id', me).order('created_at', { ascending: false }).limit(100),
-    db().from('message_reads').select('coach_id,client_id,read_at'),
-    db().from('coach_clients').select('coach_id,client_id').eq('status', 'activo'),
-  ])
-  if (messages.error || reads.error || links.error) return []
-  return unreadMessages(messages.data as Message[], reads.data as Read[], links.data as { coach_id: string; client_id: string }[])
-}
-export async function markRead(coach: string, client: string, upTo: string) {
-  check((await db().from('message_reads').upsert({ coach_id: coach, client_id: client, read_at: upTo }, { onConflict: 'user_id,coach_id,client_id' })).error,
-    'No se pudo marcar como leído')
-}
-/** Mensajes nuevos en vivo (Realtime, con las mismas reglas de lectura). Devuelve cómo dejar de escuchar. */
-export function watchMessages(coach: string, client: string, onNew: (m: Message) => void): () => void {
-  const channel = db().channel(`chat:${coach}:${client}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `client_id=eq.${client}` },
-      (p: { new: Message }) => { if (p.new.coach_id === coach) onNew(p.new) })
-    .subscribe()
-  return () => { db().removeChannel(channel) }
 }
 
 // ───────── Enlace con el muro y permiso de datos

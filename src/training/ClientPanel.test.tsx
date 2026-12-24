@@ -1,9 +1,8 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { menuOptions } from '../test/menu.ts'
 
-const live = vi.hoisted(() => ({ push: (_m: unknown) => {} }))
 const api = vi.hoisted(() => ({
   listLinks: vi.fn(async () => [{ coach_id: 'k', client_id: 'c', status: 'activo', created_at: '' }] as unknown[]),
   listPlans: vi.fn(async () => [] as unknown[]),
@@ -13,12 +12,7 @@ const api = vi.hoisted(() => ({
   listSessionLogs: vi.fn(async () => [] as unknown[]),
   listExerciseLogs: vi.fn(async () => [] as unknown[]),
   getPlan: vi.fn(),
-  listMessages: vi.fn(async () => [] as unknown[]),
-  sendMessage: vi.fn(async (..._a: unknown[]) => ({ id: 'm2', coach_id: 'k', client_id: 'c', sender_id: 'k', session_log_id: 'L1', body: 'Muy bien', created_at: '2027-01-06T10:00:00Z' })),
-  watchMessages: vi.fn((_c: string, _k: string, cb: (m: unknown) => void) => { live.push = cb; return () => {} }),
-  markRead: vi.fn(async () => {}),
   setClientGoal: vi.fn(async (..._a: unknown[]) => {}),
-  listUnread: vi.fn(async () => [] as unknown[]),
   listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
   copyPlan: vi.fn(),
   moveClientSession: vi.fn(async (..._a: unknown[]) => {}),
@@ -28,6 +22,15 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../data/questionnaires.ts', () => ({ listRequests: vi.fn(async () => []), listQuestionnaires: vi.fn(async () => []) }))
 vi.mock('../data/training.ts', () => api)
+const unread = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
+vi.mock('../data/chat.ts', () => ({ listUnread: unread }))
+type Props = { name: string; subtitle?: string; readOnly?: boolean; others?: number; reply?: { label: string } | null; sessionLabel?: (id: string) => string | undefined; onReplied?: () => void; onBack: () => void; onOpenProfile?: () => void }
+vi.mock('./chat/Conversation.tsx', () => ({ Conversation: (p: Props) => (
+  <section aria-label={`Conversación con ${p.name}`}>
+    {[p.subtitle, p.readOnly ? 'solo leer' : 'se puede escribir', `otros ${p.others}`, p.reply && `sobre ${p.reply.label}`, p.sessionLabel?.('L1')].filter(Boolean).join(' | ')}
+    <button type="button" onClick={p.onReplied}>Enviado</button><button type="button" onClick={p.onBack}>Volver</button>{p.onOpenProfile && <button type="button" onClick={p.onOpenProfile}>Ficha</button>}
+  </section>
+) }))
 vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'c', name: 'Clara' }]) }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'k', is_coach: true } }) }))
 
@@ -69,17 +72,32 @@ test('el entrenador ve cómo va y responde a su último comentario por el chat',
   await waitFor(() => expect(last).toHaveTextContent('Lunes · Dedos máxEsfuerzo: justo“Me dolió un dedo”'))
 
   await user.click(screen.getByRole('button', { name: 'Responder' }))
-  const chat = screen.getByRole('region', { name: 'Chat con Clara' })
-  expect(chat).toHaveTextContent('Sobre «Dedos máx» del 4 ene')
-  await user.type(within(chat).getByLabelText('Mensaje'), 'Muy bien')
-  await user.click(within(chat).getByRole('button', { name: 'Enviar' }))
-  expect(api.sendMessage).toHaveBeenCalledWith('k', 'c', 'Muy bien', 'L1')
-  const messages = within(chat).getByRole('list', { name: 'Mensajes' })
-  expect(messages).toHaveTextContent('Sobre «Dedos máx» del 4 eneMuy bien')
+  const chat = await screen.findByRole('region', { name: 'Conversación con Clara' })
+  expect(chat).toHaveTextContent('Fuerza, semana 1 | se puede escribir | otros 0 | sobre «Dedos máx» del 4 ene | «Dedos máx» del 4 ene')
+  expect(screen.queryByRole('tab')).toBeNull()
+  // Contestada, lo siguiente ya no va sobre esa sesión; y la flecha vuelve a la ficha
+  await user.click(within(chat).getByRole('button', { name: 'Enviado' }))
+  expect(chat).not.toHaveTextContent('sobre «Dedos')
+  await user.click(within(chat).getByRole('button', { name: 'Volver' }))
+  expect(screen.getByRole('region', { name: 'Última sesión' })).toBeInTheDocument()
+})
 
-  // Llega en vivo la respuesta del cliente
-  act(() => live.push({ id: 'm3', coach_id: 'k', client_id: 'c', sender_id: 'c', session_log_id: null, body: 'Gracias', created_at: '2027-01-06T10:01:00Z' }))
-  expect(messages).toHaveTextContent('Gracias')
+test('con quien ya no entrenas, la conversación se puede leer; la ficha, no', async () => {
+  api.listLinks.mockResolvedValueOnce([{ coach_id: 'k', client_id: 'c', status: 'terminado', created_at: '' }])
+  const view = renderAt('c?ver=chat')
+  const chat = await screen.findByRole('region', { name: 'Conversación con Clara' })
+  expect(chat).toHaveTextContent('solo leer')
+  expect(within(chat).queryByRole('button', { name: 'Ficha' })).toBeNull()
+  view.unmount()
+  api.listLinks.mockResolvedValueOnce([{ coach_id: 'k', client_id: 'c', status: 'terminado', created_at: '' }])
+  renderAt('c')
+  expect(await screen.findByText('No entrenas a esta persona.')).toBeInTheDocument()
+})
+
+test('en el chat se avisa de lo que espera en otras conversaciones', async () => {
+  unread.mockResolvedValue([{ coach_id: 'k', client_id: 'c' }, { coach_id: 'k', client_id: 'z' }, { coach_id: 'otro', client_id: 'k' }])
+  renderAt('c?ver=chat')
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Conversación con Clara' })).toHaveTextContent('otros 1'))
 })
 
 test('una molestia de esta semana sigue a la vista aunque la última sesión fuera bien', async () => {
@@ -97,7 +115,7 @@ test('una molestia de esta semana sigue a la vista aunque la última sesión fue
   expect(hurt[0]).toHaveTextContent('Lunes · Dedos máx')
   expect(hurt[0]).toHaveTextContent('Me dolió un dedo')
   await user.click(within(hurt[0]!).getByRole('button', { name: 'Responder' }))
-  expect(screen.getByRole('region', { name: 'Chat con Clara' })).toHaveTextContent('Sobre «Dedos máx» del 4 ene')
+  expect(screen.getByRole('region', { name: 'Conversación con Clara' })).toHaveTextContent('sobre «Dedos máx» del 4 ene')
 })
 
 test('su plan se ve sin poder hacer sus sesiones', async () => {

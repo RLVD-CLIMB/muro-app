@@ -1,13 +1,12 @@
 import { BackLink } from '../ui/BackLink.tsx'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { listRecentMessages, type Message } from '../data/training.ts'
-import { messageText, shortDate } from '../lib/training.ts'
+import type { Message } from '../lib/chat.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import type { TrainingData } from './TrainingPage.tsx'
 import { initials, useCoachBoard, type CoachBoard } from './useCoachBoard.ts'
 
-export type CoachView = 'mensajes' | 'esfuerzo' | 'saltadas' | 'acaban'
+export type CoachView = 'esfuerzo' | 'saltadas' | 'acaban'
 
 const shortDay = (d: string) => {
   const t = new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[,.]/g, '')
@@ -22,7 +21,6 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
   const from = unread.map((m) => m.client_id)
   const board = useCoachBoard(data, me, from, today)
   const name = (id: string) => data.names.get(id) ?? 'Miembro'
-  if (view === 'mensajes') return <Conversations data={data} me={me} unread={unread} board={board} />
   if (view === 'esfuerzo') {
     return <Alerts title="Esfuerzo alto y molestias" sub="Sesiones «Muy duro» o con una molestia en el comentario" list={board.hard} name={name} board={board}
       actions={(id) => [['Ver sesión', ficha(id, 'sesiones')], ['Escribir', ficha(id, 'chat')]]} />
@@ -39,7 +37,7 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
   const total = board.clients.length
   const talking = [...new Set(from)].filter((id) => board.rows.has(id))
   const who = (ids: string[]) => ids.length === 0 ? 'Nada pendiente' : ids.slice(0, 3).map(name).join(', ') + (ids.length > 3 ? '…' : '')
-  const boxes: [CoachView, string, string, string[], string][] = [
+  const boxes: [CoachView | 'mensajes', string, string, string[], string][] = [
     ['mensajes', '💬', 'Mensajes sin leer', talking, 'acc'],
     ['esfuerzo', '⚠️', 'Esfuerzo alto y molestias', board.hard.map((a) => a.client), 'bad'],
     ['saltadas', '⏭', 'Sesiones saltadas', board.skipped.map((a) => a.client), 'warn'],
@@ -57,7 +55,7 @@ export function CoachHome({ data, me, unread, today, view, mode }: { data: Train
       {board.failed && <p role="alert" className="error">No se pudo cargar el resumen</p>}
       <div className="hoy-grid">
         {boxes.map(([view, ico, title, ids, tone]) => (
-          <Link key={view} className={`hoy-box ${ids.length ? tone : 'plain'}`} to={at(view)}>
+          <Link key={view} className={`hoy-box ${ids.length ? tone : 'plain'}`} to={view === 'mensajes' ? '/entreno?tab=mensajes' : at(view)}>
             <span className="hb-top"><span className="at-ico" aria-hidden="true">{ico}</span><b>{view === 'mensajes' ? unread.length : ids.length}</b></span>
             <strong>{title}</strong>
             <small>{who(ids)}</small>
@@ -97,40 +95,6 @@ function Alerts({ title, sub, list, name, board, actions }: {
               {actions(a.client, a.date).map(([text, to], i, all) => <Link key={text} className={i < all.length - 1 ? 'button secondary' : 'button'} to={to}>{text}</Link>)}
               <button type="button" className="seen" aria-label={`Visto: quitar a ${name(a.client)} de la lista`} onClick={() => board.dismiss(a.ref)}>✓</button>
             </div>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
-/** Todas las conversaciones, la más reciente primero. */
-function Conversations({ data, me, unread, board }: { data: TrainingData; me: string; unread: Message[]; board: CoachBoard }) {
-  const [recent, setRecent] = useState<Message[]>()
-  const [failed, setFailed] = useState(false)
-  const [q, setQ] = useState('')
-  useEffect(() => { listRecentMessages(me).then(setRecent).catch(() => setFailed(true)) }, [me])
-  const list = board.clients
-    .map((c) => ({ ...c, last: recent?.find((m) => m.client_id === c.id), unread: unread.filter((m) => m.client_id === c.id).length }))
-    .filter((c) => data.names.get(c.id)?.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => (b.last?.created_at ?? '').localeCompare(a.last?.created_at ?? ''))
-  return (
-    <>
-      <Back />
-      <h1>Mensajes</h1>
-      <input type="search" className="coach-search" aria-label="Buscar conversación" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
-      {failed && <p role="alert" className="error">No se pudieron cargar los mensajes</p>}
-      <ul className="conv-list" aria-label="Conversaciones">
-        {list.map((c) => (
-          <li key={c.id}>
-            <Link className={c.unread ? 'conv unread' : 'conv'} to={ficha(c.id, 'chat')}>
-              <span className="av" aria-hidden="true">{initials(c.name)}</span>
-              <span className="conv-txt">
-                <span><strong>{c.name}</strong>{c.last && <time>{shortDate(c.last.created_at.slice(0, 10))}</time>}</span>
-                <span><small>{c.last ? `${c.last.sender_id === me ? 'Tú: ' : ''}${messageText(c.last)}` : 'Sin mensajes'}</small>
-                  {c.unread > 0 && <b className="nb" aria-label={`${c.unread} sin leer`}>{c.unread}</b>}</span>
-              </span>
-            </Link>
           </li>
         ))}
       </ul>

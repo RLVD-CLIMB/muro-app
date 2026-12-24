@@ -24,6 +24,13 @@ const TABS = ['/', '/bloques/nuevo', '/comunidad', '/entreno']
 const isBlock = (p: string) => /^\/bloques\/(?!nuevo)[^/]+$/.test(p)
 const depth = (p: string) => (p.startsWith('/autor/') ? 3 : TABS.includes(p) ? 0 : p.startsWith('/admin') ? 1 + p.split('/').length - 1 : p.split('/').length - 1)
 
+/** Una conversación va en la dirección como un apartado (`?tab=`, `?ver=`), pero se abre como una pantalla */
+export function placeOf({ pathname, search }: { pathname: string; search: string }): string {
+  const q = new URLSearchParams(search)
+  if (q.get('ver') === 'chat') return `${pathname}/chat`
+  return pathname === '/entreno' && q.get('tab') === 'entrenador' ? `/entreno/chat${q.has('con') ? '/con' : ''}` : pathname
+}
+
 /** Qué movimiento toca: entrar, volver, cambiar de pestaña o abrir un bloque desde su muro */
 export function direction(from: string, to: string): Nav {
   if (from === to) return null // solo cambian los filtros o el bloque

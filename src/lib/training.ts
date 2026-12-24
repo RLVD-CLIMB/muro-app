@@ -355,7 +355,7 @@ export function sessionLine(list: Parameters<typeof sessionSummary>[0]): string 
 }
 
 export type Read = { coach_id: string; client_id: string; read_at: string }
-/** Los posteriores a lo último que leí, solo de relaciones en marcha (un chat terminado ya no se puede abrir). */
+/** Los posteriores a lo último que leí, solo de relaciones en marcha (en un chat terminado nadie espera respuesta). */
 export function unreadMessages<M extends { coach_id: string; client_id: string; created_at: string; deleted_at?: string | null }>(messages: M[], reads: Read[], active: { coach_id: string; client_id: string }[]): M[] {
   const key = (x: { coach_id: string; client_id: string }) => `${x.coach_id} ${x.client_id}`
   const seen = new Map(reads.map((r) => [key(r), Date.parse(r.read_at)]))
@@ -371,7 +371,3 @@ export function clientSummary(days: PlannedDay[], logs: { date: string; done: bo
   const last = logs.filter((l) => l.done && l.rpe != null).sort((a, b) => a.date.localeCompare(b.date)).at(-1)
   return { block: week[0]?.block, week: week[0]?.blockWeek, done: week.filter((d) => d.done).length, of: week.length, effort: last ? effortWord(last.rpe!) : null }
 }
-
-/** Lo que se enseña de un mensaje fuera del chat: su texto o qué adjunto es. */
-export const messageText = (m: { body: string; attachments?: { kind: string }[] }) =>
-  m.body || (m.attachments?.[0]?.kind === 'video' ? '🎥 Vídeo' : '📷 Foto')

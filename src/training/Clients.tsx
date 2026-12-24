@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { addToGroup, createGroup, endCoaching, inviteClient, removeFromGroup, sendMessage } from '../data/training.ts'
+import { sendMessage } from '../data/chat.ts'
+import { addToGroup, createGroup, endCoaching, inviteClient, removeFromGroup } from '../data/training.ts'
 import { sendRequest } from '../data/questionnaires.ts'
 import { todayLocal } from '../lib/training.ts'
 import { ProfileButton } from '../ui/ProfileButton.tsx'

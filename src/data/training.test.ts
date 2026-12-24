@@ -34,7 +34,7 @@ test('las lecturas de entreno solo ordenan por columnas que existen', async () =
   await Promise.all([
     api.listLinks(), api.listGroups(), api.listPlans(), api.listExercises(),
     api.listSessionLogs('u'), api.listExerciseLogs('u'), api.listClientsSessionLogs(['u']),
-    api.sessionTitles(['s']), api.listMessages('k', 'u'), api.getPlan('p').catch(() => null),
+    api.sessionTitles(['s']), api.getPlan('p').catch(() => null),
   ])
   expect(reads.length).toBeGreaterThan(8)
   for (const r of reads) {

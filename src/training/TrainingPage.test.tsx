@@ -26,10 +26,6 @@ const api = vi.hoisted(() => ({
   removeFromGroup: vi.fn(async (..._a: unknown[]) => {}),
   respondInvite: vi.fn(async (..._a: unknown[]) => {}),
   exercisePhotoUrl: (p: string) => `https://fotos/${p}`,
-  listMessages: vi.fn(async () => [{ id: 'm1', coach_id: 'k', client_id: 'u1', sender_id: 'k', session_log_id: null, body: 'Hola', created_at: '2027-01-05T09:00:00Z' }]),
-  sendMessage: vi.fn(),
-  watchMessages: vi.fn(() => () => {}),
-  listUnread: vi.fn(async () => [] as unknown[]),
   listClimbLogs: vi.fn(async () => [] as unknown[]),
   getAthlete: vi.fn(async () => null as unknown),
   saveAthlete: vi.fn(async (..._a: unknown[]) => {}),
@@ -37,7 +33,6 @@ const api = vi.hoisted(() => ({
   savePlan: vi.fn(async (..._a: unknown[]) => ({ id: 'nuevo' })),
   deletePlan: vi.fn(async (..._a: unknown[]) => {}),
   deleteBlock: vi.fn(async (..._a: unknown[]) => {}),
-  markRead: vi.fn(async (..._a: unknown[]) => {}),
   listClientsSessionLogs: vi.fn(async () => [] as unknown[]),
   sessionTitles: vi.fn(async () => new Map([['s1', 'Dedos máx']])),
   setTrainingConsent: vi.fn(async (..._a: unknown[]) => {}),
@@ -47,6 +42,14 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../data/questionnaires.ts', () => ({ listRequests: vi.fn(async () => []), listQuestionnaires: vi.fn(async () => []) }))
 vi.mock('../data/training.ts', () => api)
+const chat = vi.hoisted(() => ({
+  listUnread: vi.fn(async () => [] as unknown[]), listLastMessages: vi.fn(async () => [] as unknown[]), listAllReads: vi.fn(async () => [] as unknown[]), watchInbox: vi.fn((_cb: () => void) => () => {}), sendMessage: vi.fn(async (..._a: unknown[]) => {}),
+}))
+vi.mock('../data/chat.ts', () => chat)
+// La conversación tiene sus pruebas: aquí, a quién abre y cómo
+vi.mock('./chat/Conversation.tsx', () => ({ Conversation: ({ coachId, clientId, name, readOnly, onBack }: { coachId: string; clientId: string; name: string; readOnly?: boolean; onBack: () => void }) => (
+  <section aria-label={`Conversación con ${name}`}>{`${coachId} ${clientId}${readOnly ? ' solo leer' : ''}`}<button type="button" onClick={onBack}>Volver</button></section>
+) }))
 vi.mock('../data/community.ts', () => ({ listClimbs: vi.fn(async () => []) }))
 const members = vi.hoisted(() => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'u1', name: 'Yo' }]) }))
 vi.mock('../data/members.ts', () => members)
@@ -127,11 +130,11 @@ test('el cliente ve su plan en agenda y en calendario, y abre un día', async ()
   expect(screen.getByText('4 semanas · 1 feb – 28 feb')).toBeInTheDocument()
 })
 
-test('el entrenador tiene clientes, planes y biblioteca', async () => {
+test('el entrenador tiene clientes, mensajes y planes', async () => {
   auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
   renderPage()
   const tabs = await screen.findAllByRole('tab')
-  expect(tabs.map((t) => t.textContent)).toEqual(['Hoy', 'Clientes', 'Planes', 'Ejercicios'])
+  expect(tabs.map((t) => t.textContent)).toEqual(['Hoy', 'Clientes', 'Mensajes', 'Planes'])
 })
 
 const press = { id: 'x', owner_id: null, name: 'Press banca', category: 'empuje', description: '', photo_path: null, video_url: null, measure: 'kg', is_test: false }
@@ -226,13 +229,90 @@ test('las marcas: tests máximos y la gráfica de un ejercicio', async () => {
   expect(api.saveExerciseLog).toHaveBeenCalledWith({ session_log_id: null, session_exercise_id: null, exercise_id: 't', date: '2027-01-06', value: 22, rpe: null, note: '', edge_mm: 30 })
 })
 
-test('el cliente chatea con su entrenador', async () => {
+const link = (coach_id: string, client_id: string, status = 'activo') => ({ coach_id, client_id, status, created_at: '' })
+const said = (coach_id: string, client_id: string, sender_id: string, body: string, x = {}) => ({
+  id: `${coach_id}${client_id}${body.slice(0, 9)}`, coach_id, client_id, sender_id, session_log_id: null, body, attachments: [], created_at: '2027-01-05T09:00:00Z',
+  reply_to: null, at_second: null, edited_at: null, deleted_at: null, coach_reaction: null, client_reaction: null, ...x,
+})
+
+test('con un entrenador, «Chat» abre la conversación y la flecha vuelve a donde estaba', async () => {
   const user = userEvent.setup()
-  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
+  api.listLinks.mockResolvedValue([link('k', 'u1')])
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Marcas' }))
+  await user.click(await screen.findByRole('tab', { name: 'Chat' }))
+  expect(screen.getByRole('region', { name: 'Conversación con Coach' })).toHaveTextContent('k u1')
+  // A pantalla completa: sin la barra de pestañas detrás
+  expect(screen.queryByRole('tab')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Volver' }))
+  expect(screen.getByRole('tab', { name: 'Marcas' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('con dos entrenadores, primero la lista', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([link('k', 'u1'), link('k2', 'u1')])
+  members.listMembers.mockResolvedValueOnce([{ id: 'k', name: 'Coach' }, { id: 'k2', name: 'Berta' }, { id: 'u1', name: 'Yo' }])
+  chat.listLastMessages.mockResolvedValue([said('k2', 'u1', 'k2', 'Mañana dedos')])
   renderPage()
   await user.click(await screen.findByRole('tab', { name: 'Chat' }))
-  expect(await screen.findByRole('region', { name: 'Chat con Coach' })).toHaveTextContent('Hola')
-  expect(api.watchMessages).toHaveBeenCalledWith('k', 'u1', expect.any(Function))
+  const list = screen.getByRole('list', { name: 'Conversaciones' })
+  await waitFor(() => expect(within(list).getAllByRole('link').map((x) => x.textContent)).toEqual([expect.stringMatching(/^BEBerta.*Mañana dedos$/), expect.stringMatching(/^COCoachSin mensajes$/)]))
+  await user.click(within(list).getByRole('link', { name: /Berta/ }))
+  expect(screen.getByRole('region', { name: 'Conversación con Berta' })).toHaveTextContent('k2 u1')
+})
+
+test('quien ya no tiene entrenador conserva el chat para leer, si llegaron a escribirse', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: true }
+  api.listPlans.mockResolvedValue([{ ...plan, owner_id: 'u1' }])
+  api.getPlan.mockResolvedValue(detail)
+  api.listLinks.mockResolvedValue([link('k', 'u1', 'terminado')])
+  const view = renderPage()
+  await waitFor(() => expect(chat.listLastMessages).toHaveBeenCalled())
+  expect(screen.queryByRole('tab', { name: 'Chat' })).toBeNull()
+  view.unmount()
+  chat.listLastMessages.mockResolvedValue([said('k', 'u1', 'k', 'Suerte')])
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Chat' }))
+  expect(screen.getByRole('region', { name: 'Conversación con Coach' })).toHaveTextContent('solo leer')
+})
+
+test('«Mensajes» del entrenador: lo último primero, sin leer con su número y quien ya no entrena, terminado', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  api.listLinks.mockResolvedValue([link('k', 'a'), link('k', 'b'), link('k', 'c', 'terminado'), link('k', 'd', 'terminado'), link('k', 'e', 'invitado')])
+  members.listMembers.mockResolvedValueOnce([['k', 'Coach'], ['a', 'Ana'], ['b', 'Íñigo'], ['c', 'Carla'], ['d', 'David'], ['e', 'Eva']].map(([id, name]) => ({ id: id!, name: name! })))
+  const waiting = said('k', 'b', 'b', '', { attachments: [{ path: 'x', kind: 'video' }], created_at: '2027-01-06T09:00:00Z' })
+  chat.listLastMessages.mockResolvedValue([waiting, said('k', 'a', 'k', 'x'.repeat(300)), said('k', 'c', 'c', 'Gracias por todo', { created_at: '2026-12-01T09:00:00Z' })])
+  chat.listUnread.mockResolvedValue([waiting])
+  renderPage()
+  expect(within(await screen.findByRole('tab', { name: /Mensajes/ })).getByLabelText('1 sin leer')).toBeInTheDocument()
+  await user.click(screen.getByRole('tab', { name: /Mensajes/ }))
+  expect(screen.getByText('1 persona espera respuesta')).toBeInTheDocument()
+  const list = screen.getByRole('list', { name: 'Conversaciones' })
+  await waitFor(() => expect(within(list).getAllByRole('link')).toHaveLength(3))
+  const [first, second, third] = within(list).getAllByRole('link')
+  expect(first).toHaveTextContent(/Íñigo.*Vídeo/)
+  expect(first).toHaveAttribute('href', '/entreno/clientes/b?ver=chat')
+  expect(within(first!).getByLabelText('1 sin leer')).toBeInTheDocument()
+  expect(second).toHaveTextContent('Ana')
+  expect(third).toHaveTextContent(/Carla.*Terminado/)
+  // Se busca sin acentos
+  await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'inigo')
+  expect(within(list).getAllByRole('link')).toHaveLength(1)
+})
+
+test('«Ejercicios» del entrenador está dentro de Planes, y la dirección de antes sigue valiendo', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  api.listLinks.mockResolvedValue([])
+  render(<MemoryRouter initialEntries={['/entreno?tab=biblioteca']}><TrainingPage today="2027-01-06" /></MemoryRouter>)
+  expect(await screen.findByRole('region', { name: 'Biblioteca' })).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'Planes' })).toHaveAttribute('aria-selected', 'true')
+  await user.click(screen.getByRole('button', { name: 'Plantillas' }))
+  expect(screen.queryByRole('region', { name: 'Biblioteca' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Ejercicios' }))
+  expect(await screen.findByRole('region', { name: 'Biblioteca' })).toBeInTheDocument()
 })
 
 test('el «Hoy» del entrenador junta lo que pide atención y deja quitarlo', async () => {
@@ -683,7 +763,7 @@ test('el entrenador que además entrena cambia entre su entreno y sus clientes',
   renderPage()
   expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Mis clientes' }))
-  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Hoy', 'Clientes', 'Planes', 'Ejercicios'])
+  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Hoy', 'Clientes', 'Mensajes', 'Planes'])
   await user.click(screen.getByRole('button', { name: 'Mi entreno' }))
   expect(screen.getByRole('tab', { name: 'Hoy' })).toBeInTheDocument()
 })
@@ -721,18 +801,13 @@ test('en su propio plan, tocar un día en modo edición lo cambia solo esa seman
   expect(await screen.findByRole('button', { name: 'Terminar de editar' })).toBeInTheDocument()
 })
 
-test('un mensaje sin leer sale en Hoy y como número en Chat, y se puede dar por leído', async () => {
-  const user = userEvent.setup()
+test('un mensaje sin leer se avisa en la pestaña «Chat», no en «Hoy»', async () => {
   training()
-  api.listLinks.mockResolvedValue([{ coach_id: 'k', client_id: 'u1', status: 'activo', created_at: '' }])
-  api.listUnread.mockResolvedValue([{ id: 'm1', coach_id: 'k', client_id: 'u1', sender_id: 'k', session_log_id: null, body: 'Hoy no fuerces', created_at: '2027-01-05T09:00:00Z' }])
+  api.listLinks.mockResolvedValue([link('k', 'u1')])
+  chat.listUnread.mockResolvedValue([said('k', 'u1', 'k', 'Hoy no fuerces')])
   renderPage()
-  expect(await screen.findByRole('button', { name: /Hoy no fuerces/ })).toHaveTextContent('Coach Nuevo')
-  expect(within(screen.getByRole('tab', { name: /Chat/ })).getByLabelText('1 sin leer')).toBeInTheDocument()
-  api.listUnread.mockResolvedValue([])
-  await user.click(screen.getByRole('button', { name: 'Marcar como leído' }))
-  expect(api.markRead).toHaveBeenCalledWith('k', 'u1', '2027-01-05T09:00:00Z')
-  await waitFor(() => expect(screen.queryByText(/Hoy no fuerces/)).not.toBeInTheDocument())
+  expect(within(await screen.findByRole('tab', { name: /Chat/ })).getByLabelText('1 sin leer')).toBeInTheDocument()
+  expect(screen.queryByText(/Hoy no fuerces/)).toBeNull()
 })
 
 test('el entrenador ve cada cliente con su semana y lo que pide atención', async () => {

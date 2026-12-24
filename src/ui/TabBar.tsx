@@ -29,7 +29,7 @@ export function TabBar({ bloques = '/' }: { bloques?: string }) {
   useEffect(() => {
     let alive = true
     // Se carga aparte: la barra sale en toda la app y el aviso no es imprescindible
-    import('../data/training.ts').then((m) => m.listUnread()).then((l) => { if (alive) setUnread(l.length) }).catch(() => {})
+    import('../data/chat.ts').then((m) => m.listUnread()).then((l) => { if (alive) setUnread(l.length) }).catch(() => {})
     return () => { alive = false }
   }, [])
   return (
@@ -48,6 +48,7 @@ const SECTION_ICONS: Record<string, string> = {
   plan: 'M4 6h16v14H4ZM4 10h16M9 3v5M15 3v5',
   marcas: 'M4 4v16h16M7 15l4-5 3 3 5-6',
   entrenador: 'M4 5h16v11H9l-5 4Z',
+  mensajes: 'M4 5h16v11H9l-5 4Z',
   clientes: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 0 1 0 6M17 14c2.5.5 4 2.8 4 6',
   planes: 'M5 4h14v16H5ZM9 9h6M9 13h6M9 17h3',
   resumen: 'M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3',

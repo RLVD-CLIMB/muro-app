@@ -17,6 +17,8 @@ test('un separador por día y uno solo de «sin leer», delante del primero del 
   expect(kinds([a, b], ago(0)).filter((x) => x.startsWith('sin'))).toEqual([])
   // Nunca se ha abierto: todo lo del otro está sin leer
   expect(kinds([a, b], null)).toContain('sin leer 1')
+  // Lo que llega con la conversación ya abierta no se cuenta
+  expect(rows([a, c, e], 'k', null, c.created_at).find((r) => r.t === 'unread')).toEqual({ t: 'unread', n: 2 })
 })
 
 test('se agrupan los del mismo a menos de diez minutos', () => {

@@ -286,7 +286,7 @@ test('sin leer: lo posterior a mi última lectura de esa conversación', () => {
   expect(unreadMessages(list, reads, active)).toEqual([list[0], list[2]])
   // Uno eliminado no espera respuesta
   expect(unreadMessages([{ ...list[0]!, deleted_at: '2027-01-05T10:00:00Z' }, list[2]!], reads, active)).toEqual([list[2]])
-  // Con la relación terminada ese chat ya no se puede abrir: no cuenta
+  // Con la relación terminada nadie espera respuesta: no cuenta
   expect(unreadMessages(list, reads, [active[0]!])).toEqual([list[0]])
 })
 

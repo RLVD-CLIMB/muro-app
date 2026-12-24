@@ -64,7 +64,7 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.test.{ts,tsx}'],
+      include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/**/*.test.ts'],
       // Valores falsos que ganan a .env.local: las pruebas pasan en una copia limpia (el
       // despliegue) y no pueden llegar a un Supabase de verdad
       env: { VITE_SUPABASE_URL: 'http://supabase.test.invalid', VITE_SUPABASE_PUBLISHABLE_KEY: 'clave-de-pruebas' },

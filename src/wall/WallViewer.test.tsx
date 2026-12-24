@@ -1,5 +1,6 @@
-import { act, fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
+import { liftFinger } from '../test/finger.ts'
 import { WallViewer, zoomOptions } from './WallViewer.tsx'
 
 const panel = (over: Partial<Panel>): Panel => ({
@@ -150,7 +151,9 @@ describe('WallViewer', () => {
       svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 2000, height: 1200, right: 2000, bottom: 1200, x: 0, y: 0, toJSON: () => ({}) })
       fireEvent.pointerDown(svg, { clientX: 205, clientY: 300 })
       expect(queryByTestId('lupa')).toBeNull()
-      act(() => { vi.advanceTimersByTime(350) })
+      act(() => { vi.advanceTimersByTime(400) }) // un toque con calma no la saca
+      expect(queryByTestId('lupa')).toBeNull()
+      act(() => { vi.advanceTimersByTime(150) })
       expect(queryByTestId('lupa')).not.toBeNull()
       fireEvent.pointerUp(svg, { clientX: 205, clientY: 300 })
       expect(queryByTestId('lupa')).toBeNull()
@@ -186,9 +189,124 @@ test('mientras se mueve, el muro va en su propia capa; al parar la suelta y se v
 
 describe('zoomOptions', () => {
   test('al elegir presas, el doble toque no hace zoom (cambiaría el rol dos veces)', () => {
-    expect(zoomOptions(true).doubleClick.disabled).toBe(true)
+    expect(zoomOptions(true, false).doubleClick.disabled).toBe(true)
   })
-  test('solo viendo, el doble toque hace zoom', () => {
-    expect(zoomOptions(false).doubleClick.disabled).toBe(false)
+  test('solo viendo, el doble toque acerca y, ya ampliado, vuelve a la pared entera', () => {
+    expect(zoomOptions(false, false).doubleClick).toMatchObject({ disabled: false, mode: 'zoomIn' })
+    expect(zoomOptions(false, true).doubleClick).toMatchObject({ disabled: false, mode: 'reset' })
+  })
+})
+
+describe('con el dedo', () => {
+  function setup(over: Partial<React.ComponentProps<typeof WallViewer>> = {}) {
+    const onHoldTap = vi.fn(), onZoomChange = vi.fn()
+    const utils = render(<WallViewer data={data} roles={{}} loupe imageUrl={imageUrl} onHoldTap={onHoldTap} onZoomChange={onZoomChange} {...over} />)
+    const svg = utils.container.querySelector('svg')!
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 2000, height: 1200, right: 2000, bottom: 1200, x: 0, y: 0, toJSON: () => ({}) })
+    const finger = (id: number, x: number, y: number, at: Element = svg) => {
+      const e = { pointerId: id, pointerType: 'touch', isPrimary: id === 1 }
+      return {
+        down: () => fireEvent.pointerDown(at, { ...e, clientX: x, clientY: y }),
+        move: (dx: number) => fireEvent.pointerMove(svg, { ...e, clientX: x + dx, clientY: y }),
+        up: () => { fireEvent.pointerUp(svg, { ...e, clientX: x, clientY: y }); liftFinger(svg) },
+      }
+    }
+    return { ...utils, svg, onHoldTap, onZoomChange, finger }
+  }
+  afterEach(() => { vi.useRealTimers() })
+
+  test('pellizcar ni saca la lupa ni marca, aunque un dedo se quede quieto', () => {
+    vi.useFakeTimers()
+    const { finger, onHoldTap, onZoomChange, queryByTestId } = setup()
+    const still = finger(1, 205, 300), other = finger(2, 400, 300)
+    still.down(); other.down(); other.move(60)
+    act(() => { vi.advanceTimersByTime(700) })
+    expect(queryByTestId('lupa')).toBeNull()
+    other.up(); still.up()
+    act(() => { vi.advanceTimersByTime(700) })
+    expect(onHoldTap).not.toHaveBeenCalled()
+    expect(onZoomChange).not.toHaveBeenCalledWith(true)
+  })
+
+  test('un segundo dedo quita la lupa que ya estaba', () => {
+    vi.useFakeTimers()
+    const { finger, queryByTestId } = setup()
+    finger(1, 205, 300).down()
+    act(() => { vi.advanceTimersByTime(600) })
+    expect(queryByTestId('lupa')).not.toBeNull()
+    finger(2, 400, 300).down()
+    expect(queryByTestId('lupa')).toBeNull()
+  })
+
+  test('con la pared entera, el primer toque acerca y el segundo marca; un doble toque rápido solo acerca', () => {
+    vi.useFakeTimers()
+    const { finger, onHoldTap, onZoomChange } = setup()
+    const f = finger(1, 205, 300)
+    f.down(); f.up()
+    act(() => { vi.advanceTimersByTime(150) })
+    f.down(); f.up()
+    act(() => { vi.advanceTimersByTime(600) })
+    expect(onHoldTap).not.toHaveBeenCalled()
+    expect(onZoomChange).toHaveBeenLastCalledWith(true)
+    f.down(); f.up()
+    expect(onHoldTap).toHaveBeenCalledExactlyOnceWith(data.holds[0])
+  })
+
+  test('ampliado, un doble toque vuelve a la pared entera y avisa para deshacer lo que marcó el primero', () => {
+    vi.useFakeTimers()
+    const onTapUndone = vi.fn()
+    const { finger, onHoldTap, onZoomChange } = setup({ onTapUndone })
+    const f = finger(1, 205, 300), gap = finger(1, 400, 600)
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+    f.down(); f.up(); wait(600)
+    f.down(); f.up(); wait(150); f.down(); f.up(); wait(600)
+    expect(onHoldTap).toHaveBeenCalledTimes(1)
+    expect(onTapUndone).toHaveBeenCalledTimes(1)
+    expect(onZoomChange).toHaveBeenLastCalledWith(false)
+    // Otra vez, sobre un hueco: no hay nada que deshacer
+    gap.down(); gap.up(); wait(600)
+    expect(onZoomChange).toHaveBeenLastCalledWith(true)
+    gap.down(); gap.up(); wait(150); gap.down(); gap.up(); wait(600)
+    expect(onZoomChange).toHaveBeenLastCalledWith(false)
+    expect(onTapUndone).toHaveBeenCalledTimes(1)
+  })
+
+  test('onTap espera a saber si es un doble toque; dos toques seguidos en sitios distintos cuentan los dos', () => {
+    vi.useFakeTimers()
+    const onTap = vi.fn()
+    const { finger, onZoomChange } = setup({ onHoldTap: undefined, onTap })
+    const f = finger(1, 205, 300), g = finger(1, 600, 900)
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+    f.down(); f.up(); wait(600)
+    f.down(); f.up(); wait(100); g.down(); g.up(); wait(600)
+    expect(onTap.mock.calls.map(([, h]) => h?.id)).toEqual(['h1', 'h2'])
+    f.down(); f.up(); wait(150); f.down(); f.up(); wait(600)
+    expect(onTap).toHaveBeenCalledTimes(2)
+    expect(onZoomChange).toHaveBeenLastCalledWith(false)
+  })
+
+  test('con la pared entera, tocar la presa elegida también acerca', async () => {
+    const { container, finger, onZoomChange } = setup({ roles: { h1: 'hand' }, drag: { holdId: 'h1', onDrag: vi.fn(), onDragEnd: vi.fn() } })
+    const f = finger(1, 205, 300, container.querySelector('[data-drag]')!)
+    f.down(); f.up()
+    await waitFor(() => expect(onZoomChange).toHaveBeenLastCalledWith(true))
+  })
+
+  test('con la lupa a la vista, soltar marca la presa que enseña', () => {
+    vi.useFakeTimers()
+    const { finger, onHoldTap } = setup()
+    const f = finger(1, 205, 300)
+    f.down()
+    act(() => { vi.advanceTimersByTime(600) })
+    f.up()
+    expect(onHoldTap).toHaveBeenCalledExactlyOnceWith(data.holds[0])
+  })
+
+  test('pellizcar con un dedo sobre la presa elegida no la mueve', () => {
+    const onDrag = vi.fn()
+    const { container, finger } = setup({ roles: { h1: 'hand' }, drag: { holdId: 'h1', onDrag, onDragEnd: vi.fn() } })
+    const onHold = finger(1, 205, 300, container.querySelector('[data-drag]')!)
+    onHold.down(); finger(2, 400, 300).down(); onHold.move(40)
+    expect(onDrag).not.toHaveBeenCalled()
   })
 })

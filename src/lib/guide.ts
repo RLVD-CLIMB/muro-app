@@ -15,7 +15,7 @@ export const GUIDE: Record<GuideScreen, GuideStep[]> = {
   ],
   crear: [
     { id: 'crear-tipo', at: '.role-bar button', round: 16, title: 'Di qué presa es', text: 'Elige Salida, Mano, Pie o Top antes de tocar el muro.' },
-    { id: 'crear-tocar', at: '.editor .wall-viewer', box: [150, -24, 8], round: 28, title: 'Tócala en el muro', text: 'Otro toque la quita. Pellizca para ampliar y mantén el dedo para ver la lupa.' },
+    { id: 'crear-tocar', at: '.editor .wall-viewer', box: [150, -24, 8], round: 28, title: 'Tócala en el muro', text: 'El primer toque acerca y el segundo la marca. Un doble toque vuelve a la pared entera.' },
     { id: 'crear-guardar', at: g('guardar'), round: 24, title: 'Guárdalo', text: 'Con una salida y un top ya puedes ponerle nombre y grado.' },
   ],
   comunidad: [

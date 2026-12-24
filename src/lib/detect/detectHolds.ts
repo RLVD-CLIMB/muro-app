@@ -1,8 +1,11 @@
 import type { Point } from '../geometry/homography.ts'
 import type { HoldShape } from '../geometry/shapes.ts'
 
-/** `candidates`: presas dudosas (baja confianza) que solo se ofrecen como sugerencia */
-export type Detection = { shapes: HoldShape[]; candidates: HoldShape[]; ms: number; provider: string; inputSize: number }
+/**
+ * `candidates`: presas dudosas (baja confianza) que solo se ofrecen como sugerencia.
+ * `doubtful`: de las aceptadas (`shapes`), las menos seguras, para revisarlas
+ */
+export type Detection = { shapes: HoldShape[]; candidates: HoldShape[]; doubtful: HoldShape[]; ms: number; provider: string; inputSize: number }
 
 const FAILED = 'El detector de presas ha fallado'
 const TIMED_OUT = 'La detección de presas ha tardado demasiado'

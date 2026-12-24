@@ -2,7 +2,7 @@ export {}
 
 const mock = vi.hoisted(() => {
   const calls: unknown[][] = []
-  const result = { del: { error: null as null | { code?: string; message: string } }, upsertErrors: [] as unknown[], uses: { data: [] as { problem_id: string }[] | null, error: null as unknown } }
+  const result = { del: { error: null as null | { code?: string; message: string } }, upsertErrors: [] as unknown[], uses: { data: [] as { problem_id: string; hold_id: string }[] | null, error: null as unknown } }
   const from = vi.fn((table: string) => ({
     delete: () => ({ in: (c: string, v: string[]) => { calls.push(['delete', table, c, v]); return Promise.resolve(result.del) } }),
     upsert: (rows: unknown, opts: unknown) => { calls.push(['upsert', table, rows, opts]); return Promise.resolve({ error: result.upsertErrors.shift() ?? null }) },
@@ -20,7 +20,7 @@ beforeEach(() => {
   mock.calls.length = 0
   mock.result.del = { error: null }
   mock.result.upsertErrors = []
-  mock.result.uses = { data: [{ problem_id: 'a' }, { problem_id: 'b' }], error: null }
+  mock.result.uses = { data: [{ problem_id: 'a', hold_id: 'd1' }, { problem_id: 'b', hold_id: 'd1' }], error: null }
 })
 
 describe('saveHolds', () => {
@@ -65,8 +65,11 @@ describe('saveHolds', () => {
 
   test('cuenta bloques distintos, no presas usadas', async () => {
     mock.result.del = { error: { code: '23503', message: 'fk' } }
-    mock.result.uses = { data: [{ problem_id: 'a' }, { problem_id: 'a' }], error: null }
-    await expect(saveHolds({ created: [], updated: [], deleted: ['d1', 'd2'] })).rejects.toThrow('se usa en 1 bloque;')
+    mock.result.uses = { data: [{ problem_id: 'a', hold_id: 'd1' }, { problem_id: 'a', hold_id: 'd2' }], error: null }
+    const changes = { created: [], updated: [], deleted: ['d1', 'd2', 'd3'] }
+    await expect(saveHolds(changes)).rejects.toThrow('se usa en 1 bloque;')
+    // Dice cuáles, para que el editor las devuelva y se pueda guardar lo demás
+    await expect(saveHolds(changes)).rejects.toMatchObject({ holdIds: ['d1', 'd2'] })
   })
 
   test.each([

@@ -6,6 +6,7 @@ import { panelPlacement, placementsById, wallBounds, type Hold, type Panel, type
 import type { Point } from '../lib/geometry/homography.ts'
 import { nearestHold } from '../lib/geometry/wall.ts'
 import type { HoldRole } from '../lib/roles.ts'
+import { calm } from '../ui/motion.ts'
 import { HoldShapeView, NeutralHolds, ShapeGeometry } from './HoldShape.tsx'
 import { Loupe } from './Loupe.tsx'
 import { clientToWall, pxPerUnit } from './viewport.ts'
@@ -14,9 +15,14 @@ import { clientToWall, pxPerUnit } from './viewport.ts'
 export const TAP_RADIUS_PX = 40
 /** Más movimiento que esto entre pulsar y soltar es arrastrar, no tocar. */
 const TAP_SLOP_PX = 8
-const LOUPE_DELAY_MS = 300
 /** Parado este rato, el muro deja su capa y se pinta nítido al tamaño nuevo */
 const STILL_MS = 160
+const LOUPE_DELAY_MS = 500
+/** Ampliación del primer toque: una presa típica pasa de unos 9 px a unos 26 */
+const TAP_ZOOM = 3
+/** Dos toques así de seguidos y de juntos son un doble toque: cambia la vista, no marca */
+const DOUBLE_TAP_MS = 300
+const DOUBLE_TAP_PX = 20
 
 type Props = {
   data: WallData
@@ -30,12 +36,14 @@ type Props = {
   ghostIds?: ReadonlySet<string>
   /** Presas con el trazo más fino (lo que se está dibujando a mano) */
   thinIds?: ReadonlySet<string>
-  /** Mostrar la lupa al mantener el dedo (para elegir presas en un muro denso) */
+  /** Elegir presas en un muro denso con el dedo: con la pared entera, tocar acerca en vez de elegir; mantener saca la lupa */
   loupe?: boolean
   imageUrl: (p: Panel) => string
   /** Distancia máxima (px de pantalla) para elegir una presa; por defecto TAP_RADIUS_PX */
   tapRadiusPx?: number
   onHoldTap?: (hold: Hold) => void
+  /** El último `onHoldTap` era la primera mitad de un doble toque: hay que deshacerlo */
+  onTapUndone?: () => void
   onWallTap?: (wallPoint: Point) => void
   /** Presa que se puede mover arrastrándola con el dedo (en vez de desplazar el muro) */
   drag?: {
@@ -54,16 +62,18 @@ type Props = {
 }
 
 type Press = { x: number; y: number; timer?: ReturnType<typeof setTimeout> }
+/** Último toque del dedo. `at`: cuándo se tocó, no cuándo se atendió (en un móvil lento, marcar retrasa el siguiente). `goTo`: ampliación a la que lleva; `run`: lo que falta por hacer si no viene otro */
+type Tap = Press & { at: number; marked: boolean; goTo?: number; undo?: boolean; run?: () => void }
 
 /**
- * Doble toque = zoom solo cuando no se eligen presas: al crear un bloque, un doble
- * toque cambiaría dos veces el rol de la presa. Entonces se hace zoom pellizcando.
+ * Doble toque de ida y vuelta: acerca y, ya ampliado, vuelve a la pared entera. Al elegir
+ * presas lo lleva el visor (`onPointerUp`), porque cambiaría dos veces el rol de la presa.
  */
-export function zoomOptions(selectingHolds: boolean) {
+export function zoomOptions(selectingHolds: boolean, zoomed: boolean) {
   return {
     minScale: 1,
     maxScale: 10,
-    doubleClick: { disabled: selectingHolds, mode: 'zoomIn' as const, step: 1 },
+    doubleClick: { disabled: selectingHolds, mode: zoomed ? 'reset' as const : 'zoomIn' as const, step: 1 },
     wheel: { step: 0.15 },
   }
 }
@@ -94,10 +104,10 @@ const HoldItem = memo(function HoldItem({ h, role, ghost, thin, badge, drag, onS
   )
 })
 
-export function WallViewer({ data, roles, focus = false, showAllHolds = false, ghostIds, thinIds, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onWallTap, onTap, drag, onZoomChange, alignBottom, recenter }: Props) {
+export function WallViewer({ data, roles, focus = false, showAllHolds = false, ghostIds, thinIds, loupe = false, imageUrl, tapRadiusPx = TAP_RADIUS_PX, onHoldTap, onTapUndone, onWallTap, onTap, drag, onZoomChange, alignBottom, recenter }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const zoom = useRef<ReactZoomPanPinchRef>(null)
-  useEffect(() => { if (recenter) zoom.current?.resetTransform() }, [recenter])
+  useEffect(() => { if (recenter) zoom.current?.resetTransform(calm() ? 0 : 200) }, [recenter])
   const press = useRef<Press | null>(null)
   const still = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(still.current), [])
@@ -108,6 +118,15 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
     clearTimeout(still.current)
     still.current = setTimeout(() => layer?.classList.remove('moving'), STILL_MS)
   }
+  /** Dedos apoyados en el muro: con dos se está ampliando, no eligiendo */
+  const fingers = useRef(new Set<number>())
+  const [zoomed, setZoomed] = useState(false)
+  const lastTap = useRef<Tap | null>(null)
+  /** Toque que cambia la vista: espera a `touchend`, porque ahí la librería corta cualquier animación */
+  const goTo = useRef<Tap | null>(null)
+  const tapRef = useRef(onTap)
+  useEffect(() => { tapRef.current = onTap })
+  useEffect(() => () => clearTimeout(lastTap.current?.timer), [])
   /** Arrastre de una presa: último punto en px y si ya ha pasado de un simple toque */
   const dragging = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const [lens, setLens] = useState<{ center: Point; k: number; target: Hold | null } | null>(null)
@@ -139,7 +158,18 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
     return { point, k, hold: nearestHold(point, data.holds, placements, tapRadiusPx / k) }
   }
 
+  function cancelPress() {
+    clearTimeout(press.current?.timer)
+    press.current = null
+    setLens(null)
+  }
+
   function onPointerDown(e: React.PointerEvent) {
+    // El primer dedo nunca convive con otros: si queda alguno apuntado, es que se perdió su final
+    if (e.isPrimary) fingers.current.clear()
+    fingers.current.add(e.pointerId)
+    if (fingers.current.size > 1) { endDrag(); cancelPress(); return }
+    if (dragging.current) { e.stopPropagation(); return }
     const p: Press = { x: e.clientX, y: e.clientY }
     if (loupe && (onHoldTap || onTap)) {
       const { clientX, clientY } = e
@@ -153,7 +183,6 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
 
   // Estable (solo usa refs) para que HoldItem no se rehaga en cada render
   const startDrag = useCallback((e: React.PointerEvent) => {
-    e.stopPropagation()
     svgRef.current!.setPointerCapture?.(e.pointerId)
     dragging.current = { x: e.clientX, y: e.clientY, moved: false }
   }, [])
@@ -164,16 +193,50 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
   }
 
   function onPointerUp(e: React.PointerEvent) {
-    if (dragging.current) return endDrag()
-    const p = press.current
-    press.current = null
-    if (p?.timer) clearTimeout(p.timer)
-    setLens(null)
-    if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP_PX) return
+    fingers.current.delete(e.pointerId)
+    const held = dragging.current
+    const p = held ?? press.current
+    if (held) endDrag()
+    else cancelPress()
+    if (!p || (held ? held.moved : Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP_PX)) return
     const { point, hold } = locate(e.clientX, e.clientY)
+    const tap: Tap = { x: p.x, y: p.y, at: e.timeStamp, marked: Boolean(hold && !held && onHoldTap) }
+    // Con la lupa a la vista ya se sabe qué presa es; el ratón acierta sin acercar
+    const finger = loupe && !lens && e.pointerType === 'touch'
+    const before = lastTap.current
+    if (finger) {
+      lastTap.current = tap
+      const twice = before && tap.at - before.at < DOUBLE_TAP_MS && Math.hypot(tap.x - before.x, tap.y - before.y) < DOUBLE_TAP_PX
+      if (twice) {
+        clearTimeout(before.timer)
+        tap.undo = before.marked && !before.goTo
+        tap.goTo = before.goTo ?? 1
+      } else if (!zoomed) tap.goTo = TAP_ZOOM
+      if (tap.goTo) { goTo.current = tap; return }
+    }
+    if (held) return
     onWallTap?.(point)
     if (hold) onHoldTap?.(hold)
-    onTap?.(point, hold)
+    if (!onTap) return
+    if (!finger) return onTap(point, hold)
+    // Lo que hace `onTap` no siempre se puede deshacer: espera a saber si viene un segundo toque
+    if (before?.run) { clearTimeout(before.timer); before.run() }
+    tap.run = () => { tap.run = undefined; tapRef.current?.(point, hold) }
+    tap.timer = setTimeout(tap.run, DOUBLE_TAP_MS)
+  }
+
+  /** Al acercar, el mismo punto queda bajo el dedo, para que el toque siguiente sea en el mismo sitio */
+  function onTouchEnd(e: React.TouchEvent) {
+    const to = goTo.current
+    if (!to) return
+    goTo.current = null
+    e.preventDefault() // sin el ratón de imitación que viene detrás, que también cortaría la animación
+    // Aquí y no en `pointerup`: si el contorno que se toca desaparece antes, `touchend` no llega
+    if (to.undo) onTapUndone?.()
+    const ms = calm() ? 0 : 250
+    if (to.goTo === 1) return zoom.current!.resetTransform(ms)
+    const box = zoom.current!.instance.wrapperComponent!.getBoundingClientRect()
+    zoom.current!.setTransform((box.left - to.x) * (TAP_ZOOM - 1), (box.top - to.y) * (TAP_ZOOM - 1), TAP_ZOOM, ms)
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -197,8 +260,8 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
 
   return (
     <div className="wall-viewer">
-      <TransformWrapper ref={zoom} {...zoomOptions(Boolean(onHoldTap || onTap))} panning={{ excluded: ['hold-drag'] }}
-        onTransformed={(_ref, state) => { onMove(); onZoomChange?.(state.scale > 1.01) }}>
+      <TransformWrapper ref={zoom} {...zoomOptions(Boolean(onHoldTap || onTap), zoomed)} panning={{ excluded: ['hold-drag'] }}
+        onTransformed={(_ref, state) => { onMove(); const near = state.scale > 1.01; setZoomed(near); onZoomChange?.(near) }}>
         <TransformComponent wrapperClass="wall-viewport" contentClass="wall-content">
           <svg
             ref={svgRef}
@@ -208,7 +271,8 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
             onPointerMove={onPointerMove}
-            onPointerCancel={() => { endDrag(); if (press.current?.timer) clearTimeout(press.current.timer); press.current = null; setLens(null) }}
+            onTouchEnd={onTouchEnd}
+            onPointerCancel={(e) => { fingers.current.delete(e.pointerId); endDrag(); cancelPress() }}
             role="img"
             aria-label={`Muro ${data.version.name}`}
           >
@@ -252,7 +316,7 @@ export function WallViewer({ data, roles, focus = false, showAllHolds = false, g
                   {showAllHolds && <NeutralHolds shapes={inPanel.filter((h) => !special(h)).map((h) => h.shape)} />}
                   {visible.map((h) => (
                     <HoldItem key={h.id} h={h} role={roles[h.id] ?? null} ghost={ghostIds?.has(h.id)} thin={thinIds?.has(h.id)}
-                      badge={(10 * unitsPerPx) / placement.scale || undefined} drag={drag?.holdId === h.id ? drag : undefined} onStartDrag={startDrag} />
+                      badge={((loupe && zoomed ? 5 : 10) * unitsPerPx) / placement.scale || undefined} drag={drag?.holdId === h.id ? drag : undefined} onStartDrag={startDrag} />
                   ))}
                 </g>
               )

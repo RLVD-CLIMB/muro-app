@@ -490,6 +490,10 @@ details.group section > h2 { display: none; }
 .fan-items button.hover { transform: translate(var(--x), var(--y)) scale(1.18); }
 .fan-items small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; font-size: 0.6875rem; font-weight: 600; white-space: nowrap; color: #fff; text-shadow: 0 1px 4px #000; }
 
+/* Botones sobre el muro (crear bloque y corregir presas). Sin desenfoque: el muro se mueve debajo */
+.wall-pill { position: absolute; z-index: 3; left: 12px; bottom: 12px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(40,40,44,0.92); color: #fff; border: 0.5px solid rgba(255,255,255,0.18); font-size: 0.9375rem; }
+.wall-pill.whole { left: auto; right: 12px; }
+.hold-bottom .wall-pill { left: 6px; top: 6px; bottom: auto; pointer-events: auto; }
 .hold-count { position: absolute; left: 8px; top: 6px; font-size: 0.75rem; color: #aaa; pointer-events: none; }
 .hold-messages { position: absolute; left: 0; right: 0; top: 26px; display: grid; justify-items: center; gap: 4px; pointer-events: none; }
 .hold-messages p { margin: 0; padding: 5px 12px; border-radius: 999px; background: var(--surface); font-size: 0.8125rem; max-width: 92%; }
@@ -1646,3 +1650,8 @@ ul.grupo { list-style: none; margin: 0 0 12px; padding: 0 0 0 12px; background: 
 ul.grupo li { margin: 0; padding-right: 12px; } ul.grupo li + li { box-shadow: inset 0 0.5px 0 var(--sep); }
 .training h2.grupo-titulo { margin: 16px 0 8px; }
 .rows .row > .ico { flex: 0 0 28px; } .rows .row > .row-txt { flex: 1 1 auto; }
+/* «Revisar dudosas» (HoldEditor): la lupa al lado de la pregunta, sin la cruz que taparía una presa pequeña */
+.doubt { display: flex; align-items: center; gap: 14px; }
+.doubt .loupe { position: static; flex: none; box-shadow: none; } .doubt .loupe svg > path { display: none; }
+.doubt > div:last-child { flex: 1; min-width: 0; } .doubt h3 { margin: 2px 0 8px; font-size: 1.0625rem; }
+.wizard.holds .hold-controls .doubt .row { gap: 8px; } .wizard.holds .hold-controls .doubt button { min-height: 44px; } .doubt .row button { flex: 1; padding: 0 8px; white-space: nowrap; }

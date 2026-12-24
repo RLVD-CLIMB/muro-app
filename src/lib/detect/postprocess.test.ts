@@ -1,4 +1,4 @@
-import { boxesToShapes, decodeYolo, iou, letterbox, nms, splitCandidates, floatToHalf, halfToFloat, type Box } from './postprocess.ts'
+import { boxesToShapes, decodeYolo, iou, leastSure, letterbox, nms, splitCandidates, floatToHalf, halfToFloat, type Box } from './postprocess.ts'
 
 describe('letterbox', () => {
   test('escala para que el lado largo quepa y centra con relleno', () => {
@@ -83,6 +83,14 @@ describe('boxesToShapes', () => {
   test('sin contorno se conservan todas', () => {
     expect(boxesToShapes([{ cx: 600, cy: 100, w: 20, h: 20, score: 0.9 }], [])).toHaveLength(1)
   })
+})
+
+test('leastSure: las de menor puntuación primero, sin contar las de fuera del panel', () => {
+  const outline = [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 500, y: 500 }, { x: 0, y: 500 }]
+  const box = (cx: number, score: number): Box => ({ cx, cy: 100, w: 20, h: 20, score })
+  const boxes = [box(100, 0.9), box(200, 0.3), box(900, 0.26), box(300, 0.5)]
+  expect(leastSure(boxes, outline, 2).map((s) => s.type === 'ellipse' && s.cx)).toEqual([200, 300])
+  expect(boxes[0]!.score).toBe(0.9) // no reordena la lista de entrada
 })
 
 describe('splitCandidates', () => {

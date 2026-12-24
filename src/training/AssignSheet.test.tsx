@@ -137,3 +137,12 @@ it('sin clientes ofrece invitar o usarlo yo', async () => {
   await waitFor(() => expect(api.copyPlan).toHaveBeenCalledWith('t1', { client: 'k' }, '2026-12-28'))
   expect(onAssigned).toHaveBeenCalledWith('a mí')
 })
+
+it('a un grupo y a alguien de ese grupo a la vez: sale del grupo, aunque el grupo aún no tuviera plan', async () => {
+  abre({ data: { ...data, plans: data.plans.filter((p) => p.group_id !== 'g1') } })
+  await userEvent.click(await persona(/^Grupo Martes/))
+  await userEvent.click(await persona(/^Lucía/))
+  expect(screen.getByText(/Lucía saldrá hoy de Grupo Martes/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Asignar a los 2' }))
+  await waitFor(() => expect(api.removeFromGroup).toHaveBeenCalledWith('g1', 'lucia'))
+})

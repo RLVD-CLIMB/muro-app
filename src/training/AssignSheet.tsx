@@ -45,8 +45,8 @@ export function AssignSheet({ data, me, today, source, people, onClose, onAssign
   const start = (id: string) => startOn(when, endOf(id), today)
   const next = addDays(mondayOf(today), 7)
 
-  // Con el plan del grupo en marcha no puede seguir en él: vería los dos
-  const leaves = (id: string) => { const g = groupOf(id); return g && overlaps(endOf(g.id), start(id)) ? g : undefined }
+  // Con el plan del grupo en marcha, o si se le da ahora, no puede seguir en él: vería los dos
+  const leaves = (id: string) => { const g = groupOf(id); return g && (chosen.includes(g.id) || overlaps(endOf(g.id), start(id))) ? g : undefined }
   const twice = (id: string, end: string | null, at: string) => overlaps(end, at) ? [`${id === me ? 'Tendrías' : `${name(id)} tendría`} dos planes hasta el ${shortDate(end!)}.`] : []
   const warnings = [...new Set(chosen.flatMap((id) => {
     if (isGroup(id)) return [...twice(id, endOf(id), start(id)), ...groups.find((g) => g.id === id)!.members.filter((m) => !chosen.includes(m)).flatMap((m) => twice(m, ownEnd(m), start(id)))]

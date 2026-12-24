@@ -221,3 +221,28 @@ test('borrar la sesión pide confirmación', async () => {
   expect(api.deleteSession).toHaveBeenCalledWith('s1')
   expect(await screen.findByText('El plan')).toBeInTheDocument()
 })
+
+test('arrepentirse de borrar la sesión no pierde lo escrito', async () => {
+  const user = open()
+  asked.mockResolvedValueOnce(false)
+  await user.click(screen.getByRole('button', { name: 'Más opciones de la sesión' }))
+  await user.type(screen.getByLabelText('Nota para quien la hace'), 'Sin prisa')
+  await user.click(screen.getByRole('button', { name: 'Borrar sesión…' }))
+  await user.click(screen.getByRole('button', { name: 'Listo' }))
+  await waitFor(() => expect(api.saveSession).toHaveBeenCalledWith(expect.objectContaining({ notes: 'Sin prisa' }), 's1'))
+  expect(api.deleteSession).not.toHaveBeenCalled()
+})
+
+test('un cambio mientras se guarda el anterior espera su turno', async () => {
+  const user = open()
+  const real = api.saveSession.getMockImplementation()!
+  let go = () => {}
+  api.saveSession.mockImplementationOnce(async (v, id) => { await new Promise<void>((r) => { go = r }); return real(v, id) })
+  await choose(user, 'Tipo', 'Dedos')
+  await choose(user, 'Día', 'Viernes')
+  go()
+  await waitFor(() => expect(api.saveSession).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('✓ Guardado'))
+  expect(db.now.sessions[0]).toMatchObject({ kind: 'dedos', weekday: 4 })
+  expect(menuValue('Día')).toBe('Viernes')
+})

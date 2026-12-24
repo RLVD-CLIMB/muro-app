@@ -57,3 +57,9 @@ test('copiar a martes y viernes crea dos sesiones con sus ejercicios; en un día
   ])
   expect(api.saveSessionExercise).toHaveBeenCalledTimes(2)
 })
+
+test('si falla el segundo día, se quita la copia del primero: reintentar no la duplica', async () => {
+  api.saveSession.mockResolvedValueOnce({ id: 'martes' }).mockRejectedValueOnce(new Error('sin red'))
+  await expect(copyTo(detail, session, [1, 3], block, null)).rejects.toThrow('sin red')
+  expect(api.deleteSession.mock.calls).toEqual([['martes']])
+})

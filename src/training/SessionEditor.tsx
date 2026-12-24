@@ -61,10 +61,11 @@ export function SessionEditor({ detail, block, sessionId, me, exercises, person,
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useOwnScroll()
 
-  const working = useRef(false)
+  const working = useRef<Promise<void> | null>(null)
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     if (working.current) return false // dos toques seguidos hacen una sola cosa
-    working.current = true
+    let end = () => {}
+    working.current = new Promise((r) => { end = r })
     setBusy(true)
     setError(null)
     setSaid(null)
@@ -75,15 +76,18 @@ export function SessionEditor({ detail, block, sessionId, me, exercises, person,
       setError(why(e))
       return false
     } finally {
-      working.current = false
+      working.current = null
+      end()
       setBusy(false)
     }
   }
 
   const save = async (v: SessionPatch) => {
     setPatch((p) => ({ ...p, ...v }))
+    while (working.current) await working.current // no se descarta: espera a lo que se esté guardando
     await run(async () => { await saveSession(v, sessionId); await onChanged() })
-    setPatch({})
+    // Lo elegido después sigue a la vista hasta que se guarde
+    setPatch((p) => Object.fromEntries(Object.entries(p).filter(([k, x]) => x !== v[k as keyof SessionPatch])))
   }
   const setKind = (kind: string) => save({ kind, ...(autoTitle(session.title) ? { title: kindLabel(kind) } : {}) })
 
@@ -229,9 +233,12 @@ export function SessionEditor({ detail, block, sessionId, me, exercises, person,
       {sheet === 'menu' && (
         <SessionMenu session={session} onClose={() => openSheet(null)} onSave={(v) => void save(v)}
           onDelete={async () => {
-            if (!await ask(`¿Borrar «${session.title}» y sus ejercicios?`, 'Borrar sesión')) return
+            if (!await ask(`¿Borrar «${session.title}» y sus ejercicios?`, 'Borrar sesión')) return false
             // Al faltar la sesión, quien la abrió vuelve al plan
-            if (await run(() => deleteSession(sessionId))) { openSheet(null); await onChanged().catch(() => {}) }
+            if (!await run(() => deleteSession(sessionId))) return false
+            openSheet(null)
+            await onChanged().catch(() => {})
+            return true
           }} />
       )}
     </div>
@@ -269,7 +276,7 @@ function CopySheet({ session, blocks, block, busy, error, onCopy, onClose }: {
 }
 
 /** Lo que se cambia poco: el nombre, la nota, el color de un objetivo propio y borrarla. Se guarda al cerrar. */
-function SessionMenu({ session, onSave, onDelete, onClose }: { session: Session; onSave: (v: SessionPatch) => void; onDelete: () => void; onClose: () => void }) {
+function SessionMenu({ session, onSave, onDelete, onClose }: { session: Session; onSave: (v: SessionPatch) => void; onDelete: () => Promise<boolean>; onClose: () => void }) {
   const [v, setV] = useState({ title: session.title, notes: session.notes ?? '', kind: session.kind })
   const hue = hueOf(v.kind)
   const gone = useRef(false)
@@ -292,7 +299,7 @@ function SessionMenu({ session, onSave, onDelete, onClose }: { session: Session;
       </div>
       <div className="sheet-actions">
         <button type="button" onClick={onClose}>Listo</button>
-        <button type="button" className="link danger" onClick={() => { gone.current = true; onDelete() }}>Borrar sesión…</button>
+        <button type="button" className="link danger" onClick={async () => { gone.current = true; gone.current = await onDelete() }}>Borrar sesión…</button>
       </div>
     </Sheet>
   )

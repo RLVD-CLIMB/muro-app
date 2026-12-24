@@ -24,9 +24,15 @@ export async function copySession(detail: PlanDetail, from: Pick<Session, 'weekd
 export const nextSpot = (detail: PlanDetail, block_id: string, week: number | null, weekday: number) =>
   Math.max(-1, ...detail.sessions.filter((s) => s.block_id === block_id && s.week === week && s.weekday === weekday).map((s) => s.position)) + 1
 
-/** Copia una sesión a varios días. */
+/** Copia una sesión a varios días: a todos o a ninguno. */
 export async function copyTo(detail: PlanDetail, session: Session, days: number[], block: PlanBlock, week: number | null) {
-  for (const weekday of days) await copySession(detail, { ...session, weekday, position: nextSpot(detail, block.id, week, weekday) }, block.id, week)
+  const made: string[] = []
+  try {
+    for (const weekday of days) made.push((await copySession(detail, { ...session, weekday, position: nextSpot(detail, block.id, week, weekday) }, block.id, week)).id)
+  } catch (e) {
+    for (const id of made) await deleteSession(id).catch(() => {}) // si no, al reintentar saldrían dos veces
+    throw e
+  }
 }
 
 /** Copia la semana tipo a la semana `n` para poder cambiarla solo ahí. Devuelve sus sesiones. */

@@ -150,4 +150,9 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - Falta: probar la app publicada en iPhone con una cuenta real.
 
 ## Aviso del carril Detector (2026-12-24, en `carril/detector`, sin publicar)
-- `saveHolds` (`src/data/adminApi.ts`): `HoldInUseError` dice ahora qué presas están en bloques (`holdIds`), y el editor de presas las devuelve solas. El arco de fuera de `ActionFan.tsx` pasa de 172 a 194 px porque el menú tiene una opción más.
+- `saveHolds` (`src/data/adminApi.ts`): `HoldInUseError` dice ahora qué presas están en bloques (`holdIds`), y el editor de presas las devuelve solas.
+- **Elegir presas con el dedo** (`WallViewer.tsx` con `loupe`, `ProblemEditorPage.tsx`, `HoldEditor.tsx`, texto de la guía `crear-tocar`), aprobado por el usuario:
+  - Con dos dedos no hay lupa ni marcas. Antes, el segundo dedo no cancelaba el temporizador del primero: la lupa saltaba al pellizcar y un dedo quieto marcaba una presa. La lupa espera 0,5 s (antes 0,3).
+  - Con la pared entera, el primer toque acerca ×3 y el segundo marca. Un doble toque rápido solo acerca, y soltar con la lupa a la vista marca. El ratón marca a la primera.
+  - Botones sobre el muro (`.wall-pill`): «Ver todo» cuando está ampliado, que sustituye a «Centrar» del «+», y «Deshacer» en Crear. La letra de salida y top mide la mitad con el muro ampliado.
+  - El zoom arranca en `touchend` con `preventDefault`: `react-zoom-pan-pinch` borra cualquier animación en `touchend` y en el ratón de imitación que viene detrás. Las pruebas de toque deben mandar esa secuencia (`src/test/finger.ts`).

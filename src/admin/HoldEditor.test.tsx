@@ -1,5 +1,6 @@
 import { MemoryRouter } from 'react-router'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { liftFinger } from '../test/finger.ts'
 import userEvent from '@testing-library/user-event'
 import type { Hold, Panel, WallData } from '../data/walls.ts'
 import { DEFAULT_HOLD_RADIUS } from './holdEdits.ts'
@@ -737,4 +738,18 @@ test('editar el contorno: tocar añade un punto, se arrastra y se quita, y se gu
   await vi.waitFor(() => expect(onSave).toHaveBeenCalled())
   const changes = onSave.mock.calls[0]![0] as { updated: Hold[] }
   expect(changes.updated[0]!.shape).toEqual({ type: 'polygon', points: [{ x: 180, y: 180 }, { x: 220, y: 180 }, { x: 250, y: 200 }, { x: 220, y: 220 }, { x: 180, y: 220 }] })
+})
+
+test('con el dedo, el primer toque acerca sin añadir nada y «Ver todo» vuelve a la pared entera', async () => {
+  const user = userEvent.setup()
+  const { container } = setup()
+  const svg = container.querySelector('svg.wall-svg')!
+  const touch = { clientX: 700, clientY: 700, pointerId: 1, pointerType: 'touch', isPrimary: true }
+  fireEvent.pointerDown(svg, touch)
+  fireEvent.pointerUp(svg, touch)
+  liftFinger(svg)
+  const whole = await screen.findByRole('button', { name: 'Ver todo' })
+  expect(screen.getByText('1 presa')).toBeInTheDocument()
+  await user.click(whole)
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Ver todo' })).not.toBeInTheDocument())
 })

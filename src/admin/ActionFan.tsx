@@ -7,7 +7,7 @@ export type FanItem = { key: string; label: string; short: string; icon: ReactNo
 const LONG_MS = 350
 /** Radios de los dos arcos (px) y cuántas opciones caben en el de dentro */
 const INNER = { r: 92, n: 3 }
-const OUTER_R = 194
+const OUTER_R = 172
 const START = Math.PI / 10
 
 /** Posición de la opción `k`: un cuarto de círculo de la izquierda hacia arriba, desde el botón */

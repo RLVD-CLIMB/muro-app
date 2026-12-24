@@ -52,6 +52,10 @@ export function ProblemEditorPage() {
 
   const [loaded, setLoaded] = useState<Loaded>({ state: 'cargando' })
   const [roles, setRoles] = useState<Record<string, HoldRole>>({})
+  /** Cómo estaban antes de cada toque, para «Deshacer» */
+  const [past, setPast] = useState<Record<string, HoldRole>[]>([])
+  const [zoomed, setZoomed] = useState(false)
+  const [recenter, setRecenter] = useState(0)
   /** Las presas con las que se abrió: si no cambian, salir no pregunta */
   const [initial, setInitial] = useState<Record<string, HoldRole>>({})
   /** Adonde se quería ir con cambios sin guardar; null = no se está saliendo */
@@ -133,7 +137,13 @@ export function ProblemEditorPage() {
   }, [id, profile, variantOf, wantedWall])
 
   function onHoldTap(h: Hold) {
-    setRoles((r) => applyRole(r, h.id, active))
+    setPast((p) => [...p, roles])
+    setRoles(applyRole(roles, h.id, active))
+  }
+
+  function undo() {
+    setRoles(past.at(-1)!)
+    setPast(past.slice(0, -1))
   }
 
   const counts = Object.fromEntries(HOLD_ROLES.map((r) => [r, Object.values(roles).filter((x) => x === r).length]))
@@ -228,16 +238,19 @@ export function ProblemEditorPage() {
           <button type="button" className="link" onClick={() => { setError(null); if (changed) setLeaving(-1); else navigate(-1) }}>Cancelar</button>
           {!id && !variantOf && activeWalls.length > 1
             ? <MenuSelect label="Pared" chosen={[loaded.wall.version.id]} options={activeWalls.map((w) => ({ value: w.id, label: w.name }))}
-                onChange={([w]) => { if (w && w !== loaded.wall.version.id) { setRoles({}); setWantedWall(w) } }} />
+                onChange={([w]) => { if (w && w !== loaded.wall.version.id) { setRoles({}); setPast([]); setWantedWall(w) } }} />
             : <h2>{id ? 'Editar bloque' : 'Nuevo bloque'}</h2>}
           <button type="button" className={missing ? 'link strong pending' : 'link strong'} data-guia="guardar" aria-label="Guardar Bloque" onClick={() => { setError(null); setSaving(true) }}>Guardar</button>
         </header>
 
         <div className="editor-stage">
           <div className="picker">
-            <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={onHoldTap} />
+            <WallViewer data={loaded.wall} roles={roles} showAllHolds loupe imageUrl={panelImageUrl} onHoldTap={onHoldTap}
+              onZoomChange={setZoomed} recenter={recenter} />
           </div>
           {missing && <div className="need" role="status">Para guardar falta: <b>{missing}</b></div>}
+          {past.length > 0 && <button type="button" className="wall-pill" onClick={undo}>Deshacer</button>}
+          {zoomed && <button type="button" className="wall-pill whole" onClick={() => setRecenter((n) => n + 1)}>Ver todo</button>}
         </div>
 
         <div className="role-bar" role="group" aria-label="Tipo de presa">

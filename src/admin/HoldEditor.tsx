@@ -68,6 +68,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [help, setHelp] = useState(false)
   const [recenter, setRecenter] = useState(0)
+  const [zoomed, setZoomed] = useState(false)
   /** Presa cuyo contorno se edita punto a punto, y el punto elegido */
   const [editingId, setEditingId] = useState<string | null>(null)
   const [pointIdx, setPointIdx] = useState<number | null>(null)
@@ -509,6 +510,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
             tapRadiusPx={adding ? ADDING_TAP_RADIUS_PX : undefined}
             onTap={onTap}
             recenter={recenter}
+            onZoomChange={setZoomed}
           />
         </div>
         <span className="hold-count">{plural(holds.length, 'presa', 'presas')}</span>
@@ -521,6 +523,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           {error && <p role="alert" className="error">{error}</p>}
         </div>
         <div className="hold-bottom">
+        {zoomed && <button type="button" className="wall-pill" onClick={() => setRecenter((n) => n + 1)}>Ver todo</button>}
         <ActionFan label="Acciones del editor" items={[
           { key: 'deshacer', label: 'Deshacer', short: 'Deshacer', icon: <Icon d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />, disabled: past.length === 0, run: undo },
           { key: 'anadir', label: 'Añadir presas', short: 'Añadir', icon: <Icon d="M12 5v14M5 12h14" />, pressed: adding, run: () => setAdding((a) => !a) },
@@ -532,7 +535,6 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
             disabled: computing !== null || outlining > 0, run: suggest },
           { key: 'dudosas', label: 'Revisar dudosas', short: 'Dudosas', icon: <Icon d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13M15.5 15.5 20 20M7.5 10.5l2.2 2.2 3.8-4" />,
             disabled: computing !== null || outlining > 0 || holds.length === 0, run: reviewDoubtful },
-          { key: 'centrar', label: 'Centrar', short: 'Centrar', icon: <Icon d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />, run: () => setRecenter((n) => n + 1) },
           { key: 'ayuda', label: 'Ayuda', short: 'Ayuda', icon: <Icon d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7V14M12 17.5v.5" />, run: () => setHelp(true) },
         ]} />
         {(drawing || selected || doubt) && (
@@ -622,7 +624,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         <Sheet title="Cómo corregir las presas" onClose={() => setHelp(false)}>
           <p>Las herramientas están en el botón «+» de abajo a la derecha: tócalo, o mantenlo pulsado y suelta el dedo sobre una opción.</p>
           <p>Con «Añadir», toca una presa sin contorno para añadirla. Toca un contorno para ajustarlo, moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>
-          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con óvalos punteados, presas que el detector no da por seguras: toca las buenas para añadirlas con su contorno, o pulsa «Descartar sugerencias». «Dudosas» hace lo contrario: te enseña una a una las presas ya marcadas de las que menos seguro está, por si alguna es una ficha o una marca. Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
+          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con óvalos punteados, presas que el detector no da por seguras: toca las buenas para añadirlas con su contorno, o pulsa «Descartar sugerencias». «Dudosas» hace lo contrario: te enseña una a una las presas ya marcadas de las que menos seguro está, por si alguna es una ficha o una marca. Con la pared entera, el primer toque acerca; «Ver todo» vuelve. Mantén el dedo para ver la lupa.</p>
           <div className="sheet-actions">
             <button type="button" onClick={() => setHelp(false)}>Entendido</button>
           </div>

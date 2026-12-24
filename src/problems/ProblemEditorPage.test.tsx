@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Panel, WallData } from '../data/walls.ts'
+import { liftFinger } from '../test/finger.ts'
 import { choose } from '../test/menu.ts'
 
 const m = vi.hoisted(() => ({
@@ -381,4 +382,35 @@ describe('varias paredes activas', () => {
     await screen.findByRole('img', { name: /Muro/ })
     expect(m.loadVersion).toHaveBeenLastCalledWith('v2')
   })
+})
+
+test('Deshacer quita la última presa marcada, y solo está cuando hay algo que deshacer', async () => {
+  const user = userEvent.setup()
+  renderAt('/bloques/nuevo')
+  const svg = await wallSvg()
+  expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
+  tap(svg, 'h1')
+  tap(svg, 'h2')
+  await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+  expect(count('start')).toBe('1')
+  tap(svg, 'h1') // la quita
+  await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+  expect(count('start')).toBe('1')
+  await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+  expect(count('start')).toBe('0')
+  expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
+})
+
+test('con el dedo, el primer toque acerca sin marcar y «Ver todo» vuelve a la pared entera', async () => {
+  const user = userEvent.setup()
+  renderAt('/bloques/nuevo')
+  const svg = await wallSvg()
+  const touch = { clientX: 100, clientY: 100, pointerId: 1, pointerType: 'touch', isPrimary: true }
+  fireEvent.pointerDown(svg, touch)
+  fireEvent.pointerUp(svg, touch)
+  liftFinger(svg)
+  const whole = await screen.findByRole('button', { name: 'Ver todo' })
+  expect(count('start')).toBe('0')
+  await user.click(whole)
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Ver todo' })).not.toBeInTheDocument())
 })

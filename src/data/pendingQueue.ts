@@ -1,5 +1,5 @@
 // Lo que se apunta sin cobertura: se guarda en el móvil y se envía cuando vuelve la conexión.
-import { cacheOwner, isNetworkFailure } from './offlineCache.ts'
+import { cacheOwner, dropCopies, isNetworkFailure } from './offlineCache.ts'
 import { supabase } from './supabase.ts'
 
 type Failure = { message: string; code?: string }
@@ -15,13 +15,24 @@ export function onPendingChange(cb: () => void) {
 export function pendingQueue<T>(name: string, id: (row: T) => string, insert: (row: T) => Promise<unknown>) {
   // Aparte de la copia de lectura: al salir de la cuenta no se borra, espera a que esa persona vuelva a entrar
   const key = () => `${name}:${cacheOwner()}`
-  const list = () => JSON.parse(localStorage.getItem(key()) ?? '[]') as T[]
+  // Lo que la base no admitió al enviarlo, hasta que la persona lo lee
+  const refusedKey = () => `${name}-rechazado:${cacheOwner()}`
+  const read = (k: string) => JSON.parse(localStorage.getItem(k) ?? '[]') as T[]
+  const list = () => read(key())
 
-  function save(rows: T[]) {
-    if (rows.length) localStorage.setItem(key(), JSON.stringify(rows))
-    else localStorage.removeItem(key())
+  function write(k: string, rows: T[]) {
+    if (!rows.length) localStorage.removeItem(k)
+    else {
+      const text = JSON.stringify(rows)
+      try { localStorage.setItem(k, text) } catch {
+        // Sin sitio: lo apuntado vale más que la copia para leer sin conexión, que se vuelve a hacer sola
+        dropCopies()
+        localStorage.setItem(k, text)
+      }
+    }
     dispatchEvent(new Event(CHANGED))
   }
+  const save = (rows: T[]) => write(key(), rows)
 
   /** null si ha quedado guardado */
   async function attempt(row: T): Promise<Failure | null> {
@@ -37,9 +48,15 @@ export function pendingQueue<T>(name: string, id: (row: T) => string, insert: (r
     } finally { clearTimeout(timer) }
   }
 
+  // El último envío de cada cosa: uno anterior que acaba más tarde ya no cambia lo guardado
+  const latest = new Map<string, T>()
+
   /** La envía; sin conexión la deja guardada y devuelve 'pendiente'. Lanza el error de la base si la rechaza. */
   async function send(row: T): Promise<'pendiente' | undefined> {
+    latest.set(id(row), row)
     const error = await attempt(row)
+    if (latest.get(id(row)) !== row) return
+    latest.delete(id(row))
     const others = list().filter((r) => id(r) !== id(row))
     if (error && isNetworkFailure(error)) {
       save([...others, row])
@@ -50,7 +67,7 @@ export function pendingQueue<T>(name: string, id: (row: T) => string, insert: (r
   }
 
   let sending = false
-  /** Envía lo guardado. Lo que la base rechaza (pared retirada, bloque borrado) sale de la lista y se cuenta en `refused`. */
+  /** Envía lo guardado. Lo que la base rechaza (pared retirada, bloque borrado) pasa a `refused`. */
   async function flush(): Promise<{ sent: number; refused: number }> {
     const result = { sent: 0, refused: 0 }
     if (sending || !navigator.onLine || !list().length) return result
@@ -66,6 +83,7 @@ export function pendingQueue<T>(name: string, id: (row: T) => string, insert: (r
         if (error && !/^(22|23|42501|P0001)/.test(error.code ?? '')) break
         if (cacheOwner() !== owner) break
         // Si mientras tanto se ha vuelto a apuntar, lo nuevo se queda
+        if (error) write(refusedKey(), [...read(refusedKey()), row])
         save(list().filter((r) => JSON.stringify(r) !== JSON.stringify(row)))
         if (error) result.refused++
         else result.sent++
@@ -74,5 +92,5 @@ export function pendingQueue<T>(name: string, id: (row: T) => string, insert: (r
     return result
   }
 
-  return { list, send, flush }
+  return { list, send, flush, refused: () => read(refusedKey()), forget: () => write(refusedKey(), []) }
 }

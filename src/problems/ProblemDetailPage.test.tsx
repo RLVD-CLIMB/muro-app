@@ -33,6 +33,8 @@ vi.mock('../data/variants.ts', () => v)
 vi.mock('../data/ascents.ts', () => ({
   listAscents: m.listAscents, logAscent: m.logAscent, deleteAscent: m.deleteAscent,
 }))
+const listMySites = vi.hoisted(() => vi.fn(async () => [] as { id: string; name: string; active: boolean }[]))
+vi.mock('../data/siteAdmin.ts', () => ({ listMySites }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ ...m.auth, signOut: vi.fn() }) }))
 
 const { ProblemDetailPage } = await import('./ProblemDetailPage.tsx')
@@ -95,6 +97,7 @@ const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Más 
 beforeEach(() => {
   f.listFolders.mockResolvedValue([])
   vi.clearAllMocks()
+  listMySites.mockResolvedValue([])
   m.auth.profile = null
   m.auth.session = null
   m.loadProblem.mockResolvedValue(problem)
@@ -178,7 +181,7 @@ test('¡Hecho!: el grado empieza en el consenso; 4 estrellas y 7A llegan a logAs
   await user.click(screen.getByRole('button', { name: 'Más intentos' }))
   m.loadProblem.mockResolvedValue({ ...problem, repeats: 13 })
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
-  expect(m.logAscent).toHaveBeenCalledWith({ problemId: 'a', stars: 4, grade: 10, attempts: 1 })
+  expect(m.logAscent).toHaveBeenCalledWith({ problemId: 'a', name: 'Travesía', stars: 4, grade: 10, attempts: 1 })
   expect(await screen.findByRole('dialog', { name: 'Apuntado' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Volver al bloque' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -479,6 +482,22 @@ test('un miembro no ve Borrar bloque en el de otro', async () => {
   await ready()
   openMenu()
   expect(screen.queryByRole('button', { name: 'Borrar bloque' })).not.toBeInTheDocument()
+})
+
+test.each([
+  ['lo lleva', { id: 's1', active: true }, true],
+  ['lo llevaba con la suscripción ya apagada', { id: 's1', active: false }, false],
+  ['lleva otro', { id: 's2', active: true }, false],
+])('quien %s: ¿puede borrar un bloque de ese rocódromo?', async (_, site, can) => {
+  signIn()
+  listMySites.mockResolvedValue([{ name: 'Rocódromo', ...site }])
+  renderAt()
+  await ready()
+  await act(async () => {})
+  openMenu()
+  expect(screen.queryAllByRole('button', { name: 'Borrar bloque' })).toHaveLength(can ? 1 : 0)
+  // Borrar sí; cambiar lo que hizo otro, no
+  expect(edit()).not.toBeInTheDocument()
 })
 
 test('el autor borra el suyo: avisa de las repeticiones, hay que confirmar y vuelve a la lista', async () => {

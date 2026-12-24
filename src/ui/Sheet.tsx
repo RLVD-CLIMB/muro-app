@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { leave } from './motion.ts'
 import { useCloseWatcher } from './useCloseWatcher.ts'
+import { justTapped, useFocusBack } from './useFocusBack.ts'
 
 type Props = {
   title: string
@@ -22,15 +23,6 @@ const CLOSE_PX = 80
 const SLIDE: KeyframeAnimationOptions = { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
 const down = (px: number) => ({ transform: `translate3d(0, ${px}px, 0)` })
 
-// El último toque en un botón: de ahí nace la hoja que abra. Safari no le da el foco, así que hay que apuntarlo
-let tapped: { x: number; y: number; at: number } | null = null
-document.addEventListener('click', (e) => {
-  const b = (e.target as Element).closest?.('button, a, [role="button"]')
-  if (!b) return
-  const r = b.getBoundingClientRect()
-  tapped = { x: r.left + r.width / 2, y: r.top + r.height / 2, at: Date.now() }
-}, true)
-
 /** Ventana flotante que sube desde abajo (estilo hoja de iOS). Se cierra con Escape, tocando fuera o arrastrándola. */
 export function Sheet({ title, onClose, children, x, full, onBack, backLabel }: Props) {
   const leaveBy = onBack ?? onClose
@@ -39,10 +31,17 @@ export function Sheet({ title, onClose, children, x, full, onBack, backLabel }: 
   const from = useRef<number | null>(null)
   /** Dónde empezó el dedo de lado, hasta saber si el gesto es de la hoja */
   const side = useRef<number | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useFocusBack(sheet)
+  // Quien usa lector de pantalla o teclado pasa a la hoja al abrirse, salvo que ya haya un campo con el cursor
+  useLayoutEffect(() => {
+    if (!sheet.current!.contains(document.activeElement)) heading.current!.focus({ preventScroll: true })
+  }, [])
   // Crece desde el botón que la ha abierto; si no ha habido botón (o no quiere movimiento), sube desde abajo
   useLayoutEffect(() => {
     const el = sheet.current!
-    if (!tapped || Date.now() - tapped.at > 1000 || typeof el.animate !== 'function') return
+    const tapped = justTapped()
+    if (!tapped || typeof el.animate !== 'function') return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     el.style.animation = 'none'
     const r = el.getBoundingClientRect()
@@ -132,7 +131,7 @@ export function Sheet({ title, onClose, children, x, full, onBack, backLabel }: 
         <div className="sheet-grabber" aria-hidden="true" />
         {x && <button type="button" className="sheet-x icon-btn" aria-label="Cerrar" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>}
         {onBack && <button type="button" className="sheet-x izq icon-btn" aria-label={backLabel ?? 'Volver'} onClick={onBack}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>}
-        <h2 id={titleId}>{title}</h2>
+        <h2 ref={heading} id={titleId} tabIndex={-1}>{title}</h2>
         {children}
       </div>
     </div>

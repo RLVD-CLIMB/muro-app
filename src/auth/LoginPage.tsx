@@ -229,7 +229,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
                 <input className="code-in" inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="000 000" required value={code}
                   onChange={(e) => setCode(e.target.value)} />
               </label>
-              <p className="muted">Te lo da quien administra el muro. Sirve para una persona.{wallCode && ' No es el de la pared, que ya está guardado.'}</p>
+              <p className="muted">Te lo da quien administra la app. Sirve para una persona.{wallCode && ' No es el de la pared, que ya está guardado.'}</p>
               <button type="submit">Siguiente</button>
               {needsCode ? <p className="muted">Estamos terminando la app: de momento solo se entra con código, también con Google.</p> : (
                 <>

@@ -1,10 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { pendingAscents, sendPending } from '../data/pendingAscents.ts'
+import { useEffect, useSyncExternalStore } from 'react'
+import { forgetRefused, pendingAscents, refusedAscents, sendPending } from '../data/pendingAscents.ts'
 import { onPendingChange } from '../data/pendingQueue.ts'
 import { pendingSessions } from '../training/pendingSessions.ts'
 import { toast } from './toast.ts'
 
 const RETRY_MS = 30_000
+const names = new Intl.ListFormat('es')
 const done = (n: number) => `${n} ${n === 1 ? 'bloque hecho' : 'bloques hechos'}`
 const trained = (n: number) => `${n} ${n === 1 ? 'sesión' : 'sesiones'}`
 const both = (blocks: number, sessions: number) => [blocks && done(blocks), sessions && trained(sessions)].filter(Boolean).join(' y ')
@@ -22,15 +23,13 @@ export function OfflineBanner({ userId }: { userId?: string }) {
   const blocks = useSyncExternalStore(subscribe, () => (userId ? pendingAscents().length : 0))
   const sessions = useSyncExternalStore(subscribe, () => (userId ? pendingSessions.list().length : 0))
   const waiting = blocks + sessions
-  const [refused, setRefused] = useState(0)
-  const [lost, setLost] = useState(0)
+  const refused = useSyncExternalStore(subscribe, () => (userId ? refusedAscents().length : 0))
+  const lost = useSyncExternalStore(subscribe, () => (userId ? pendingSessions.refused().length : 0))
 
   useEffect(() => {
     if (!userId || !online || !waiting) return
     const send = () => void Promise.all([sendPending(), pendingSessions.flush()]).then(([b, s]) => {
       if (b.sent || s.sent) toast(`Ya está enviado: ${both(b.sent, s.sent)}`)
-      if (b.refused) setRefused((n) => n + b.refused)
-      if (s.refused) setLost((n) => n + s.refused)
     })
     send()
     // «Con conexión» puede ser una raya de cobertura que no llega a nada: se reintenta
@@ -44,9 +43,9 @@ export function OfflineBanner({ userId }: { userId?: string }) {
   if (refused || lost) {
     return (
       <div className="offline-banner refused" role="alert">
-        {refused > 0 && `No se pudo apuntar ${done(refused)}: el bloque o la pared ya no están. `}
+        {refused > 0 && `No se pudo apuntar ${names.format(refusedAscents().map((a) => (a.name ? `«${a.name}»` : 'un bloque sin nombre')))}: la pared está apagada, el bloque ya no existe o ya no tienes acceso. `}
         {lost > 0 && `No se pudo guardar ${trained(lost)} de entreno. `}
-        <button type="button" onClick={() => { setRefused(0); setLost(0) }}>Entendido</button>
+        <button type="button" onClick={() => { forgetRefused(); pendingSessions.forget() }}>Entendido</button>
       </div>
     )
   }

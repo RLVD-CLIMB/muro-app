@@ -12,8 +12,14 @@ export const cacheOwner = () => owner
 
 /** Al salir no queda nada de esta persona: ni la copia ni los borradores de Entreno (cuestionarios con datos de salud, sesión a medias). */
 export function clearOfflineCache() {
-  const personal = [PREFIX, 'spraywall-cuestionario', 'cuestionario:', 'spraywall-sesion:', 'chat-borrador:']
-  for (const k of Object.keys(localStorage)) if (personal.some((p) => k.startsWith(p))) localStorage.removeItem(k)
+  drop([PREFIX, 'spraywall-cuestionario', 'cuestionario:', 'spraywall-sesion:', 'chat-borrador:'])
+}
+
+/** Solo la copia de lectura, que se vuelve a hacer sola con conexión. */
+export const dropCopies = () => drop([PREFIX])
+
+const drop = (prefixes: string[]) => {
+  for (const k of Object.keys(localStorage)) if (prefixes.some((p) => k.startsWith(p))) localStorage.removeItem(k)
 }
 
 export const isNetworkFailure = (e: unknown) =>

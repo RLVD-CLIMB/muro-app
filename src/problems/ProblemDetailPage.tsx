@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { withReturn } from '../auth/LoginPage.tsx'
+import { useMySites } from '../auth/useMySites.ts'
 import { deleteAscent, listAscents, type Ascent } from '../data/ascents.ts'
 import { deleteProblem, listProblems, loadProblem, problemRepeats, type ProblemListItem } from '../data/problems.ts'
 import { listVariants, problemName, type Variant } from '../data/variants.ts'
@@ -64,6 +65,7 @@ export function ProblemDetailPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const userId = profile?.id
+  const { sites: mySites } = useMySites(profile?.is_admin)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -149,7 +151,9 @@ export function ProblemDetailPage() {
   const active = Boolean(wall?.version.is_active)
   const canLog = active && !problem.is_draft
   const canEdit = active && profile !== null && (problem.setter_id === profile.id || profile.is_admin)
-  const canDelete = profile !== null && (problem.setter_id === profile.id || profile.is_admin)
+  // Quien lleva el rocódromo quita lo que sobre en sus paredes, pero no cambia lo que hizo otro
+  const canDelete = profile !== null && (problem.setter_id === profile.id || profile.is_admin
+    || Boolean(mySites?.some((s) => s.active && s.id === wall?.version.site_id)))
   const outdated = (problemResult && 'stale' in problemResult && problemResult.stale)
     || (ascentsResult && ('failed' in ascentsResult || ascentsResult.stale))
 

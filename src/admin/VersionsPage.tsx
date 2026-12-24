@@ -275,11 +275,16 @@ export function VersionsPage() {
   const coded = allPublished.filter((v) => v.is_private && v.is_active && codes.has(v.id))
   async function changePrivacy(v: VersionWithPanels) {
     const next = !v.is_private
+    // Un borrador todavía no lo ve nadie
+    if (v.published_at && !await ask(next
+      ? `¿Hacer privada «${v.name}»? Dejarán de verla al momento quienes la veían sin código. Para entrar hará falta su código.`
+      : `¿Hacer pública «${v.name}»? Cualquiera con cuenta verá sus bloques sin código, y sin cuenta se ve una muestra.`,
+    next ? 'Hacer privada' : 'Hacer pública')) return
     setChanged(null)
     if (await run(() => setWallPrivacy(v.id, next))) setChanged(`«${v.name}» ahora es ${next ? 'privada' : 'pública'}. La ves en «${next ? 'Privado' : 'Público'}».`)
   }
   // Los códigos solo tienen sentido en las privadas: las públicas no piden nada
-  const shown = priv && coded.length > 0 ? tab : 'paredes'
+  const shown = !priv || (tab === 'acceso' && !coded.length) ? 'paredes' : tab
   const menu = versions?.find((v) => v.id === menuId)
   const publishing = drafts.find((v) => v.id === confirmPublish)
   const rename = (v: VersionWithPanels) => setRenaming({ title: 'Nombre de la pared', name: v.name, save: (name) => renameWall(v.id, name) })
@@ -305,7 +310,7 @@ export function VersionsPage() {
               <button type="button" aria-pressed={!priv} onClick={() => setSeeing(false)}>Público</button>
               <button type="button" aria-pressed={priv} onClick={() => setSeeing(true)}>🔒 Privado</button>
             </div>
-            <p className="muted vis-exp">{priv ? 'Paredes privadas: hacen falta una cuenta y el código de cada pared.' : 'Paredes públicas: cualquiera con cuenta las ve sin código.'} Cambia una desde sus opciones (⋯).</p>
+            <p className="muted vis-exp">{priv ? 'Paredes privadas: hacen falta una cuenta y el código de cada pared.' : 'Paredes públicas: cualquiera con cuenta las ve sin código, y sin cuenta se ve una muestra.'} Cambia una desde sus opciones (⋯).</p>
             {site.status !== 'aprobado' && (
               <div className="review">
                 <p><strong>En revisión</strong><small className="muted">Todavía no lo ve nadie más.</small></p>
@@ -317,9 +322,9 @@ export function VersionsPage() {
           {owner && site.status === 'aprobado' && <SiteAdmins key={site.id} site={site} />}
         </>
       )}
-      {priv && coded.length > 0 && (
+      {priv && published.length > 0 && (
         <div className="seg" role="group" aria-label="Apartados">
-          {([['paredes', 'Paredes'], ['acceso', 'Acceso'], ['personas', 'Personas']] as const).map(([key, label]) => (
+          {([['paredes', 'Paredes'], ...(coded.length ? [['acceso', 'Acceso'] as const] : []), ['personas', 'Personas']] as const).map(([key, label]) => (
             <button key={key} type="button" data-guia={key} aria-pressed={shown === key} onClick={() => setTab(key)}>{label}</button>
           ))}
         </div>

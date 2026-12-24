@@ -558,7 +558,7 @@ test('en una sesión de escalada, encadenar un bloque del muro lo apunta como as
   for (let i = 0; i < 3; i++) await user.click(screen.getByRole('button', { name: 'Más intentos' }))
   await user.click(screen.getByRole('button', { name: 'Subir grado' }))
   await user.click(screen.getByRole('button', { name: 'Apuntar' }))
-  expect(ascents.logAscent).toHaveBeenCalledWith({ problemId: 'w3', stars: 4, grade: 8, attempts: 3 })
+  expect(ascents.logAscent).toHaveBeenCalledWith({ problemId: 'w3', name: 'Canto', stars: 4, grade: 8, attempts: 3 })
   await user.click(await screen.findByRole('button', { name: 'Volver a la sesión' }))
   expect(await within(wall).findByText('Encadenado ✓')).toBeInTheDocument()
   expect(menuValue('Tu marca')).toBe('6C')

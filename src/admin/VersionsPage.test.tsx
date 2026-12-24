@@ -245,12 +245,30 @@ describe('VersionsPage', () => {
     expect(screen.queryByRole('group', { name: 'Apartados' })).not.toBeInTheDocument()
   })
 
-  test('desde las opciones de una pared se cambia a pública', async () => {
+  test.each([
+    ['pública', true, /¿Hacer pública «Muro de noviembre»\?.*sin código.*sin cuenta/],
+    ['privada', false, /¿Hacer privada «Muro de noviembre»\?.*Dejarán de verla.*código/],
+  ])('hacer %s una pared publicada dice antes qué pasa, y solo entonces la cambia', async (to, isPrivate, says) => {
     const user = userEvent.setup()
+    api.listVersions.mockResolvedValue([{ ...active, is_private: isPrivate }])
     render(<VersionsPage />)
-    const publicadas = await screen.findByRole('region', { name: 'Paredes publicadas' })
-    await action(user, 'Hacer pública', 'Muro de noviembre', within(publicadas))
-    expect(api.setWallPrivacy).toHaveBeenCalledWith('v2', false)
+    if (!isPrivate) await user.click(await screen.findByRole('button', { name: 'Público' }))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    await action(user, `Hacer ${to}`, 'Muro de noviembre')
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(says))
+    expect(api.setWallPrivacy).not.toHaveBeenCalled()
+    await action(user, `Hacer ${to}`, 'Muro de noviembre')
+    expect(api.setWallPrivacy).toHaveBeenCalledWith('v2', !isPrivate)
+  })
+
+  test('un borrador cambia sin preguntar: todavía no lo ve nadie', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    confirm.mockClear()
+    render(<VersionsPage />)
+    await action(user, 'Hacer pública')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(api.setWallPrivacy).toHaveBeenCalledWith('v3', false)
   })
 
   test('la pared actual permite corregir presas; las antiguas no', async () => {
@@ -502,6 +520,15 @@ test('el último día de la pared es opcional: se pone, se ve en su tarjeta y se
 })
 
 describe('Personas del rocódromo', () => {
+  test('con todas las paredes privadas apagadas se sigue viendo quién entró, sin apartado de códigos', async () => {
+    const user = userEvent.setup()
+    api.listVersions.mockResolvedValue([old])
+    render(<VersionsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Personas' }))
+    expect(await screen.findByRole('button', { name: 'Quitar a Nerea' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Acceso' })).not.toBeInTheDocument()
+  })
+
   test('enseña quién ha entrado y quita a alguien tras confirmar', async () => {
     const user = userEvent.setup()
     render(<VersionsPage />)

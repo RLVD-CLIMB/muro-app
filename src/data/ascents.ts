@@ -27,6 +27,8 @@ export type NewAscent = {
   /** AAAA-MM-DD; por defecto, hoy */
   climbedOn?: string
   note?: string
+  /** El del bloque, por si queda guardada sin conexión */
+  name?: string
 }
 
 /** Motivos que da la base de datos y que se pueden enseñar tal cual */
@@ -43,6 +45,7 @@ export async function logAscent(a: NewAscent): Promise<'pendiente' | undefined> 
       attempts: a.attempts,
       climbed_on: a.climbedOn ?? localToday(),
       note: a.note?.trim() ?? '',
+      name: a.name,
     })
   } catch (error) {
     throw new Error(KNOWN_MESSAGES.find((m) => (error as Error).message.includes(m)) ?? 'No se pudo apuntar la ascensión', { cause: error })

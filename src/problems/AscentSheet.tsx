@@ -57,7 +57,7 @@ export function AscentSheet({ problemId, name, grade: initialGrade, back = 'Volv
     setBusy(true)
     setError(null)
     try {
-      const waiting = await logAscent({ problemId, stars, grade, attempts })
+      const waiting = await logAscent({ problemId, name, stars, grade, attempts })
       onSaved(grade)
       setSaved(waiting ? 'en espera' : 'enviada')
       setBusy(false)

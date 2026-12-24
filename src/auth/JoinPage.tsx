@@ -70,7 +70,7 @@ export function JoinPage() {
         <button type="submit" disabled={busy}>{free ? 'Entrar' : needsCode || code.trim() ? 'Unirme' : 'Entrar sin código'}</button>
       </form>
       <p className="muted">{free ? 'Al terminar entras en la pared: su código ya está guardado.'
-        : needsCode ? `Estamos terminando la app: de momento solo se entra con código (6 cifras). Te lo da quien administra el muro.${wallCode ? ' No es el de la pared, que ya está guardado.' : ''}`
+        : needsCode ? `Estamos terminando la app: de momento solo se entra con código (6 cifras). Te lo da quien administra la app.${wallCode ? ' No es el de la pared, que ya está guardado.' : ''}`
         : 'Con el código de invitación (6 cifras) tienes la Básica; sin él, la cuenta es gratuita: apuntas lo que haces y entras en paredes privadas con el código de su cartel.'}</p>
       {error && <p role="alert" className="error">{error}</p>}
       <PrivacyNote />

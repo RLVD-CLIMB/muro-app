@@ -94,3 +94,25 @@ test('lo que espera se ve ya hecho en su plan, en lugar de lo guardado; no en el
   expect(seen.marks).toEqual([{ ...mark, client_id: 'ana', session_log_id: 'viejo' }])
   expect(withPending('beto', [old], [oldMark])).toEqual({ logs: [old], marks: [oldMark] })
 })
+
+test('un envío a medias que se rinde tarde no pisa a la sesión ya terminada', async () => {
+  vi.useFakeTimers()
+  let late = (_: { id: string }) => {}
+  const half = { log: { ...log, done: false, partial: true }, marks: [] }
+  m.saveDoneSession.mockReturnValueOnce(new Promise(() => {}))
+  const slow = pendingSessions.send(half)
+  expect(await pendingSessions.send(row)).toBeUndefined()
+  await vi.advanceTimersByTimeAsync(12_000)
+  await slow
+  expect(pendingSessions.list()).toEqual([])
+
+  // Y al revés: si la terminada está esperando, que llegue la vieja no la quita
+  m.saveDoneSession.mockReturnValueOnce(new Promise((done) => { late = done }))
+  const older = pendingSessions.send(half)
+  online(false)
+  expect(await pendingSessions.send(row)).toBe('pendiente')
+  late({ id: 'L' })
+  await older
+  expect(pendingSessions.list()).toEqual([row])
+  vi.useRealTimers()
+})

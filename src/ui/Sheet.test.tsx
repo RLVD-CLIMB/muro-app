@@ -1,4 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { PhotoZoom } from './PhotoZoom.tsx'
 import { Sheet } from './Sheet.tsx'
 
 function setup() {
@@ -74,4 +77,65 @@ test('un gesto de lado no mueve la hoja (gira la figura 3D) y hacia arriba se pu
   expect(up()).toBe(false) // todo cabe: Safari no debe rebotar
   Object.defineProperty(sheet, 'scrollHeight', { value: 900 })
   expect(up()).toBe(true)
+})
+
+describe('dónde está quien usa lector de pantalla o teclado', () => {
+  function Demo({ field, zoom }: { field?: boolean; zoom?: boolean }) {
+    const [open, setOpen] = useState<'menu' | 'otra' | null>(null)
+    return (
+      <>
+        <button onClick={() => setOpen('menu')}>Abrir</button>
+        {open === 'menu' && !zoom && (
+          <Sheet title="Menú" onClose={() => setOpen(null)}>{field && <input aria-label="Nombre" autoFocus />}<button onClick={() => setOpen('otra')}>Seguir</button></Sheet>
+        )}
+        {open === 'menu' && zoom && <PhotoZoom src="x" label="Foto 1" onClose={() => setOpen(null)} />}
+        {open === 'otra' && <Sheet title="Otra" onClose={() => setOpen(null)}>x</Sheet>}
+      </>
+    )
+  }
+  const opener = () => screen.getByRole('button', { name: 'Abrir' })
+
+  test('al abrir pasa al título, y al cerrar vuelve al botón', async () => {
+    const user = userEvent.setup()
+    render(<Demo />)
+    await user.click(opener())
+    expect(screen.getByRole('heading', { name: 'Menú' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(opener()).toHaveFocus()
+  })
+
+  test('de una hoja a otra, al final vuelve al botón del principio', async () => {
+    const user = userEvent.setup()
+    render(<Demo />)
+    await user.click(opener())
+    await user.click(screen.getByRole('button', { name: 'Seguir' }))
+    expect(screen.getByRole('heading', { name: 'Otra' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(opener()).toHaveFocus()
+  })
+
+  test('Safari no da el foco al botón que se toca: vuelve a él igualmente', () => {
+    render(<Demo />)
+    fireEvent.click(opener()) // sin foco, como en Safari
+    expect(screen.getByRole('heading', { name: 'Menú' })).toHaveFocus()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(opener()).toHaveFocus()
+  })
+
+  test('si la hoja ya pone el cursor en un campo, se queda ahí', async () => {
+    const user = userEvent.setup()
+    render(<Demo field />)
+    await user.click(opener())
+    expect(screen.getByLabelText('Nombre')).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(opener()).toHaveFocus()
+  })
+
+  test('la foto ampliada también lo devuelve', async () => {
+    const user = userEvent.setup()
+    render(<Demo zoom />)
+    await user.click(opener())
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(opener()).toHaveFocus()
+  })
 })

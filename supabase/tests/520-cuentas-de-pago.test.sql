@@ -28,7 +28,7 @@ begin
   return next ok(public.paid_accounts(), 'el principal, sí');
   return next lives_ok($q$ insert into public.plan_requests (plan) values ('entrenador') $q$, 'y entonces se pide');
   perform tests.as_anon();
-  return next throws_ok($q$ select public.paid_accounts() $q$, '42501', null, 'sin cuenta, no');
+  return next ok(public.paid_accounts(), 'sin cuenta se pregunta: el alta lo necesita');
 end $$;
 
 create function tests.test_520_pedir() returns setof text language plpgsql as $$

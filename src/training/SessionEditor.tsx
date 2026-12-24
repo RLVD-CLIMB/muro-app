@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   deleteSession, deleteSessionExercise, listExerciseLogs, listUsedExercises, saveSession, saveSessionExercise,
   type Exercise, type ExerciseLog, type PlanDetail, type SessionExercise,
@@ -9,6 +9,7 @@ import { ask } from '../ui/ask.ts'
 import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { useBackable } from '../ui/useBackable.ts'
+import { useOwnScroll } from '../ui/useOwnScroll.ts'
 import { Miniature } from './anim/Miniature.tsx'
 import { copyTo, nextSpot } from './editWeek.ts'
 import { ExerciseNumbers, type Next } from './ExerciseNumbers.tsx'
@@ -58,13 +59,7 @@ export function SessionEditor({ detail, block, sessionId, me, exercises, person,
   useEffect(() => { listUsedExercises().then(setHabitual).catch(() => {}) }, [])
   useEffect(() => { if (personId) listExerciseLogs(personId).then(setMarks).catch(() => {}) }, [personId])
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
-  // Es otra pantalla sobre la misma dirección: empieza por arriba y, al volver, deja el plan donde estaba
-  useLayoutEffect(() => {
-    const page = document.documentElement
-    const y = page.scrollTop
-    page.scrollTop = 0
-    return () => { requestAnimationFrame(() => { page.scrollTop = y }) }
-  }, [])
+  useOwnScroll()
 
   const working = useRef(false)
   async function run(action: () => Promise<unknown>): Promise<boolean> {

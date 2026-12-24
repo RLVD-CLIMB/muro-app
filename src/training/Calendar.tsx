@@ -26,8 +26,15 @@ export function currentPlan(plans: Plan[], ends: Map<string, string>, today: str
 
 type View = 'dia' | 'semana' | 'mes'
 
+/** Lo que tiene apuntado una persona, con lo que aún espera por enviarse. Sin persona (una plantilla, un grupo), nada. */
+async function logsOf(clientId: string | null) {
+  if (!clientId) return { logs: [], marks: [] }
+  const [logs, marks] = await Promise.all([listSessionLogs(clientId), listExerciseLogs(clientId)])
+  return withPending(clientId, logs, marks)
+}
+
 /** Planes, registro y marcas de un entrenado: lo que usan su calendario y el panel de su entrenador (`coach`). */
-export function useTrainingData(plans: Plan[], clientId: string, coach = false) {
+export function useTrainingData(plans: Plan[], clientId: string | null, coach = false) {
   const [details, setDetails] = useState<Map<string, PlanDetail>>()
   const [logs, setLogs] = useState<SessionLog[]>([])
   const [marks, setMarks] = useState<ExerciseLog[]>([])
@@ -37,11 +44,10 @@ export function useTrainingData(plans: Plan[], clientId: string, coach = false) 
 
   useEffect(() => {
     let alive = true
-    Promise.all([Promise.all(plans.map((p) => getPlan(p.id))), listSessionLogs(clientId), listExercises(), listExerciseLogs(clientId)])
-      .then(([ds, ls, xs, ms]) => {
+    Promise.all([Promise.all(plans.map((p) => getPlan(p.id))), logsOf(clientId), listExercises()])
+      .then(([ds, seen, xs]) => {
         if (!alive) return
         setDetails(new Map(ds.filter((d): d is PlanDetail => Boolean(d)).map((d) => [d.plan.id, d])))
-        const seen = withPending(clientId, ls, ms)
         setLogs(seen.logs)
         setMarks(seen.marks)
         setExercises(new Map(xs.map((x) => [x.id, x])))
@@ -51,8 +57,8 @@ export function useTrainingData(plans: Plan[], clientId: string, coach = false) 
   }, [plans, clientId, version])
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
 
-  const reload = useCallback(() => Promise.all([listSessionLogs(clientId), listExerciseLogs(clientId)])
-    .then(([ls, ms]) => { const seen = withPending(clientId, ls, ms); setLogs(seen.logs); setMarks(seen.marks) })
+  const reload = useCallback(() => logsOf(clientId)
+    .then((seen) => { setLogs(seen.logs); setMarks(seen.marks) })
     .catch(() => setError('No se pudo cargar el plan')), [clientId])
   // Al enviarse lo que esperaba, se lee lo que ha quedado guardado
   useEffect(() => onPendingChange(() => { void reload() }), [reload])
@@ -64,7 +70,7 @@ export function useTrainingData(plans: Plan[], clientId: string, coach = false) 
   async function move(planId: string, s: PlannedDay, to: string): Promise<boolean> {
     setError(null)
     try {
-      if (coach) await moveClientSession(clientId, s.session.id, s.planWeek, to)
+      if (coach) await moveClientSession(clientId!, s.session.id, s.planWeek, to)
       else await saveSessionLog({ plan_id: planId, plan_session_id: s.session.id, week: s.planWeek, scheduled_date: s.scheduledDate,
         date: to, done: false }, logOf(s)?.id)
       await reload()

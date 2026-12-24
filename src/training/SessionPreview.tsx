@@ -31,7 +31,9 @@ export function MoveSheet({ title, from, days, onMove, onClose }: { title: strin
 export function SessionPreview({ day, detail, exercises, marks, level, log, subtitle, go, backText, onBack, onOpen, onStart, weekDays, onMove }: {
   day: PlannedDay; detail: PlanDetail; exercises: Map<string, Exercise>; marks: ExerciseLog[]; level: string | null
   /** Lo apuntado, si está hecha */
-  log?: SessionLog; subtitle?: string; go: string; backText: string; onBack: () => void; onOpen: (x: Exercise) => void; onStart: () => void
+  log?: SessionLog; subtitle?: string; onOpen: (x: Exercise) => void
+  /** Quien solo mira (su entrenador) no la empieza ni la mueve, y vuelve con la flecha de su pantalla */
+  go?: string; onStart?: () => void; backText?: string; onBack?: () => void
   weekDays?: string[]; onMove?: (to: string) => void
 }) {
   const [moving, setMoving] = useState(false)
@@ -47,10 +49,10 @@ export function SessionPreview({ day, detail, exercises, marks, level, log, subt
   }
   const markOf = (e: (typeof list)[number]) => marks.find((m) => log && m.session_log_id === log.id && m.session_exercise_id === e.id)
   return (
-    <div className="preview">
-      <div className="nav-top">
+    <div className={onBack ? 'preview' : 'preview dentro'}>
+      {onBack && <div className="nav-top">
         <button type="button" className="back-nav" onClick={onBack}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{backText}</button>
-      </div>
+      </div>}
       <div data-fase={phaseOf(day.block.goal)}><span className="phase-badge">{`Semana ${day.blockWeek} de ${day.block.weeks} · ${day.block.name}`}</span></div>
       <h2 className="preview-title">{day.session.title}</h2>
       <p className="muted page-sub">{[subtitle ?? dayName(day.date), ...(day.done ? ['hecha ✓', log?.rpe != null && effortWord(log.rpe)]
@@ -87,7 +89,7 @@ export function SessionPreview({ day, detail, exercises, marks, level, log, subt
         </button>
       )}
       {day.done && log?.comment && <div className="dijiste"><small>Lo que escribiste</small>{log.comment}</div>}
-      <button type="button" className={`big-button ${day.done ? 'secondary' : 'today-go'}`} onClick={onStart}>{day.done ? 'Repetir la sesión' : go}</button>
+      {onStart && <button type="button" className={`big-button ${day.done ? 'secondary' : 'today-go'}`} onClick={onStart}>{day.done ? 'Repetir la sesión' : go}</button>}
       {moving && onMove && weekDays && <MoveSheet title={day.session.title} from={day.date} days={weekDays} onMove={onMove} onClose={() => setMoving(false)} />}
     </div>
   )

@@ -484,3 +484,9 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .plan-editor .par > :only-child { grid-column: 1 / -1; }
 .plantilla-de { margin: 0 0 12px; }
 @media (max-width: 350px) { :root .phasebar [role='listitem'] { padding-inline: 5px; } }
+/* Lo que sigue a la derecha se funde con el borde; el hueco del final deja ver entera la última */
+.scroll-chips { padding-right: 32px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+
+/* Ver como el cliente */
+.como .nav-top .titulo { padding-right: 60px; }
+.preview.dentro { margin-top: 6px; }

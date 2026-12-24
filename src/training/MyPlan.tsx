@@ -17,12 +17,14 @@ const range = (monday: string) => `${monday.slice(5, 7) === addDays(monday, 6).s
 const hours = (minutes: number) => `${(minutes / 60).toFixed(1).replace('.', ',')} h`
 
 /** El plan del entrenado: cuatro semanas, en agenda o en calendario, y cada día por dentro. */
-export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplaced }: {
-  plans: Plan[]; clientId: string; today: string; level: string | null; start?: string
+export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplaced, readOnly }: {
+  plans: Plan[]; clientId: string | null; today: string; level: string | null; start?: string
   /** Quien puede crear planes ve el lápiz; lleva a sus planes cuando el que ve no es suyo. */
   onEdit?: () => void
   /** Al cambiar los días se crea un plan nuevo: hay que volver a leerlos. */
-  onReplaced: () => void
+  onReplaced?: () => void
+  /** Para que lo vea su entrenador: sin empezar, mover ni editar. Con `session`, solo esa sesión. */
+  readOnly?: { session?: string }
 }) {
   const { details, marks, exercises, error, reload, refresh, allDays, logOf, move } = useTrainingData(plans, clientId)
   const [editing, setEditing] = useState(false)
@@ -31,7 +33,6 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
   // El día abierto desde «Plan» va al historial; el que llega de «Hoy» ya tiene detrás su pantalla
   const [picked, setPicked] = useBackable('dia')
   const [fromToday, setFromToday] = useState(start)
-  const day = picked ?? fromToday
   const closeDay = () => { if (picked) setPicked(null); else setFromToday(undefined) }
   const [page, setPage] = useState(0)
   const [running, setRunning] = useState<PlannedDay | null>(null)
@@ -45,7 +46,9 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
   if (!plan || !detail) return <p className="muted">Todavía no tienes ningún plan.</p>
 
   const days = allDays.filter((d) => detail.sessions.some((x) => x.id === d.session.id))
-  const on = (d: string) => days.filter((x) => x.date === d)
+  const only = days.filter((x) => x.session.id === readOnly?.session)
+  const day = picked ?? fromToday ?? (only.find((x) => x.date >= today) ?? only.at(-1))?.date
+  const on = (d: string) => (only.length ? only : days).filter((x) => x.date === d)
   const minutes = (s: PlannedDay) => sessionSummary(detail.exercises.filter((e) => e.session_id === s.session.id)).minutes
   // Cuatro semanas desde la actual; si el plan aún no ha empezado o ya acabó, desde donde tenga algo
   const end = ends.get(plan.id) ?? plan.start_date
@@ -87,24 +90,26 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
         </button>
       )}
       {editing ? (
-        <PlanEdit detail={detail} me={clientId} today={today} weeks={weeks} onChanged={refresh} onMore={onEdit!}
-          onReplaced={() => { setEditing(false); setChosen(undefined); onReplaced() }}
+        <PlanEdit detail={detail} me={clientId!} today={today} weeks={weeks} onChanged={refresh} onMore={onEdit!}
+          onReplaced={() => { setEditing(false); setChosen(undefined); onReplaced?.() }}
           done={new Set(weeks.flatMap((w) => w.sessions).filter((s) => s.done).map((s) => s.scheduledDate))} />
       ) : day ? (
         <>
           {warning(mondayOf(day))}
           {on(day).length === 0 ? (
             <div className="preview">
-              <div className="nav-top"><button type="button" className="back-nav" onClick={closeDay}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Tu plan</button></div>
+              {!readOnly && <div className="nav-top"><button type="button" className="back-nav" onClick={closeDay}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Tu plan</button></div>}
               <h2 className="preview-title">Descanso</h2>
               <p className="muted page-sub">{longDate(day)}</p>
               <p>Ese día toca recuperar.</p>
             </div>
           ) : on(day).map((s) => (
             <SessionPreview key={s.session.id} day={s} detail={detail} exercises={exercises} marks={marks} level={level}
-              subtitle={longDate(day)} log={logOf(s)} go={day === today ? (logOf(s)?.partial ? 'Continuar' : 'Empezar') : 'Hacerla ahora'}
-              backText="Tu plan" onBack={closeDay} onOpen={setOpen} onStart={() => setRunning(s)}
-              weekDays={Array.from({ length: 7 }, (_, i) => addDays(mondayOf(day), i))} onMove={(to) => move(detail.plan.id, s, to)} />
+              subtitle={longDate(day)} log={logOf(s)} onOpen={setOpen}
+              {...(!readOnly && {
+                go: day === today ? (logOf(s)?.partial ? 'Continuar' : 'Empezar') : 'Hacerla ahora', onStart: () => setRunning(s), backText: 'Tu plan', onBack: closeDay,
+                weekDays: Array.from({ length: 7 }, (_, i) => addDays(mondayOf(day), i)), onMove: (to: string) => void move(detail.plan.id, s, to),
+              })} />
           ))}
         </>
       ) : (

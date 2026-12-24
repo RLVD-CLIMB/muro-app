@@ -12,6 +12,7 @@ import { MenuSelect } from '../ui/MenuSelect.tsx'
 import { useBackable } from '../ui/useBackable.ts'
 import { AddSession } from './AddSession.tsx'
 import { AssignSheet } from './AssignSheet.tsx'
+import { ClientView } from './ClientView.tsx'
 import { copySession, nextSpot, retouchWeek } from './editWeek.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Icon } from './icons.tsx'
@@ -36,6 +37,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   const [week, setWeek] = useState<number | null>(null)
   const [adding, setAdding] = useState<number | null>(null) // el día al que se añade una sesión
   const [openId, openSession] = useBackable('sesion')
+  const [seen, see] = useBackable('ver') // cómo lo ve el cliente: 'plan' o una sesión
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -133,12 +135,18 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
   }
 
   const bar = coach && <TrainingBar items={COACH_TABS} current="planes" onChange={(t) => navigate(`/entreno?tab=${t}`)} />
+  // Un nombre largo no cabe en el botón
+  const viewLabel = `Ver como ${name && name.length <= 7 ? name : 'cliente'}`
+  if (seen) {
+    return <ClientView plan={plan} person={plan.client_id ? { id: plan.client_id, name } : null} level={data?.levels.get(plan.client_id ?? '') ?? null}
+      today={today} session={seen === 'plan' ? undefined : seen} onBack={() => see(null)} />
+  }
   if (open) {
     return (
       <main className="narrow training">
         <SessionEditor key={open.id} detail={detail} block={blocks.find((b) => b.id === open.block_id)!} sessionId={open.id} me={me} exercises={exercises}
           person={plan.client_id ? { id: plan.client_id, name } : null}
-          onBack={() => openSession(null)} onExercise={(x) => setExercises((l) => [...l, x])} onChanged={reload} />
+          onBack={() => openSession(null)} onExercise={(x) => setExercises((l) => [...l, x])} onChanged={reload} onView={coach ? () => see(open.id) : undefined} viewLabel={viewLabel} />
         {bar}
       </main>
     )
@@ -163,6 +171,7 @@ export function PlanEditor({ today = todayLocal() }: { today?: string }) {
       ) : <p className="muted plantilla-de">Plantilla · se asigna una copia a cada persona</p>}
       {coach && (
         <div className="par">
+          <button type="button" className="secondary" onClick={() => see('plan')}><Icon name="ojo" />{viewLabel}</button>
           <button type="button" className={who ? 'secondary' : ''} disabled={!data} onClick={() => setPanel('asignar')}><Icon name="dar" />{who ? 'Asignar a otros' : 'Asignar'}</button>
         </div>
       )}

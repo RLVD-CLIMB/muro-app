@@ -5,12 +5,12 @@ import type { HoldShape } from '../geometry/shapes.ts'
 import { ORT_VERSION, SAM_DECODER_URL, SAM_ENCODER_URL } from './config.ts'
 import { TILE_SIZE, tileDraw } from './contour.ts'
 import { createCpuFallback } from './cpuFallback.ts'
-import { segmentPoint, segmentShapes, type Decode, type Encode } from './segmentCore.ts'
+import { rememberCrops, segmentPoint, segmentShapes, type Decode, type Encode } from './segmentCore.ts'
 
 // Los ficheros .wasm de onnxruntime se cargan desde el CDN (no se empaquetan en la app)
 ort.env.wasm.wasmPaths = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`
 
-type Request = { bitmap: ImageBitmap; cpuOnly?: boolean } & ({ shapes: HoldShape[] } | { point: Point })
+type Request = { bitmap: ImageBitmap; image: number; cpuOnly?: boolean } & ({ shapes: HoldShape[] } | { point: Point })
 
 async function createSession(url: string, cpuOnly: boolean): Promise<ort.InferenceSession> {
   const response = await fetch(url)
@@ -30,6 +30,9 @@ let sessionsPromise: Promise<{ encoder: ort.InferenceSession; decoder: ort.Infer
 
 /** Los modelos ya se cargaron para el procesador a petición: se reutilizan */
 let cpuForced = false
+
+/** Cada zona ocupa 4 MB: seis cubren lo que se ve al ir tocando presas vecinas */
+const remember = rememberCrops(6)
 
 const withCpuFallback = createCpuFallback(() => { sessionsPromise = null })
 
@@ -102,7 +105,7 @@ ctx.onmessage = async (ev) => {
       const cpuOnly = fallback || forceCpu
       const { encoder, decoder } = await getSessions(cpuOnly)
       const size = { width: bitmap.width, height: bitmap.height }
-      const encode = encoderFor(bitmap, encoder)
+      const encode = remember(request.image, encoderFor(bitmap, encoder))
       const decode = decoderFor(decoder)
       return 'shapes' in request
         ? { shapes: await segmentShapes(request.shapes, size, encode, decode, (done, total) => ctx.postMessage({ progress: { done, total } })) }

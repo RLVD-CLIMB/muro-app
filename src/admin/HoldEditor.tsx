@@ -74,6 +74,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   /** Sugerencias aceptadas cuyo contorno aún se está calculando */
   const [outlining, setOutlining] = useState(0)
   const mounted = useRef(true)
+  /** Fotos de los paneles ya bajadas */
+  const images = useRef(new Map<string, Blob>())
   /** Presas actuales, para lo que termina de calcularse más tarde */
   const holdsRef = useRef(holds)
   useLayoutEffect(() => { holdsRef.current = holds }, [holds])
@@ -155,10 +157,15 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     setComputing(null)
   }
 
+  /** Siempre el mismo Blob para cada panel: así los contornos reaprovechan lo ya calculado en esa foto */
   async function panelImage(panel: Panel): Promise<Blob> {
+    const kept = images.current.get(panel.id)
+    if (kept) return kept
     const response = await fetch(imageUrl(panel))
     if (!response.ok) throw new Error('No se pudo descargar la foto')
-    return response.blob()
+    const image = await response.blob()
+    images.current.set(panel.id, image)
+    return image
   }
 
   /** Añade la presa que haya en el punto; si no se reconoce, un círculo para ajustar a mano. */

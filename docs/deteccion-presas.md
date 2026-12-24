@@ -17,6 +17,8 @@ Resumen de lo aprendido con la primera pared real (dos paneles, ~470 presas, log
 | Letras del logo | Cajas de confianza baja y muy finas | Por debajo de 0,15 no se ofrecen (grosor mínimo de 60 px y tamaño); por encima pueden salir como sugerencia |
 
 ## Fichas de travesía (pendiente)
+**2026-12-24:** el camino (2), un clasificador sobre las detecciones, está medido y descartado; ver «Filtro de fichas sobre las detecciones» al final.
+
 Son ~45–55 px, casi cuadradas, azules o moradas, con texto blanco. Una presa pequeña real mide parecido, así que el tamaño solo no las separa sin perder presas pequeñas de verdad. Ideas, de menor a mayor coste: (1) revisarlas a mano en el editor; (2) marcar como sospechosas las pequeñas con contorno casi rectangular y pedir confirmación; (3) reconocer el número con OCR.
 
 ### Medido en la pared de madera (2026-12-02, 4088×2415)
@@ -296,3 +298,46 @@ Modelo del autor en el navegador (WebGPU, foto entera a 2560, IoU 0,5) sobre las
 - Las sugerencias salen como óvalos, sin pasar por MobileSAM (3 contornos tardaban ~15 s en iPhone). El contorno se calcula al tocar una, sin bloquear: se pueden tocar varias seguidas. Si no sale, se queda el óvalo y se avisa.
 - En `muro-2026-11` ofrece 20 y solo 1 es presa: ahí el modelo pierde 6 presas en total y casi no hay nada que recuperar. «Sugerir» ayuda en las paredes donde el modelo falla más.
 - iPhone: el worker recargaba MobileSAM entero en cada petición con procesador; ahora lo reutiliza (en un Mac simulando iPhone: 9 s el primer contorno, 5 s los siguientes). «Añadir» tocando una presa iba por WebGPU también en iPhone, justo lo que cierra la pestaña; ahora va por procesador (~10 s). Sin probar en un iPhone real.
+
+## Contornos más rápidos (2026-12-24)
+Casi todo lo que tarda un contorno es la codificación de MobileSAM de su zona (1024×1024 px de la foto); sacar después la máscara de una presa es casi inmediato. Antes se repetía en cada toque.
+- El worker recuerda las últimas **6 zonas** (4 MB cada una) de cada foto (`rememberCrops` en `segmentCore.ts`). `segmentHolds.ts` le dice qué foto es con un número por `Blob`, así que el editor baja la foto de cada panel **una sola vez** y reutiliza el mismo `Blob`. Si se vuelve a bajar, cuenta como otra foto.
+- «Añadir» recortaba 700 px centrados en el toque, y nunca coincidía con nada. Ahora usa la zona de la rejilla que le toca, la misma que las sugerencias (`cropFor` con el punto: siempre cae en la rejilla). Si la presa se sale de la zona, segundo intento con 1400 px centrados, como antes.
+
+| En un Mac simulando iPhone (todo por procesador), 8 presas vecinas | Antes | Ahora |
+|---|---|---|
+| «Sugerir»: contorno al tocar | 5,5 s cada una | 5,5 s la primera de cada zona, 0,3 s las demás |
+| «Añadir» tocando una presa | 5,5 s cada una | 5,3 s la primera de cada zona, 0,3 s las demás |
+
+Una foto de 1762×3993 tiene hasta 18 zonas. La primera petición suma además la carga del modelo. **Sin probar en un iPhone real.**
+
+**«Añadir» no empeora, mejora algo.** 995 presas de 19 paredes corregidas, tocando en su centro y comparando con el contorno corregido (IoU):
+
+| | Antes (700 px centrados) | Ahora (zona de la rejilla) |
+|---|---|---|
+| Contorno bueno (IoU ≥0,7) | 800 (80,4 %) | 832 (83,6 %) |
+| No sale (se pone un círculo) | 137 | 103 |
+| Muy malo (IoU <0,3) | 25 | 25 |
+| IoU medio | 0,772 | 0,819 |
+
+De las 22 fotos, sube en 16, queda igual en 4 y baja en 2 (una presa en cada una). Cautela: los contornos corregidos salieron en su mayoría de MobileSAM con esta misma rejilla, así que la comparación la favorece un poco.
+
+## Filtro de fichas sobre las detecciones (2026-12-24): descartado
+Prueba de un clasificador pequeño que decide, para cada caja aceptada (confianza ≥0,25), si es presa o no, sin tocar el detector. Regresión logística sobre los 256 rasgos que MobileSAM ya calcula de la zona (media dentro de la máscara y, en una variante, también alrededor), más tamaño y forma. 24 paredes corregidas, dejando fuera cada vez la pared que se evalúa; **madera y pinturas nunca entran en el entrenamiento**. 8301 presas y 183 falsas.
+
+Ojo con las etiquetas: en `muro-2026-11`, `examen-pared-nueva` y `spraywall-ninos` las «falsas» son presas de verdad de la cara vecina, sin marcar. Se quitaron como ejemplos de falsa. Las otras falsas son fichas numeradas, discos de grado, «TOP», letras de logos, pintadas, chapas de seguro, tornillos y manchas de magnesio.
+
+| Presas buenas que se pierden | Falsas que quita (de 183) | En madera (de 38) |
+|---|---|---|
+| 0 | 12 | 0 |
+| 2 | 21 | 1 |
+| 5 | 23 | 1 |
+| 10 | 24 | 1 |
+| 50 | 51 | 12 |
+
+- Es la variante con 930 fichas dibujadas por ordenador como ejemplos extra. Sin ellas: 14, 22, 24, 29 y 46, y en madera 0, 0, 0, 0 y 1. Se probaron unas 20 combinaciones de rasgos y ajustes; ninguna cambia la conclusión.
+- El corte se elige mirando estas mismas paredes, así que en una pared nueva iría algo peor.
+- Las fichas dibujadas sí ayudan a ordenar la madera (AUC 0,915 → 0,965; con un corte hecho a medida quitaría 20 de 38 sin perder ninguna), pero ese corte cambia de una pared a otra y no se puede saber antes de corregirla.
+- **Decisión: no se lleva a la app.** Para quitar una parte útil de las fichas borra presas buenas, y el usuario no se entera de que faltan.
+
+**Alternativa medida, sin modelo nuevo: señalar en vez de borrar.** De las 10 detecciones con menor confianza de cada pared, 72 de 210 son falsas (una de cada tres, el 39 % de todas las falsas). El clasificador, usado igual, encuentra 65. Un botón «Revisar dudosas» que lleve de una a otra ahorraría buscarlas a ojo. Sin programar: falta el visto bueno del usuario.

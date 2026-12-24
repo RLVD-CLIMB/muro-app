@@ -560,6 +560,18 @@ describe('Sugerir presas', () => {
     await waitFor(() => expect(button('Sugerir presas')).toBeEnabled())
   })
 
+  test('la foto del panel se baja una vez: detectar y cada contorno usan la misma', async () => {
+    const user = userEvent.setup()
+    const { tap } = await suggest(user, candidate(600, 600), candidate(600, 200))
+    tap(600, 598)
+    tap(600, 198)
+    await waitFor(() => expect(mocks.contourHolds).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByText(/Calculando/)).toBeNull())
+    const [first, second] = mocks.contourHolds.mock.calls.map((c) => c[0])
+    expect(second).toBe(first)
+    expect(vi.mocked(fetch).mock.calls.map((c) => c[0]).sort()).toEqual(['blob:p1', 'blob:p2'])
+  })
+
   test('«Deshacer» quita la presa entera de una vez, y el contorno no la devuelve', async () => {
     const user = userEvent.setup()
     const { tap } = await suggest(user, candidate(600, 600))

@@ -1,6 +1,6 @@
 # Carril: Detector de presas (reentrenamiento)
 
-Rama `carril/detector`, carpeta `../muro-detector`. Actualizado: 2026-12-23. **La app se queda con el modelo del autor** (decisión del usuario) hasta tener uno claramente mejor.
+Rama `carril/detector`, carpeta `../muro-detector`. Actualizado: 2026-12-24. **La app se queda con el modelo del autor** (decisión del usuario) hasta tener uno claramente mejor.
 
 ## Qué es
 La app detecta presas con YOLOv8n «freeclimbs» (modelo del autor, AGPL) en ONNX, y contornos con MobileSAM. Este carril intenta mejorar el modelo con paredes propias corregidas a mano. Detalle completo y tablas de medida: `docs/deteccion-presas.md` (sección «Reentrenar» y siguientes).
@@ -22,7 +22,9 @@ La app detecta presas con YOLOv8n «freeclimbs» (modelo del autor, AGPL) en ONN
 3. Cuando haya un modelo claramente mejor: exportar el candidato (o la mezcla elegida) a ONNX **a 2560 y fp16/fp32**, probarlo en el navegador (copia 5270) **y en iPhone** (memoria de WebGPU: ver `aprendizajes.md`), y recién entonces cambiar la URL del modelo y su commit fijado en `config.ts`. Pesos y código de Ultralytics son AGPL: el modelo nuevo también.
 4. Presa crema de `panel1` en dos cajas anidadas (`test.fails` en `postprocess.test.ts`): **medido que no conviene arreglarlo**. La regla que lo corrige quita 1 falsa y pierde 3 presas en 18 paredes. Propuesto, sin aprobar: quitar el test.
 5. «Fase 0» del aprendizaje continuo: el asistente guarda la detección cruda de cada panel en `panel_detections` (migración `20261216100000`, aplicada). Sirve de base para negativos duros. Solo recoge paredes dadas de alta desde entonces.
-6. Pendiente de siempre: fichas de travesía tomadas por presas.
+6. **Contornos más rápidos (2026-12-24, en `carril/detector`, sin publicar):** el worker recuerda las últimas 6 zonas ya calculadas. Simulando iPhone, tocar una presa junto a otra pasa de ~5,5 s a ~0,3 s, en «Sugerir» y en «Añadir»; la primera de cada zona tarda lo mismo que antes. Los contornos de «Añadir» mejoran un poco (832 buenos de 995, antes 800). Medidas en `docs/deteccion-presas.md`, «Contornos más rápidos». Falta: visto bueno para publicar y prueba en un iPhone real.
+7. **Fichas de travesía tomadas por presas:** el filtro sobre las detecciones está medido y **descartado** (quita 12 falsas de 183 sin perder presas; para quitar 51 pierde 50). Propuesto, sin aprobar: botón «Revisar dudosas» que recorra las detecciones de menor confianza (1 de cada 3 es falsa).
+8. **Revisión de permisos del administrador de sitio (2026-12-24):** hecha leyendo el código; pruebas escritas y sin ejecutar, porque esta carpeta no está enlazada a la base de pruebas. El resultado está en las notas compartidas entre sesiones, `permisos-2026-12-24/`; lo que haya que aplicar es del carril App.
 
 ## Cómo arrancar
 - Esta carpeta tiene su propio `node_modules` (antes era un enlace al de `muro-app`, anticuado) y su `dev-demo/` (copiado de `../muro-rediseno`, con datos de prueba). Vista previa: `detector-copia`, puerto 5190.

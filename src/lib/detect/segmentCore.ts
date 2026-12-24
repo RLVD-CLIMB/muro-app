@@ -11,13 +11,27 @@ export type Encode = (crop: Crop) => Promise<unknown>
 /** La máscara es de TILE_SIZE², con ceros y unos */
 export type Decode = (embedding: unknown, prompt: Prompt) => Promise<{ mask: Uint8Array; score: number }>
 
+/** Recuerda la codificación de las últimas `max` zonas entre peticiones: es casi todo lo que tarda un contorno */
+export function rememberCrops(max: number) {
+  const seen = new Map<string, unknown>()
+  return (image: number, encode: Encode): Encode => async (crop) => {
+    const key = `${image}:${crop.x},${crop.y},${crop.side}`
+    const embedding = seen.get(key) ?? await encode(crop)
+    // Se vuelve a poner al final: la primera es la que lleva más tiempo sin usarse
+    seen.delete(key)
+    seen.set(key, embedding)
+    if (seen.size > max) seen.delete(seen.keys().next().value!)
+    return embedding
+  }
+}
+
 type Size = { width: number; height: number }
 type Ellipse = Extract<HoldShape, { type: 'ellipse' }>
 
 /** Margen alrededor de la caja ampliada fuera del cual se descarta la máscara */
 const MASK_MARGIN = 0.08
-/** Lados de recorte que se prueban al tocar un punto */
-const POINT_SIDES = [700, 1400]
+/** Lado del segundo recorte al tocar un punto, si la presa no cabe en su zona */
+const WIDE_SIDE = 1400
 /** Área máxima del contorno de un toque respecto al recorte */
 const MAX_POINT_AREA = 0.5
 /** Área mínima (px² de la imagen) del contorno de un toque: por debajo es ruido, como un tornillo */
@@ -109,7 +123,8 @@ export async function segmentShapes(
 
 /**
  * Contorno de la presa que hay en un punto de la imagen, o `null` si no se ve ninguna con claridad.
- * Si la máscara se sale del recorte, se repite una vez con un recorte mayor.
+ * Usa la zona de la rejilla que le toca, la misma que las cajas: si ya está calculada, sale al momento.
+ * Si la máscara se sale de ella, se repite una vez con un recorte mayor centrado en el punto.
  */
 export async function segmentPoint(
   point: Point, size: Size, encode: Encode, decode: Decode,
@@ -117,9 +132,10 @@ export async function segmentPoint(
   // Un toque fuera de la foto no es una presa
   if (point.x < 0 || point.y < 0 || point.x > size.width || point.y > size.height) return null
 
-  for (const [attempt, side] of POINT_SIDES.entries()) {
-    const crop: Crop = { x: Math.round(point.x - side / 2), y: Math.round(point.y - side / 2), side }
-    const k = TILE_SIZE / side
+  const zone = cropFor({ x0: point.x, y0: point.y, x1: point.x, y1: point.y }, size.width, size.height)
+  const wide: Crop = { x: Math.round(point.x - WIDE_SIDE / 2), y: Math.round(point.y - WIDE_SIDE / 2), side: WIDE_SIDE }
+  for (const crop of [zone, wide]) {
+    const k = TILE_SIZE / crop.side
     const local = { x: (point.x - crop.x) * k, y: (point.y - crop.y) * k }
     const { mask, score } = await decode(await encode(crop), { point: local })
     const polygon = maskToPolygon(mask, TILE_SIZE, TILE_SIZE)
@@ -128,7 +144,7 @@ export async function segmentPoint(
     const touchesEdge = polygon.points.some(
       (p) => p.x <= 0 || p.y <= 0 || p.x >= TILE_SIZE - 1 || p.y >= TILE_SIZE - 1,
     )
-    if (touchesEdge && attempt < POINT_SIDES.length - 1) continue
+    if (touchesEdge && crop === zone) continue
 
     const shape: HoldShape = { type: 'polygon', points: toImage(polygon.points, crop) }
     const ok = score >= MIN_SCORE

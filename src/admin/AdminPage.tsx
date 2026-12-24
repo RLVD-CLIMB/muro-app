@@ -16,6 +16,8 @@ import { Sheet } from '../ui/Sheet.tsx'
 import { Switch } from '../ui/Switch.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ask } from '../ui/ask.ts'
+import { listManageRequests, managedSiteIds, type ManageRequest } from '../data/manageRequests.ts'
+import { ManageSheet } from '../sites/ManageSheet.tsx'
 
 /** Las que se ven de entrada en «Por hacer» */
 const SHOWN = 3
@@ -48,6 +50,9 @@ export function AdminPage() {
   const [needsCode, setNeedsCode] = useState<boolean | null>(null)
   const [paid, setPaid] = useState<boolean | null>(null)
   const [failed, setFailed] = useState(false)
+  // Quien pide llevar un rocódromo que aún no lleva nadie: lo acepta el principal
+  const [manage, setManage] = useState<ManageRequest[]>([])
+  const [answering, setAnswering] = useState<ManageRequest | null>(null)
 
   useEffect(() => {
     // Cada dato se pide aparte: si uno falla, el resto se ve igual
@@ -67,8 +72,11 @@ export function AdminPage() {
   }, [owner, me])
 
   useEffect(() => {
-    if (paid) listPlanRequests().then((wanted) => setS((old) => ({ ...old, wanted })), () => {})
-  }, [paid])
+    if (!paid) return
+    listPlanRequests().then((wanted) => setS((old) => ({ ...old, wanted })), () => {})
+    Promise.all([listManageRequests(), managedSiteIds()]).then(([all, taken]) =>
+      setManage(all.filter((r) => r.state === 'pendiente' && r.userId !== me && !taken.has(r.siteId))), () => {})
+  }, [paid, me])
 
   /** Se ve ya cambiado; si no se guarda, vuelve atrás y lo dice */
   async function turn(next: boolean, show: (v: boolean) => void, save: (v: boolean) => Promise<void>) {
@@ -108,7 +116,7 @@ export function AdminPage() {
   function showAll() {
     // Antes de que desaparezca el botón, el foco pasa a la primera de las nuevas
     flushSync(() => setAll(true))
-    todo.current?.querySelectorAll<HTMLElement>('a')[SHOWN]?.focus()
+    todo.current?.querySelectorAll<HTMLElement>('.pend > :is(a, button)')[SHOWN]?.focus()
   }
 
   const nameOf = (id: string) => s.members?.find((m) => m.id === id)?.name ?? 'alguien'
@@ -117,8 +125,9 @@ export function AdminPage() {
   const unpaid = (s.unpaid ?? []).filter((u) => !asks.some((r) => r.userId === u && r.plan === 'sitio') && !s.members?.find((m) => m.id === u)?.isAdmin)
   const asked = new Set(s.requests?.map((r) => r.siteId))
   const review = (name: string) => ({ name, action: 'Revisar', label: `Revisar ${name}` })
-  const pending = [
+  const pending: { key: string; to?: string; open?: () => void; name: string; why: string; action: string; label: string }[] = [
     ...(s.requests ?? []).map((r) => ({ key: r.id, to: `/admin/solicitudes/${r.id}`, ...review(r.name), why: r.state === 'cambios' ? `Esperando otras fotos de ${nameOf(r.userId)}` : `Lo pide ${nameOf(r.userId)} · ${count(r.photos.length, 'foto', 'fotos')}` })),
+    ...(paid ? manage : []).map((r) => ({ key: r.id, open: () => setAnswering(r), name: r.person, why: `Quiere llevar ${r.site}`, action: 'Revisar', label: `Revisar lo que pide ${r.person}` })),
     ...[...new Set(asks.map((r) => r.userId))].map((u) => {
       const list = asks.filter((r) => r.userId === u).map((r) => PLANS.find((p) => p.id === r.plan)!.name)
       return { key: `plan-${u}`, to: `/admin/usuarios?usuario=${u}`, name: nameOf(u), why: `${list.length === 1 ? 'Quiere el plan' : 'Quiere los planes'} ${names.format(list)}`, action: 'Activar', label: `Activar lo que pide ${nameOf(u)}` }
@@ -145,7 +154,8 @@ export function AdminPage() {
           {(all ? pending : pending.slice(0, SHOWN)).map((p) => (
             <div key={p.key} className="pend">
               <span><strong>{p.name}</strong><small>{p.why}</small></span>
-              <Link className="button" to={p.to} aria-label={p.label}>{p.action}</Link>
+              {p.to ? <Link className="button" to={p.to} aria-label={p.label}>{p.action}</Link>
+                : <button type="button" className="button" aria-label={p.label} onClick={p.open}>{p.action}</button>}
             </div>
           ))}
           {!all && pending.length > SHOWN && <button type="button" className="secondary ancho" onClick={showAll}>Ver {pending.length - SHOWN} más</button>}
@@ -174,6 +184,11 @@ export function AdminPage() {
         )}
       </ul>
       {failed && <p role="alert" className="error">No se pudo guardar. Inténtalo de nuevo.</p>}
+
+      {answering && (
+        <ManageSheet request={answering} orphan onClose={() => setAnswering(null)}
+          onDone={() => { setManage((old) => old.filter((r) => r.id !== answering.id)); setAnswering(null) }} />
+      )}
 
       {open && (
         <Sheet title="Código de invitación" onClose={() => setOpen(false)}>

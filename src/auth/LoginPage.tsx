@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { codeRequired, INVALID_CODE_MESSAGE, joinGroup, JoinError, NICKNAME_TAKEN, nicknameTaken, openAccount } from '../data/profiles.ts'
 import { PrivacyNote } from './PrivacyNote.tsx'
 import { INVITE_PATH } from '../data/siteInvites.ts'
+import { acceptAppInvite, APP_INVITE_PATH, dropAppInvite, keptAppInvite } from '../data/appInvites.ts'
+import { paidAccounts } from '../data/subscriptions.ts'
 import { supabase } from '../data/supabase.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { PasswordField } from './PasswordField.tsx'
@@ -45,8 +47,9 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   const { session, profile, loading, refreshProfile } = useAuth()
   const navigate = useNavigate()
 
-  /** Viene con un enlace para llevar un rocódromo: sin código, y el alta se completa allí */
-  const invited = volver === INVITE_PATH
+  /** Viene con un enlace (para la app o para llevar un rocódromo): sin código, y el alta se completa allí */
+  const appInvited = volver === APP_INVITE_PATH
+  const invited = appInvited || volver === INVITE_PATH
   const wallCode = withWallCode(volver)
   const [needsCode, setNeedsCode] = useState(true)
   const first = invited || (wallCode && !needsCode) ? 2 : 1
@@ -65,6 +68,10 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   useEffect(() => { codeRequired().then(setNeedsCode, () => {}) }, [])
+  const [paid, setPaid] = useState(false)
+  useEffect(() => { Promise.resolve().then(() => paidAccounts()).then((v) => setPaid(Boolean(v)), () => {}) }, [])
+  // Con el cobro encendido queda un paso más, elegir la cuenta; a quien viene a llevar un rocódromo no se le pregunta
+  const steps = 4 - first + (paid && volver !== INVITE_PATH ? 1 : 0)
 
   // Con sesión: a la pantalla de origen si ya es miembro, o a unirse si no
   useEffect(() => {
@@ -104,6 +111,15 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   /** Une al grupo con el código o, sin él, abre la cuenta gratuita, con el nombre del formulario (si se vino de «entrar» no los hay: lo hace /unirse) */
   async function finishJoin() {
     try {
+      localStorage.setItem('alta-pasos', String(steps))
+      const token = keptAppInvite()
+      if (appInvited && token && name.trim()) {
+        await acceptAppInvite(token, name.trim())
+        dropAppInvite()
+        await refreshProfile()
+        await navigate('/', { replace: true })
+        return
+      }
       const extra = { last_name: lastName.trim(), nickname: nickname.trim() }
       if (name.trim() && !invited) await (code.trim() ? joinGroup(code.trim(), name.trim(), extra) : openAccount(name.trim(), extra))
       await refreshProfile()
@@ -220,8 +236,8 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
 
       {mode === 'crear' && (
         <>
-          <div className="steps" aria-hidden="true">{[1, 2, 3].filter((n) => n >= first).map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}</div>
-          <p className="muted">Paso {step - first + 1} de {4 - first} · {STEPS[step - 1]}</p>
+          <div className="steps" aria-hidden="true">{Array.from({ length: steps }, (_, i) => <i key={i} className={i <= step - first ? 'on' : ''} />)}</div>
+          <p className="muted">Paso {step - first + 1} de {steps} · {STEPS[step - 1]}</p>
           {step === 1 && (
             <form className="pasos" onSubmit={(e) => { e.preventDefault(); setStep(2) }}>
               <label>
@@ -234,7 +250,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
               {needsCode ? <p className="muted">Estamos terminando la app: de momento solo se entra con código, también con Google.</p> : (
                 <>
                   <button type="button" className="secondary" onClick={() => { setCode(''); setStep(2) }}>No tengo código</button>
-                  <p className="muted">Sin código la cuenta es gratuita: apuntas lo que haces y entras en paredes privadas con el código de su cartel.</p>
+                  <p className="muted">{paid ? 'Sin código la cuenta es gratuita: apuntas lo que haces' : 'Sin código entras con la Básica: apuntas lo que haces, creas bloques'} y entras en paredes privadas con el código de su cartel.</p>
                 </>
               )}
               <GoogleButton onClick={google} />

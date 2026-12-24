@@ -57,6 +57,15 @@ export type Database = {
         Update: { created_at?: string; site_id?: string; user_id?: string }
         Relationships: []
       }
+      manage_requests: {
+        Row: { created_at: string; decided_at: string | null; decided_by: string | null; id: string; seen_at: string | null; site_id: string; state: string; user_id: string }
+        Insert: never
+        Update: never
+        Relationships: [
+          { foreignKeyName: 'manage_requests_user_id_fkey'; columns: ['user_id']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] },
+          { foreignKeyName: 'manage_requests_site_id_fkey'; columns: ['site_id']; isOneToOne: false; referencedRelation: 'sites'; referencedColumns: ['id'] },
+        ]
+      }
       plan_requests: {
         Row: { created_at: string; plan: string; user_id: string }
         Insert: { created_at?: string; plan: string; user_id?: string }
@@ -979,6 +988,7 @@ export type Database = {
       profiles: {
         Row: {
           challenges: NonNullable<Json>
+          choose_plan: boolean
           created_at: string
           display_name: string
           first_name: string | null
@@ -1427,6 +1437,15 @@ export type Database = {
       set_paid_accounts: { Args: { value: boolean }; Returns: undefined }
       ask_request_photos: { Args: { r: string; issues: Json; note?: string }; Returns: undefined }
       reject_site_request: { Args: { r: string; note: string }; Returns: string[] }
+      create_app_invite: { Args: never; Returns: string }
+      app_invite_from: { Args: { token: string }; Returns: string | null }
+      accept_app_invite: { Args: { token: string; name: string }; Returns: Json }
+      choose_plan: { Args: { plan: string | null; site?: string }; Returns: undefined }
+      request_site_management: { Args: { s: string }; Returns: string }
+      withdraw_manage_request: { Args: { r: string }; Returns: undefined }
+      answer_manage_request: { Args: { r: string; accept: boolean }; Returns: undefined }
+      seen_manage_request: { Args: { r: string }; Returns: undefined }
+      managed_site_ids: { Args: never; Returns: string[] }
       create_site_invite: { Args: { s: string; with_plan: boolean }; Returns: string }
       accept_site_invite: { Args: { token: string; name?: string }; Returns: Json }
       remove_site_admin: { Args: { s: string; u: string }; Returns: undefined }
@@ -1476,6 +1495,7 @@ export type Database = {
         Args: never
         Returns: {
           challenges: NonNullable<Json>
+          choose_plan: boolean
           created_at: string
           display_name: string
           first_name: string | null

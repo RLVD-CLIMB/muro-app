@@ -4,7 +4,9 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { usePaid } from '../auth/usePaid.ts'
 import { listMySites, type MySite } from '../data/siteAdmin.ts'
 import { asksManager, getRequest, listMyRequests, sitesInApp, type MyRequest } from '../data/siteRequests.ts'
-import { getPlans } from '../data/subscriptions.ts'
+import { getPlans, listPlanRequests, paidAccounts } from '../data/subscriptions.ts'
+import { listManageRequests } from '../data/manageRequests.ts'
+import { ManageView } from './ManageView.tsx'
 import { shortDay } from '../lib/today.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { SiteIcon } from '../ui/SiteIcon.tsx'
@@ -69,7 +71,9 @@ function Requests({ asking }: { asking: boolean }) {
   const { data, wait, reload } = useLoad(useCallback(async () => {
     // Si no se sabe si hay que preguntar, no se pregunta: la base decide igualmente
     const [list, sites, plans, asks] = await Promise.all([listMyRequests(userId), listMySites(userId), getPlans(userId), asksManager().catch(() => false)])
-    return { list, sites, basic: admin || plans.length > 0, lacksPlan: !admin && !plans.includes('sitio'), asks }
+    // Quien eligió «Administrador» y no estaba su rocódromo puede pedirlo sin tener aún la Básica
+    const basic = admin || plans.length > 0 || (await Promise.resolve().then(() => listPlanRequests(userId)).catch(() => [])).some((r) => r.plan === 'sitio')
+    return { list, sites, basic, lacksPlan: !admin && !plans.includes('sitio'), asks }
   }, [userId, admin]))
 
   if (!data) return <Page back={PROFILE}>{asking && <h1>Pedir un rocódromo</h1>}{wait}</Page>
@@ -122,12 +126,16 @@ function OneRequest({ id }: { id: string }) {
     const request = found?.userId === userId ? found : null
     const mine = sites.find((s) => s.id === (request ? request.siteId : id))
     const inApp = request?.state === 'aprobado' && !mine && request.siteId !== null && (await sitesInApp()).has(request.siteId)
-    return { request, mine, inApp, plan: plans.includes('sitio'), asks }
+    // Con el cobro encendido puede ser, en vez de eso, lo pedido para llevar un rocódromo que ya está
+    const manage = !request && !mine && await Promise.resolve().then(() => paidAccounts()).catch(() => false)
+      ? (await listManageRequests()).filter((r) => r.userId === userId && (r.siteId === id || r.id === id) && r.state !== 'aceptada').at(-1) : undefined
+    return { request, mine, inApp, manage, plan: plans.includes('sitio'), asks }
   }, [id, userId]))
 
   if (!data) return <Page back={LIST}>{wait}</Page>
   const { request, mine } = data
   if (mine?.active) return <Navigate to={`/admin/paredes/${mine.id}`} replace />
+  if (data.manage) return <ManageView request={data.manage} />
   if (!request && !mine) return <Page back={LIST}><h1>Solicitud</h1><p className="muted">Esta solicitud ya no está.</p></Page>
   return (
     <Page back={request ? LIST : PROFILE}>

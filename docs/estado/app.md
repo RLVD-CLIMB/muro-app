@@ -7,6 +7,17 @@ El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `red
 ## Estado
 La app principal lleva todo lo de abajo marcado como publicado (`2ae13c8`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270117130000_tipos_de_cuenta.sql`; la base de pruebas, a la par. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
 
+## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): invitar a la app desde el Perfil
+**Falta el permiso del usuario para publicar.** Migración `20270120140000_invitar_a_la_app.sql` y prueba `530-invitar-a-la-app.test.sql`, sin aplicar.
+- **Icono de invitar** en la cabecera del Perfil (`InviteSheet.tsx`). Lo ve el principal; el resto, solo con «Pedir código» apagado.
+- **Enlace de una persona**, válido 7 días. En la base solo se guarda su huella, no el enlace.
+- **Con el cobro apagado** toda cuenta nueva entra con la Básica, venga con enlace, con código o sin nada, y nadie elige.
+- **Con el cobro encendido:** `profiles.choose_plan` y `/elegir-cuenta`, obligatoria hasta elegir; se retoma si se cierra la app.
+- **Gestionar un rocódromo:** `manage_requests`, con `request_site_management`, `withdraw_manage_request`, `answer_manage_request` y `seen_manage_request`. Contesta quien gestiona ese sitio o el principal.
+- **El enlace se pide al abrir la hoja**: en iPhone, copiar y compartir fallan si hay una espera después del toque.
+- **Enlaces:** WhatsApp, Email, Gmail (`googlegmail:///co` en iPhone, web en el resto) y «Más» (`navigator.share`, oculto si no existe).
+- **Sin probar en iPhone**, sobre todo el botón de Gmail.
+
 ## Hecho sin publicar (2026-12-24, rama `claude/revision-2312-119eab`): quién lleva cada rocódromo y cuentas de pago
 **Falta el permiso del usuario para publicar.** Migraciones `20270120120000_quien_lo_lleva.sql` y `20270120130000_cuentas_de_pago.sql`, **sin aplicar**; van antes que la app, detrás de las otras dos `202701201*`.
 - **El administrador principal elige quién lleva cada rocódromo**, una o varias personas, al aprobar la solicitud y después en la carpeta del sitio (`ManagersSheet`): marcar suma, desmarcar quita. Siempre queda alguien. Quien lo deja conserva su suscripción.
@@ -49,6 +60,7 @@ En la base real: `20270117100000_sustituir_pared.sql`, `20270117110000_bloque_de
 
 ## Tipos de cuenta: lo que decide qué puede hacer cada uno (publicado el 2026-12-24)
 Decisión del usuario; sustituye a lo dicho antes sobre los socios. Los permisos dependen solo del tipo de cuenta: **un rocódromo no acepta a nadie ni da la Básica**, y el código de la pared solo abre la pared.
+Desde la tanda de invitar a la app (sin publicar), con el cobro apagado las cuentas sin código también nacen con la Básica.
 
 | Cuenta | Puede | Dónde está |
 |---|---|---|

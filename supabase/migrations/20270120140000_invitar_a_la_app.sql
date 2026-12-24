@@ -36,6 +36,9 @@ begin
   return null;
 end $$;
 
+-- El alta lo pregunta antes de tener cuenta, como code_required(); solo dice sí o no
+grant execute on function public.paid_accounts() to anon;
+
 -- ─────────────────────────────────────────── Enlaces para invitar: una persona, 7 días. Solo se guarda la huella
 create table public.app_invites (
   id uuid primary key default gen_random_uuid(),

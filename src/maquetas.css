@@ -740,3 +740,18 @@ main .grupo.pedidos.toca { box-shadow: inset 0 0 0 2px var(--accent) !important;
 .aviso-plan .link { padding: 0; margin: 0; min-height: 44px; }
 .incluye :is(li > .link, .pedido, .pedido .link) { grid-column: 2; justify-self: start; width: auto; min-height: 44px; padding: 0; margin: 0; display: flex; align-items: center; font-weight: 600; }
 .incluye .pedido { color: var(--muted); gap: 16px; }
+/* Invitar a la app, elegir cuenta y quién quiere llevar un rocódromo */
+.profile .invitar-btn svg { stroke-width: 2; }
+svg.trazo { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.enlace.muestra { user-select: none; -webkit-user-select: none; }
+.canales { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 14px 0 8px; }
+.canales .canal { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--text); font-size: 0.75rem; font-weight: 500; white-space: nowrap; text-decoration: none; }
+.canales .canal:is([aria-disabled], :disabled) { opacity: 0.5; }
+.canales .redondo { width: min(56px, 100%); aspect-ratio: 1; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--fill); }
+.canales .redondo.wa { background: #25d366; }
+.canales .redondo.gm { background: #fff; }
+.elegir-roco input[type='search'] { width: 100%; margin-bottom: 10px; }
+.elegir-roco .otro { margin-top: 12px; }
+@media (max-width: 359px) { .canales { column-gap: 8px; } }
+/* En «Por hacer», el botón que abre una hoja se ve como los que llevan a otra pantalla */
+div.pend > button.button { flex: none; border-radius: 999px; }

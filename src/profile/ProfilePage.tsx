@@ -29,6 +29,8 @@ import { PushToggle } from './PushToggle.tsx'
 import { SizeSlider } from './SizeSlider.tsx'
 import { MySiteRow } from '../sites/MySiteRow.tsx'
 import { SiteIcon } from '../ui/SiteIcon.tsx'
+import { codeRequired } from '../data/profiles.ts'
+import { InviteSheet } from './InviteSheet.tsx'
 
 const ICONS = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6" /></>,
@@ -143,6 +145,11 @@ export function ProfilePage() {
   const [error, setError] = useState<string | null>(null)
   /** Cuántas veces se ha pedido ver la guía otra vez: cada una la abre de nuevo */
   const [again, setAgain] = useState(0)
+  const [inviting, setInviting] = useState(false)
+  // Invitar puede el principal siempre; el resto, solo cuando no hace falta código para registrarse
+  const [open, setOpen] = useState(false)
+  const owner = Boolean(profile?.is_owner)
+  useEffect(() => { if (!owner) Promise.resolve().then(() => codeRequired()).then((v) => setOpen(v === false), () => {}) }, [owner])
 
   if (!profile) return null
 
@@ -173,7 +180,15 @@ export function ProfilePage() {
 
   return (
     <main className="narrow profile">
-      <div className="nav-top"><BackLink to={back} label={back === '/' ? 'Muro' : 'Volver'} /></div>
+      <div className="nav-top">
+        <BackLink to={back} label={back === '/' ? 'Muro' : 'Volver'} />
+        {(owner || open) && (
+          <button type="button" className="icon-btn invitar-btn" aria-label="Invitar a la app" onClick={() => setInviting(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8 7l4-4 4 4M7 11H5.5v9.5h13V11H17" /></svg>
+          </button>
+        )}
+      </div>
+      {inviting && <InviteSheet onClose={() => setInviting(false)} />}
       <div className="me-head">
         <h1>{profile.display_name}</h1>
         {mine.since && <p className="muted">Escalando aquí desde {mine.since}</p>}

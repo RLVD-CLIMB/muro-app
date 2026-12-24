@@ -3,6 +3,18 @@ import { dropPlanRequests, listPlanRequests, paidAccounts, requestPlan, type Pla
 import type { Plan } from '../lib/plans.ts'
 import { useAuth } from './AuthProvider.tsx'
 
+/** ¿Está el cobro encendido? Con `ask` en falso no se pregunta. `null` mientras no se sepa; si no se puede saber, apagado. */
+export function usePaidOn(ask = true): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!ask) return
+    let alive = true
+    Promise.resolve().then(() => paidAccounts()).then((v) => { if (alive) setOn(Boolean(v)) }, () => { if (alive) setOn(false) })
+    return () => { alive = false }
+  }, [ask])
+  return on
+}
+
 /** Las opciones de pago. `null` mientras el administrador principal no las active (o no se sepa): entonces no se enseña ninguna. */
 export function usePaid(): { asked: ReadonlyMap<Plan, string>; want: (plan: Plan) => Promise<void>; drop: (plan: Plan) => Promise<void> } | null {
   const id = useAuth().profile?.id

@@ -10,6 +10,8 @@ import { CommunityPage } from './community/CommunityPage.tsx'
 import { FarewellPage } from './community/FarewellPage.tsx'
 import { LoginPage } from './auth/LoginPage.tsx'
 import { SiteInvitePage } from './auth/SiteInvitePage.tsx'
+import { AppInvitePage } from './auth/AppInvitePage.tsx'
+import { ChoosePlanPage } from './auth/ChoosePlanPage.tsx'
 import { ResetPasswordPage } from './auth/ResetPasswordPage.tsx'
 import { HomePage } from './problems/HomePage.tsx'
 import { ProblemDetailPage } from './problems/ProblemDetailPage.tsx'
@@ -70,6 +72,8 @@ export function AppRoutes() {
       <Route path="/paredes/:id" element={<Old ver="lista" />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/llevar-rocodromo" element={<SiteInvitePage />} />
+      <Route path="/invitacion" element={<AppInvitePage />} />
+      <Route path="/elegir-cuenta" element={<RequireMember><ChoosePlanPage /></RequireMember>} />
       <Route path="/restablecer" element={<ResetPasswordPage />} />
       {/* Cuenta sin unirse todavía al grupo */}
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />

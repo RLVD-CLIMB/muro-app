@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { useMySites } from '../auth/useMySites.ts'
 import { requestStates } from '../data/siteRequests.ts'
 import { SiteIcon } from '../ui/SiteIcon.tsx'
+import { usePaidOn } from '../auth/usePaid.ts'
+import { listManageRequests, type ManageRequest } from '../data/manageRequests.ts'
 
 type States = Awaited<ReturnType<typeof requestStates>>
 
@@ -26,7 +28,14 @@ export function MySiteRow({ userId }: { userId: string }) {
     return () => { alive = false }
   }, [userId])
 
+  const paid = usePaidOn()
+  const [managing, setManaging] = useState<ManageRequest[]>([])
+  useEffect(() => {
+    if (paid) listManageRequests().then((all) => setManaging(all.filter((r) => r.userId === userId && r.state === 'pendiente')), () => {})
+  }, [paid, userId])
+
   const rows = [
+    ...managing.map((r) => ({ to: `/mi-rocodromo/${r.siteId}`, name: r.site, hint: 'Esperando a que te acepten' })),
     ...(sites ?? []).map((s) => (s.active ? { to: `/admin/paredes/${s.id}`, name: s.name, hint: 'Paredes, códigos y personas' }
       : { to: `/mi-rocodromo/${asked.find((r) => r.siteId === s.id)?.id ?? s.id}`, name: s.name, hint: 'Falta tu suscripción de administrador' })),
     { to: '/mi-rocodromo', ...(asked.length ? { name: 'Rocódromos pedidos', hint: summary(asked) } : { name: 'Pedir un rocódromo', hint: 'Para que lo añadamos a la app' }) },

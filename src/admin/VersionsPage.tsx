@@ -23,6 +23,7 @@ import { Guide } from '../ui/Guide.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
 import { nextPosition } from './rectification.ts'
 import { ask } from '../ui/ask.ts'
+import { ManageCards } from '../sites/ManageCards.tsx'
 
 function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
@@ -304,6 +305,7 @@ export function VersionsPage() {
       {site && (
         <>
           <p className="muted site-kind">{site.kind === 'calle' ? 'Muro callejero' : 'Rocódromo'}</p>
+          <ManageCards key={site.id} siteId={site.id} />
           <div className="vis-card">
             <p className="fieldlbl">Quién puede verlo</p>
             <div className="seg" role="group" aria-label="Quién puede verlo">

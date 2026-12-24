@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { codeRequired, joinGroup, openAccount, JoinError } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
+import { usePaidOn } from './usePaid.ts'
 import { withWallCode } from './LoginPage.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
 
@@ -24,6 +25,7 @@ export function JoinPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [needsCode, setNeedsCode] = useState(true)
+  const paid = usePaidOn()
   const wallCode = withWallCode(useSearchParams()[0].get('volver') ?? '')
   /** Viene del cartel de una pared y no hace falta invitación: solo le falta el nombre */
   const free = wallCode && !needsCode
@@ -46,7 +48,7 @@ export function JoinPage() {
 
   return (
     <main className="narrow">
-      <h1>{free ? 'Tu cuenta gratuita' : 'Unirse al grupo'}</h1>
+      <h1>{free ? (paid ? 'Tu cuenta gratuita' : 'Tu cuenta') : 'Unirse al grupo'}</h1>
       <form onSubmit={submit}>
         {!free && (
           <label>
@@ -71,7 +73,8 @@ export function JoinPage() {
       </form>
       <p className="muted">{free ? 'Al terminar entras en la pared: su código ya está guardado.'
         : needsCode ? `Estamos terminando la app: de momento solo se entra con código (6 cifras). Te lo da quien administra la app.${wallCode ? ' No es el de la pared, que ya está guardado.' : ''}`
-        : 'Con el código de invitación (6 cifras) tienes la Básica; sin él, la cuenta es gratuita: apuntas lo que haces y entras en paredes privadas con el código de su cartel.'}</p>
+        : paid ? 'Con el código de invitación (6 cifras) tienes la Básica; sin él, la cuenta es gratuita: apuntas lo que haces y entras en paredes privadas con el código de su cartel.'
+        : 'El código de invitación (6 cifras) no es obligatorio: sin él también tienes la Básica y entras en paredes privadas con el código de su cartel.'}</p>
       {error && <p role="alert" className="error">{error}</p>}
       <PrivacyNote />
       <button type="button" className="link" onClick={signOut}>Usar otro email</button>

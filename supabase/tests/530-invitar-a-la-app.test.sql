@@ -261,6 +261,7 @@ declare id uuid;
 begin
   perform tests.app_sites(true);
   perform tests.as_anon();
+  return next ok(public.paid_accounts(), 'sin cuenta se sabe si hay que elegir');
   return next throws_ok($q$ select public.request_site_management(tests.app_site()) $q$, '42501', null, 'sin cuenta, no');
   return next throws_ok($q$ select count(*) from public.manage_requests $q$, '42501', null, 'ni se leen');
   return next throws_ok($q$ select public.managed_site_ids() $q$, '42501', null, 'ni quién tiene administrador');

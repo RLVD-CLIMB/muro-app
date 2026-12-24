@@ -12,7 +12,7 @@ const STEADY = 3
 /** Comprobaciones sin ningún botón antes de dejarlo para otra visita */
 const GIVE_UP = 40
 /** Nunca dos cosas a la vez: con esto en la página, la guía espera */
-const BUSY = '.intro, [role="dialog"], .select-options, [aria-busy="true"]'
+export const BUSY = '.intro, [role="dialog"], .select-options, [aria-busy="true"]'
 
 const find = (step: GuideStep) => [...document.querySelectorAll(step.at)].filter((el) => el.checkVisibility?.() !== false)
 

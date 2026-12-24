@@ -652,7 +652,7 @@ describe('con el código de una pared', () => {
     fake.current!.state.session = fakeSession()
     free()
     renderAt(cartel)
-    expect(await screen.findByRole('heading', { name: 'Tu cuenta gratuita' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Tu cuenta' })).toBeInTheDocument()
     expect(ruta()).toBe(`/unirse?volver=${volver}`)
     await waitFor(() => expect(screen.queryByLabelText('Código de invitación')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()

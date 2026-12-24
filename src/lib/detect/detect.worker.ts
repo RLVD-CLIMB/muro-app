@@ -1,10 +1,10 @@
 // Detector de presas en un Web Worker (para no congelar la pantalla mientras trabaja).
 import * as ort from 'onnxruntime-web'
 import type { Point } from '../geometry/homography.ts'
-import { boxesToShapes, decodeYolo, floatToHalf, halfToFloat, letterbox, nms, splitCandidates } from './postprocess.ts'
+import { boxesToShapes, decodeYolo, floatToHalf, halfToFloat, leastSure, letterbox, nms, splitCandidates } from './postprocess.ts'
 import {
   DEFAULT_INPUT_SIZE, MODEL_FP16_URL, MODEL_URL, ORT_VERSION, SCORE_THRESHOLD, IOU_THRESHOLD, SUGGEST_ANY_SIZE_SCORE, SUGGEST_MIN_SCORE,
-  SUGGEST_MIN_SIDE,
+  SUGGEST_MIN_SIDE, REVIEW_PER_PANEL,
 } from './config.ts'
 
 // Los ficheros .wasm de onnxruntime se cargan desde el CDN (no se empaquetan en la app)
@@ -90,6 +90,7 @@ ctx.onmessage = async (ev) => {
     const { accepted, candidates } = splitCandidates(boxes, SCORE_THRESHOLD, SUGGEST_MIN_SCORE, SUGGEST_MIN_SIDE, SUGGEST_ANY_SIZE_SCORE)
     ctx.postMessage({
       shapes: boxesToShapes(accepted, outline), candidates: boxesToShapes(candidates, outline),
+      doubtful: leastSure(accepted, outline, REVIEW_PER_PANEL),
       ms: Math.round(performance.now() - t0), provider, inputSize: size,
     })
   } catch (err) {

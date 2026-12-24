@@ -1,14 +1,15 @@
 import { Sheet } from '../ui/Sheet.tsx'
 import { useLeaveGuard } from '../ui/useLeaveGuard.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { HoldChanges } from '../data/adminApi.ts'
-import { rotate } from '../lib/geometry/wall.ts'
+import type { HoldChanges, HoldInUseError } from '../data/adminApi.ts'
 import { panelPlacement, panelRotation, type Hold, type Panel, type WallData } from '../data/walls.ts'
-import { detectHolds, releaseDetector } from '../lib/detect/detectHolds.ts'
+import { detectHolds, releaseDetector, type Detection } from '../lib/detect/detectHolds.ts'
 import { contourAt, contourHolds } from '../lib/detect/segmentHolds.ts'
+import { shapeCenter } from '../lib/geometry/cut.ts'
 import { distanceToShape } from '../lib/geometry/shapes.ts'
 import type { Point } from '../lib/geometry/homography.ts'
-import { wallToPanel } from '../lib/geometry/wall.ts'
+import { panelToWall, rotate, wallToPanel } from '../lib/geometry/wall.ts'
+import { Loupe } from '../wall/Loupe.tsx'
 import { WallViewer } from '../wall/WallViewer.tsx'
 import { NUDGE_UNITS } from './LayoutEditor.tsx'
 import { diffHolds, insertPoint, moveHold, movePoint, newHoldAt, panelAt, removePoint, setHoldSize } from './holdEdits.ts'
@@ -27,9 +28,21 @@ type Props = {
 
 /** ¿El centro de la forma `inner` cae dentro de `outer`? */
 function coversCentre(outer: Hold['shape'], inner: Hold['shape']): boolean {
-  const pts = inner.type === 'ellipse' ? [{ x: inner.cx, y: inner.cy }] : inner.points
-  const c = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length }
-  return distanceToShape(c, outer) === 0
+  return distanceToShape(shapeCenter(inner), outer) === 0
+}
+
+const gap = (a: Hold['shape'], b: Hold['shape']) => {
+  const p = shapeCenter(a), q = shapeCenter(b)
+  return Math.hypot(p.x - q.x, p.y - q.y)
+}
+
+const DOUBT_LOUPE_PX = 132
+/** Lupa de una presa dudosa: ella en el centro, ocupando media lupa, para ver también lo que la rodea */
+function closeUp({ shape }: Hold, panel: Panel) {
+  const c = shapeCenter(shape)
+  const radius = shape.type === 'ellipse' ? Math.max(shape.rx, shape.ry) : Math.max(...shape.points.map((p) => Math.hypot(p.x - c.x, p.y - c.y)))
+  const placement = panelPlacement(panel)
+  return { center: panelToWall(c, placement), pxPerUnit: DOUBT_LOUPE_PX / (4 * radius * placement.scale), zoom: 1, size: DOUBT_LOUPE_PX }
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -68,6 +81,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   /** Presas dudosas que propone el detector; solo entran si se tocan (id con prefijo `sug:`) */
   const [suggestions, setSuggestions] = useState<Hold[]>([])
   const ghostIds = useMemo(() => new Set(suggestions.map((h) => h.id)), [suggestions])
+  /** Presas de las que el detector está menos seguro, para mirarlas de una en una, y por cuál se va */
+  const [review, setReview] = useState<{ ids: string[]; at: number } | null>(null)
   /** Texto mientras se calculan contornos, o null */
   const [computing, setComputing] = useState<string | null>(null)
   const computingRef = useRef(false)
@@ -90,6 +105,10 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
   const selected = holds.find((h) => h.id === selectedId) ?? null
   const selectedPanel = selected ? data.panels.find((p) => p.id === selected.panelId) ?? null : null
   const scale = selectedPanel ? panelPlacement(selectedPanel).scale : 1
+  // Lo que se haya borrado por otro lado mientras tanto (al deshacer) se salta
+  const doubtAt = review ? review.ids.findIndex((id, i) => i >= review.at && holds.some((h) => h.id === id)) : -1
+  const doubt = holds.find((h) => h.id === review?.ids[doubtAt]) ?? null
+  const doubtPanel = data.panels.find((p) => p.id === doubt?.panelId)
   const editing = selected?.shape.type === 'polygon' && editingId === selected.id
 
   /** Aplica una acción deshacible. Las seguidas con la misma clave `merge` cuentan como una sola. */
@@ -233,19 +252,16 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
     stopComputing()
   }
 
-  /** Busca presas que el detector no se atreve a dar por buenas y las propone como óvalos, sin añadirlas. */
-  async function suggest() {
-    if (computingRef.current) return
+  /** Pasa el detector por todos los paneles. Devuelve null si va bien; si falla a medias, el motivo entre paréntesis o ''. */
+  async function scan(title: string, onPanel: (panel: Panel, detection: Detection) => void): Promise<string | null> {
     startComputing('Buscando presas dudosas…')
     setSuggestions([])
+    setReview(null)
     setError(null)
     setNotice(null)
-    const found: Hold[] = []
-    let failed = false
-    let reason = ''
     try {
       for (const [i, panel] of data.panels.entries()) {
-        const label = `Sugerencias: panel ${i + 1} de ${data.panels.length}`
+        const label = `${title}: panel ${i + 1} de ${data.panels.length}`
         // La fase y los segundos ayudan a ver en un móvil lento si avanza o está atascado
         const t0 = Date.now()
         let phase = 'preparando la foto'
@@ -253,33 +269,77 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         try {
           setComputing(`${label} · ${phase}`)
           const image = await panelImage(panel)
-          if (!mounted.current) return
+          if (!mounted.current) return null
           phase = 'detectando (la primera vez baja el modelo)'
           const detection = await detectHolds(image, panel.outline as unknown as Point[])
-          if (!mounted.current) return
-          for (const shape of detection.candidates ?? []) {
-            found.push({ id: `sug:${crypto.randomUUID()}`, panelId: panel.id, kind: 'hold', shape })
-          }
+          if (!mounted.current) return null
+          onPanel(panel, detection)
         } finally {
           clearInterval(tick)
         }
       }
+      return null
     } catch (err) {
-      failed = true
-      reason = err instanceof Error && err.message ? ` (${err.message.slice(0, 160)})` : ''
+      return err instanceof Error && err.message ? ` (${err.message.slice(0, 160)})` : ''
     } finally {
       // El contorno se calcula al tocar una sugerencia: los dos modelos a la vez agotan la memoria de un iPhone
       releaseDetector()
     }
+  }
+
+  /** Busca presas que el detector no se atreve a dar por buenas y las propone como óvalos, sin añadirlas. */
+  async function suggest() {
+    if (computingRef.current) return
+    const found: Hold[] = []
+    const failure = await scan('Sugerencias', (panel, detection) => {
+      for (const shape of detection.candidates ?? []) {
+        found.push({ id: `sug:${crypto.randomUUID()}`, panelId: panel.id, kind: 'hold', shape })
+      }
+    })
     if (!mounted.current) return
     // No se sugiere lo que ya tiene una presa encima: su centro estaría dentro de una existente
     const fresh = found.filter((c) => !holdsRef.current.some((h) => h.panelId === c.panelId && coversCentre(h.shape, c.shape)))
     setSuggestions(fresh)
-    if (failed) setError(`No se han podido buscar todas las sugerencias${reason}`)
-    setNotice(failed ? null : fresh.length > 0
+    if (failure !== null) setError(`No se han podido buscar todas las sugerencias${failure}`)
+    else setNotice(fresh.length > 0
       ? `${plural(fresh.length, 'sugerencia', 'sugerencias')} (punteadas). Toca una para añadirla.`
       : 'No hay sugerencias nuevas')
     stopComputing()
+  }
+
+  /** Busca, entre las presas ya marcadas, las que el detector menos seguro está de que lo sean, y pregunta por cada una. */
+  async function reviewDoubtful() {
+    if (computingRef.current) return
+    setSelectedId(null)
+    setEditingId(null)
+    setDrawing(null)
+    const ids = new Set<string>()
+    const failure = await scan('Dudosas', (panel, detection) => {
+      for (const d of detection.doubtful) {
+        // La presa que salió de esa detección: tiene el centro dentro de ella y es la más cercana al suyo
+        const [match] = holdsRef.current.filter((h) => h.panelId === panel.id && coversCentre(d, h.shape))
+          .sort((a, b) => gap(a.shape, d) - gap(b.shape, d))
+        if (match) ids.add(match.id)
+      }
+    })
+    if (!mounted.current) return
+    if (ids.size > 0) setReview({ ids: [...ids], at: 0 })
+    if (failure !== null) setError(`No se han podido buscar todas las dudosas${failure}`)
+    else if (ids.size === 0) setNotice('No hay presas dudosas que revisar')
+    stopComputing()
+  }
+
+  function answerDoubt(isHold: boolean) {
+    if (!review || !doubt) return
+    const left = isHold ? holds : holds.filter((h) => h.id !== doubt.id)
+    if (!isHold) act((all) => all.filter((h) => h.id !== doubt.id))
+    if (review.ids.slice(doubtAt + 1).some((id) => left.some((h) => h.id === id))) {
+      setReview({ ...review, at: doubtAt + 1 })
+      return
+    }
+    setReview(null)
+    const removed = review.ids.filter((id) => !left.some((h) => h.id === id)).length
+    setNotice(removed > 0 ? `Dudosas revisadas: ${plural(removed, 'borrada', 'borradas')}. Pulsa "Guardar".` : 'Dudosas revisadas')
   }
 
   /** Acepta una sugerencia como presa y retira las que quedan dentro de ella */
@@ -314,6 +374,8 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
 
   function onTap(point: Point, hit: Hold | null) {
     setError(null)
+    // Revisando, el muro solo se mira: un toque al ampliar no debe añadir ni seleccionar nada
+    if (doubt) return
     // Dibujando, cada toque es un vértice aunque caiga sobre otra presa (así se marca una encima de otra)
     if (drawing) {
       const panel = drawing.panel ?? panelAt(point, data.panels)
@@ -377,7 +439,18 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
       setSaved(holds)
       setNotice('Guardado')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudieron guardar las presas')
+      // Las borradas que están en un bloque vuelven solas: si no, una bloquearía todas y no se sabría cuál es
+      const used = new Set((err as Partial<HoldInUseError>).holdIds)
+      const back = saved.filter((h) => used.has(h.id) && changes.deleted.includes(h.id))
+      if (back.length === 0) {
+        setError(err instanceof Error ? err.message : 'No se pudieron guardar las presas')
+        return
+      }
+      act((all) => [...all, ...back])
+      setError((back.length === 1
+        ? '1 presa borrada se usa en algún bloque y vuelve a estar marcada.'
+        : `${back.length} presas borradas se usan en algún bloque y vuelven a estar marcadas.`)
+        + (pending > back.length ? ' Pulsa "Guardar" para lo demás.' : ''))
     } finally {
       setBusy(false)
     }
@@ -413,7 +486,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
             data={{ ...data, holds: [...holds, ...suggestions, ...sketch()] }}
             ghostIds={ghostIds}
             thinIds={drawing ? THIN_SKETCH : undefined}
-            roles={drawing ? { dibujo: 'hand' } : selected ? { [selected.id]: 'hand' } : {}}
+            roles={drawing ? { dibujo: 'hand' } : selected ? { [selected.id]: 'hand' } : doubt ? { [doubt.id]: 'hand' } : {}}
             showAllHolds
             loupe
             drag={editing ? {
@@ -452,16 +525,32 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
           { key: 'deshacer', label: 'Deshacer', short: 'Deshacer', icon: <Icon d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />, disabled: past.length === 0, run: undo },
           { key: 'anadir', label: 'Añadir presas', short: 'Añadir', icon: <Icon d="M12 5v14M5 12h14" />, pressed: adding, run: () => setAdding((a) => !a) },
           { key: 'mano', label: 'Dibujar a mano', short: 'A mano', icon: <Icon d="m4 20 4-1L19 8l-3-3L5 16Z" />, pressed: drawing !== null,
-            run: () => { setSelectedId(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) } },
+            run: () => { setSelectedId(null); setReview(null); setDrawing((d) => (d ? null : { panel: null, points: [] })) } },
           { key: 'contornos', label: 'Ajustar contornos', short: 'Contornos', icon: <Icon d="M12 3c5 0 8 3 8 8s-4 9-9 9-7-3-7-8 3-9 8-9Z" />,
             disabled: computing !== null || outlining > 0 || !holds.some((h) => h.shape.type === 'ellipse'), run: adjustContours },
           { key: 'sugerir', label: 'Sugerir presas', short: 'Sugerir', icon: <Icon d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />,
             disabled: computing !== null || outlining > 0, run: suggest },
+          { key: 'dudosas', label: 'Revisar dudosas', short: 'Dudosas', icon: <Icon d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13M15.5 15.5 20 20M7.5 10.5l2.2 2.2 3.8-4" />,
+            disabled: computing !== null || outlining > 0 || holds.length === 0, run: reviewDoubtful },
           { key: 'centrar', label: 'Centrar', short: 'Centrar', icon: <Icon d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />, run: () => setRecenter((n) => n + 1) },
           { key: 'ayuda', label: 'Ayuda', short: 'Ayuda', icon: <Icon d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7V14M12 17.5v.5" />, run: () => setHelp(true) },
         ]} />
-        {(drawing || selected) && (
+        {(drawing || selected || doubt) && (
           <div className="hold-controls">
+            {doubt && doubtPanel && review && (
+              <div className="doubt">
+                <Loupe data={{ ...data, holds }} imageUrl={imageUrl} target={doubt} {...closeUp(doubt, doubtPanel)} />
+                <div>
+                  <p className="muted" aria-live="polite">Dudosa {doubtAt + 1} de {review.ids.length} · {doubtPanel.name}</p>
+                  <h3>¿Es una presa?</h3>
+                  <div className="row">
+                    <button type="button" onClick={() => answerDoubt(true)}>Sí</button>
+                    <button type="button" className="secondary danger" onClick={() => answerDoubt(false)}>No, borrar</button>
+                  </div>
+                  <button type="button" className="link" onClick={() => setReview(null)}>Terminar</button>
+                </div>
+              </div>
+            )}
             {drawing && (<>
               <p className="muted">Toca alrededor de la presa ({drawing.points.length} puntos)</p>
               <div className="row">
@@ -533,7 +622,7 @@ export function HoldEditor({ data, imageUrl, onSave, onClose }: Props) {
         <Sheet title="Cómo corregir las presas" onClose={() => setHelp(false)}>
           <p>Las herramientas están en el botón «+» de abajo a la derecha: tócalo, o mantenlo pulsado y suelta el dedo sobre una opción.</p>
           <p>Con «Añadir», toca una presa sin contorno para añadirla. Toca un contorno para ajustarlo, moverlo (también arrastrándolo), cambiar su tamaño o borrarlo.</p>
-          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con óvalos punteados, presas que el detector no da por seguras: toca las buenas para añadirlas con su contorno, o pulsa «Descartar sugerencias». Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
+          <p>«A mano» dibuja el contorno punto a punto. «Contornos» recalcula los que sean óvalos. «Sugerir» propone, con óvalos punteados, presas que el detector no da por seguras: toca las buenas para añadirlas con su contorno, o pulsa «Descartar sugerencias». «Dudosas» hace lo contrario: te enseña una a una las presas ya marcadas de las que menos seguro está, por si alguna es una ficha o una marca. Pellizca para ampliar. Mantén el dedo para ver la lupa.</p>
           <div className="sheet-actions">
             <button type="button" onClick={() => setHelp(false)}>Entendido</button>
           </div>

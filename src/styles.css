@@ -1761,3 +1761,8 @@ ul.grupo { list-style: none; margin: 0 0 12px; padding: 0 0 0 12px; background: 
 ul.grupo li { margin: 0; padding-right: 12px; } ul.grupo li + li { box-shadow: inset 0 0.5px 0 var(--sep); }
 .training h2.grupo-titulo { margin: 16px 0 8px; }
 .rows .row > .ico { flex: 0 0 28px; } .rows .row > .row-txt { flex: 1 1 auto; }
+/* «Revisar dudosas» (HoldEditor): la lupa al lado de la pregunta, sin la cruz que taparía una presa pequeña */
+.doubt { display: flex; align-items: center; gap: 14px; }
+.doubt .loupe { position: static; flex: none; box-shadow: none; } .doubt .loupe svg > path { display: none; }
+.doubt > div:last-child { flex: 1; min-width: 0; } .doubt h3 { margin: 2px 0 8px; font-size: 1.0625rem; }
+.wizard.holds .hold-controls .doubt .row { gap: 8px; } .wizard.holds .hold-controls .doubt button { min-height: 44px; } .doubt .row button { flex: 1; padding: 0 8px; white-space: nowrap; }

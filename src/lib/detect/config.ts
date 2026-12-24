@@ -23,6 +23,8 @@ export const SUGGEST_ANY_SIZE_SCORE = 0.15
 export const SUGGEST_MIN_SCORE = 0.1
 /** Lado menor mínimo (px de la foto del panel) para sugerir con tan poca puntuación: las pequeñas suelen ser ruido */
 export const SUGGEST_MIN_SIDE = 140
+/** Cuántas presas por panel se ofrecen en «Revisar dudosas»: con 10, una de cada tres no es una presa (docs/deteccion-presas.md) */
+export const REVIEW_PER_PANEL = 10
 
 /**
  * Segmentador de contornos: MobileSAM (codificador y decodificador de una máscara), licencia MIT.

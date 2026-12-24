@@ -148,3 +148,6 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 - **Movimiento** entre pantallas y hojas con View Transitions; donde no existen, cambia sin animación.
 - Publicado con «Pedir código» (encendido; lo cambia solo el administrador principal en Administración), los siete arreglos de la revisión y las migraciones `20270111100000`, `20270111110000` y `20270112100000`. Ensayadas antes en una transacción deshecha; perfiles, bloques, ascensiones y accesos quedaron idénticos, y pasan todos los tests de base.
 - Falta: probar la app publicada en iPhone con una cuenta real.
+
+## Aviso del carril Detector (2026-12-24, en `carril/detector`, sin publicar)
+- `saveHolds` (`src/data/adminApi.ts`): `HoldInUseError` dice ahora qué presas están en bloques (`holdIds`), y el editor de presas las devuelve solas. El arco de fuera de `ActionFan.tsx` pasa de 172 a 194 px porque el menú tiene una opción más.

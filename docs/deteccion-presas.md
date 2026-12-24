@@ -340,4 +340,11 @@ Ojo con las etiquetas: en `muro-2026-11`, `examen-pared-nueva` y `spraywall-nino
 - Las fichas dibujadas sí ayudan a ordenar la madera (AUC 0,915 → 0,965; con un corte hecho a medida quitaría 20 de 38 sin perder ninguna), pero ese corte cambia de una pared a otra y no se puede saber antes de corregirla.
 - **Decisión: no se lleva a la app.** Para quitar una parte útil de las fichas borra presas buenas, y el usuario no se entera de que faltan.
 
-**Alternativa medida, sin modelo nuevo: señalar en vez de borrar.** De las 10 detecciones con menor confianza de cada pared, 72 de 210 son falsas (una de cada tres, el 39 % de todas las falsas). El clasificador, usado igual, encuentra 65. Un botón «Revisar dudosas» que lleve de una a otra ahorraría buscarlas a ojo. Sin programar: falta el visto bueno del usuario.
+**Alternativa medida, sin modelo nuevo: señalar en vez de borrar.** De las 10 detecciones con menor confianza de cada pared, 72 de 210 son falsas (una de cada tres, el 39 % de todas las falsas). El clasificador, usado igual, encuentra 65. De ahí sale «Revisar dudosas».
+
+## «Revisar dudosas» (2026-12-24, sin publicar)
+Opción «Dudosas» del botón «+» del editor de presas. Vuelve a pasar el detector por la foto de cada panel, coge las 10 aceptadas con menor confianza (`REVIEW_PER_PANEL`, `leastSure` en `postprocess.ts`) y las empareja con las presas ya marcadas: la que tiene el centro dentro de la detección y más cerca del suyo. Luego pregunta por cada una, ampliada en la lupa: «Sí» o «No, borrar». No guarda sola y cada borrado se deshace.
+- No guarda confianzas en la base: por eso sirve también para paredes antiguas. Repetirlo vuelve a preguntar por las que se dejaron.
+- Una detección cuya presa ya se borró no se pregunta, ni se sustituye por la siguiente: la medida es sobre las 10 primeras.
+- En la copia local de la pared del grupo (3 paneles, 500 presas): 27 preguntas y unas 15 no eran presas (fichas numeradas, letras del rótulo, sombras y media presa repetida). Mirado a ojo, una sola pared.
+- Si al guardar alguna borrada está en un bloque, la base rechaza el borrado entero. El editor devuelve esas presas y deja guardar las demás (`HoldInUseError.holdIds`).

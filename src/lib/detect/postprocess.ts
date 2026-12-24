@@ -66,6 +66,10 @@ export function boxesToShapes(boxes: readonly Box[], outline: readonly Point[]):
     .map((b) => ({ type: 'ellipse', cx: b.cx, cy: b.cy, rx: b.w / 2, ry: b.h / 2, rot: 0 }))
 }
 
+/** Las `n` presas de las que el detector está menos seguro, la menos segura primero */
+export const leastSure = (boxes: readonly Box[], outline: readonly Point[], n: number): HoldShape[] =>
+  boxesToShapes([...boxes].sort((a, b) => a.score - b.score), outline).slice(0, n)
+
 /**
  * Separa las cajas seguras (puntuación >= `accept`) de las candidatas a sugerencia: de puntuación baja (>= `anySize`,
  * o >= `minScore` si son grandes) y cuyo centro no cae dentro de una caja segura (serían la misma presa repetida).

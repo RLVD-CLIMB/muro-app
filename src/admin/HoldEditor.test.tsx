@@ -19,7 +19,7 @@ const triangle = (s: HoldShape): HoldShape => {
 
 beforeEach(() => {
   mocks.contourAt.mockReset().mockResolvedValue(null)
-  mocks.detectHolds.mockReset().mockResolvedValue({ shapes: [], candidates: [], ms: 0, provider: 'wasm', inputSize: 1 })
+  mocks.detectHolds.mockReset().mockResolvedValue({ shapes: [], candidates: [], doubtful: [], ms: 0, provider: 'wasm', inputSize: 1 })
   mocks.contourHolds.mockReset().mockImplementation(async (_image: Blob, shapes: HoldShape[]) => shapes.map(triangle))
   vi.stubGlobal('fetch', vi.fn(async () => new Response('foto')))
 })
@@ -622,6 +622,93 @@ describe('Sugerir presas', () => {
     setup()
     await user.click(button('Sugerir presas'))
     expect(await screen.findByText('No hay sugerencias nuevas')).toBeInTheDocument()
+  })
+})
+
+describe('«Revisar dudosas»', () => {
+  const doubt = (cx: number, cy: number): HoldShape => ({ type: 'ellipse', cx, cy, rx: 30, ry: 30, rot: 0 })
+  const h2: Hold = { ...hold, id: 'h2', shape: { type: 'polygon', points: [{ x: 580, y: 580 }, { x: 620, y: 580 }, { x: 600, y: 630 }] } }
+  const h3: Hold = { ...hold, id: 'h3', shape: { ...hold.shape, cx: 800, cy: 200 } as HoldShape }
+  const wall = { ...data, holds: [hold, h2, h3] }
+
+  /** El detector duda de esas formas en el primer panel */
+  async function review(...doubtful: HoldShape[]) {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockResolvedValueOnce({ shapes: [], candidates: [], doubtful, ms: 0, provider: 'wasm', inputSize: 1 })
+    const utils = setup(undefined, wall)
+    await user.click(button('Revisar dudosas'))
+    await waitFor(() => expect(button('Revisar dudosas')).toBeEnabled())
+    return { user, ...utils }
+  }
+  const marked = (c: HTMLElement) => [...c.querySelectorAll('.wall-svg [data-hold]')].map((e) => e.getAttribute('data-hold'))
+
+  test('las enseña de una en una: «Sí» la deja, «No, borrar» la quita, y no guarda solo', async () => {
+    const { user, container, onSave } = await review(doubt(600, 600), doubt(205, 200))
+    expect(mocks.releaseDetector).toHaveBeenCalled()
+    expect(screen.getByText('Dudosa 1 de 2 · Frontal')).toBeInTheDocument()
+    expect(marked(container)).toEqual(['h2'])
+    await user.click(button('Sí'))
+    expect(screen.getByText('Dudosa 2 de 2 · Frontal')).toBeInTheDocument()
+    expect(marked(container)).toEqual(['h1'])
+    await user.click(button('No, borrar'))
+    expect(screen.queryByText(/Dudosa \d/)).toBeNull()
+    expect(screen.getByText('Dudosas revisadas: 1 borrada. Pulsa "Guardar".')).toBeInTheDocument()
+    expect(onSave).not.toHaveBeenCalled()
+    await user.click(button('Guardar (1 cambio)'))
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ created: [], updated: [], deleted: ['h1'] })
+  })
+
+  test('«Deshacer» devuelve la borrada sin perder el sitio de la revisión', async () => {
+    const { user } = await review(doubt(600, 600), doubt(200, 200))
+    await user.click(button('No, borrar'))
+    expect(screen.getByText('2 presas')).toBeInTheDocument()
+    await user.click(button('Deshacer'))
+    expect(screen.getByText('3 presas')).toBeInTheDocument()
+    expect(screen.getByText('Dudosa 2 de 2 · Frontal')).toBeInTheDocument()
+  })
+
+  test('solo pregunta por las que siguen marcadas, y por cada una una vez', async () => {
+    await review(doubt(400, 800), doubt(200, 200), doubt(195, 200))
+    expect(screen.getByText('Dudosa 1 de 1 · Frontal')).toBeInTheDocument()
+  })
+
+  test('si no hay ninguna, lo dice', async () => {
+    await review(doubt(400, 800))
+    expect(screen.getByText('No hay presas dudosas que revisar')).toBeInTheDocument()
+  })
+
+  test('mientras revisa, tocar el muro no añade ni selecciona; «Terminar» lo deja como estaba', async () => {
+    const { user, tap } = await review(doubt(600, 600))
+    tap(400, 800)
+    tap(205, 200)
+    expect(screen.getByText('3 presas')).toBeInTheDocument()
+    expect(screen.queryByText(/Presa seleccionada/)).toBeNull()
+    await user.click(button('Terminar'))
+    expect(screen.queryByText(/Dudosa \d/)).toBeNull()
+    tap(205, 200)
+    expect(screen.getByText(/Presa seleccionada/)).toBeInTheDocument()
+  })
+
+  test('si una de las borradas está en un bloque, vuelve sola y lo demás se puede guardar', async () => {
+    const { user, onSave } = await review(doubt(600, 600), doubt(200, 200))
+    await user.click(button('No, borrar'))
+    await user.click(button('No, borrar'))
+    onSave.mockRejectedValueOnce(Object.assign(new Error('en uso'), { holdIds: ['h2'] }))
+    await user.click(button('Guardar (2 cambios)'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('1 presa borrada se usa en algún bloque y vuelve a estar marcada. Pulsa "Guardar" para lo demás.')
+    expect(screen.getByText('2 presas')).toBeInTheDocument()
+    await user.click(button('Guardar (1 cambio)'))
+    expect(onSave.mock.calls[1]![0]).toMatchObject({ created: [], updated: [], deleted: ['h1'] })
+    expect(await screen.findByText('Guardado')).toBeInTheDocument()
+  })
+
+  test('si el detector falla lo dice, y no deja nada a medias', async () => {
+    const user = userEvent.setup()
+    mocks.detectHolds.mockRejectedValueOnce(new Error('sin memoria'))
+    setup()
+    await user.click(button('Revisar dudosas'))
+    expect(await screen.findByText('No se han podido buscar todas las dudosas (sin memoria)')).toBeInTheDocument()
+    expect(button('Revisar dudosas')).toBeEnabled()
   })
 })
 

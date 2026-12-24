@@ -182,12 +182,15 @@ export async function updatePanelOffsets(offsets: Record<string, { offsetX: numb
 }
 
 export class HoldInUseError extends Error {
-  /** `count`: bloques distintos que se pueden ver; null o 0 si no se sabe */
-  constructor(count: number | null) {
-    const uses = !count ? 'algún bloque (puede ser un borrador de otra persona)'
+  /** Presas usadas en bloques que se pueden ver (puede faltar alguna de un borrador ajeno) */
+  readonly holdIds: string[]
+  constructor(uses: { problem_id: string; hold_id: string }[]) {
+    const count = new Set(uses.map((u) => u.problem_id)).size
+    const where = !count ? 'algún bloque (puede ser un borrador de otra persona)'
       : count === 1 ? '1 bloque'
       : `${count} bloques`
-    super(`Una de las presas que quieres borrar se usa en ${uses}; no se puede borrar`)
+    super(`Una de las presas que quieres borrar se usa en ${where}; no se puede borrar`)
+    this.holdIds = [...new Set(uses.map((u) => u.hold_id))]
     this.name = 'HoldInUseError'
   }
 }
@@ -217,8 +220,8 @@ export async function saveHolds({ created, updated, deleted }: HoldChanges): Pro
     const { error } = await supabase.from('holds').delete().in('id', deleted)
     if (error) {
       if (error.code === '23503') {
-        const { data } = await supabase.from('problem_holds').select('problem_id').in('hold_id', deleted)
-        throw new HoldInUseError(data ? new Set(data.map((r) => r.problem_id)).size : null)
+        const { data } = await supabase.from('problem_holds').select('problem_id, hold_id').in('hold_id', deleted)
+        throw new HoldInUseError(data ?? [])
       }
       throw new Error('No se pudieron borrar las presas')
     }

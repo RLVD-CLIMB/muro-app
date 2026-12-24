@@ -1,6 +1,6 @@
 # Carril: Entreno
 
-Rama `carril/entreno`, carpeta `../muro-entreno`. Actualizado: 2026-12-23. Antes se llamó `feat/entreno-a1`.
+Rama `carril/entreno`, carpeta `../muro-entreno`. Actualizado: 2026-12-24. Antes se llamó `feat/entreno-a1`.
 
 ## Qué es
 Entrenador y autoentrenados: planes → bloques → semana tipo (o semana retocada) → sesiones → ejercicios con prescripción. Calendario día/semana/mes, sesión con temporizador, marcas y tests máximos, cargas en % del último test, panel del entrenador con cumplimiento, comentarios y chat en vivo. Boulders del muro dentro de las sesiones.
@@ -27,6 +27,15 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 - La lógica está en `src/lib/session.ts`.
 - Dos diferencias con la maqueta, a propósito: la «i» sigue en su sitio con el reloj en marcha (desde ahí se da por terminado un ejercicio), y si ningún día respeta las 48 h de dedos, el aviso solo ofrece «Otro día».
 
+**Editor del entrenador (tanda 3): programado el 2026-12-24 en `carril/entreno`, sin publicar.** Plan: `2026-12-23-editor-del-entrenador.md`.
+- **Base:** migración `20270115140000_subida_por_semana.sql` (columna `session_exercises.load_step` y `copy_plan` que la copia). Escrita, sin ensayar ni aplicar, y su prueba `430` sin ejecutar. Va **antes** que la app: sin ella, añadir un ejercicio o copiar una sesión falla. El número deja sitio a `20270116100000_guia.sql`, de `rediseno`.
+- **Carga de la semana:** se calcula siempre con `inWeek` / `exercisesOf` (`src/lib/training.ts`). Retocar una semana copia el peso que tocaba, ya sin subida.
+- **Sesión** (`SessionEditor.tsx`): se guarda sola y se ordena arrastrando (`useSortable.ts`). Buscador en `ExercisePicker.tsx`; números en `ExerciseNumbers.tsx` y `src/lib/numbers.ts`.
+- **Planes** (`CoachPlans.tsx`): «De clientes» y «Plantillas». Una sola hoja para asignar (`AssignSheet.tsx`); siempre crea una copia.
+- **Ver como el cliente** (`ClientView.tsx`): las pantallas del cliente, solo para mirar.
+- Diferencias con la maqueta, a propósito: sin «+» delante de los kilos; en «De clientes», la fila abre el plan y «Asignar» es un botón aparte; en «Asignar» se desliza la lista y no la hoja.
+- Sin probar en Safari ni en iPhone: arrastrar para ordenar y el teclado al escribir un número.
+
 ## Estado de los planes
 - `2026-12-04-entrenamientos.md`: entregas 1–4 hechas y publicadas (roles, biblioteca, editor; sesión y temporizador; panel del entrenador y chat; enlace con el muro y consentimiento).
 - `2026-12-10-entreno-a1.md`: entregas 1–9 en código y con sus migraciones aplicadas (colores, Hoy, Plan, Entrenando, mensaje sin leer, resumen de cliente, cuestionario, objetivos propios, avisos). La 9 (avisos al móvil) falta **configurarla en el servidor** (`docs/notificaciones.md`). Sin probar en iPhone.
@@ -52,7 +61,7 @@ Archivos del carril de la app tocados por el 7: `src/data/pendingAscents.ts`, `s
 3. **Plan «Entreno + IA» (`2026-12-11-entreno-ia.md`):** entregas 1 a 5 hechas; falta decidir la parte de IA. Decisión del usuario: reglas propias antes que chat con IA; nada de IA de pago.
 4. **Plan personal del usuario** (perfil en `muro-dev`): plan de 6 meses + «Tests de partida». Tras los tests (colgado 20 mm, half-crimp/abierta, dominadas máximas, 5RM) ajustar cargas de dedos; puede empezar en enero; la semana 15 (Semana Santa) está sin resolver. Escrituras con `npx supabase db query --yes -f archivo.sql` y el permiso del usuario.
 5. **«Fuerza para corredores»:** plan de carrera propio propuesto; a la espera del OK del usuario.
-6. **Detalles sueltos:** el test 5RM no existe como test (haría falta una migración). El aviso «Planes que se acaban» no se quita solo al asignar el siguiente.
+6. **Detalles sueltos:** el test 5RM no existe como test (haría falta una migración).
 7. **Idea futura:** aprender de todos los usuarios; requiere el consentimiento anónimo (`profiles.training_consent_at`).
 
 ## Mejoras propuestas el 2026-12-23, sin aprobar

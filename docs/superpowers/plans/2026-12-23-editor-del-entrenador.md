@@ -1,6 +1,6 @@
 # Entreno: el editor del entrenador (tanda 3)
 
-Estado: **aprobado por el usuario el 2026-12-24; en marcha en `carril/entreno`.** Falta publicarlo, con su permiso.
+Estado: **aprobado por el usuario el 2026-12-24; programado en `carril/entreno`.** Falta ensayar y aplicar la migración, publicarlo y probarlo en iPhone, con su permiso.
 
 > **Para quien lo programe:** usar `superpowers:executing-plans` (o `subagent-driven-development`) tarea a tarea. Los pasos llevan casillas `- [ ]`.
 
@@ -107,7 +107,7 @@ Cada punto tiene su prueba en la tarea indicada.
 ### Tarea 1. La base y el peso de cada semana
 
 **Archivos**
-- Crear: `supabase/migrations/20270116100000_subida_por_semana.sql`, `supabase/tests/430-subida-por-semana.test.sql`, `src/training/editWeek.test.ts`. Antes, `git fetch` y mirar que esos números sigan libres.
+- Crear: `supabase/migrations/20270115140000_subida_por_semana.sql`, `supabase/tests/430-subida-por-semana.test.sql`, `src/training/editWeek.test.ts`. Antes, `git fetch` y mirar que esos números sigan libres.
 - Cambiar: `src/lib/training.ts`, `src/training/editWeek.ts`, `replacePlan.ts`, `applyOpinions.ts`, `SessionRun.tsx`, `SessionPreview.tsx`, `Calendar.tsx`, `src/data/types.ts`.
 - Pruebas: además, `src/lib/training.test.ts` y `src/training/TrainingPage.test.tsx`.
 

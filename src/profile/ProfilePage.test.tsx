@@ -234,6 +234,18 @@ test('quien lleva un rocódromo tiene su carpeta en Ajustes, solo si ya lo puede
   renderPage()
   expect(await screen.findByRole('link', { name: /Mi rocódromo.*Paredes, códigos y personas/ })).toHaveAttribute('href', '/admin/paredes/s1')
   expect(screen.queryByText('Sin activar')).toBeNull()
+  expect(screen.getByRole('link', { name: /¿Llevas otro rocódromo\?/ })).toHaveAttribute('href', '/mi-rocodromo?otro')
+})
+
+test('quien ya lleva uno ve también el que tiene en revisión', async () => {
+  asMember()
+  m.listMyAscents.mockResolvedValue([])
+  listMySites.mockResolvedValueOnce([{ id: 's1', name: 'Mi rocódromo', active: true }])
+  myRequest.mockResolvedValueOnce({ name: 'El segundo', state: 'pendiente', siteId: 's2' })
+  renderPage()
+  expect(await screen.findByRole('link', { name: /El segundo.*En revisión/ })).toHaveAttribute('href', '/mi-rocodromo')
+  expect(screen.getByRole('link', { name: /Mi rocódromo.*Paredes, códigos y personas/ })).toBeInTheDocument()
+  expect(screen.queryByText(/¿Llevas otro/)).toBeNull()
 })
 
 test.each([

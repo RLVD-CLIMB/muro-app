@@ -146,3 +146,34 @@ begin
   perform tests.as_user('B');
   return next throws_ok($q$ select tests.req_send() $q$, 'P0001', 'Has enviado varias solicitudes este mes. Espera unos días para enviar otra');
 end $$;
+
+create function tests.test_400_borrar_la_cuenta_con_la_solicitud_en_marcha() returns setof text language plpgsql as $$
+declare s uuid;
+begin
+  perform tests.req_start();
+  s := tests.req_send();
+  perform public.delete_my_account();
+  perform tests.as_owner();
+  return next is((select count(*)::int from public.site_requests where id = tests.req(1)), 0, 'la solicitud se va con la cuenta');
+  return next is((select count(*)::int from public.sites where id = s), 0, 'y no queda un sitio pendiente sin dueño');
+end $$;
+
+create function tests.test_400_borrar_la_cuenta_no_quita_un_sitio_con_pared() returns setof text language plpgsql as $$
+declare
+  mounted uuid;
+  done uuid;
+begin
+  perform tests.req_start();
+  done := tests.req_send();
+  perform tests.as_user('A');
+  perform public.approve_site_request(tests.req(1));
+  perform tests.as_user('B');
+  insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(1, 2));
+  mounted := tests.req_send(2, 1);
+  perform tests.as_owner();
+  insert into public.wall_versions (name, site_id) values ('Ya montada', mounted);
+  perform tests.as_user('B');
+  perform public.delete_my_account();
+  perform tests.as_owner();
+  return next is((select count(*)::int from public.sites where id in (mounted, done)), 2, 'se quedan el que ya tiene pared y el aprobado');
+end $$;

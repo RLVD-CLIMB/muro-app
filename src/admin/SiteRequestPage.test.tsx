@@ -160,6 +160,15 @@ test('aprobada: ya no se decide, pero se puede montar la pared', async () => {
   expect(screen.queryByRole('button', { name: 'Aprobar rocódromo' })).toBeNull()
 })
 
+test('a otro administrador le dice quién la revisa', async () => {
+  m.owner = false
+  m.getRequest.mockResolvedValue(null)
+  open()
+  expect(await screen.findByText('Solo la revisa el administrador principal.')).toBeInTheDocument()
+  expect(screen.queryByText(/ya no está/)).toBeNull()
+  m.owner = true
+})
+
 test('si ya no está, lo dice', async () => {
   m.getRequest.mockResolvedValue(null)
   open()

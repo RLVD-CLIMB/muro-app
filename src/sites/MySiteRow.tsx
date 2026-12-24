@@ -18,8 +18,12 @@ export function MySiteRow({ userId }: { userId: string }) {
   const active = sites?.filter((s) => s.active) ?? []
   const lost = request?.state === 'aprobado' && !sites?.some((s) => s.id === request.siteId)
   const waiting = request && STATE[request.state] && !lost ? { name: request.name, hint: STATE[request.state]! } : sites?.[0] ? { name: sites[0].name, hint: STATE.aprobado! } : null
-  const rows = active.length ? active.map((s) => ({ to: `/admin/paredes/${s.id}`, name: s.name, hint: 'Paredes, códigos y personas' }))
-    : [{ to: '/mi-rocodromo', ...(waiting ?? { name: '¿Llevas un rocódromo?', hint: request?.state === 'rechazado' ? 'Tu solicitud no se aprobó' : 'Pide que lo añadamos a la app' }) }]
+  const asked = request?.state === 'pendiente' || request?.state === 'cambios'
+  const hint = request?.state === 'rechazado' ? 'Tu solicitud no se aprobó' : 'Pide que lo añadamos a la app'
+  const rows = [
+    ...active.map((s) => ({ to: `/admin/paredes/${s.id}`, name: s.name, hint: 'Paredes, códigos y personas' })),
+    active.length && !asked ? { to: '/mi-rocodromo?otro', name: '¿Llevas otro rocódromo?', hint } : { to: '/mi-rocodromo', ...(waiting ?? { name: '¿Llevas un rocódromo?', hint }) },
+  ]
   return rows.map((r) => (
     <Link key={r.to} className="menu-link" to={r.to}>
       <span className="ico acc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V6l8-3 8 3v15M9 21v-5h6v5M9 9h.01M15 9h.01M9 12.5h.01M15 12.5h.01" /></svg></span>

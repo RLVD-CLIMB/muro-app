@@ -1,4 +1,5 @@
 import { BLOCKED_MESSAGE, triesMessage } from '../auth/tries.ts'
+import { dbMessage } from './dbMessage.ts'
 import { supabase } from './supabase.ts'
 
 export type SiteKind = 'rocodromo' | 'calle'
@@ -86,7 +87,7 @@ export const spacedCode = (code: string) => code.replace(/^(\d{3})(\d{3})$/, '$1
 
 export async function redeemWallCode(code: string): Promise<Redeemed | null> {
   const { data, error } = await supabase.rpc('redeem_wall_code', { code })
-  fail(error, error?.message.includes('Demasiados intentos') ? BLOCKED_MESSAGE : error?.message || 'No se pudo comprobar el código')
+  if (error) throw new Error(error.message.includes('Demasiados intentos') ? BLOCKED_MESSAGE : dbMessage(error, 'No se pudo comprobar el código'))
   return data as Redeemed | null
 }
 

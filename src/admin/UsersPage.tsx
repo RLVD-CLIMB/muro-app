@@ -241,8 +241,10 @@ export function UsersPage() {
       {chosenMembers.length > 0 && (
         <div className="bulk" role="toolbar" aria-label="Acciones en masa">
           <span>{chosenMembers.length} {chosenMembers.length === 1 ? 'seleccionado' : 'seleccionados'}</span>
-          <button type="button" className="secondary" onClick={() => setSelected(new Set())}>Deseleccionar</button>
-          <button type="button" disabled={busy} onClick={() => { setError(null); setNotice(null); setTarget({ ids: chosenMembers.map((m) => m.id), bulk: true }) }}>Opciones</button>
+          <div>
+            <button type="button" className="secondary" onClick={() => setSelected(new Set())}>Deseleccionar</button>
+            <button type="button" disabled={busy} onClick={() => { setError(null); setNotice(null); setTarget({ ids: chosenMembers.map((m) => m.id), bulk: true }) }}>Opciones</button>
+          </div>
         </div>
       )}
       <details className="generic-new">

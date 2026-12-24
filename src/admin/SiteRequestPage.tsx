@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { useAuth } from '../auth/AuthProvider.tsx'
 import { createVersion, listVersions } from '../data/adminApi.ts'
 import { listMembers, type Member } from '../data/members.ts'
 import { approveRequest, askPhotos, getRequest, rejectRequest, requestFiles, type SiteRequest } from '../data/siteRequests.ts'
@@ -22,6 +23,7 @@ const STATE = { pendiente: 'enviado', cambios: 'enviado', aprobado: 'aprobado', 
 export function SiteRequestPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const owner = useAuth().profile?.is_owner
   const [request, setRequest] = useState<SiteRequest | null | undefined>(undefined)
   const [site, setSite] = useState<Site | null>(null)
   const [who, setWho] = useState<{ member?: Member; plans: Plan[] } | null>(null)
@@ -79,7 +81,7 @@ export function SiteRequestPage() {
       <h1>{request?.name ?? 'Solicitud'}</h1>
       {request === undefined && !error && <p className="muted" aria-busy="true">Cargando…</p>}
       {request === undefined && error && <><p role="alert" className="error">{error}</p><button type="button" onClick={() => void load()}>Reintentar</button></>}
-      {request === null && <p className="muted">Esta solicitud ya no está: se retiró o ya se resolvió.</p>}
+      {request === null && <p className="muted">{owner ? 'Esta solicitud ya no está: se retiró o ya se resolvió.' : 'Solo la revisa el administrador principal.'}</p>}
       {request && (
         <>
           <p className="muted">{request.kind === 'calle' ? 'Muro callejero' : 'Rocódromo'} · {STATE[request.state]} el {day(request.state === 'aprobado' || request.state === 'rechazado' ? request.decidedAt ?? request.createdAt : request.createdAt)}</p>

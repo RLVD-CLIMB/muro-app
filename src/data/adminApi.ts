@@ -5,6 +5,7 @@ import type { HoldShape } from '../lib/geometry/shapes.ts'
 import type { Cut } from '../lib/geometry/cut.ts'
 import type { Json } from './types.ts'
 import { allRows, PAGE_SIZE } from './allRows.ts'
+import { dbMessage } from './dbMessage.ts'
 import { supabase } from './supabase.ts'
 import type { Hold, Panel, WallVersion } from './walls.ts'
 import { signPhotos, WALL_PHOTOS_BUCKET } from './wallsApi.ts'
@@ -60,7 +61,7 @@ export async function deleteVersion(id: string): Promise<{ photosLeft: number }>
 /** `keep`: es otra pared más; sin él sustituye a las activas de su sitio */
 export async function publishVersion(id: string, keep = false): Promise<void> {
   const { error } = await supabase.rpc('publish_version', { v: id, keep })
-  if (error) throw new Error(error.message || 'No se pudo publicar la pared')
+  if (error) throw new Error(dbMessage(error, 'No se pudo publicar la pared'))
 }
 
 /** Activa o desactiva una pared publicada. Activar apaga la anterior activa (lo hace la base). */
@@ -83,9 +84,9 @@ export async function wallDeletionSummary(id: string): Promise<WallDeletionSumma
  * Borra fotos y devuelve las que quedan, sin lanzar. Storage no da error cuando las
  * reglas no le dejan borrar: solo cuenta como borrada la que devuelve.
  */
-async function removePhotos(paths: string[]): Promise<string[]> {
+async function removePhotos(paths: string[], bucket: string): Promise<string[]> {
   try {
-    const { data, error } = await supabase.storage.from(WALL_PHOTOS_BUCKET).remove(paths)
+    const { data, error } = await supabase.storage.from(bucket).remove(paths)
     if (error) return paths
     const removed = new Set((data ?? []).map((o) => o.name))
     return paths.filter((p) => !removed.has(p))
@@ -95,10 +96,10 @@ async function removePhotos(paths: string[]): Promise<string[]> {
 }
 
 /** Borra las fotos reintentando una vez las que falten. Devuelve cuántas quedan. */
-export async function removeAllPhotos(paths: string[]): Promise<number> {
+export async function removeAllPhotos(paths: string[], bucket = WALL_PHOTOS_BUCKET): Promise<number> {
   if (paths.length === 0) return 0
-  let left = await removePhotos(paths)
-  if (left.length > 0) left = await removePhotos(left)
+  let left = await removePhotos(paths, bucket)
+  if (left.length > 0) left = await removePhotos(left, bucket)
   return left.length
 }
 
@@ -164,7 +165,7 @@ export async function addPanel(p: NewPanel): Promise<Panel> {
 export async function deletePanel(panel: Pick<Panel, 'id' | 'image_path'>): Promise<{ photosLeft: number }> {
   const { error } = await supabase.from('panels').delete().eq('id', panel.id)
   if (error) throw new Error('No se pudo borrar el panel')
-  return { photosLeft: (await removePhotos([panel.image_path])).length }
+  return { photosLeft: (await removePhotos([panel.image_path], WALL_PHOTOS_BUCKET)).length }
 }
 
 /** Guarda la colocación de los paneles en el muro desplegado. */
@@ -263,4 +264,13 @@ export async function findOrphanPhotos(): Promise<string[]> {
   } catch {
     throw new Error('No se pudieron revisar las fotos')
   }
+}
+
+/** Lo que dejaron en el chat, los ejercicios y las solicitudes las cuentas borradas. Es cosa del administrador principal: a otro le sale vacío. */
+export async function leftBehindFiles(): Promise<{ bucket: string; path: string }[]> {
+  const { data, error } = await supabase.rpc('left_behind_files')
+  // PGRST202: la base aún no tiene la función
+  if (error?.code === '42501' || error?.code === 'PGRST202') return []
+  if (error) throw new Error('No se pudieron revisar las fotos')
+  return data
 }

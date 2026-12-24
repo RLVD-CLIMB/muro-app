@@ -12,6 +12,8 @@ export const cacheOwner = () => owner
 
 /** Al salir no queda nada de esta persona: ni la copia ni los borradores de Entreno (cuestionarios con datos de salud, sesión a medias). */
 export function clearOfflineCache() {
+  // Las fotos de las paredes las guarda el service worker (public/sw.js), iguales para todas las cuentas
+  if ('caches' in globalThis) void caches.delete('fotos-v1').catch(() => {})
   drop([PREFIX, 'spraywall-cuestionario', 'cuestionario:', 'spraywall-sesion:', 'chat-borrador:'])
 }
 

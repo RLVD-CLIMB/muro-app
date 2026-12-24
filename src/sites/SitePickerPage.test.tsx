@@ -19,13 +19,15 @@ vi.mock('../data/sites.ts', () => sites)
 vi.mock('../data/problems.ts', () => ({ listProblems: async () => [{}, {}] }))
 vi.mock('../data/wallsApi.ts', () => ({ signPhotos: async () => {}, listPublishedWalls: async () => [{ id: 'v1', name: 'Mayo', is_active: true, site_id: 's1' }] }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'u1' } }) }))
+const listMySites = vi.hoisted(() => vi.fn(async () => [] as { id: string; name: string; active: boolean }[]))
+vi.mock('../data/siteAdmin.ts', () => ({ listMySites }))
 vi.mock('../auth/useBasic.ts', () => ({ useBasic: () => basic.value }))
 
 const { SitePickerPage } = await import('./SitePickerPage.tsx')
 const { MemoryRouter, Route, Routes } = await import('react-router')
 const open = () => render(
   <MemoryRouter initialEntries={['/rocodromo']}>
-    <Routes><Route path="/rocodromo" element={<SitePickerPage />} /><Route path="/" element={<p>Inicio</p>} /></Routes>
+    <Routes><Route path="/rocodromo" element={<SitePickerPage />} /><Route path="/" element={<p>Inicio</p>} /><Route path="/admin/paredes/:id" element={<p>Mi carpeta</p>} /></Routes>
   </MemoryRouter>,
 )
 
@@ -106,4 +108,13 @@ test('sin la Básica no hay favoritos: ni corazón ni botón', async () => {
   await screen.findByRole('button', { name: /^Muro del grupo/ })
   expect(screen.queryByRole('button', { name: /favorito/i })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '♥ Favoritos' })).not.toBeInTheDocument()
+})
+
+test('el rocódromo que llevas, aún sin paredes, no pide código: va a su carpeta', async () => {
+  const user = userEvent.setup()
+  listMySites.mockResolvedValueOnce([{ id: 's2', name: 'Otro rocódromo', active: true }])
+  open()
+  const mine = await screen.findByRole('button', { name: /^Otro rocódromo.*Aún sin paredes · Gestionar ›/ })
+  await user.click(mine)
+  expect(await screen.findByText('Mi carpeta')).toBeInTheDocument()
 })

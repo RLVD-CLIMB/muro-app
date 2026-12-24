@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMySites, type MySite } from '../data/siteAdmin.ts'
 import { myRequest, replacePhoto, withdrawRequest, type RequestPhoto, type SiteRequest } from '../data/siteRequests.ts'
@@ -49,13 +49,16 @@ export function MySitePage() {
   }
 
   const active = data?.sites.find((s) => s.active)
-  if (active) return <Navigate to={`/admin/paredes/${active.id}`} replace />
+  const asked = data?.request?.state === 'pendiente' || data?.request?.state === 'cambios'
+  // Con uno ya en marcha se viene a pedir otro (`?otro`) o a ver cómo va
+  const another = useSearchParams()[0].has('otro') && active !== undefined
+  if (active && !asked && !another) return <Navigate to={`/admin/paredes/${active.id}`} replace />
 
   // Aprobada, pero ya no lo lleva (o se borró el sitio): puede volver a pedir
   const last = data?.request ?? null
-  const request = last?.state === 'aprobado' && !data!.sites.some((s) => s.id === last.siteId) ? null : last
+  const request = last?.state === 'aprobado' && (another || !data!.sites.some((s) => s.id === last.siteId)) ? null : last
   // Quien entró con un enlace lleva el rocódromo sin haberlo pedido
-  const given = request?.state === 'pendiente' || request?.state === 'cambios' ? undefined : data?.sites[0]
+  const given = asked || another ? undefined : data?.sites[0]
   const rejected = request?.state === 'rechazado' && !given && !again
   const shown = given ? { name: given.name, state: 'aprobado' as const } : request && request.state !== 'rechazado' ? request : null
   const bad = request?.state === 'cambios' ? request.photos.filter((p) => p.issue) : []

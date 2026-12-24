@@ -14,8 +14,8 @@ vi.mock('../admin/SiteMap.tsx', () => ({ default: ({ onPick }: { onPick: (p: { l
 vi.mock('../ui/TabBar.tsx', () => ({ TabBar: () => null }))
 const { MySitePage } = await import('./MySitePage.tsx')
 
-const open = () => render(
-  <MemoryRouter initialEntries={['/mi-rocodromo']}>
+const open = (path = '/mi-rocodromo') => render(
+  <MemoryRouter initialEntries={[path]}>
     <Routes><Route path="/mi-rocodromo" element={<MySitePage />} /><Route path="/admin/paredes/:id" element={<p>Mi carpeta</p>} /></Routes>
   </MemoryRouter>,
 )
@@ -135,6 +135,18 @@ describe('cómo va', () => {
     expect(await screen.findByText('Es un muro particular')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Pedir otra vez' }))
     expect(screen.getByLabelText('Nombre')).toHaveValue('')
+  })
+
+  test('quien ya lleva uno puede pedir otro, y ver cómo va', async () => {
+    m.listMySites.mockResolvedValue([{ id: 's1', name: 'Mi roco', active: true }])
+    m.myRequest.mockResolvedValue(request({ state: 'aprobado', siteId: 's1' }))
+    const { unmount } = open('/mi-rocodromo?otro')
+    expect(await screen.findByRole('button', { name: 'Enviar a revisión' })).toBeInTheDocument()
+    unmount()
+    m.myRequest.mockResolvedValue(request({ siteId: 's2', name: 'El segundo' }))
+    open()
+    expect(await screen.findByRole('heading', { name: 'El segundo' })).toBeInTheDocument()
+    expect(screen.getByText('En revisión')).toBeInTheDocument()
   })
 
   test('con todo en marcha va a su carpeta', async () => {

@@ -1417,6 +1417,7 @@ export type Database = {
       remove_site_admin: { Args: { s: string; u: string }; Returns: undefined }
       rename_site: { Args: { s: string; name: string }; Returns: undefined }
       site_people: { Args: { s: string }; Returns: { user_id: string; name: string; walls: string[]; since: string }[] }
+      left_behind_files: { Args: never; Returns: { bucket: string; path: string }[] }
       remove_from_site: { Args: { s: string; u: string }; Returns: undefined }
       guest_locked_sites: { Args: never; Returns: { id: string; kind: string; lat: number; lng: number; name: string }[] }
       guest_site_photos: { Args: never; Returns: { image_path: string; site: string }[] }

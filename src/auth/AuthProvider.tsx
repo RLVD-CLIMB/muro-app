@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { clearOfflineCache, setCacheOwner } from '../data/offlineCache.ts'
+import { dropInvite } from '../data/siteInvites.ts'
 import { getProfile } from '../data/profiles.ts'
 import { supabase, type Profile } from '../data/supabase.ts'
 import { forgetSession, storedSession } from './storedSession.ts'
@@ -96,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void supabase.auth.signOut({ scope: 'local' })
       }
       clearOfflineCache()
+      dropInvite()
     },
   }), [session, profile, loading, profileFailed, refreshProfile, loadProfile])
 

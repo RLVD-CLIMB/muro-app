@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { useBasic } from '../auth/useBasic.ts'
+import { useMySites } from '../auth/useMySites.ts'
 import { listProblems } from '../data/problems.ts'
 import { setCurrentSite, siteWalls } from '../data/currentSite.ts'
 import { leaveWalls, listFavoriteSites, listMyAccess, listSites, redeemWallCode, setFavoriteSite, wrongCode, type Site } from '../data/sites.ts'
@@ -14,7 +15,8 @@ import { ask } from '../ui/ask.ts'
 
 /** `/rocodromo`: el mapa para elegir el sitio que se ve, con favoritos, sitios bloqueados y el código de pared */
 export function SitePickerPage() {
-  const userId = useAuth().profile!.id
+  const { id: userId, is_admin } = useAuth().profile!
+  const { sites: mine } = useMySites(is_admin)
   const basic = useBasic()
   const navigate = useNavigate()
   const [data, setData] = useState<{ sites: Site[]; walls: PublishedWall[]; access: string[] } | null>(null)
@@ -51,8 +53,11 @@ export function SitePickerPage() {
   /** Se puede ver: tiene alguna pared a la vista (la base solo enseña las permitidas) */
   const open = (s: Site) => walls.some((w) => w.site_id === s.id)
 
+  /** Lo gestiona: si no se ve es que aún no tiene paredes, no que le falte el código */
+  const runs = (s: Site) => is_admin || Boolean(mine?.some((m) => m.active && m.id === s.id))
+
   function choose(s: Site) {
-    if (!open(s)) return setLocked(s)
+    if (!open(s)) return runs(s) ? void navigate(`/admin/paredes/${s.id}`) : setLocked(s)
     setCurrentSite(s.id)
     void navigate('/')
   }
@@ -77,7 +82,7 @@ export function SitePickerPage() {
   const activeWalls = (s: Site) => walls.filter((w) => w.site_id === s.id && w.is_active)
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
   const info = (s: Site) => {
-    if (!open(s)) return 'Privado · hace falta su código'
+    if (!open(s)) return runs(s) ? 'Aún sin paredes · Gestionar ›' : 'Privado · hace falta su código'
     const active = activeWalls(s)
     return [plural(active.length, 'pared', 'paredes'), ...(counts ? [plural(active.reduce((t, w) => t + (counts[w.id] ?? 0), 0), 'bloque', 'bloques')] : [])].join(' · ')
   }
@@ -87,7 +92,7 @@ export function SitePickerPage() {
   }
   const places: Place[] = sites
     .filter((s) => !onlyFavs || favs.includes(s.id))
-    .map((s) => ({ id: s.id, name: s.name, kind: s.kind, lat: s.lat, lng: s.lng, locked: !open(s), photo: photo(s), info: info(s), favorite: favs.includes(s.id) }))
+    .map((s) => ({ id: s.id, name: s.name, kind: s.kind, lat: s.lat, lng: s.lng, locked: !open(s) && !runs(s), photo: photo(s), info: info(s), favorite: favs.includes(s.id) }))
   const byId = (id: string) => sites.find((s) => s.id === id)!
 
   async function favorite(p: Place) {

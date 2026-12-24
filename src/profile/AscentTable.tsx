@@ -46,7 +46,7 @@ export function AscentTable({ rows }: { rows: MyAscent[] }) {
               {shown.map((a) => (
                 <tr key={a.id}>
                   <td>{shortDate(a.climbedOn)}</td>
-                  <td><Link to={`/bloques/${a.problemId}`}>{a.problemName}</Link></td>
+                  <td>{a.problemName ? <Link to={`/bloques/${a.problemId}`}>{a.problemName}</Link> : <span className="muted">Bloque de una pared privada</span>}</td>
                   <td>★ {a.stars}</td>
                   <td>{gradeLabel(a.grade)}</td>
                   <td>{!a.attempts ? '–' : a.attempts === 1 ? <><BoltIcon />Flash</> : a.attempts >= MAX_ATTEMPTS ? `${MAX_ATTEMPTS}+` : a.attempts}</td>

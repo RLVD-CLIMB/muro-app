@@ -134,7 +134,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
       }
       if (!data?.session) {
         switchMode('verificar')
-        setNotice(`Te hemos enviado un código de verificación a ${email.trim()}. Escríbelo aquí.`)
+        setNotice(`Te hemos enviado un código de verificación a ${email.trim()}. Escríbelo aquí. Si ya tenías cuenta, entra con tu contraseña.`)
         return
       }
       // 2) Unirse al grupo (gasta el código); si no vale, /unirse pide otro

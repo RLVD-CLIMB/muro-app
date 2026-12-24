@@ -212,12 +212,12 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .done-rows, .won ul { border-radius: 28px; background: var(--glass); border: .5px solid var(--edge); padding: 2px 16px; }
 .done-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 74px; }
 .done-row + .done-row, .won li + li { border-top: .5px solid var(--sep); }
-.done-row > strong { font-weight: 600; font-size: 1.0625rem; }
+.done-row > strong { flex: none; font-weight: 600; font-size: 1.0625rem; }
 .done-step { display: flex; align-items: center; gap: 4px; }
 .done-step button { width: 44px; height: 44px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); font-size: 1.5rem; font-weight: 500; line-height: 1; opacity: 1; }
 .done-step b { min-width: 84px; text-align: center; font-size: 1.25rem; font-weight: 800; }
-.done-row .stars { display: flex; margin-right: -1px; }
-.done-row .stars button { width: 38px; min-width: 0; height: 48px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; background: none; }
+.done-row .stars { flex: 0 1 220px; display: flex; margin-right: -4px; }
+.done-row .stars button { flex: 1; min-width: 0; height: 48px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; background: none; }
 .done-row .stars svg { width: 36px; height: 36px; fill: color-mix(in srgb, var(--text) 14%, transparent); transition: fill 160ms; }
 .done-row .stars .on svg { fill: #facc15; }
 .done-go { display: grid; place-items: center; width: 100%; min-height: 54px; margin: 16px 0 0; border-radius: 999px; font-weight: 700; font-size: 1.125rem; }

@@ -318,9 +318,11 @@ i.no { background: var(--fill); transform: scale(0.45); }
 .map { transition: height 320ms cubic-bezier(0.32, 0.72, 0, 1); }
 .wk-leg span { white-space: nowrap; }
 .wk-leg { gap: 10px; }
-.bulk span { white-space: nowrap; font-size: 0.9375rem; }
-.bulk { gap: 6px; }
-.bulk button { padding: 0 12px; }
+.bulk span { flex: 1 0 auto; white-space: nowrap; font-size: 0.9375rem; }
+/* Si no cabe en una línea, los dos botones bajan juntos */
+.bulk { flex-wrap: wrap; gap: 6px; padding-left: 14px; }
+.bulk div { flex: 1 1 auto; display: flex; gap: 6px; }
+.bulk button { flex: 1 0 auto; padding: 0 12px; }
 input::placeholder, textarea::placeholder { opacity: 1; }
 input::placeholder, textarea::placeholder { color: #a6a7ae; }
 .badge-count { background: #c41d14 !important; }
@@ -695,7 +697,7 @@ main:is(.mi-sitio, .solicitud) .map { height: 240px; }
 .fotos .mas input { position: absolute; inset: 0; opacity: 0; font-size: 0; cursor: pointer; }
 .fotos .mas:focus-within, label.ancho:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* El toque de la × ocupa 44 px; se ven 28 */
-.fotos .q { position: absolute; top: 0; right: 0; width: 44px; height: 44px; min-height: 0; padding: 6px; background: none; display: grid; place-items: start end; }
+.fotos .q { position: absolute; top: 0; right: 0; margin: 0; width: 44px; height: 44px; min-height: 0; padding: 6px; background: none; display: grid; place-items: start end; }
 .fotos .q > span { width: 28px; height: 28px; border-radius: 50%; background: rgb(0 0 0 / 0.62); color: #fff; display: grid; place-items: center; font-weight: 700; line-height: 1; }
 .fotos .mala { outline: 3px solid var(--accent); outline-offset: -3px; }
 .fotos .n { position: absolute; left: 6px; bottom: 6px; min-width: 24px; height: 24px; border-radius: 999px; background: rgb(0 0 0 / 0.62); color: #fff; font-size: 0.75rem; font-weight: 700; display: grid; place-items: center; }

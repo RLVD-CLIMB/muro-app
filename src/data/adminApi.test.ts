@@ -20,7 +20,7 @@ const mock = vi.hoisted(() => {
 })
 vi.mock('./supabase.ts', () => ({ supabase: mock.client }))
 
-const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets, setVersionActive, wallDeletionSummary, deleteWall, deleteVersion, orphanPhotos } = await import('./adminApi.ts')
+const { addPanel, createVersion, publishVersion, deletePanel, updatePanelOffsets, setVersionActive, wallDeletionSummary, deleteWall, deleteVersion, orphanPhotos, leftBehindFiles, removeAllPhotos } = await import('./adminApi.ts')
 
 const input = {
   versionId: 'v1',
@@ -108,8 +108,10 @@ describe('createVersion y publishVersion', () => {
   })
 
   test('si publicar falla, da el motivo', async () => {
-    mock.rpc.mockResolvedValue({ data: null, error: { message: 'La versión no tiene paneles' } })
+    mock.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'La versión no tiene paneles' } })
     await expect(publishVersion('v1')).rejects.toThrow('La versión no tiene paneles')
+    mock.rpc.mockResolvedValue({ data: null, error: { code: '', message: 'TypeError: Failed to fetch' } })
+    await expect(publishVersion('v1')).rejects.toThrow('No se pudo publicar la pared')
   })
 })
 
@@ -255,4 +257,22 @@ test('orphanPhotos: solo las fotos sin panel y con más de un día (una subida a
     { path: 'v2/d.jpg', createdAt: null },
   ]
   expect(orphanPhotos(files, new Set(['v1/a.jpg']), now)).toEqual(['v1/b.jpg'])
+})
+
+describe('lo que dejaron las cuentas borradas', () => {
+  const file = { bucket: 'chat-media', path: 'x/y/a.jpg' }
+  test('lo da la base, y se borra de su almacén', async () => {
+    mock.rpc.mockResolvedValueOnce({ data: [file], error: null })
+    expect(await leftBehindFiles()).toEqual([file])
+    expect(await removeAllPhotos([file.path], file.bucket)).toBe(0)
+    expect(mock.client.storage.from).toHaveBeenCalledWith('chat-media')
+  })
+  test('a otro administrador, o si la base aún no sabe hacerlo, le sale vacío; un fallo se dice', async () => {
+    for (const code of ['42501', 'PGRST202']) {
+      mock.rpc.mockResolvedValueOnce({ data: null, error: { code, message: 'x' } })
+      expect(await leftBehindFiles()).toEqual([])
+    }
+    mock.rpc.mockResolvedValueOnce({ data: null, error: { code: '', message: 'Failed to fetch' } })
+    await expect(leftBehindFiles()).rejects.toThrow('No se pudieron revisar las fotos')
+  })
 })

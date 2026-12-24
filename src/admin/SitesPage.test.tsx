@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 const api = vi.hoisted(() => ({
   listVersions: vi.fn(async () => [{ id: 'v1', site_id: 's1', is_private: true, is_active: true, published_at: '2026-11-01', panels: [] }]),
   findOrphanPhotos: vi.fn(async () => [] as string[]),
-  removeAllPhotos: vi.fn(async () => 0),
+  leftBehindFiles: vi.fn(async () => [] as { bucket: string; path: string }[]),
+  removeAllPhotos: vi.fn(async (_paths: string[], _bucket?: string) => 0),
 }))
 const sites = vi.hoisted(() => ({
   listSites: vi.fn(async () => [
@@ -47,4 +48,17 @@ test('borrar fotos sin usar pide confirmación', async () => {
   await user.click(await screen.findByRole('button', { name: 'Borrar fotos sin usar' }))
   expect(api.removeAllPhotos).toHaveBeenCalledWith(['v9/a.jpg', 'v9/b.jpg'])
   expect(await screen.findByRole('alert')).toHaveTextContent('2 fotos borradas.')
+})
+
+test('también borra lo que dejaron las cuentas borradas, cada cosa de su almacén', async () => {
+  const user = userEvent.setup()
+  api.findOrphanPhotos.mockResolvedValueOnce(['v9/a.jpg'])
+  api.leftBehindFiles.mockResolvedValueOnce([{ bucket: 'chat-media', path: 'x/y/1.jpg' }, { bucket: 'site-requests', path: 'x/r/2.jpg' }, { bucket: 'chat-media', path: 'x/y/3.mp4' }])
+  api.removeAllPhotos.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+  open()
+  await user.click(await screen.findByRole('button', { name: 'Borrar fotos sin usar' }))
+  expect(confirm.mock.calls.at(-1)![0]).toBe('¿Borrar 1 foto sin pared y 3 archivos de cuentas borradas?')
+  expect(api.removeAllPhotos.mock.calls).toEqual([[['v9/a.jpg']], [['x/y/1.jpg', 'x/y/3.mp4'], 'chat-media'], [['x/r/2.jpg'], 'site-requests']])
+  expect(await screen.findByRole('alert')).toHaveTextContent('3 archivos borrados; 1 no se pudo eliminar.')
 })

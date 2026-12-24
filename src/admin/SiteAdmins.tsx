@@ -76,7 +76,7 @@ export function SiteAdmins({ site }: { site: { id: string; name: string } }) {
         <Sheet title="Invitar a quien lo lleva" onClose={() => { if (!busy) show(null) }}>
           <p className="sub">Un enlace para una sola persona. Al abrirlo crea su cuenta y queda como responsable de {site.name}.</p>
           <ul className="grupo"><Switch label="Activar su suscripción" hint="Administrador de sitio" name="Activar su suscripción" on={withPlan} disabled={busy || link !== null} onClick={() => setWithPlan(!withPlan)} /></ul>
-          <p className="muted">Si lo dejas apagado, entra con la Básica y se la activas tú cuando toque. El enlace caduca en 7 días.</p>
+          <p className="muted">Si lo dejas apagado, se la activas tú cuando toque. Quien crea ahora su cuenta entra con la Básica. El enlace caduca en 7 días.</p>
           {link && <p className="enlace">{link}</p>}
           {notice && <p role="status" className="muted">{notice}</p>}
           {error && <p role="alert" className="error">{error}</p>}

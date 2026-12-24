@@ -1437,7 +1437,7 @@ details.more[open] > :not(summary) { margin-bottom: 10px; }
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .title-row h1 { min-width: 0; overflow-wrap: anywhere; }
 .plus { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); font-size: 1.5rem; text-decoration: none; }
-.vis-tag { font-size: 0.75rem; opacity: 0.8; white-space: nowrap; }
+.vis-tag { font-size: 0.75rem; white-space: nowrap; }
 .button-link { display: block; text-align: center; text-decoration: none; }
 /* isolation: los controles de Leaflet no pasan por encima de las hojas ni de la barra */
 .map { height: 320px; border-radius: 16px; overflow: hidden; isolation: isolate; }

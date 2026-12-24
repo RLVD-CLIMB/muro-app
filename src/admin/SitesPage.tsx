@@ -1,7 +1,7 @@
 import { BackLink } from '../ui/BackLink.tsx'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { findOrphanPhotos, listVersions, removeAllPhotos, type VersionWithPanels } from '../data/adminApi.ts'
+import { findOrphanPhotos, leftBehindFiles, listVersions, removeAllPhotos, type VersionWithPanels } from '../data/adminApi.ts'
 import { listGroups, listSites, renameGroup, type Site, type SiteGroup } from '../data/sites.ts'
 import { TabBar } from '../ui/TabBar.tsx'
 import { NameSheet } from './NameSheet.tsx'
@@ -51,12 +51,15 @@ export function SitesPage() {
     setError(null)
     setNotice(null)
     try {
-      const paths = await findOrphanPhotos()
-      if (paths.length === 0) return setNotice('No hay fotos sin usar.')
-      if (!await ask(`¿Borrar ${count(paths.length, 'foto', 'fotos')} sin pared?`, paths.length === 1 ? 'Borrar foto' : 'Borrar fotos')) return
-      const left = await removeAllPhotos(paths)
-      const done = count(paths.length - left, 'foto borrada', 'fotos borradas')
-      setNotice(left > 0 ? `${done}; ${left} no se pudieron eliminar.` : `${done}.`)
+      const [paths, files] = await Promise.all([findOrphanPhotos(), leftBehindFiles()])
+      if (paths.length + files.length === 0) return setNotice('No hay fotos sin usar.')
+      const what = [paths.length && `${count(paths.length, 'foto', 'fotos')} sin pared`, files.length && `${count(files.length, 'archivo', 'archivos')} de cuentas borradas`]
+      if (!await ask(`¿Borrar ${what.filter(Boolean).join(' y ')}?`, 'Borrar')) return
+      let left = await removeAllPhotos(paths)
+      for (const bucket of new Set(files.map((f) => f.bucket))) left += await removeAllPhotos(files.filter((f) => f.bucket === bucket).map((f) => f.path), bucket)
+      const total = paths.length + files.length - left
+      const done = files.length ? count(total, 'archivo borrado', 'archivos borrados') : count(total, 'foto borrada', 'fotos borradas')
+      setNotice(left > 0 ? `${done}; ${left} no se ${left === 1 ? 'pudo' : 'pudieron'} eliminar.` : `${done}.`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Algo ha fallado')
     } finally {
@@ -123,7 +126,7 @@ export function SitesPage() {
               {!shownGroups.length && !shownSites.length && <li className="muted">Nada con ese nombre.</li>}
             </ul>
           )}
-          {group && <Link className="secondary button-link" to={newPath}>+ Sitio nuevo en {group.name}</Link>}
+          {group && <Link className="button secondary ancho" to={newPath}>+ Sitio nuevo en {group.name}</Link>}
           {!group && (
             <>
               <h2 className="grupo-titulo">Mantenimiento</h2>
@@ -131,7 +134,7 @@ export function SitesPage() {
                 <li>
                   <button type="button" className="rowlink folder-row" aria-label="Borrar fotos sin usar" disabled={busy} onClick={cleanOrphans}>
                     <span className="fold-ico" aria-hidden="true">🖼</span>
-                    <span className="txt">Borrar fotos sin usar<small>Fotos que se subieron pero que ninguna pared usa. Ocupan espacio y no se ven en ningún sitio.</small></span>
+                    <span className="txt">Borrar fotos sin usar<small>Fotos que ninguna pared usa y archivos de cuentas borradas. Ocupan espacio y no se ven en ningún sitio.</small></span>
                   </button>
                 </li>
               </ul>

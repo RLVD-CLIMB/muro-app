@@ -15,6 +15,7 @@ vi.mock('../data/supabase.ts', () => ({
 // Importar después del mock
 const { AuthProvider } = await import('./AuthProvider.tsx')
 const { AppRoutes } = await import('../routes.tsx')
+const { keepInvite, keptInvite } = await import('../data/siteInvites.ts')
 
 function Where() {
   const loc = useLocation()
@@ -119,6 +120,19 @@ describe('qué pantalla ve cada uno', () => {
     fake.current!.state.profile = fakeProfile()
     renderAt('/login')
     await atHomeAs('Yo')
+  })
+
+  test('al cerrar sesión no quedan en el móvil las fotos de las paredes ni el enlace para llevar un rocódromo', async () => {
+    const drop = vi.fn(async () => true)
+    vi.stubGlobal('caches', { delete: drop })
+    keepInvite('a'.repeat(64))
+    fake.current!.state.session = fakeSession()
+    fake.current!.state.profile = fakeProfile()
+    renderAt('/perfil')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    await waitFor(() => expect(drop).toHaveBeenCalledWith('fotos-v1'))
+    expect(keptInvite()).toBeNull()
+    vi.unstubAllGlobals()
   })
 
   test('cerrar sesión (desde el perfil) deja en la principal como visitante', async () => {
@@ -412,6 +426,7 @@ describe('crear cuenta', () => {
     renderAt('/login')
     await fillSignup(user)
     expect(await screen.findByRole('heading', { name: 'Confirma tu email' })).toBeInTheDocument()
+    expect(screen.getByText(/Si ya tenías cuenta, entra con tu contraseña/)).toBeInTheDocument()
     expect(fake.current!.client.rpc).not.toHaveBeenCalledWith('join_group', expect.anything())
     await user.type(screen.getByLabelText('Código del email'), '123456')
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))

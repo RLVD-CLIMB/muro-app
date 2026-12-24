@@ -123,15 +123,17 @@ describe('segmentShapes', () => {
 })
 
 describe('segmentPoint', () => {
+  // Le toca la zona de la rejilla que empieza en (700, 700): dentro de ella está en (300, 500)
   const point = { x: 1000, y: 1200 }
+  const zone = { x: 700, y: 700, side: TILE_SIZE }
   const fixed = (mask: Uint8Array, score = 0.9): Decode => async () => ({ mask, score })
 
-  test('devuelve el contorno en px de la imagen, con un recorte de 700 centrado', async () => {
+  test('devuelve el contorno en px de la imagen, con la misma zona que usan las sugerencias', async () => {
     const encode = fakeEncode()
-    const decode = vi.fn(fixed(rect(412, 412, 612, 612)))
+    const decode = vi.fn(fixed(rect(200, 400, 400, 600)))
     const shape = await segmentPoint(point, SIZE, encode, decode)
-    expect(encode.mock.calls).toEqual([[{ x: 650, y: 850, side: 700 }]])
-    expect(decode.mock.calls[0]).toEqual(['embedding', { point: { x: 512, y: 512 } }])
+    expect(encode.mock.calls).toEqual([[zone]])
+    expect(decode.mock.calls[0]).toEqual(['embedding', { point: { x: 300, y: 500 } }])
     expect(shape && distanceToShape(point, shape)).toBe(0)
     expect(centreOf(shape!).x).toBeCloseTo(1000, -1)
     expect(centreOf(shape!).y).toBeCloseTo(1200, -1)
@@ -143,7 +145,7 @@ describe('segmentPoint', () => {
   })
 
   test('con puntuación baja devuelve null', async () => {
-    const decode = fixed(rect(412, 412, 612, 612), 0.74)
+    const decode = fixed(rect(200, 400, 400, 600), 0.74)
     expect(await segmentPoint(point, SIZE, fakeEncode(), decode)).toBeNull()
   })
 
@@ -157,34 +159,40 @@ describe('segmentPoint', () => {
     expect(await segmentPoint(point, SIZE, fakeEncode(), decode)).toBeNull()
   })
 
-  // Con un recorte de 700, 20×20 px de máscara son unos 187 px² de la foto y 40×40 unos 747
   test('una mancha de menos de 400 px² de la foto es ruido (un tornillo)', async () => {
-    const decode = fixed(rect(502, 502, 522, 522))
+    const decode = fixed(rect(290, 490, 309, 509))
     expect(await segmentPoint(point, SIZE, fakeEncode(), decode)).toBeNull()
   })
 
   test('una presa pequeña por encima de 400 px² se acepta', async () => {
-    const decode = fixed(rect(492, 492, 532, 532))
+    const decode = fixed(rect(289, 489, 311, 511))
     expect((await segmentPoint(point, SIZE, fakeEncode(), decode))?.type).toBe('polygon')
   })
 
   test('si toca el borde hace un segundo intento con un recorte de 1400', async () => {
     const encode = fakeEncode()
     const decode = vi.fn<Decode>()
-      .mockResolvedValueOnce({ mask: rect(0, 412, 612, 612), score: 0.9 })
+      .mockResolvedValueOnce({ mask: rect(0, 400, 400, 600), score: 0.9 })
       .mockResolvedValueOnce({ mask: rect(412, 412, 612, 612), score: 0.9 })
     const shape = await segmentPoint(point, SIZE, encode, decode)
     expect(encode.mock.calls).toEqual([
-      [{ x: 650, y: 850, side: 700 }],
+      [zone],
       [{ x: 300, y: 500, side: 1400 }],
     ])
     expect(shape?.type).toBe('polygon')
     expect(centreOf(shape!).x).toBeCloseTo(1000, -1)
   })
 
+  test('dos toques vecinos caen en la misma zona, aunque estén cerca de su borde', async () => {
+    const encode = fakeEncode()
+    const decode = fixed(rect(200, 400, 400, 600))
+    for (const p of [{ x: 870, y: 870 }, { x: 1555, y: 1555 }]) await segmentPoint(p, SIZE, encode, decode)
+    expect(encode.mock.calls).toEqual([[zone], [zone]])
+  })
+
   test('no hay un tercer intento', async () => {
     const encode = fakeEncode()
-    await segmentPoint(point, SIZE, encode, fixed(rect(0, 412, 612, 612)))
+    await segmentPoint(point, SIZE, encode, fixed(rect(0, 400, 400, 600)))
     expect(encode).toHaveBeenCalledTimes(2)
   })
 })

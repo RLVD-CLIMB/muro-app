@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { deleteMessage, editMessage, getMessages, listMessages, listReads, markRead, outbox, PAGE, reactMessage, watchChat, type Doing } from '../../data/chat.ts'
 import { chatMediaUrls } from '../../data/chatMedia.ts'
 import type { Outbox, Outgoing } from '../../data/outbox.ts'
-import type { Message } from '../../lib/chat.ts'
+import { expired, type Attachment, type Message } from '../../lib/chat.ts'
 import { toast } from '../../ui/toast.ts'
 
 /** Un mensaje en pantalla: uno guardado, o uno que aún está saliendo (con `state`) */
-export type Shown = Message & { state?: Outgoing['state'] }
+export type Shown = Message & Partial<Pick<Outgoing, 'state' | 'progress' | 'why'>>
 const NEVER = '1970-01-01'
 const LINKS_MS = 50 * 60_000 // las direcciones de los archivos valen una hora
 
@@ -114,13 +114,19 @@ export function useConversation(coach: string, client: string, me: string, onRea
 
   // Direcciones para ver los archivos
   const [links, setLinks] = useState<{ at: number; urls: Record<string, string> }>({ at: 0, urls: {} })
-  const wanted = [...(list ?? []), ...Object.values(quoted)].flatMap((m) => m.attachments.map((a) => a.path)).filter((p) => !links.urls[p]).join()
+  const paths = (a: Attachment) => (expired(a) ? [] : a.poster ? [a.path, a.poster] : [a.path])
+  const wanted = [...(list ?? []), ...Object.values(quoted)].flatMap((m) => m.attachments.flatMap(paths)).filter((p) => !links.urls[p]).join()
   useEffect(() => {
     if (wanted) chatMediaUrls(wanted.split(',')).then((u) => setLinks((l) => ({ at: l.at || Date.now(), urls: { ...l.urls, ...u } }))).catch(() => {})
   }, [wanted])
   useEffect(() => onVisible(() => setLinks((l) => (l.at && Date.now() - l.at > LINKS_MS ? { at: 0, urls: {} } : l))), [])
   useEffect(() => { const m = blobs.current; return () => { for (const u of m.values()) URL.revokeObjectURL(u); m.clear() } }, [])
   const urlOf = (m: Shown, i: number) => local[`${m.id}-${i}`] ?? links.urls[m.attachments[i]!.path]
+  /** Lo que se ve en pequeño. `still`: es la portada, y no hace falta bajar nada del vídeo */
+  const thumbOf = (m: Shown, i: number) => {
+    const own = local[`${m.id}-${i}`], { path, poster } = m.attachments[i]!
+    return own ? { url: own } : { url: links.urls[poster ?? path], still: Boolean(poster) }
+  }
 
   const waiting = out.map(({ files, ...o }): Shown => ({
     ...o, attachments: files.map((f, i) => ({ ...f.meta, path: `${o.id}-${i}` })), edited_at: null, deleted_at: null, coach_reaction: null, client_reaction: null,
@@ -135,7 +141,7 @@ export function useConversation(coach: string, client: string, me: string, onRea
   }
   const mine = me === coach ? 'coach_reaction' as const : 'client_reaction' as const
   return {
-    all, ready: Boolean(opened), failed, opened: opened ?? { readAt: null, until: NEVER }, doing, older, urlOf,
+    all, ready: Boolean(opened), failed, opened: opened ?? { readAt: null, until: NEVER }, doing, older, urlOf, thumbOf,
     readByOther: reads[me === coach ? client : coach],
     find: (id: string | null) => (id ? all.find((m) => m.id === id) ?? quoted[id] : undefined),
     reload: () => again.current(),

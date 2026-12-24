@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Message } from '../../lib/chat.ts'
-import { createOutbox, type Outgoing } from '../../data/outbox.ts'
+import { createOutbox, MediaError, type Note, type Outgoing } from '../../data/outbox.ts'
 
 type On = { message(m: Message): void; read(u: string, at: string): void; typing(w: string | null): void; back(): void }
 const live = vi.hoisted(() => ({ on: null as unknown, typing: vi.fn(), box: null as unknown }))
@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../../data/chat.ts', () => api)
 const media = vi.hoisted(() => ({
-  prepareChatFile: vi.fn(async (f: File) => ({ blob: f, meta: { kind: f.type.startsWith('video/') ? 'video' : 'image' } })),
+  prepareChatFile: vi.fn(async (f: File) => (f.type.startsWith('video/') ? { blob: f, meta: { kind: 'video' }, cut: { from: 0, to: 60 } } : { blob: f, meta: { kind: 'image' } })),
   chatMediaUrls: vi.fn(async (paths: string[]) => Object.fromEntries(paths.map((p) => [p, `https://x/${p}`]))),
 }))
 vi.mock('../../data/chatMedia.ts', () => media)
@@ -27,7 +27,7 @@ const msg = (sender_id: string, min: number, x: Partial<Message> = {}): Message 
   id: `m${++n}`, coach_id: 'k', client_id: 'c', sender_id, session_log_id: null, body: 'Hola', attachments: [], created_at: ago(min),
   reply_to: null, at_second: null, edited_at: null, deleted_at: null, coach_reaction: null, client_reaction: null, ...x,
 })
-const deliver = vi.fn<(o: Outgoing) => Promise<Message>>()
+const deliver = vi.fn<(o: Outgoing, wanted: () => boolean, note: Note) => Promise<Message>>()
 const on = () => live.on as On
 const back = vi.fn()
 
@@ -194,16 +194,113 @@ test('un cambio que llega en vivo a medias se junta con lo que había', async ()
   expect(within(row('Largo')).getByLabelText('Reacciones: 👏')).toBeInTheDocument()
 })
 
-test('hasta cuatro fotos van juntas y cada vídeo aparte', async () => {
+const file = (name: string, type: string) => new File(['x'], name, { type })
+/** Elige archivos y espera a que salga la vista previa */
+async function choose(view: { container: HTMLElement }, ...files: File[]) {
+  fireEvent.change(view.container.querySelector('input[type=file]')!, { target: { files } })
+  return within(await screen.findByRole('dialog', { name: 'Antes de enviar' }))
+}
+const jpg = (n = 0) => file(`${n}.jpg`, 'image/jpeg'), mp4 = (n = 0) => file(`${n}.mp4`, 'video/mp4')
+/** El navegador de las pruebas no abre vídeos: se le dice lo que dura */
+function lasts(seconds: number, w = 1080, h = 1920) {
+  const v = document.querySelector<HTMLVideoElement>('.w-previa .w-lienzo video')!
+  Object.defineProperties(v, { duration: { value: seconds }, videoWidth: { value: w }, videoHeight: { value: h } })
+  fireEvent.loadedMetadata(v)
+}
+
+test('antes de enviar se ven; las fotos van juntas y cada vídeo aparte, con el texto en el último', async () => {
   const { user, view } = await open()
-  const file = (name: string, type: string) => new File(['x'], name, { type })
-  await user.upload(view.container.querySelector<HTMLInputElement>('input[type=file]')!, [file('a.jpg', 'image/jpeg'), file('b.jpg', 'image/jpeg'), file('v.mp4', 'video/mp4')])
-  await waitFor(() => expect(deliver).toHaveBeenCalledTimes(2))
-  expect(deliver.mock.calls.map(([o]) => o.files.map((f) => f.meta.kind))).toEqual([['image', 'image'], ['video']])
+  const p = await choose(view, jpg(), mp4(1), mp4(2))
+  expect(deliver).not.toHaveBeenCalled()
+  await user.type(p.getByLabelText('Añadir un comentario'), 'Mira la cadera')
+  await user.click(p.getByRole('button', { name: 'Enviar a Clara' }))
+  await waitFor(() => expect(deliver).toHaveBeenCalledTimes(3))
+  expect(deliver.mock.calls.map(([o]) => [o.files.map((f) => f.meta.kind).join(), o.body])).toEqual([['image', ''], ['video', ''], ['video', 'Mira la cadera']])
+  expect(screen.queryByRole('dialog', { name: 'Antes de enviar' })).toBeNull()
   await user.click((await screen.findAllByRole('button', { name: 'Ver la foto' }))[0]!)
   expect(screen.getByRole('dialog', { name: 'Foto' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Cerrar' }))
   expect(screen.queryByRole('dialog', { name: 'Foto' })).toBeNull()
+})
+
+test('cinco fotos se quedan en cuatro y se avisa; se puede quitar una o descartarlo todo', async () => {
+  const { user, view } = await open()
+  let p = await choose(view, ...[1, 2, 3, 4, 5].map(jpg))
+  expect(document.querySelector('.toast')).toHaveTextContent('Se envían hasta 4 de una vez')
+  expect(p.getAllByRole('button', { name: /^Foto \d/ })).toHaveLength(4)
+  await user.click(p.getByRole('button', { name: 'Quitar esta' }))
+  expect(p.getAllByRole('button', { name: /^Foto \d/ })).toHaveLength(3)
+  await user.click(p.getByRole('button', { name: 'Descartar' }))
+  expect(screen.queryByRole('dialog', { name: 'Antes de enviar' })).toBeNull()
+  p = await choose(view, jpg())
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Antes de enviar' })).toBeNull()
+  expect(deliver).not.toHaveBeenCalled()
+})
+
+test('un vídeo de 78 segundos entra recortado al minuto, y se elige qué minuto', async () => {
+  const { user, view } = await open()
+  const p = await choose(view, mp4())
+  lasts(78)
+  expect(p.getByText('1:00').parentElement).toHaveTextContent('1:00 · como mucho 1 minuto')
+  // No se puede pasar del minuto: al alargar por el final, el principio no se mueve
+  fireEvent.keyDown(p.getByRole('button', { name: 'Mover el final' }), { key: 'ArrowRight' })
+  for (let i = 0; i < 10; i++) fireEvent.keyDown(p.getByRole('button', { name: 'Mover el principio' }), { key: 'ArrowRight' })
+  await user.click(p.getByRole('button', { name: 'Enviar a Clara' }))
+  await waitFor(() => expect(deliver).toHaveBeenCalled())
+  const [f] = deliver.mock.calls[0]![0].files
+  expect(f!.cut!.from).toBeCloseTo(2); expect(f!.cut!.to).toBeCloseTo(60)
+  expect(f!.meta).toMatchObject({ w: 1080, h: 1920, seconds: 58 })
+})
+
+test('uno corto se envía entero; si este móvil no sabe enseñarlo, se dice y se puede enviar igual', async () => {
+  const { view } = await open(), p = await choose(view, mp4())
+  lasts(12)
+  expect(p.getByText('0:12').parentElement).toHaveTextContent('arrastra los lados para recortar')
+  fireEvent.error(document.querySelector('.w-previa .w-lienzo video')!)
+  expect(p.getByText(/no puede enseñar ese vídeo/)).toBeInTheDocument()
+  expect(p.getByRole('button', { name: 'Enviar a Clara' })).toBeEnabled()
+})
+
+test('el cliente dice de qué ejercicio es, y el vídeo lleva la etiqueta', async () => {
+  const { user, view } = await open([], { exercises: [{ id: 'e1', name: 'Dominadas con lastre', category: 'fuerza', detail: '10 kg' }] })
+  const p = await choose(view, mp4())
+  await user.click(p.getByRole('button', { name: '¿De qué ejercicio es?' }))
+  await user.click(within(screen.getByRole('dialog', { name: '¿De qué ejercicio es?' })).getByRole('button', { name: /Dominadas con lastre/ }))
+  expect(p.getByRole('button', { name: /Dominadas con lastre/ })).toBeInTheDocument()
+  await user.click(p.getByRole('button', { name: 'Enviar a Clara' }))
+  expect(await screen.findByText('Dominadas con lastre')).toBeInTheDocument()
+  expect(deliver.mock.calls[0]![0].files[0]!.meta.about).toEqual({ exercise_id: 'e1', name: 'Dominadas con lastre', detail: '10 kg' })
+})
+
+const video = { path: 'v60/k/c/m/0.mp4', poster: 'fijo/k/c/m/0-p.jpg', kind: 'video' as const, w: 720, h: 1280, seconds: 12.3, until: new Date(Date.now() + 9e8).toISOString(), about: { name: 'Dominadas', detail: 'Serie 2 · 10 kg' } }
+test('un vídeo recibido enseña su portada, su duración y de qué ejercicio es; al tocarlo se ve', async () => {
+  const { user } = await open([msg('c', 5, { body: '', attachments: [video] })])
+  const b = await screen.findByRole('button', { name: 'Ver el vídeo de Dominadas' })
+  await waitFor(() => expect(b.querySelector('img')).toHaveAttribute('src', `https://x/${video.poster}`))
+  expect(b).toHaveTextContent('0:12'); expect(b.closest('li')).toHaveTextContent('DominadasSerie 2 · 10 kg')
+  await user.click(b)
+  expect(screen.getByRole('dialog', { name: 'Vídeo' }).querySelector('video')).toHaveAttribute('src', `https://x/${video.path}`)
+})
+
+test('a los 60 días queda dicho, y no se pide un archivo que ya no está', async () => {
+  const old = { ...video, until: ago(5) }
+  const m = msg('c', 5, { body: 'Mira', attachments: [old] })
+  await open([m, msg('k', 1, { body: 'Bien', reply_to: m.id })])
+  expect(screen.getAllByText('Mira')[0]!.closest('li')).toHaveTextContent('Dominadas · Serie 2 · 10 kgSe borró a los 60 días')
+  expect(screen.queryByRole('button', { name: /Ver el vídeo/ })).toBeNull()
+  expect(media.chatMediaUrls).not.toHaveBeenCalled()
+})
+
+test('mientras sube enseña cuánto lleva; si no cabe, dice por qué', async () => {
+  let no!: (e: Error) => void
+  deliver.mockImplementationOnce((_o, _w, note) => { note({ progress: 0.35 }); return new Promise((_ok, f) => { no = f }) })
+  const { user, view } = await open(), p = await choose(view, mp4())
+  await user.click(p.getByRole('button', { name: 'Enviar a Clara' }))
+  expect(await screen.findByRole('button', { name: 'Subiendo, 35 %. Cancelar' })).toBeInTheDocument()
+  no(new MediaError('Has llegado a tu tope de 1 GB. Elimina algún mensaje con vídeo.'))
+  await user.click(await screen.findByRole('button', { name: /Has llegado a tu tope de 1 GB.*Reintentar/ }))
+  await waitFor(() => expect(deliver).toHaveBeenCalledTimes(2))
 })
 
 test('sobre una sesión: se dice al escribir y en el mensaje', async () => {

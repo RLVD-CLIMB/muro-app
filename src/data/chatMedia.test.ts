@@ -87,6 +87,11 @@ test('ver: los de antes salen de su almacén y los nuevos de R2', async () => {
   expect(h.signed).toHaveBeenCalledWith(['k/c/a.jpg'], 3600); expect(h.invoke).toHaveBeenCalledWith('archivos', { body: { do: 'ver', paths: ['v60/k/c/m/0.mp4'] } })
   h.signed.mockClear(); await chatMediaUrls(['fijo/k/c/m/0.jpg']); expect(h.signed).not.toHaveBeenCalled()
 })
+test('ver: la función admite 200 de una vez; si hay más, se piden por partes', async () => {
+  h.invoke.mockImplementation(async (_n: string, { body }: { body: { paths: string[] } }) => ({ error: null, data: Object.fromEntries(body.paths.map((p) => [p, `u/${p}`])) }))
+  expect(Object.keys(await chatMediaUrls(Array.from({ length: 450 }, (_, i) => `fijo/${i}`)))).toHaveLength(450)
+  expect(h.invoke.mock.calls.map(([, { body }]) => body.paths.length)).toEqual([200, 200, 50])
+})
 test('ver: si un almacén falla, se ve lo del otro', async () => {
   h.signed.mockResolvedValue({ error: null, data: [{ path: 'k/c/a.jpg', signedUrl: 'https://antes/a' }] }); refuse(503, { message: 'aún no' })
   expect(await chatMediaUrls(['k/c/a.jpg', 'v60/k/c/m/0.mp4'])).toEqual({ 'k/c/a.jpg': 'https://antes/a' })

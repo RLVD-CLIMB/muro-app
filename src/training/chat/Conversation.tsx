@@ -1,16 +1,17 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { prepareChatFile } from '../../data/chatMedia.ts'
-import { actionsFor, dayLabel, rows, summary, type Action, type Attachment } from '../../lib/chat.ts'
+import { prepareChatFile, type ChatFile } from '../../data/chatMedia.ts'
+import { actionsFor, byMessage, dayLabel, rows, summary, type Action, type Attachment } from '../../lib/chat.ts'
 import { calm } from '../../ui/motion.ts'
 import { Sheet } from '../../ui/Sheet.tsx'
 import { toast } from '../../ui/toast.ts'
-import { useCloseWatcher } from '../../ui/useCloseWatcher.ts'
 import { Bubble } from './Bubble.tsx'
 import { Composer } from './Composer.tsx'
 import { MessageMenu, type MenuItem } from './MessageMenu.tsx'
 import { Face, Ico } from './pieces.tsx'
+import { SendPreview, type ExerciseChoice } from './SendPreview.tsx'
 import { useConversation, type Shown } from './useConversation.ts'
 import { useMessageGestures } from './useMessageGestures.ts'
+import { Viewer } from './Viewer.tsx'
 
 const MAX_FILES = 4
 /** A cuánto del final se considera que se está leyendo lo último */
@@ -22,7 +23,7 @@ const onNetwork = (cb: () => void) => {
 }
 
 /** Conversación entre un entrenador y un cliente, a pantalla completa. Va con `key`: una por pareja. */
-export function Conversation({ coachId, clientId, me, name, subtitle, readOnly = false, others = 0, reply, onReplied, sessionLabel, onRead, onBack, onOpenProfile }: {
+export function Conversation({ coachId, clientId, me, name, subtitle, readOnly = false, others = 0, reply, onReplied, sessionLabel, exercises, onRead, onBack, onOpenProfile }: {
   coachId: string; clientId: string; me: string; name: string; subtitle?: string
   /** Ya no entrenan juntos: solo se puede leer */
   readOnly?: boolean
@@ -30,6 +31,8 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
   others?: number
   /** Se contesta a una sesión apuntada */
   reply?: { id: string; label: string } | null; onReplied?: () => void; sessionLabel?: (logId: string) => string | undefined
+  /** Los de hoy, para decir de cuál es un vídeo. Solo quien entrena */
+  exercises?: ExerciseChoice[]
   onRead?: () => void; onBack: () => void; onOpenProfile?: () => void
 }) {
   const chat = useConversation(coachId, clientId, me, onRead)
@@ -39,6 +42,7 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
   const [menu, setMenu] = useState<{ bubble: HTMLElement; id: string } | null>(null)
   const [deleting, setDeleting] = useState<Shown | null>(null)
   const [media, setMedia] = useState<{ url: string; kind: Attachment['kind'] } | null>(null)
+  const [preview, setPreview] = useState<ChatFile[] | null>(null)
   const online = useSyncExternalStore(onNetwork, () => navigator.onLine)
   const [far, setFar] = useState(false)
   const [below, setBelow] = useState(0)
@@ -153,15 +157,11 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
     if (reply) onReplied?.()
     return x
   }
-  async function sendFiles(picked: File[]) {
+  async function choose(picked: File[]) {
     if (!picked.length) return
     if (picked.length > MAX_FILES) toast(`Se envían hasta ${MAX_FILES} de una vez`)
     try {
-      const files = await Promise.all(picked.slice(0, MAX_FILES).map(prepareChatFile))
-      const photos = files.filter((f) => f.meta.kind === 'image'), x = take()
-      // Las fotos van juntas; cada vídeo es su propio mensaje, para poder comentarlo
-      if (photos.length) chat.send({ ...x, files: photos })
-      for (const f of files) if (f.meta.kind === 'video') chat.send({ ...x, files: [f] })
+      setPreview(await Promise.all(picked.slice(0, MAX_FILES).map(prepareChatFile)))
     } catch (e) { toast((e as Error).message) }
   }
 
@@ -214,7 +214,7 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
             onSend={(body) => chat.send({ body, ...take() })} onEdit={chat.edit} onPick={pick} onTyping={(w) => chat.typing(w ? 'escribiendo' : null)} />
         )}
       </div>
-      <input ref={input} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void sendFiles(f) }} />
+      <input ref={input} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void choose(f) }} />
       {menu && chosen && items.length > 0 && (
         <MessageMenu key={menu.id} bubble={menu.bubble} mine={chosen.sender_id === me} chosen={chat.myReaction(chosen)} items={items} onClose={closeMenu}
           onReact={readOnly || chosen.state ? undefined : (e) => chat.react(chosen, e)} />
@@ -228,6 +228,10 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
           </div>
         </Sheet>
       )}
+      {preview && (
+        <SendPreview files={preview} name={name} exercises={exercises} onClose={() => setPreview(null)}
+          onSend={(files, body) => { setPreview(null); const x = take(); for (const part of byMessage(files, body)) chat.send({ ...x, ...part }) }} />
+      )}
       {media && <MediaView {...media} onClose={() => setMedia(null)} />}
     </div>
   )
@@ -235,20 +239,10 @@ export function Conversation({ coachId, clientId, me, name, subtitle, readOnly =
 
 /** Una foto o un vídeo a pantalla completa. */
 function MediaView({ url, kind, onClose }: { url: string; kind: Attachment['kind']; onClose: () => void }) {
-  useCloseWatcher(onClose)
-  const close = useRef<HTMLButtonElement>(null)
-  useEffect(() => { close.current!.focus({ preventScroll: true }) }, [])
-  // También el gesto de volver, que manda un Escape a la ventana
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    addEventListener('keydown', key)
-    return () => removeEventListener('keydown', key)
-  }, [onClose])
-  const label = kind === 'video' ? 'Vídeo' : 'Foto'
   return (
-    <div className="w-visor" role="dialog" aria-modal="true" aria-label={label}>
-      <header><button ref={close} type="button" className="w-redondo" aria-label="Cerrar" onClick={onClose}><Ico n="x" /></button></header>
+    <Viewer label={kind === 'video' ? 'Vídeo' : 'Foto'} onClose={onClose}>
+      <header><button type="button" className="w-redondo" aria-label="Cerrar" onClick={onClose}><Ico n="x" /></button></header>
       <div className="w-lienzo">{kind === 'video' ? <video src={url} controls autoPlay playsInline /> : <img src={url} alt="" />}</div>
-    </div>
+    </Viewer>
   )
 }

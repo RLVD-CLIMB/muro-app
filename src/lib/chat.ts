@@ -67,6 +67,13 @@ export function summary(m: Message): string {
   return m.attachments.length > 1 ? `${m.attachments.length} fotos` : 'Foto'
 }
 
+/** Lo que se envía de una vez: las fotos van juntas y cada vídeo es su propio mensaje, para poder comentarlo. El texto va en el último. */
+export function byMessage<T extends { meta: Pick<Attachment, 'kind'> }>(files: T[], body: string): { files: T[]; body: string }[] {
+  const photos = files.filter((f) => f.meta.kind === 'image')
+  const groups = [...(photos.length ? [photos] : []), ...files.filter((f) => f.meta.kind === 'video').map((f) => [f])]
+  return groups.map((g, i) => ({ files: g, body: i === groups.length - 1 ? body : '' }))
+}
+
 export type Action = 'reply' | 'analyse' | 'copy' | 'edit' | 'keep' | 'delete'
 export function actionsFor(m: Message, me: string, readOnly: boolean, now = Date.now()): Action[] {
   if (m.deleted_at) return []

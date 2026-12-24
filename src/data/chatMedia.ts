@@ -5,6 +5,8 @@ import { supabase } from './supabase.ts'
 /** Lo enviado antes de R2 sigue en el almacén de la base */
 const OLD_BUCKET = 'chat-media'
 const MAX_SIDE = 1600
+/** Cuántas direcciones da la función de una vez */
+const SEE_MAX = 200
 const VIDEO_S = 60, VIDEO_DAYS = 60
 
 /** Un archivo del mensaje. `cut`: es un vídeo tal como salió de la cámara, y al enviarlo se queda solo con ese trozo. */
@@ -109,7 +111,7 @@ export async function chatMediaUrls(paths: string[]): Promise<Record<string, str
       if (error) throw error
       return Object.fromEntries(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl]] : [])))
     }) : {},
-    r2.length ? ask<Record<string, string>>({ do: 'ver', paths: r2 }) : {},
+    ...Array.from({ length: Math.ceil(r2.length / SEE_MAX) }, (_, i) => ask<Record<string, string>>({ do: 'ver', paths: r2.slice(i * SEE_MAX, (i + 1) * SEE_MAX) })),
   ])
   const urls = Object.assign({}, ...got.map((g) => (g.status === 'fulfilled' ? g.value : {}))) as Record<string, string>
   const bad = got.find((g) => g.status === 'rejected')

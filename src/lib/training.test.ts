@@ -284,6 +284,8 @@ test('sin leer: lo posterior a mi última lectura de esa conversación', () => {
   const reads = [{ coach_id: 'k', client_id: 'a', read_at: '2027-01-01T10:00:00+00:00' }]
   const active = [{ coach_id: 'k', client_id: 'a' }, { coach_id: 'k', client_id: 'b' }]
   expect(unreadMessages(list, reads, active)).toEqual([list[0], list[2]])
+  // Uno eliminado no espera respuesta
+  expect(unreadMessages([{ ...list[0]!, deleted_at: '2027-01-05T10:00:00Z' }, list[2]!], reads, active)).toEqual([list[2]])
   // Con la relación terminada ese chat ya no se puede abrir: no cuenta
   expect(unreadMessages(list, reads, [active[0]!])).toEqual([list[0]])
 })

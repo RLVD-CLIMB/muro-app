@@ -36,7 +36,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
   const closeDay = () => { if (picked) setPicked(null); else setFromToday(undefined) }
   const [page, setPage] = useState(0)
   const [running, setRunning] = useState<PlannedDay | null>(null)
-  const [open, setOpen] = useState<Exercise | null>(null)
+  const [open, setOpen] = useState<{ x: Exercise; send: { owner: string; detail?: string } } | null>(null)
   const ends = useMemo(() => new Map([...(details?.values() ?? [])].map((d) => [d.plan.id, planEnd(d.plan, d.blocks)])), [details])
 
   if (error && !details) return <p role="alert" className="error">{error}</p>
@@ -105,7 +105,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
             </div>
           ) : on(day).map((s) => (
             <SessionPreview key={s.session.id} day={s} detail={detail} exercises={exercises} marks={marks} level={level}
-              subtitle={longDate(day)} log={logOf(s)} onOpen={setOpen}
+              subtitle={longDate(day)} log={logOf(s)} onOpen={(x, kilos) => setOpen({ x, send: { owner: detail.plan.owner_id, detail: kilos } })}
               {...(!readOnly && {
                 go: day === today ? (logOf(s)?.partial ? 'Continuar' : 'Empezar') : 'Hacerla ahora', onStart: () => setRunning(s), backText: 'Tu plan', onBack: closeDay,
                 weekDays: Array.from({ length: 7 }, (_, i) => addDays(mondayOf(day), i)), onMove: (to: string) => void move(detail.plan.id, s, to),
@@ -171,7 +171,7 @@ export function MyPlan({ plans, clientId, today, level, start, onEdit, onReplace
           </div>}
         </>
       )}
-      {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
+      {open && <ExerciseSheet exercise={open.x} send={readOnly ? undefined : open.send} onClose={() => setOpen(null)} />}
       {running && <SessionRun day={running} days={allDays} detail={detail} exercises={exercises} marks={marks} log={logOf(running)} today={today}
         onClose={() => setRunning(null)} onSaved={() => { setRunning(null); reload() }} />}
     </section>

@@ -1,6 +1,6 @@
 import type { Exercise, ExerciseLog, PlanDetail, SessionLog } from '../data/training.ts'
-import { doneText, effortOf, effortWord } from '../lib/session.ts'
-import { latestMark, levelWarnings, loadFromTest, prescriptionText, sessionSummary, exercisesOf, phaseOf, SESSION_SECTIONS, type PlannedDay } from '../lib/training.ts'
+import { asksText, doneText, effortOf, effortWord, kilosText } from '../lib/session.ts'
+import { levelWarnings, sessionSummary, exercisesOf, phaseOf, SESSION_SECTIONS, type PlannedDay } from '../lib/training.ts'
 import { useState } from 'react'
 import { Sheet } from '../ui/Sheet.tsx'
 import { Miniature } from './anim/Miniature.tsx'
@@ -31,7 +31,7 @@ export function MoveSheet({ title, from, days, onMove, onClose }: { title: strin
 export function SessionPreview({ day, detail, exercises, marks, level, log, subtitle, go, backText, onBack, onOpen, onStart, weekDays, onMove }: {
   day: PlannedDay; detail: PlanDetail; exercises: Map<string, Exercise>; marks: ExerciseLog[]; level: string | null
   /** Lo apuntado, si está hecha */
-  log?: SessionLog; subtitle?: string; onOpen: (x: Exercise) => void
+  log?: SessionLog; subtitle?: string; onOpen: (x: Exercise, kilos?: string) => void
   /** Quien solo mira (su entrenador) no la empieza ni la mueve, y vuelve con la flecha de su pantalla */
   go?: string; onStart?: () => void; backText?: string; onBack?: () => void
   weekDays?: string[]; onMove?: (to: string) => void
@@ -42,11 +42,6 @@ export function SessionPreview({ day, detail, exercises, marks, level, log, subt
   const known = list.flatMap((e) => exercises.get(e.exercise_id) ?? [])
   const heavy = levelWarnings(known, level)
   const notes = detail.sessions.find((x) => x.id === day.session.id)?.notes
-  /** Con un test hecho, la carga se dice en kilos y no en tanto por ciento. */
-  const text = (e: (typeof list)[number]) => {
-    const test = e.load_pct != null && e.test_exercise_id ? latestMark(marks, e.test_exercise_id) : null
-    return prescriptionText(test ? { ...e, load_pct: null, load_kg: loadFromTest(e.load_pct!, test.value) } : e)
-  }
   const markOf = (e: (typeof list)[number]) => marks.find((m) => log && m.session_log_id === log.id && m.session_exercise_id === e.id)
   return (
     <div className={onBack ? 'preview' : 'preview dentro'}>
@@ -70,12 +65,12 @@ export function SessionPreview({ day, detail, exercises, marks, level, log, subt
           const heading = sec !== (list[i - 1] ? list[i - 1]!.section ?? 'principal' : '') && (sec !== 'principal' || i > 0)
           return (
             <li key={e.id}>
-              <button type="button" className="row" disabled={!x} onClick={() => x && onOpen(x)}>
+              <button type="button" className="row" disabled={!x} onClick={() => x && onOpen(x, kilosText(e, marks))}>
                 <Miniature name={x?.name} category={x?.category} />
                 <span className="row-txt">
                   {heading && <small className="section-title">{SESSION_SECTIONS[sec as keyof typeof SESSION_SECTIONS] ?? sec}</small>}
                   <b>{x?.name ?? 'Ejercicio'}</b>
-                  <small>{!day.done ? [text(e), e.notes].filter(Boolean).join(' · ') : mark ? doneText(e, mark, x?.measure ?? 'libre') : 'Sin apuntar'}</small>
+                  <small>{!day.done ? [asksText(e, marks), e.notes].filter(Boolean).join(' · ') : mark ? doneText(e, mark, x?.measure ?? 'libre') : 'Sin apuntar'}</small>
                 </span>
                 {!day.done ? <span className="num" aria-hidden="true">{i + 1}</span> : mark?.rpe != null && <span className="res">{effortOf(mark.rpe)[1]}</span>}
               </button>

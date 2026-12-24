@@ -42,13 +42,22 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../data/questionnaires.ts', () => ({ listRequests: vi.fn(async () => []), listQuestionnaires: vi.fn(async () => []) }))
 vi.mock('../data/training.ts', () => api)
+type Sent = { id: string; coach_id: string; client_id: string; files: { meta: unknown }[]; state: string; why?: string }
+const box = vi.hoisted(() => {
+  const cbs = new Set<(m?: unknown) => void>(), b = {
+    items: [] as Sent[], add: vi.fn((o: Sent) => { b.items.push(o) }), list: () => b.items, tell: (m?: unknown) => cbs.forEach((f) => f(m)),
+    subscribe: (f: (m?: unknown) => void) => { cbs.add(f); return () => { cbs.delete(f) } },
+  }
+  return b
+})
 const chat = vi.hoisted(() => ({
-  listUnread: vi.fn(async () => [] as unknown[]), listLastMessages: vi.fn(async () => [] as unknown[]), listAllReads: vi.fn(async () => [] as unknown[]), watchInbox: vi.fn((_cb: () => void) => () => {}), sendMessage: vi.fn(async (..._a: unknown[]) => {}),
+  listUnread: vi.fn(async () => [] as unknown[]), listLastMessages: vi.fn(async () => [] as unknown[]), listAllReads: vi.fn(async () => [] as unknown[]), watchInbox: vi.fn((_cb: () => void) => () => {}), outbox: vi.fn(async (_me: string) => box as unknown), sendMessage: vi.fn(async (..._a: unknown[]) => {}),
 }))
 vi.mock('../data/chat.ts', () => chat)
+vi.mock('../data/chatMedia.ts', () => ({ prepareChatFile: async (f: File) => ({ blob: f, meta: { kind: 'video' }, cut: { from: 0, to: 60 } }) }))
 // La conversación tiene sus pruebas: aquí, a quién abre y cómo
-vi.mock('./chat/Conversation.tsx', () => ({ Conversation: ({ coachId, clientId, name, readOnly, onBack }: { coachId: string; clientId: string; name: string; readOnly?: boolean; onBack: () => void }) => (
-  <section aria-label={`Conversación con ${name}`}>{`${coachId} ${clientId}${readOnly ? ' solo leer' : ''}`}<button type="button" onClick={onBack}>Volver</button></section>
+vi.mock('./chat/Conversation.tsx', () => ({ Conversation: ({ coachId, clientId, name, readOnly, exercises, onBack }: { coachId: string; clientId: string; name: string; readOnly?: boolean; exercises?: { name: string; detail?: string; text?: string }[]; onBack: () => void }) => (
+  <section aria-label={`Conversación con ${name}`}>{`${coachId} ${clientId}${readOnly ? ' solo leer' : ''}`}<ul aria-label="Los de hoy">{exercises?.map((x) => <li key={x.name}>{[x.name, x.detail, x.text].join('|')}</li>)}</ul><button type="button" onClick={onBack}>Volver</button></section>
 ) }))
 vi.mock('../data/community.ts', () => ({ listClimbs: vi.fn(async () => []) }))
 const members = vi.hoisted(() => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'u1', name: 'Yo' }]) }))
@@ -78,6 +87,9 @@ const detail = {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  box.items = []
+  URL.createObjectURL = vi.fn(() => 'blob:x')
+  URL.revokeObjectURL = vi.fn()
   auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: false }
 })
 
@@ -1200,4 +1212,112 @@ test('el aviso de la sesión sin hacer se quita y no vuelve; si está a medias o
   renderPage()
   await screen.findByRole('button', { name: 'Empezar' })
   expect(screen.queryByRole('button', { name: 'Quitar el aviso' })).not.toBeInTheDocument()
+})
+
+// ── Mandar un vídeo al entrenador sin salir del entreno
+
+/** Empieza la sesión de hoy, con dos ejercicios, y llega al descanso de la primera serie */
+async function toRest(user: ReturnType<typeof userEvent.setup>) {
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([press])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+  const run = screen.getByRole('dialog', { name: 'Gimnasio' })
+  await user.click(within(run).getByRole('button', { name: /Empezar/ }))
+  await user.click(within(run).getByRole('button', { name: 'Empezar ya' }))
+  await user.click(await within(run).findByRole('button', { name: /Serie hecha/ }))
+  return run
+}
+const film = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, new File(['v'], 'a.mov', { type: 'video/quicktime' }))
+  return within(await screen.findByRole('dialog', { name: 'Antes de enviar' }))
+}
+
+test('en el descanso se manda la serie recién hecha, sin parar el contador ni salir de la sesión', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([link('k', 'u1')])
+  api.listPlans.mockResolvedValue([plan])
+  const run = await toRest(user)
+  await user.click(within(run).getByRole('button', { name: /Enviar la serie 1 a Coach/ }))
+  let p = await film(user)
+  // «Atrás» cierra lo que se iba a enviar, no la sesión
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Antes de enviar' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: '¿Salir de la sesión?' })).toBeNull()
+  await user.click(within(run).getByRole('button', { name: /Enviar la serie 1 a Coach/ }))
+  p = await film(user)
+  expect(p.getByText('Press banca')).toBeInTheDocument()
+  expect(p.getByText('Serie 1 · 20 kg')).toBeInTheDocument()
+  // Se acaba el descanso mientras tanto: lo elegido no se pierde
+  await user.click(within(run).getByRole('button', { name: 'Saltar' }))
+  expect(within(run).getByText('Serie 2 de 4')).toBeInTheDocument()
+  await user.type(p.getByRole('textbox'), 'Mira la cadera')
+  await user.click(p.getByRole('button', { name: 'Enviar a Coach' }))
+  await waitFor(() => expect(box.add).toHaveBeenCalledWith(expect.objectContaining({ coach_id: 'k', client_id: 'u1', sender_id: 'u1', body: 'Mira la cadera', state: 'pendiente' })))
+  expect(box.items[0]!.files[0]!.meta).toMatchObject({ kind: 'video', about: { exercise_id: 'x', name: 'Press banca', detail: 'Serie 1 · 20\u00a0kg' } })
+  expect(document.querySelector('.toast')).toHaveTextContent('Enviando el vídeo a Coach')
+  expect(run).toBeInTheDocument()
+  expect(within(run).getByText('Serie 2 de 4')).toBeInTheDocument()
+})
+
+test('si el vídeo no se puede enviar, se dice aunque no se esté en el chat', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([link('k', 'u1')])
+  api.listPlans.mockResolvedValue([plan])
+  const run = await toRest(user)
+  await user.click(within(run).getByRole('button', { name: /Enviar la serie 1/ }))
+  await user.click((await film(user)).getByRole('button', { name: 'Enviar a Coach' }))
+  await waitFor(() => expect(box.items).toHaveLength(1))
+  box.items = [{ ...box.items[0]!, state: 'fallo', why: 'No queda sitio' }]
+  box.tell()
+  expect(document.querySelector('.toast')).toHaveTextContent('No se pudo enviar el vídeo. Míralo en Chat')
+})
+
+test('desde la ficha de un ejercicio se manda un vídeo, con sus kilos en la etiqueta', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([link('k', 'u1')])
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([press])
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Gimnasio' }))
+  await user.click(await screen.findByRole('button', { name: /Press banca/ }))
+  await user.click(within(screen.getByRole('dialog', { name: 'Press banca' })).getByRole('button', { name: 'Enviar un vídeo a Coach' }))
+  // La ficha se cierra: detrás queda la pantalla de donde se venía
+  expect(screen.queryByRole('dialog', { name: 'Press banca' })).toBeNull()
+  expect((await film(user)).getByText('20 kg')).toBeInTheDocument()
+})
+
+test('sin entrenador, o si ya no entrenan juntos, no se ofrece enviar nada', async () => {
+  const user = userEvent.setup()
+  auth.profile = { id: 'u1', display_name: 'Yo', is_coach: false, is_self_coached: true }
+  api.listLinks.mockResolvedValue([link('k', 'u1', 'terminado')])
+  api.listPlans.mockResolvedValue([{ ...plan, owner_id: 'u1' }])
+  const run = await toRest(user)
+  expect(within(run).getByText('Descansa')).toBeInTheDocument()
+  expect(within(run).queryByRole('button', { name: /Enviar/ })).toBeNull()
+  await user.click(within(run).getByRole('button', { name: 'Saltar' }))
+  await user.click(within(run).getByRole('button', { name: 'Cómo se hace' }))
+  expect(screen.queryByRole('button', { name: /Enviar/ })).toBeNull()
+})
+
+test('con dos entrenadores se manda al del plan', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([link('k2', 'u1'), link('k', 'u1')])
+  members.listMembers.mockResolvedValueOnce([{ id: 'k', name: 'Coach' }, { id: 'k2', name: 'Berta' }, { id: 'u1', name: 'Yo' }])
+  api.listPlans.mockResolvedValue([plan])
+  const run = await toRest(user)
+  expect(within(run).getAllByRole('button', { name: /Enviar la serie/ }).map((b) => b.textContent)).toEqual([expect.stringContaining('Coach')])
+})
+
+test('en el chat, los ejercicios de hoy están para decir de cuál es un vídeo', async () => {
+  const user = userEvent.setup()
+  api.listLinks.mockResolvedValue([link('k', 'u1')])
+  api.listPlans.mockResolvedValue([plan])
+  api.getPlan.mockResolvedValue(detail)
+  api.listExercises.mockResolvedValue([press])
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: /^Chat/ }))
+  const list = await screen.findByRole('list', { name: 'Los de hoy' })
+  await waitFor(() => expect(within(list).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['Press banca|20\u00a0kg|4 × 6 · 20 kg · descanso 1′30″']))
 })

@@ -3,9 +3,14 @@ import { exercisePhotoUrl, type Exercise } from '../data/training.ts'
 import { CLIMB_LEVELS, EXERCISE_CATEGORIES, MEASURES, videoSource, videoThumb, type ClimbLevel, type ExerciseCategory, type Measure } from '../lib/training.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { ExerciseAnim } from './anim/ExerciseAnim.tsx'
+import { SendVideo } from './chat/SendVideo.tsx'
 
 /** Ficha de un ejercicio: foto, vídeo de demostración y explicación. */
-export function ExerciseSheet({ exercise: x, onClose, onEdit, children }: { exercise: Exercise; onClose: () => void; onEdit?: () => void; children?: ReactNode }) {
+export function ExerciseSheet({ exercise: x, onClose, onEdit, send, children }: {
+  exercise: Exercise; onClose: () => void; onEdit?: () => void; children?: ReactNode
+  /** Para mandarle un vídeo al entrenador: de quién es el plan y cuántos kilos tocan */
+  send?: { owner: string; detail?: string }
+}) {
   const thumb = x.video_url ? videoThumb(x.video_url) : null
   return (
     <Sheet title={x.name} onClose={onClose}>
@@ -26,6 +31,7 @@ export function ExerciseSheet({ exercise: x, onClose, onEdit, children }: { exer
       {x.evidence && <p className="muted"><strong>Qué dice la evidencia:</strong> {x.evidence}</p>}
       {children}
       <div className="sheet-actions">
+        {send && <SendVideo {...send} exercise={x} onAsk={onClose} />}
         {onEdit && <button type="button" className="secondary" onClick={onEdit}>Editar</button>}
         <button type="button" className="link" onClick={onClose}>Cerrar</button>
       </div>

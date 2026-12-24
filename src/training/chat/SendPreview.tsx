@@ -9,23 +9,25 @@ import { useVideo } from './useVideo.ts'
 import { Viewer } from './Viewer.tsx'
 
 type About = NonNullable<Attachment['about']>
-export type ExerciseChoice = { id?: string; name: string; category: string; detail?: string }
+/** `detail` va en la etiqueta («Serie 2 · 10 kg»); `text`, lo que pide el plan, solo se ve al elegir */
+export type ExerciseChoice = { id?: string; name: string; category: string; detail?: string; text?: string }
 /** `length`: lo que dura el vídeo entero; hasta que se abre no se sabe */
 type Item = ChatFile & { url: string; length?: number }
 
 const MAX_S = 60, FRAMES = 8
-const ON_WALL: ExerciseChoice = { name: 'Un bloque del muro', category: 'escalada' }
+const ON_WALL: ExerciseChoice = { name: 'Un bloque del muro', category: 'escalada', text: 'Escalada' }
+const aboutOf = (x: ExerciseChoice): About => ({ ...(x.id && { exercise_id: x.id }), name: x.name, ...(x.detail && { detail: x.detail }) })
 
 /** Lo que se va a enviar: se recorta, se dice de qué ejercicio es y se comenta. */
 export function SendPreview({ files, name, about: known, exercises, onSend, onClose }: {
   files: ChatFile[]; name: string
   /** De qué ejercicio es, si se viene de él; y los de hoy, para elegir */
-  about?: About; exercises?: ExerciseChoice[]
+  about?: ExerciseChoice; exercises?: ExerciseChoice[]
   onSend: (files: ChatFile[], body: string) => void; onClose: () => void
 }) {
   const [items, setItems] = useState<Item[]>(() => files.map((f) => ({ ...f, url: URL.createObjectURL(f.blob) })))
   const [at, setAt] = useState(0)
-  const [about, setAbout] = useState(known)
+  const [about, setAbout] = useState(known && aboutOf(known))
   const [text, setText] = useState('')
   const [choosing, setChoosing] = useState(false)
   const item = items[at]!, hasVideo = items.some((x) => x.cut)
@@ -49,7 +51,7 @@ export function SendPreview({ files, name, about: known, exercises, onSend, onCl
       ? { blob, cut, meta: { ...meta, ...(length && { seconds: Math.round((cut.to - cut.from) * 10) / 10 }), ...(about && { about }) } }
       : { blob, meta })), plain(text))
   }
-  const pick = (x?: ExerciseChoice) => { setAbout(x && { ...(x.id && { exercise_id: x.id }), name: x.name, ...(x.detail && { detail: x.detail }) }); setChoosing(false) }
+  const pick = (x?: ExerciseChoice) => { setAbout(x && aboutOf(x)); setChoosing(false) }
   return (
     <Viewer label="Antes de enviar" className="w-previa" onClose={close}>
       <header>
@@ -78,8 +80,8 @@ export function SendPreview({ files, name, about: known, exercises, onSend, onCl
       {choosing && (
         <Sheet title="¿De qué ejercicio es?" onClose={() => setChoosing(false)}>
           <ol className="rows ex-rows w-elige">
-            {[...exercises!, ON_WALL].map((x) => (
-              <li key={x.id ?? x.name}><button type="button" className="row" aria-pressed={about?.name === x.name} onClick={() => pick(x)}><Miniature name={x.name} category={x.category} /><span className="row-txt"><b>{x.name}</b>{x.detail && <small>{x.detail}</small>}</span></button></li>
+            {[...exercises!, ON_WALL].map((x, i) => (
+              <li key={i}><button type="button" className="row" aria-pressed={about?.name === x.name} onClick={() => pick(x)}><Miniature name={x.name} category={x.category} /><span className="row-txt"><b>{x.name}</b>{(x.text ?? x.detail) && <small>{x.text ?? x.detail}</small>}</span></button></li>
             ))}
           </ol>
           <button type="button" className="link centro" onClick={() => pick()}>De ninguno</button>

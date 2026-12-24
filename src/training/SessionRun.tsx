@@ -3,11 +3,12 @@ import { getAthlete, listWallProblems, type Athlete, type Exercise, type Exercis
 import { FONT_GRADES } from '../lib/grades.ts'
 import { swapFor, type Opinion } from '../lib/onboarding.ts'
 import { suggestLoad } from '../lib/progression.ts'
-import { amount, askedFor, kilosFor, loadFor, sessionEffort, sessionWins, weekCount } from '../lib/session.ts'
+import { amount, askedFor, kilosFor, kilosText, loadFor, sessionEffort, sessionWins, weekCount } from '../lib/session.ts'
 import { gradeRange, latestMark, type PlannedDay, MEASURE_UNIT, prescriptionText, SESSION_SECTIONS, shortDate, exercisesOf, timerSteps, wallProblemsFor, type WallProblem } from '../lib/training.ts'
 import { AscentSheet } from '../problems/AscentSheet.tsx'
 import { LiveFigure } from './anim/ExerciseAnim.tsx'
 import { Miniature } from './anim/Miniature.tsx'
+import { SendVideo } from './chat/SendVideo.tsx'
 import { ExerciseSheet } from './ExerciseSheet.tsx'
 import { MarkInput } from './MarkInput.tsx'
 import { pendingSessions } from './pendingSessions.ts'
@@ -262,7 +263,7 @@ export function SessionRun({ day, days, detail, exercises, marks, log, today, on
   // «Atrás» (gesto, botón o Escape) no saca de la sesión sin preguntar; con una hoja encima, la cierra a ella
   const [asking, setAsking] = useState(false)
   useEffect(() => {
-    const back = () => { if (document.querySelector('.sheet')) return; if (touched) setAsking(true); else onClose() }
+    const back = () => { if (document.querySelector('.sheet, .w-visor')) return; if (touched) setAsking(true); else onClose() }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back() }
     window.addEventListener('keydown', onKey)
     const Ctor = (window as unknown as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher
@@ -370,6 +371,7 @@ export function SessionRun({ day, days, detail, exercises, marks, log, today, on
           <Timer steps={timerSteps(se, !x.is_test && Boolean(nextOne))} sets={se.sets ?? 1} reps={se.work_s && se.rest_s ? se.reps ?? 1 : 1} verb={x.category === 'dedos' ? 'Cuelga' : 'Trabaja'}
             name={x.name} facts={facts(se)} howto={howto} wall={wallButton} finished={finished.includes(se.id)}
             figure={(hidden) => <LiveFigure name={x.name} category={x.category} hidden={hidden}><button type="button" className="round" aria-label="Cómo se hace" onClick={() => setInfo(x)}>i</button></LiveFigure>}
+            send={(serie) => <SendVideo owner={detail.plan.owner_id} exercise={x} serie={serie} detail={kilosText(se, before, tipFor(se)?.kg)} />}
             after={nextX && <div className="luego"><Miniature name={nextX.name} category={nextX.category} /><span><small>Luego</small><b>{nextX.name}</b><small>{facts(nextOne)}</small></span></div>}
             end={ending(se, x)} onOver={() => finish(se)} onProgress={(f) => setProgress((old) => ({ ...old, [se.id]: f }))} />
           {onWall && <Sheet title={x.name} x onClose={() => setOnWall(false)}>{wallList}</Sheet>}
@@ -399,7 +401,7 @@ export function SessionRun({ day, days, detail, exercises, marks, log, today, on
         </Sheet>
       )}
       {info && se && (
-        <ExerciseSheet exercise={info} onClose={() => setInfo(null)}>
+        <ExerciseSheet exercise={info} send={{ owner: detail.plan.owner_id, detail: kilosText(se, before, tipFor(se)?.kg) }} onClose={() => setInfo(null)}>
           <div className="row-buttons">
             {i > 0 && <button type="button" className="secondary" onClick={() => goTo(i - 1)}>Ejercicio anterior</button>}
             <button type="button" className="secondary" onClick={() => { setInfo(null); finish(se); setRound(round + 1) }}>Dar por terminado</button>

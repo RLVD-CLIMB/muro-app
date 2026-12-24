@@ -150,7 +150,7 @@
 .w-sobre.mio .w-menu { transform-origin: 80% 0; }
 
 /* Ver a pantalla completa */
-.w-visor { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: #0b0807; color: #fff; --text: #fff; --muted: #b9b2af; --glass: rgba(70,60,57,.55); --edge: rgba(255,255,255,.2); --sep: rgba(255,255,255,.12); --fill: #3a312e; --accent: #ff7a3d; --on-accent: #1a0d06; --accent-text: #ff9a68; }
+.w-visor { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; background: #0b0807; color: #fff; --text: #fff; --muted: #b9b2af; --glass: rgba(70,60,57,.55); --edge: rgba(255,255,255,.2); --sep: rgba(255,255,255,.12); --fill: #3a312e; --accent: #ff7a3d; --on-accent: #1a0d06; --accent-text: #ff9a68; }
 .w-visor > header { flex: none; display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; }
 .w-chat .sheet .muted { font-size: .9375rem; }
 /* La cabecera ya dice que no hay conexión: el aviso de la app la taparía */
@@ -221,3 +221,12 @@ body:has(.w-chat) .offline-banner:not(.refused) { display: none; }
 .w-nada { margin: 20px 16px; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) { .w-chat * { animation: none !important; } .w-redondo, .w-suelto { transition: none; } }
+
+/* ── Desde el entreno: mandar la serie en el descanso, o un vídeo desde la ficha ── */
+.session-run .w-manda { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 66px; padding: 8px 20px; border-radius: 26px; background: rgba(255,255,255,.17); color: #fff; text-align: left; }
+.w-manda span { display: grid; line-height: 1.25; }
+.w-manda b { font-size: 1.0625rem; }
+.w-manda small { opacity: .88; font-weight: 400; font-size: .875rem; }
+.sheet-actions .w-ico { margin-right: 8px; vertical-align: -5px; }
+/* En un móvil muy bajo, la «i» quedaría debajo de los números */
+@media (max-height: 600px) { .pl.rest:has(.w-manda) .esc .round { display: none; } }

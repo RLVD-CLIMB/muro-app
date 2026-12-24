@@ -25,6 +25,16 @@ export function loadFor(ask: Load, marks: Mark[], tip?: number | null): number |
   const test = ask.load_pct != null && ask.test_exercise_id ? latestMark(marks, ask.test_exercise_id) : null
   return tip ?? (test ? loadFromTest(ask.load_pct!, test.value) : ask.load_kg)
 }
+/** Lo mismo, dicho: «10 kg». Sin peso, nada. */
+export function kilosText(ask: Load, marks: Mark[], tip?: number | null): string | undefined {
+  const kg = loadFor(ask, marks, tip)
+  return kg == null ? undefined : amount('kg', kg)
+}
+/** Lo que pide el plan. Con un test hecho, la carga se dice en kilos y no en tanto por ciento. */
+export function asksText(ask: Prescription & Load, marks: Mark[]): string {
+  const test = ask.load_pct != null && ask.test_exercise_id ? latestMark(marks, ask.test_exercise_id) : null
+  return prescriptionText(test ? { ...ask, load_pct: null, load_kg: loadFromTest(ask.load_pct!, test.value) } : ask)
+}
 /** Los kilos que ya salen puestos al acabar: los que tocaban o, si el plan no pide, los de la última vez. En un test, nada: sería inventar la marca. */
 export const kilosFor = (ask: Load, x: Measured, marks: Mark[], tip?: number | null): number | null =>
   x.is_test || x.measure !== 'kg' ? null : loadFor(ask, marks, tip) ?? latestMark(marks, x.id)?.value ?? null

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { deleteMessage, editMessage, getMessages, listMessages, listReads, markRead, outbox, PAGE, reactMessage, watchChat, type Doing } from '../../data/chat.ts'
 import { chatMediaUrls } from '../../data/chatMedia.ts'
-import type { Outbox, Outgoing } from '../../data/outbox.ts'
+import { newMessage, type Outbox, type Outgoing } from '../../data/outbox.ts'
 import { expired, type Attachment, type Message } from '../../lib/chat.ts'
 import { toast } from '../../ui/toast.ts'
 
@@ -146,8 +146,8 @@ export function useConversation(coach: string, client: string, me: string, onRea
     find: (id: string | null) => (id ? all.find((m) => m.id === id) ?? quoted[id] : undefined),
     reload: () => again.current(),
     typing: (what: Doing) => live.current?.typing(what),
-    send(x: Partial<Pick<Outgoing, 'body' | 'reply_to' | 'session_log_id' | 'files'>>) {
-      const o: Outgoing = { id: crypto.randomUUID(), coach_id: coach, client_id: client, sender_id: me, session_log_id: null, body: '', reply_to: null, at_second: null, files: [], created_at: new Date().toISOString(), state: 'pendiente', ...x }
+    send(x: Parameters<typeof newMessage>[3]) {
+      const o = newMessage(coach, client, me, x)
       if (box.current) box.current.add(o)
       else void outbox(me).then((b) => b.add(o))
     },

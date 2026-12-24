@@ -13,6 +13,10 @@ export type Outgoing = {
   /** Cuánto lleva, de 0 a 1, y por qué no se pudo, si la persona puede hacer algo */
   progress?: number; why?: string
 }
+/** Un mensaje por enviar. El identificador nace aquí */
+export const newMessage = (coach_id: string, client_id: string, sender_id: string, x: Partial<Pick<Outgoing, 'body' | 'reply_to' | 'session_log_id' | 'files'>>): Outgoing => ({
+  id: crypto.randomUUID(), coach_id, client_id, sender_id, session_log_id: null, body: '', reply_to: null, at_second: null, files: [], created_at: new Date().toISOString(), state: 'pendiente', ...x,
+})
 /** Quien envía cuenta cuánto lleva, y deja aquí los archivos ya reducidos */
 export type Note = (x: Partial<Pick<Outgoing, 'progress' | 'files'>>) => void
 /** Con un motivo que la persona puede entender y arreglar */

@@ -26,7 +26,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
 }) {
   const { details, logs, marks, exercises, error, reload, refresh, allDays, logOf, move } = useTrainingData(plans, clientId)
   const [running, setRunning] = useState<PlannedDay | null>(null)
-  const [open, setOpen] = useState<Exercise | null>(null)
+  const [open, setOpen] = useState<{ x: Exercise; send: { owner: string; detail?: string } } | null>(null)
   /** La fecha cuyos ejercicios se están mirando */
   const [list, setList] = useBackable('ejercicios')
   const [gone, setGone] = useState(dropped)
@@ -76,7 +76,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
       {error && <p role="alert" className="error">{error}</p>}
       {list && on(list).map((s) => (
         <SessionPreview key={s.session.id} day={s} detail={detailOf(s)} exercises={exercises} marks={marks} level={level}
-          log={logOf(s)} go={logOf(s)?.partial ? 'Continuar' : 'Empezar'} backText="Hoy" onBack={() => setList(null)} onOpen={setOpen}
+          log={logOf(s)} go={logOf(s)?.partial ? 'Continuar' : 'Empezar'} backText="Hoy" onBack={() => setList(null)} onOpen={(x, kilos) => setOpen({ x, send: { owner: detailOf(s).plan.owner_id, detail: kilos } })}
           onStart={() => setRunning(s)} weekDays={weekDays} onMove={(to) => { void move(detailOf(s).plan.id, s, to); if (on(list).length === 1) setList(null) }} />
       ))}
       {!list && (
@@ -142,7 +142,7 @@ export function Today({ plans, clientId, today, level, onDay, onReplaced }: {
 
       {moving && <MoveSheet title={moving.session.title} from={moving.date} days={Array.from({ length: 7 }, (_, i) => addDays(today, i))}
         onMove={(to) => void move(detailOf(moving).plan.id, moving, to)} onClose={() => setMoving(null)} />}
-      {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
+      {open && <ExerciseSheet exercise={open.x} send={open.send} onClose={() => setOpen(null)} />}
       {running && <SessionRun day={running} days={allDays} detail={detailOf(running)} exercises={exercises} marks={marks} log={logOf(running)} today={today}
         onClose={() => setRunning(null)} onSaved={() => { setRunning(null); reload() }} />}
     </section>

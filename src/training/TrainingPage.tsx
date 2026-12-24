@@ -12,8 +12,9 @@ import { Guide } from '../ui/Guide.tsx'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
 import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { longDate } from './Calendar.tsx'
-import { Conversation } from './chat/Conversation.tsx'
+import { ClientChat } from './chat/ClientChat.tsx'
 import { Conversations, type Talk } from './chat/Conversations.tsx'
+import { SendProvider } from './chat/SendVideo.tsx'
 import { useBack } from './chat/useBack.ts'
 import { initials } from '../lib/initials.ts'
 import { Clients } from './Clients.tsx'
@@ -116,7 +117,8 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   useEffect(() => { void refreshProfile() }, [])
 
   const myPlans = useMemo(() => (data ? plansFor(data, me) : []), [data, me])
-  const myCoaches = data?.links.filter((l) => l.client_id === me && l.status === 'activo').map((l) => l.coach_id) ?? []
+  const coaches = useMemo(() => data?.links.filter((l) => l.client_id === me && l.status === 'activo').map((l) => ({ id: l.coach_id, name: data.names.get(l.coach_id) ?? 'tu entrenador' })) ?? [], [data, me])
+  const myCoaches = coaches.map((c) => c.id)
   // Con quien ya no se entrena, el chat se queda para leer si llegaron a escribirse
   const past = data?.links.filter((l) => l.client_id === me && l.status === 'terminado').map((l) => l.coach_id).join() ?? ''
   const [written, setWritten] = useState<string[]>([])
@@ -183,77 +185,79 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   if (open) {
     return (
       <main className="narrow training">
-        <Conversation key={open.coach_id} coachId={open.coach_id} clientId={me} me={me} name={open.name} subtitle={open.ended ? 'Ya no entrenáis juntos' : 'Tu entrenador'} readOnly={open.ended}
+        <ClientChat key={open.coach_id} plans={myPlans} today={today} coachId={open.coach_id} clientId={me} me={me} name={open.name} subtitle={open.ended ? 'Ya no entrenáis juntos' : 'Tu entrenador'} readOnly={open.ended}
           others={people(fromCoach.filter((m) => m.coach_id !== open.coach_id))} onRead={readUnread} onBack={() => goBack(myTalks.length > 1 ? '/entreno?tab=entrenador' : '/entreno?tab=hoy')} />
       </main>
     )
   }
   return (
-    <main className="narrow training">
-      {!own && <h1>{data ? title : 'Entreno'}</h1>}
-      {!own && data && subtitle && <p className="muted page-sub">{subtitle}</p>}
-      {/* Como en la maqueta: a la altura del título. En «Plan» ese hueco es del lápiz */}
-      {!own && current !== 'plan' && !editing && <ProfileButton />}
-      {!own && mode}
-      {data && (coach || trains || invites.length > 0) && <ConsentBanner />}
-      {error && <p role="alert" className="error">{error}</p>}
-      {!data && !error && <p className="muted" aria-busy="true">Cargando…</p>}
-      {invites.length > 0 && (
-        <section className="card" aria-label="Invitaciones">
-          {invites.map((l) => (
-            <div key={l.coach_id} className="invite">
-              <p className="invite-who">
-                <span className="av" aria-hidden="true">{initials(data!.names.get(l.coach_id) ?? 'E')}</span>
-                <span><strong>{data!.names.get(l.coach_id) ?? 'Un entrenador'}</strong> quiere entrenarte. Verá tus marcas y comentarios.</span>
-              </p>
-              <div className="row-buttons">
-                <button type="button" onClick={() => answer(l.coach_id, true)}>Aceptar</button>
-                <button type="button" className="secondary" onClick={() => answer(l.coach_id, false)}>Rechazar</button>
+    <SendProvider me={me} coaches={coaches}>
+      <main className="narrow training">
+        {!own && <h1>{data ? title : 'Entreno'}</h1>}
+        {!own && data && subtitle && <p className="muted page-sub">{subtitle}</p>}
+        {/* Como en la maqueta: a la altura del título. En «Plan» ese hueco es del lápiz */}
+        {!own && current !== 'plan' && !editing && <ProfileButton />}
+        {!own && mode}
+        {data && (coach || trains || invites.length > 0) && <ConsentBanner />}
+        {error && <p role="alert" className="error">{error}</p>}
+        {!data && !error && <p className="muted" aria-busy="true">Cargando…</p>}
+        {invites.length > 0 && (
+          <section className="card" aria-label="Invitaciones">
+            {invites.map((l) => (
+              <div key={l.coach_id} className="invite">
+                <p className="invite-who">
+                  <span className="av" aria-hidden="true">{initials(data!.names.get(l.coach_id) ?? 'E')}</span>
+                  <span><strong>{data!.names.get(l.coach_id) ?? 'Un entrenador'}</strong> quiere entrenarte. Verá tus marcas y comentarios.</span>
+                </p>
+                <div className="row-buttons">
+                  <button type="button" onClick={() => answer(l.coach_id, true)}>Aceptar</button>
+                  <button type="button" className="secondary" onClick={() => answer(l.coach_id, false)}>Rechazar</button>
+                </div>
               </div>
-            </div>
-          ))}
-        </section>
-      )}
-      {data && !inClients && myCoaches.length > 0 && <PendingQuestionnaires me={me} names={data.names} />}
-      {data && !current && <Intro name={profile!.display_name} />}
-      {editing && (
-        <div className="seg" role="group" aria-label="Qué editar">
-          <button type="button" aria-pressed={current === 'planes'} onClick={() => setTab('planes')}>Planes</button>
-          <button type="button" aria-pressed={current === 'biblioteca'} onClick={() => setTab('biblioteca')}>Ejercicios</button>
-        </div>
-      )}
-      {starting && <Onboarding me={me} today={today} onDone={() => { void load(); go('hoy') }} />}
-      {data && current === 'hoy' && !starting && <Today plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null}
-        onDay={(d) => { setPlanDay(d); setTab('plan') }} onReplaced={() => { void load() }} />}
-      {data && current === 'plan' && !starting && <MyPlan plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null} start={planDay} onReplaced={() => { void load() }}
-        onEdit={planner ? () => setTab('planes') : undefined} />}
-      {data && current === 'marcas' && <MyMarks clientId={me} today={today} />}
-      {data && (current === 'marcas' || (current === 'hoy' && !starting)) && <ClimbList key={current} clientId={me} today={today} />}
-      {data && current === 'entrenador' && <Conversations talks={myTalks} me={me} unread={fromCoach} />}
-      {data && current === 'mensajes' && <Conversations me={me} unread={fromClients}
-        talks={data.links.filter((l) => l.coach_id === me && l.status !== 'invitado').map((l) => talk(me, l.client_id, l.status === 'terminado'))} />}
-      {data && current === 'resumen' && <CoachHome data={data} me={me} unread={fromClients} today={today} view={view} mode={mode} />}
-      {data && current === 'clientes' && (view === 'cuestionarios' ? <CoachQuestionnaires />
-        : view === 'grupos' ? <Groups data={data} me={me} onChange={load} />
-        : <Clients mode={mode} data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />)}
-      {data && coach && current === 'planes' && <CoachPlans key={next} data={data} me={me} today={today} view={view} person={next} mode={mode} onChange={load} />}
-      {data && !coach && current === 'planes' && asking && <Onboarding me={me} today={today} onCancel={() => setAsking(false)} onDone={() => { setAsking(false); void load(); go('plan') }} />}
-      {data && !coach && current === 'planes' && !asking && (
-        <>
-          <button type="button" className="today-go" onClick={() => setAsking(true)}>Prepárame un plan con unas preguntas</button>
-          <h2 className="planes-h">Mis planes</h2>
-          <PlansList data={data} me={me} />
-          <h2 className="planes-h">Empezar con una plantilla</h2>
-          <p className="goal-pills">
-            {(['dedos', 'gimnasio', 'resistencia', 'movilidad'] as const).map((k) => <span key={k} {...kindProps(k)}>{k === 'gimnasio' ? 'Fuerza' : kindLabel(k)}</span>)}
-          </p>
-          <Templates clientId={me} today={today} />
-        </>
-      )}
-      {data && current === 'biblioteca' && <Library me={me} />}
-      {data && current === 'hoy' && <Guide key="atleta" screen="atleta" />}
-      {data && current === 'resumen' && !view && <Guide key="entrenador" screen="entrenador" />}
-      {data && current ? <TrainingBar items={bar} current={editing ? 'plan' : current} onChange={go} badges={badges} /> : <TabBar />}
-    </main>
+            ))}
+          </section>
+        )}
+        {data && !inClients && myCoaches.length > 0 && <PendingQuestionnaires me={me} names={data.names} />}
+        {data && !current && <Intro name={profile!.display_name} />}
+        {editing && (
+          <div className="seg" role="group" aria-label="Qué editar">
+            <button type="button" aria-pressed={current === 'planes'} onClick={() => setTab('planes')}>Planes</button>
+            <button type="button" aria-pressed={current === 'biblioteca'} onClick={() => setTab('biblioteca')}>Ejercicios</button>
+          </div>
+        )}
+        {starting && <Onboarding me={me} today={today} onDone={() => { void load(); go('hoy') }} />}
+        {data && current === 'hoy' && !starting && <Today plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null}
+          onDay={(d) => { setPlanDay(d); setTab('plan') }} onReplaced={() => { void load() }} />}
+        {data && current === 'plan' && !starting && <MyPlan plans={myPlans} clientId={me} today={today} level={profile!.climb_level ?? null} start={planDay} onReplaced={() => { void load() }}
+          onEdit={planner ? () => setTab('planes') : undefined} />}
+        {data && current === 'marcas' && <MyMarks clientId={me} today={today} />}
+        {data && (current === 'marcas' || (current === 'hoy' && !starting)) && <ClimbList key={current} clientId={me} today={today} />}
+        {data && current === 'entrenador' && <Conversations talks={myTalks} me={me} unread={fromCoach} />}
+        {data && current === 'mensajes' && <Conversations me={me} unread={fromClients}
+          talks={data.links.filter((l) => l.coach_id === me && l.status !== 'invitado').map((l) => talk(me, l.client_id, l.status === 'terminado'))} />}
+        {data && current === 'resumen' && <CoachHome data={data} me={me} unread={fromClients} today={today} view={view} mode={mode} />}
+        {data && current === 'clientes' && (view === 'cuestionarios' ? <CoachQuestionnaires />
+          : view === 'grupos' ? <Groups data={data} me={me} onChange={load} />
+          : <Clients mode={mode} data={data} me={me} onChange={load} today={today} unread={fromClients.map((m) => m.client_id)} />)}
+        {data && coach && current === 'planes' && <CoachPlans key={next} data={data} me={me} today={today} view={view} person={next} mode={mode} onChange={load} />}
+        {data && !coach && current === 'planes' && asking && <Onboarding me={me} today={today} onCancel={() => setAsking(false)} onDone={() => { setAsking(false); void load(); go('plan') }} />}
+        {data && !coach && current === 'planes' && !asking && (
+          <>
+            <button type="button" className="today-go" onClick={() => setAsking(true)}>Prepárame un plan con unas preguntas</button>
+            <h2 className="planes-h">Mis planes</h2>
+            <PlansList data={data} me={me} />
+            <h2 className="planes-h">Empezar con una plantilla</h2>
+            <p className="goal-pills">
+              {(['dedos', 'gimnasio', 'resistencia', 'movilidad'] as const).map((k) => <span key={k} {...kindProps(k)}>{k === 'gimnasio' ? 'Fuerza' : kindLabel(k)}</span>)}
+            </p>
+            <Templates clientId={me} today={today} />
+          </>
+        )}
+        {data && current === 'biblioteca' && <Library me={me} />}
+        {data && current === 'hoy' && <Guide key="atleta" screen="atleta" />}
+        {data && current === 'resumen' && !view && <Guide key="entrenador" screen="entrenador" />}
+        {data && current ? <TrainingBar items={bar} current={editing ? 'plan' : current} onChange={go} badges={badges} /> : <TabBar />}
+      </main>
+    </SendProvider>
   )
 }

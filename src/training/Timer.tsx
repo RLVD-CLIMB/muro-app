@@ -68,7 +68,7 @@ const Ending = ({ render, ...t }: Ended & { render: (t: Ended) => ReactNode }) =
  * Un ejercicio de principio a fin: trabajo, descansos y series, con sonido, vibración y la pantalla encendida.
  * El nombre, el escenario (la figura o el reloj), la serie y los botones están siempre en el mismo sitio.
  */
-export function Timer({ steps, sets, reps, verb = 'Trabaja', name, facts, howto, wall, figure, after, finished = false, end, onOver, onProgress }: {
+export function Timer({ steps, sets, reps, verb = 'Trabaja', name, facts, howto, wall, figure, send, after, finished = false, end, onOver, onProgress }: {
   /** Sin pasos (el plan no dice series ni tiempo) se marca como hecho y ya está. */
   steps: TimerStep[]; sets: number; reps: number
   /** La orden en grande mientras trabaja («Cuelga»), lo que toca en una línea y cómo se hace. */
@@ -77,6 +77,8 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, facts, howto,
   wall?: ReactNode
   /** La figura del ejercicio; se esconde mientras manda el reloj. */
   figure?: (hidden: boolean) => ReactNode
+  /** En el descanso entre series: mandar la que se acaba de hacer. */
+  send?: (set: number) => ReactNode
   /** Lo que viene luego: sale en el último descanso, encima de la pregunta (`end`). */
   after?: ReactNode; end?: (t: Ended) => ReactNode
   /** Ya estaba acabado: se abre en la pregunta. */
@@ -224,6 +226,7 @@ export function Timer({ steps, sets, reps, verb = 'Trabaja', name, facts, howto,
         {figure?.(digits)}
         {digits && <p key={prep ?? (soon ? left : 'run')} role="timer" aria-label={prep !== null ? 'Empieza en' : undefined} aria-live="off" className={`digits${soon ? ' beat' : ''}`}>{prep ?? clock(left)}</p>}
       </div>
+      {started && step?.kind === 'setRest' && send?.(step.set)}
       <div className="serie">
         {step && (
           <>

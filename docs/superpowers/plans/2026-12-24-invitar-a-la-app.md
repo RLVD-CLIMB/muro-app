@@ -53,3 +53,9 @@ Sonnet 1 y 2 a la vez: comparten solo los nombres de este plan. Ninguno hace com
 6. Documentar como publicado, limpiar `dev-demo` salvo `maqueta-*` y actualizar la memoria.
 
 **Si algo falla o no cuadra, no se publica:** se deja guardado en la rama y se cuenta.
+
+## 5. Convivencia con el carril Entreno (aviso suyo del 2026-12-24)
+- Suyas y reservadas: migración `20270122100000` y prueba 560. Las de aquí siguen en `202701201xxxxx` y la prueba 530.
+- En la base **de pruebas** aplican `20270119100000`, `20270119110000` y `20270122100000`. Antes de ensayar, mirar cuáles constan ya: las que estén no se incluyen en el ensayo (antes hacía falta añadir las dos del chat).
+- Si alguna suya ya consta en la base real por delante de las nuestras, `db push` pedirá `--include-all`: comprobar con `lista` que solo entran las de esta rama. Nunca `migration repair`.
+- Adelantan `rediseno` en GitHub: no usarla sin `git fetch`.

@@ -11,6 +11,7 @@ import { listClimbs, listMySets, savePreferences } from '../data/community.ts'
 import { siteWalls } from '../data/currentSite.ts'
 import { listGradePoints } from '../data/gradePoints.ts'
 import { restartGuide } from '../data/guide.ts'
+import { asksManager, setAsksManager } from '../data/siteRequests.ts'
 import { listSites } from '../data/sites.ts'
 import { listPublishedWalls } from '../data/wallsApi.ts'
 import { gradeLabel } from '../lib/grades.ts'
@@ -27,6 +28,7 @@ import { setAppMuted, setVibration, useAppMuted, useVibration } from '../lib/sou
 import { PushToggle } from './PushToggle.tsx'
 import { SizeSlider } from './SizeSlider.tsx'
 import { MySiteRow } from '../sites/MySiteRow.tsx'
+import { SiteIcon } from '../ui/SiteIcon.tsx'
 
 const ICONS = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6" /></>,
@@ -43,6 +45,25 @@ type IconName = keyof typeof ICONS
 const Ico = ({ name, className = 'ico' }: { name: IconName; className?: string }) => (
   <span className={className}><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg></span>
 )
+
+/** Solo el administrador principal: si quien pide un rocódromo dice si lo lleva. Apagado, los lleva todos él. */
+function AskManager({ onError }: { onError: (message: string | null) => void }) {
+  const [on, setOn] = useState<boolean | null>(null)
+  useEffect(() => { asksManager().then(setOn, () => {}) }, [])
+  if (on === null) return null
+  async function toggle() {
+    onError(null)
+    setOn(!on)
+    try { await setAsksManager(!on) } catch (e) { setOn(on); onError((e as Error).message) }
+  }
+  return (
+    <div className="hide-row ranking-row dos">
+      <span className="ico acc"><SiteIcon /></span>
+      <span>Preguntar «¿Lo llevas tú?»<small className="muted">{on ? 'Quien pide un rocódromo lo dice' : 'Ahora los llevas todos tú'}</small></span>
+      <button type="button" role="switch" className="switch" aria-checked={on} aria-label="Preguntar «¿Lo llevas tú?»" onClick={toggle} />
+    </div>
+  )
+}
 
 /** Un apartado plegado del perfil, para que no esté todo a la vista. */
 function Group({ icon, title, sub, val, children }: { icon: IconName; title: string; sub?: string; val?: number; children: ReactNode }) {
@@ -223,6 +244,7 @@ export function ProfilePage() {
           <TrainingConsent />
         </Group>
         {profile.is_admin && <Link className="menu-link" to="/admin"><Ico name="shield" className="ico acc" /><span className="txt">Administración</span><b className="chev" aria-hidden="true">›</b></Link>}
+        {profile.is_owner && <AskManager onError={setError} />}
         {!profile.is_admin && <MySiteRow userId={profile.id} />}
         <section aria-label="Cuenta">
           <button type="button" className="menu-link danger" onClick={leave}><Ico name="exit" /><span className="txt">Cerrar sesión</span></button>

@@ -40,9 +40,9 @@ export type Database = {
   public: {
     Tables: {
       site_requests: {
-        Row: { created_at: string; decided_at: string | null; id: string; kind: string; name: string; note: string | null; site_id: string | null; state: string; user_id: string }
-        Insert: { created_at?: string; decided_at?: string | null; id: string; kind?: string; name: string; note?: string | null; site_id?: string | null; state?: string; user_id: string }
-        Update: { created_at?: string; decided_at?: string | null; id?: string; kind?: string; name?: string; note?: string | null; site_id?: string | null; state?: string; user_id?: string }
+        Row: { created_at: string; decided_at: string | null; id: string; kind: string; name: string; note: string | null; runs_it: boolean; site_id: string | null; state: string; thumb: string | null; user_id: string }
+        Insert: { created_at?: string; decided_at?: string | null; id: string; kind?: string; name: string; note?: string | null; runs_it?: boolean; site_id?: string | null; state?: string; thumb?: string | null; user_id: string }
+        Update: { created_at?: string; decided_at?: string | null; id?: string; kind?: string; name?: string; note?: string | null; runs_it?: boolean; site_id?: string | null; state?: string; thumb?: string | null; user_id?: string }
         Relationships: []
       }
       site_request_photos: {
@@ -429,6 +429,7 @@ export type Database = {
       }
       group_settings: {
         Row: {
+          ask_site_manager: boolean
           attempts_window_start: string | null
           failed_attempts: number
           id: number
@@ -437,6 +438,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ask_site_manager?: boolean
           attempts_window_start?: string | null
           failed_attempts?: number
           id?: number
@@ -444,6 +446,7 @@ export type Database = {
           require_code?: boolean
         }
         Update: {
+          ask_site_manager?: boolean
           attempts_window_start?: string | null
           failed_attempts?: number
           id?: number
@@ -1406,7 +1409,7 @@ export type Database = {
       }
       redeem_wall_code: { Args: { code: string }; Returns: Json }
       rotate_wall_code: { Args: { v: string }; Returns: string }
-      request_site: { Args: { id: string; name: string; kind: string; lat: number; lng: number; photos: string[] }; Returns: string }
+      request_site: { Args: { id: string; name: string; kind: string; lat: number; lng: number; photos: string[]; runs_it?: boolean; thumb?: string }; Returns: string }
       replace_request_photo: { Args: { r: string; old: string; new: string }; Returns: undefined }
       withdraw_site_request: { Args: { r: string }; Returns: string[] }
       approve_site_request: { Args: { r: string }; Returns: undefined }
@@ -1436,6 +1439,8 @@ export type Database = {
         Args: { accept: boolean; coach: string }
         Returns: undefined
       }
+      ask_site_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
+      set_ask_site_manager: { Args: { value: boolean }; Returns: undefined }
       code_required: { Args: Record<PropertyKey, never>; Returns: boolean }
       set_code_required: { Args: { value: boolean }; Returns: undefined }
       rotate_invite_code: { Args: Record<PropertyKey, never>; Returns: string }

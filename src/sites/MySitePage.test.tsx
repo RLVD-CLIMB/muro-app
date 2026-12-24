@@ -1,29 +1,31 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 const m = vi.hoisted(() => ({
-  myRequest: vi.fn(), sendSiteRequest: vi.fn(), replacePhoto: vi.fn(), withdrawRequest: vi.fn(async (..._a: unknown[]) => {}), listMySites: vi.fn(), requestPhoto: vi.fn(),
+  listMyRequests: vi.fn(), sitesInApp: vi.fn(), getRequest: vi.fn(), asksManager: vi.fn(), getPlans: vi.fn(), thumbnail: vi.fn(), sendSiteRequest: vi.fn(), replacePhoto: vi.fn(), withdrawRequest: vi.fn(async (..._a: unknown[]) => {}), listMySites: vi.fn(), requestPhoto: vi.fn(),
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'u1', is_admin: false } }) }))
 vi.mock('../data/siteAdmin.ts', () => ({ listMySites: m.listMySites }))
-vi.mock('../data/subscriptions.ts', () => ({ getPlans: async () => ['basica'] }))
-vi.mock('../data/siteRequests.ts', () => ({ MAX_REQUEST_PHOTOS: 6, myRequest: m.myRequest, sendSiteRequest: m.sendSiteRequest, replacePhoto: m.replacePhoto, withdrawRequest: m.withdrawRequest }))
-vi.mock('../lib/image/requestPhoto.ts', () => ({ requestPhoto: m.requestPhoto }))
+vi.mock('../data/subscriptions.ts', () => ({ getPlans: m.getPlans }))
+vi.mock('../data/siteRequests.ts', () => ({ MAX_REQUEST_PHOTOS: 6, listMyRequests: m.listMyRequests, sitesInApp: m.sitesInApp, getRequest: m.getRequest, asksManager: m.asksManager, sendSiteRequest: m.sendSiteRequest, replacePhoto: m.replacePhoto, withdrawRequest: m.withdrawRequest }))
+vi.mock('../lib/image/requestPhoto.ts', () => ({ requestPhoto: m.requestPhoto, thumbnail: m.thumbnail }))
 vi.mock('../admin/SiteMap.tsx', () => ({ default: ({ onPick }: { onPick: (p: { lat: number; lng: number }) => void }) => <button type="button" onClick={() => onPick({ lat: 1, lng: 2 })}>Mapa</button> }))
 vi.mock('../ui/TabBar.tsx', () => ({ TabBar: () => null }))
 const { MySitePage } = await import('./MySitePage.tsx')
 
+const Where = () => <output data-testid="ruta">{useLocation().pathname}</output>
 const open = (path = '/mi-rocodromo') => render(
   <MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/mi-rocodromo" element={<MySitePage />} /><Route path="/admin/paredes/:id" element={<p>Mi carpeta</p>} /></Routes>
+    <Routes><Route path="/mi-rocodromo/:id?" element={<MySitePage />} /><Route path="/admin/paredes/:id" element={<p>Mi carpeta</p>} /></Routes><Where />
   </MemoryRouter>,
 )
 const photo = (n: number, issue: string | null = null) => ({ path: `u1/r1/${n}.jpg`, position: n, issue, url: `https://f.test/${n}` })
 const request = (over: object = {}) => ({
   id: 'r1', siteId: 's1', userId: 'u1', name: 'Roco nuevo', kind: 'rocodromo', state: 'pendiente', note: null,
-  createdAt: '2026-12-23T10:00:00Z', decidedAt: null, photos: [photo(1), photo(2), photo(3)], ...over,
+  createdAt: '2026-12-23T10:00:00Z', decidedAt: null, runsIt: false, photos: [photo(1), photo(2), photo(3)], ...over,
 })
+const row = (id: string, state: string, over: object = {}) => ({ id, siteId: `s-${id}`, name: `Roco ${id}`, state, note: null, createdAt: '2026-12-23T10:00:00Z', thumb: null, bad: [], inApp: false, ...over })
 const jpg = (name: string) => new File(['x'], name, { type: 'image/jpeg' })
 
 beforeEach(() => {
@@ -31,7 +33,12 @@ beforeEach(() => {
   URL.createObjectURL = () => 'blob:x'
   URL.revokeObjectURL = () => {}
   m.listMySites.mockResolvedValue([])
-  m.myRequest.mockResolvedValue(null)
+  m.listMyRequests.mockResolvedValue([])
+  m.getRequest.mockResolvedValue(null)
+  m.sitesInApp.mockResolvedValue(new Set())
+  m.asksManager.mockResolvedValue(false)
+  m.getPlans.mockResolvedValue(['basica'])
+  m.thumbnail.mockResolvedValue('data:image/jpeg;base64,AA')
   m.sendSiteRequest.mockResolvedValue(undefined)
   m.requestPhoto.mockImplementation(async (f: File) => { if (f.name === 'nota.pdf') throw new Error('No puedo leer esta foto; expórtala como JPG'); return new Blob(['x']) })
 })
@@ -48,10 +55,69 @@ describe('pedirlo', () => {
     expect(screen.getByText('Te falta: alguna foto.')).toBeInTheDocument()
     await user.upload(screen.getByLabelText('Añadir fotos'), [jpg('a.jpg'), jpg('b.jpg')])
     await waitFor(() => expect(send).toBeEnabled())
-    m.myRequest.mockResolvedValue(request())
+    m.listMyRequests.mockResolvedValue([row('1', 'pendiente')])
     await user.click(send)
-    expect(m.sendSiteRequest).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1', name: 'Roco nuevo', kind: 'rocodromo', lat: 1, lng: 2, photos: [expect.anything(), expect.anything()] }))
-    expect(await screen.findByText('En revisión')).toBeInTheDocument()
+    expect(m.sendSiteRequest).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'u1', name: 'Roco nuevo', kind: 'rocodromo', lat: 1, lng: 2, runsIt: false, thumb: 'data:image/jpeg;base64,AA', photos: [expect.anything(), expect.anything()],
+    }))
+    expect(await screen.findByRole('heading', { name: 'Rocódromos pedidos' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'En revisión' })).toBeInTheDocument()
+  })
+
+  test('sin haber pedido ninguno, se llega directamente al formulario', async () => {
+    open()
+    expect(await screen.findByRole('heading', { name: 'Pedir un rocódromo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Perfil' })).toHaveAttribute('href', '/perfil')
+    // La pregunta está apagada: no se hace
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  test('con alguno pedido, el formulario tiene su dirección y al enviar vuelve a la lista', async () => {
+    m.listMyRequests.mockResolvedValue([row('1', 'pendiente')])
+    const user = userEvent.setup()
+    open('/mi-rocodromo/nuevo')
+    await user.type(await screen.findByLabelText('Nombre'), 'El segundo')
+    expect(screen.getByRole('link', { name: 'Pedidos' })).toHaveAttribute('href', '/mi-rocodromo')
+    await user.click(await screen.findByRole('button', { name: 'Mapa' }))
+    await user.upload(screen.getByLabelText('Añadir fotos'), jpg('a.jpg'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar a revisión' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Enviar a revisión' }))
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent(/^\/mi-rocodromo$/))
+    expect(await screen.findByRole('heading', { name: 'Rocódromos pedidos' })).toBeInTheDocument()
+  })
+
+  test('con la pregunta encendida se dice si lo lleva; apagada de entrada', async () => {
+    m.asksManager.mockResolvedValue(true)
+    const user = userEvent.setup()
+    open()
+    const mine = await screen.findByRole('switch', { name: '¿Lo llevas tú?' })
+    expect(mine).not.toBeChecked()
+    await user.click(mine)
+    await user.type(screen.getByLabelText('Nombre'), 'El mío')
+    await user.click(await screen.findByRole('button', { name: 'Mapa' }))
+    await user.upload(screen.getByLabelText('Añadir fotos'), jpg('a.jpg'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar a revisión' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Enviar a revisión' }))
+    expect(m.sendSiteRequest).toHaveBeenCalledWith(expect.objectContaining({ runsIt: true }))
+  })
+
+  test('si no se sabe si hay que preguntar, se puede pedir igual', async () => {
+    m.asksManager.mockRejectedValue(new Error('red'))
+    open()
+    expect(await screen.findByLabelText('Nombre')).toBeInTheDocument()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  test('sin la Básica no se pide, pero lo pedido se sigue viendo', async () => {
+    m.getPlans.mockResolvedValue([])
+    const { unmount } = open()
+    expect(await screen.findByText('Hace falta la Básica')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver mi suscripción' })).toHaveAttribute('href', '/perfil/cuenta')
+    expect(screen.queryByLabelText('Nombre')).toBeNull()
+    unmount()
+    m.listMyRequests.mockResolvedValue([row('1', 'pendiente')])
+    open()
+    expect(await screen.findByRole('link', { name: /Roco 1/ })).toBeInTheDocument()
   })
 
   test('si se corta, conserva lo escrito y reintenta con el mismo identificador', async () => {
@@ -87,81 +153,146 @@ describe('pedirlo', () => {
   })
 })
 
-describe('cómo va', () => {
-  const lanes = async () => within(await screen.findByRole('list', { name: 'Cómo va' })).getAllByRole('listitem').map((li) => li.textContent)
+describe('la lista', () => {
+  test('cada solicitud en su apartado, con lo que le pasa', async () => {
+    m.listMySites.mockResolvedValue([{ id: 's-mio', name: 'Roco mio', active: true }])
+    m.listMyRequests.mockResolvedValue([
+      row('1', 'pendiente', { thumb: 'data:image/jpeg;base64,AA' }),
+      row('2', 'cambios', { bad: [3] }), row('3', 'cambios', { bad: [1, 2] }),
+      row('4', 'aprobado', { inApp: true }), row('5', 'aprobado'), row('6', 'aprobado', { siteId: null }), row('mio', 'aprobado', { inApp: true }),
+      row('7', 'rechazado', { siteId: null, note: 'Está cerrado' }),
+    ])
+    open()
+    const rows = async (name: string) => within(await screen.findByRole('list', { name })).getAllByRole('link').map((a) => `${a.textContent} → ${a.getAttribute('href')}`)
+    expect(await rows('Te toca a ti')).toEqual(['Roco 2La foto 3 no sirve → /mi-rocodromo/2', 'Roco 3Las fotos 1 y 2 no sirven → /mi-rocodromo/3'])
+    expect(await rows('En revisión')).toEqual(['Roco 1Enviado el 23 dic → /mi-rocodromo/1'])
+    expect(await rows('Aprobados')).toEqual([
+      'Roco 4Ya está en la app → /mi-rocodromo/4', 'Roco 5Falta montar su pared → /mi-rocodromo/5', 'Roco 6Ya no está en la app → /mi-rocodromo/6', 'Roco mioLo llevas tú → /admin/paredes/s-mio',
+    ])
+    expect(await rows('No aprobados')).toEqual(['Roco 7Está cerrado → /mi-rocodromo/7'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Te toca a ti 2', 'En revisión 1', 'Aprobados 4', 'No aprobados 1'])
+    expect(document.querySelectorAll('main img')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Pedir otro rocódromo' })).toHaveAttribute('href', '/mi-rocodromo/nuevo')
+  })
 
-  test('en revisión: los dos carriles y retirarla', async () => {
-    m.myRequest.mockResolvedValue(request())
+  test('los apartados vacíos no salen', async () => {
+    m.listMyRequests.mockResolvedValue([row('1', 'pendiente')])
+    open()
+    expect(await screen.findByRole('list', { name: 'En revisión' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+  })
+
+  test('sin conexión no enseña el formulario vacío: deja reintentar', async () => {
+    m.listMyRequests.mockRejectedValueOnce(new Error('No se pudieron cargar tus solicitudes'))
     const user = userEvent.setup()
     open()
-    expect(await lanes()).toEqual(['Tu rocódromoEstamos mirando el sitio y las fotosEn revisión', 'Tu suscripciónLa de administrador va aparteSin activar'])
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar tus solicitudes')
+    expect(screen.queryByLabelText('Nombre')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByLabelText('Nombre')).toBeInTheDocument()
+  })
+})
+
+describe('una solicitud', () => {
+  const lanes = async () => within(await screen.findByRole('list', { name: 'Cómo va' })).getAllByRole('listitem').map((li) => li.textContent)
+
+  test('en revisión: cómo va, sus fotos y retirarla', async () => {
+    m.getRequest.mockResolvedValue(request())
+    const user = userEvent.setup()
+    open('/mi-rocodromo/r1')
+    expect(await lanes()).toEqual(['Tu solicitudEstamos mirando el sitio y las fotosEn revisión'])
+    expect(m.getRequest).toHaveBeenCalledWith('r1')
+    expect(screen.getByRole('link', { name: 'Pedidos' })).toHaveAttribute('href', '/mi-rocodromo')
+    expect(screen.getByRole('heading', { name: 'Roco nuevo' })).toBeInTheDocument()
     expect(screen.getByText('Rocódromo · enviado el 23 dic')).toBeInTheDocument()
     expect(screen.getAllByRole('img', { name: /^Foto/ })).toHaveLength(3)
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    m.myRequest.mockResolvedValue(null)
     await user.click(screen.getByRole('button', { name: 'Retirar solicitud' }))
     expect(m.withdrawRequest).toHaveBeenCalledWith('r1')
-    expect(await screen.findByRole('button', { name: 'Enviar a revisión' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent(/^\/mi-rocodromo$/))
   })
 
   test('otras fotos: dice cuál y por qué, y se cambia solo esa', async () => {
-    m.myRequest.mockResolvedValue(request({ state: 'cambios', note: 'Hazla de día', photos: [photo(1), photo(2), photo(3, 'Movida')] }))
+    m.getRequest.mockResolvedValue(request({ state: 'cambios', note: 'Hazla de día', photos: [photo(1), photo(2), photo(3, 'Movida')] }))
     m.replacePhoto.mockResolvedValue(undefined)
     const user = userEvent.setup()
-    open()
-    expect((await lanes())[0]).toBe('Tu rocódromoHacen falta otras fotosTe toca a ti')
+    open('/mi-rocodromo/r1')
+    expect(await lanes()).toEqual(['Tu solicitudHacen falta otras fotosTe toca a ti'])
     expect(screen.getByText('La foto 3 no sirve')).toBeInTheDocument()
     expect(screen.getByText('Sale movida. Hazla de día.')).toBeInTheDocument()
-    m.myRequest.mockResolvedValue(request())
+    m.getRequest.mockResolvedValue(request())
     await user.upload(screen.getByLabelText('Cambiar la foto 3'), jpg('nueva.jpg'))
     expect(m.replacePhoto).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }), 'u1/r1/3.jpg', expect.any(Blob))
     expect(await screen.findByText('En revisión')).toBeInTheDocument()
   })
 
-  test('aprobado sin suscripción: ya casi está', async () => {
-    m.myRequest.mockResolvedValue(request({ state: 'aprobado', decidedAt: '2026-12-26T10:00:00Z' }))
-    m.listMySites.mockResolvedValue([{ id: 's1', name: 'Roco nuevo', active: false }])
-    open()
-    expect(await lanes()).toEqual(['Tu rocódromoSitio y fotos correctosAprobado', 'Tu suscripciónLa de administrador va aparteFalta'])
+  test('aprobada y lo lleva el administrador: espera su pared, sin hablar de suscripciones', async () => {
+    m.getRequest.mockResolvedValue(request({ state: 'aprobado', decidedAt: '2026-12-26T10:00:00Z' }))
+    open('/mi-rocodromo/r1')
+    expect(await lanes()).toEqual(['Tu solicitudSitio y fotos correctosAprobada'])
     expect(screen.getByText('Rocódromo · aprobado el 26 dic')).toBeInTheDocument()
     expect(screen.getByText('Ya casi está')).toBeInTheDocument()
+    expect(screen.getByText('Aparecerá en la app cuando su primera pared esté montada.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retirar solicitud' })).toBeNull()
   })
 
-  test('sin aprobar: el motivo, y se puede pedir otra vez', async () => {
-    m.myRequest.mockResolvedValue(request({ state: 'rechazado', siteId: null, note: 'Es un muro particular', photos: [] }))
-    const user = userEvent.setup()
-    open()
-    expect(await screen.findByText('Es un muro particular')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Pedir otra vez' }))
-    expect(screen.getByLabelText('Nombre')).toHaveValue('')
+  test('aprobada con su pared: ya está; y si el sitio se borró, lo dice', async () => {
+    m.getRequest.mockResolvedValue(request({ state: 'aprobado' }))
+    m.sitesInApp.mockResolvedValue(new Set(['s1']))
+    const { unmount } = open('/mi-rocodromo/r1')
+    expect(await screen.findByText('Ya está en la app')).toBeInTheDocument()
+    unmount()
+    m.getRequest.mockResolvedValue(request({ state: 'aprobado', siteId: null }))
+    open('/mi-rocodromo/r1')
+    expect(await screen.findByText('Ya no está en la app')).toBeInTheDocument()
+    expect(screen.queryByText('Ya casi está')).toBeNull()
   })
 
-  test('quien ya lleva uno puede pedir otro, y ver cómo va', async () => {
-    m.listMySites.mockResolvedValue([{ id: 's1', name: 'Mi roco', active: true }])
-    m.myRequest.mockResolvedValue(request({ state: 'aprobado', siteId: 's1' }))
-    const { unmount } = open('/mi-rocodromo?otro')
-    expect(await screen.findByRole('button', { name: 'Enviar a revisión' })).toBeInTheDocument()
+  test('quien dice que lo lleva ve también el carril de la suscripción', async () => {
+    m.getRequest.mockResolvedValue(request({ runsIt: true }))
+    m.asksManager.mockResolvedValue(true)
+    const { unmount } = open('/mi-rocodromo/r1')
+    expect(await lanes()).toEqual(['Tu solicitudEstamos mirando el sitio y las fotosEn revisión', 'Tu suscripciónLa de administrador va aparteSin activar'])
     unmount()
-    m.myRequest.mockResolvedValue(request({ siteId: 's2', name: 'El segundo' }))
-    open()
-    expect(await screen.findByRole('heading', { name: 'El segundo' })).toBeInTheDocument()
-    expect(screen.getByText('En revisión')).toBeInTheDocument()
+    // Con la pregunta apagada ya no será suyo
+    m.asksManager.mockResolvedValue(false)
+    open('/mi-rocodromo/r1')
+    expect(await lanes()).toHaveLength(1)
+  })
+
+  test('lo lleva y falta la suscripción: también quien entró con un enlace, sin haberlo pedido', async () => {
+    m.listMySites.mockResolvedValue([{ id: 's1', name: 'Roco nuevo', active: false }])
+    m.getRequest.mockResolvedValue(request({ state: 'aprobado', decidedAt: '2026-12-26T10:00:00Z', runsIt: true }))
+    const { unmount } = open('/mi-rocodromo/r1')
+    const both = ['Tu solicitudSitio y fotos correctosAprobada', 'Tu suscripciónLa de administrador va aparteFalta']
+    expect(await lanes()).toEqual(both)
+    expect(screen.getByText(/Cuando se active tu suscripción de administrador podrás crear las paredes/)).toBeInTheDocument()
+    unmount()
+    m.getRequest.mockResolvedValue(null)
+    open('/mi-rocodromo/s1')
+    expect(await lanes()).toEqual(['Tu rocódromoSitio y fotos correctosAprobado', both[1]])
+    expect(screen.getByRole('heading', { name: 'Roco nuevo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Perfil' })).toBeInTheDocument()
+  })
+
+  test('sin aprobar: el motivo, y se puede pedir otra vez', async () => {
+    m.getRequest.mockResolvedValue(request({ state: 'rechazado', siteId: null, note: 'Es un muro particular', photos: [] }))
+    open('/mi-rocodromo/r1')
+    expect(await screen.findByText('Es un muro particular')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Pedir otra vez' })).toHaveAttribute('href', '/mi-rocodromo/nuevo')
   })
 
   test('con todo en marcha va a su carpeta', async () => {
     m.listMySites.mockResolvedValue([{ id: 's1', name: 'Roco nuevo', active: true }])
-    open()
+    m.getRequest.mockResolvedValue(request({ state: 'aprobado', runsIt: true }))
+    open('/mi-rocodromo/r1')
     expect(await screen.findByText('Mi carpeta')).toBeInTheDocument()
   })
 
-  test('sin conexión no enseña el formulario vacío: deja reintentar', async () => {
-    m.myRequest.mockRejectedValueOnce(new Error('No se pudo cargar tu solicitud'))
-    const user = userEvent.setup()
-    open()
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tu solicitud')
-    expect(screen.queryByLabelText('Nombre')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-    expect(await screen.findByLabelText('Nombre')).toBeInTheDocument()
+  test('la de otra persona, o una que ya no está, no se enseña', async () => {
+    m.getRequest.mockResolvedValue(request({ userId: 'otra' }))
+    open('/mi-rocodromo/r1')
+    expect(await screen.findByText('Esta solicitud ya no está.')).toBeInTheDocument()
+    expect(screen.queryByText('Roco nuevo')).toBeNull()
   })
 })

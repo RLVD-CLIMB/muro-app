@@ -715,6 +715,16 @@ main:is(.mi-sitio, .solicitud) .map { height: 240px; }
 .motivos .pill { min-height: 44px; padding: 4px 16px; }
 .motivos .pill[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 .solicitud > .ancho { margin-top: 8px; }
+.solicitud .ulist + .ancho { margin-top: 22px; }
+.mi-sitio a.ancho { letter-spacing: normal; }
+.profile .menu .ranking-row.dos { padding-block: 8px; }
+/* Rocódromos pedidos */
+.pedidos { margin: 0 0 6px; }
+.pedidos .rowlink { min-height: 72px; padding: 8px 0; }
+.pedidos .txt { overflow-wrap: anywhere; font-weight: 600; }
+.pedidos .hueco { flex: none; width: 56px; height: 56px; border-radius: 12px; background: var(--fill); color: var(--muted); display: grid; place-items: center; }
+.pedidos .w-mini { flex: none; }
+main .grupo.pedidos.toca { box-shadow: inset 0 0 0 2px var(--accent) !important; }
 .foto-zoom { position: fixed; inset: 0; z-index: 60; background: #000; }
 .foto-zoom img { width: 100%; height: 100%; object-fit: contain; }
 .foto-zoom .icon-btn { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; background: rgb(0 0 0 / 0.62); color: #fff; font-size: 1.5rem; }

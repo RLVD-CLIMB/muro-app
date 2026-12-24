@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 const m = vi.hoisted(() => ({
-  getRequest: vi.fn(), approveRequest: vi.fn(), askPhotos: vi.fn(), rejectRequest: vi.fn(), requestFiles: vi.fn(),
+  getRequest: vi.fn(), approveRequest: vi.fn(), askPhotos: vi.fn(), rejectRequest: vi.fn(), requestFiles: vi.fn(), asksManager: vi.fn(),
   createVersion: vi.fn(), listVersions: vi.fn(), setSubscription: vi.fn(), owner: true,
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'a', is_admin: true, is_owner: m.owner } }) }))
-vi.mock('../data/siteRequests.ts', () => ({ getRequest: m.getRequest, approveRequest: m.approveRequest, askPhotos: m.askPhotos, rejectRequest: m.rejectRequest, requestFiles: m.requestFiles }))
+vi.mock('../data/siteRequests.ts', () => ({ getRequest: m.getRequest, approveRequest: m.approveRequest, askPhotos: m.askPhotos, rejectRequest: m.rejectRequest, requestFiles: m.requestFiles, asksManager: m.asksManager }))
 vi.mock('../data/sites.ts', () => ({ listSites: async () => [{ id: 's1', name: 'Roco nuevo', kind: 'rocodromo', is_private: true, lat: 43.3, lng: -2.9, status: 'pendiente', group_id: null }] }))
 vi.mock('../data/adminApi.ts', () => ({ createVersion: m.createVersion, listVersions: m.listVersions }))
 vi.mock('../data/members.ts', () => ({ listMembers: async () => [{ id: 'u1', name: 'Nerea', joinedAt: '2026-12-02T10:00:00Z' }] }))
@@ -28,11 +28,12 @@ const open = () => render(
   </MemoryRouter>,
 )
 const photo = (n: number, issue: string | null = null) => ({ path: `u1/r1/${n}.jpg`, position: n, issue, url: `https://f.test/${n}` })
-const request = (over: object = {}) => ({ id: 'r1', siteId: 's1', userId: 'u1', name: 'Roco nuevo', kind: 'rocodromo', state: 'pendiente', note: null, createdAt: '2026-12-23T10:00:00Z', decidedAt: null, photos: [photo(1), photo(2), photo(3)], ...over })
+const request = (over: object = {}) => ({ id: 'r1', siteId: 's1', userId: 'u1', name: 'Roco nuevo', kind: 'rocodromo', state: 'pendiente', note: null, createdAt: '2026-12-23T10:00:00Z', decidedAt: null, runsIt: false, photos: [photo(1), photo(2), photo(3)], ...over })
 
 beforeEach(() => {
   vi.clearAllMocks()
   m.getRequest.mockResolvedValue(request())
+  m.asksManager.mockResolvedValue(false)
   for (const f of [m.approveRequest, m.askPhotos, m.rejectRequest]) f.mockResolvedValue(undefined)
   m.requestFiles.mockImplementation(async (paths: string[]) => paths.map((p) => new File(['x'], p.split('/').pop()!)))
   m.createVersion.mockResolvedValue({ id: 'v9' })
@@ -61,6 +62,43 @@ test('aprobar no toca la suscripción y lleva a la carpeta del rocódromo', asyn
   expect(m.approveRequest).toHaveBeenCalledWith('r1')
   expect(m.setSubscription).not.toHaveBeenCalled()
   await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/admin/paredes/s1'))
+})
+
+describe('quién lo llevará', () => {
+  const who = () => screen.findByRole('list', { name: 'Quién lo llevará' })
+
+  test('con la pregunta apagada, tú, aunque quien lo pide diga otra cosa', async () => {
+    m.getRequest.mockResolvedValue(request({ runsIt: true }))
+    open()
+    expect(await who()).toHaveTextContent('TúPodrás invitar a otra persona cuando quieras')
+    expect(screen.queryByText(/no cambia su suscripción/)).toBeNull()
+  })
+
+  test('encendida, quien lo pide si lo ha dicho; y si no, tú', async () => {
+    m.asksManager.mockResolvedValue(true)
+    m.getRequest.mockResolvedValue(request({ runsIt: true }))
+    const { unmount } = open()
+    await screen.findByRole('list', { name: 'Quién lo pide' })
+    expect(await who()).toHaveTextContent('NereaDice que lo lleva')
+    expect(screen.getByText('Aprobarlo no cambia su suscripción: eso va aparte, en Usuarios.')).toBeInTheDocument()
+    unmount()
+    m.getRequest.mockResolvedValue(request())
+    open()
+    expect(await who()).toHaveTextContent('Podrás invitar a otra persona')
+  })
+
+  test('si no se puede saber, no lo afirma; y ya decidida, tampoco', async () => {
+    m.asksManager.mockRejectedValue(new Error('red'))
+    const { unmount } = open()
+    await screen.findByRole('list', { name: 'Quién lo pide' })
+    expect(screen.queryByText('Quién lo llevará')).toBeNull()
+    unmount()
+    m.asksManager.mockResolvedValue(false)
+    m.getRequest.mockResolvedValue(request({ state: 'aprobado' }))
+    open()
+    await screen.findByRole('list', { name: 'Quién lo pide' })
+    expect(screen.queryByText('Quién lo llevará')).toBeNull()
+  })
 })
 
 test('pedir otras fotos: hay que marcar cuál y qué le pasa', async () => {

@@ -43,7 +43,7 @@ Cuatro entregas. Cada una se puede publicar sola y deja el chat funcionando.
 - Reutilizar `Sheet`, `toast`, `motion.ts`, `Miniature`, `.conv-list`, `.seg` y `clean_text`. De `chat.css` solo pasa a `src/training/chat/chat.css` lo de la opción elegida.
 - Repo público: ni llaves, ni número de cuenta de Cloudflare, ni nombres. La dirección de R2 va en la variable `VITE_R2_ORIGIN`.
 - Pruebas primero. Cada tarea acaba con `npm test`, `npx tsc -b` y `npm run lint` en verde, y un commit en `carril/entreno` con la identidad `RLVD`.
-- Se parte de `main` con los arreglos de la revisión del 23 de diciembre ya dentro: tocan la cola sin cobertura, la privacidad y las migraciones hasta `20270118100000`.
+- Se parte de `main` con los arreglos de la revisión del 23 de diciembre ya dentro: tocan la cola sin cobertura, la privacidad y las migraciones hasta `20270120110000`.
 - Nada contra la base real, R2 ni publicación sin permiso del usuario en ese momento.
 
 ## Dónde es más fácil que falle

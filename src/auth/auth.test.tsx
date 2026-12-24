@@ -719,7 +719,7 @@ describe('invitación para llevar un rocódromo', () => {
     expect(await screen.findByText(/Quedará a nombre de/)).toHaveTextContent('Yo')
     expect(fake.current!.client.rpc).not.toHaveBeenCalledWith('accept_site_invite', expect.anything())
     await user.click(screen.getByRole('button', { name: 'Aceptar' }))
-    await waitFor(() => expect(ruta()).toBe('/mi-rocodromo'))
+    await waitFor(() => expect(ruta()).toBe('/mi-rocodromo/s1'))
     expect(localStorage.getItem('invitacion-rocodromo')).toBeNull()
   })
 

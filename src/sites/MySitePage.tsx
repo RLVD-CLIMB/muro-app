@@ -1,126 +1,129 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { listMySites, type MySite } from '../data/siteAdmin.ts'
-import { myRequest, replacePhoto, withdrawRequest, type RequestPhoto, type SiteRequest } from '../data/siteRequests.ts'
+import { asksManager, getRequest, listMyRequests, sitesInApp, type MyRequest } from '../data/siteRequests.ts'
 import { getPlans } from '../data/subscriptions.ts'
-import { requestPhoto } from '../lib/image/requestPhoto.ts'
-import { ask } from '../ui/ask.ts'
+import { shortDay } from '../lib/today.ts'
 import { BackLink } from '../ui/BackLink.tsx'
-import { PhotoGrid } from '../ui/PhotoGrid.tsx'
+import { SiteIcon } from '../ui/SiteIcon.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
+import { MyRequestView } from './MyRequestView.tsx'
 import { SiteRequestForm } from './SiteRequestForm.tsx'
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
-/** Lo que marca quien revisa, contado a quien hizo la foto */
-const ISSUES: Record<string, string> = { Movida: 'Sale movida', Torcida: 'Sale torcida', Oscura: 'Sale oscura' }
-const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`)
-
-const Lane = ({ title, hint, tag, tone }: { title: string; hint: string; tag: string; tone: string }) => (
-  <li><span className="switch-row"><span className="txt">{title}<small>{hint}</small></span><span className={`vis-tag ${tone}`}>{tag}</span></span></li>
-)
-
-type Data = { request: SiteRequest | null; sites: MySite[]; plan: boolean }
-
-/** `/mi-rocodromo`: pedir el rocódromo que se lleva y ver cómo va. Son dos carriles: el rocódromo y la suscripción. */
-export function MySitePage() {
-  const userId = useAuth().profile!.id
-  const [data, setData] = useState<Data | null>(null)
+/** Carga los datos de una pantalla; si falla, deja reintentar */
+function useLoad<T>(ask: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [again, setAgain] = useState(false)
-
-  const reload = useCallback(() => Promise.all([myRequest(userId), listMySites(userId), getPlans(userId)])
-    .then(([request, sites, plans]) => { setData({ request, sites, plan: plans.includes('sitio') }); setFailed(null); setAgain(false) }, (e: Error) => setFailed(e.message)), [userId])
+  const reload = useCallback(() => ask().then((d) => { setData(d); setFailed(null) }, (e: Error) => setFailed(e.message)), [ask])
   useEffect(() => { void reload() }, [reload])
+  const wait = failed ? <><p role="alert" className="error">{failed}</p><button type="button" onClick={() => void reload()}>Reintentar</button></>
+    : data ? null : <p className="muted" aria-busy="true">Cargando…</p>
+  return { data, wait, reload }
+}
 
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      await reload()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+const Page = ({ back, children }: { back: { to: string; label: string }; children: ReactNode }) => (
+  <main className="narrow sitios mi-sitio">
+    <div className="nav-top"><BackLink {...back} /></div>
+    {children}
+    <TabBar />
+  </main>
+)
+const PROFILE = { to: '/perfil', label: 'Perfil' }
+const LIST = { to: '/mi-rocodromo', label: 'Pedidos' }
+
+/** `/mi-rocodromo`: los rocódromos que ha pedido esta persona, cada uno por su cuenta. `/nuevo` pide otro y `/:id` enseña uno. */
+export function MySitePage() {
+  const { id } = useParams()
+  return id && id !== 'nuevo' ? <OneRequest key={id} id={id} /> : <Requests key={id ?? ''} asking={id === 'nuevo'} />
+}
+
+const join = (list: number[]) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} y ${list.at(-1)}`)
+const wrong = (bad: number[]) => (bad.length === 0 ? 'Hacen falta otras fotos' : bad.length === 1 ? `La foto ${bad[0]} no sirve` : `Las fotos ${join(bad)} no sirven`)
+
+function hintOf(r: MyRequest, mine: MySite | undefined): string {
+  if (r.state === 'cambios') return wrong(r.bad)
+  if (r.state === 'pendiente') return `Enviado el ${shortDay(r.createdAt)}`
+  if (r.state === 'rechazado') return r.note ?? ''
+  if (!r.siteId) return 'Ya no está en la app'
+  return mine ? 'Lo llevas tú' : r.inApp ? 'Ya está en la app' : 'Falta montar su pared'
+}
+
+const SECTIONS = [['cambios', 'Te toca a ti'], ['pendiente', 'En revisión'], ['aprobado', 'Aprobados'], ['rechazado', 'No aprobados']] as const
+
+function Requests({ asking }: { asking: boolean }) {
+  const { id: userId, is_admin: admin } = useAuth().profile!
+  const navigate = useNavigate()
+  const { data, wait, reload } = useLoad(useCallback(async () => {
+    // Si no se sabe si hay que preguntar, no se pregunta: la base decide igualmente
+    const [list, sites, plans, asks] = await Promise.all([listMyRequests(userId), listMySites(userId), getPlans(userId), asksManager().catch(() => false)])
+    return { list, sites, basic: admin || plans.length > 0, asks }
+  }, [userId, admin]))
+
+  if (!data) return <Page back={PROFILE}>{asking && <h1>Pedir un rocódromo</h1>}{wait}</Page>
+  if (asking || data.list.length === 0) {
+    return (
+      <Page back={data.list.length ? LIST : PROFILE}>
+        <h1>Pedir un rocódromo</h1>
+        {data.basic ? (
+          <SiteRequestForm userId={userId} asks={data.asks} onSent={async () => { if (asking) await navigate('/mi-rocodromo', { replace: true }); else await reload() }} />
+        ) : (
+          <div className="empty">
+            <h2>Hace falta la Básica</h2>
+            <p>Pídesela a quien administra la app: ahora no cuesta nada.</p>
+            <Link className="button" to="/perfil/cuenta">Ver mi suscripción</Link>
+          </div>
+        )}
+      </Page>
+    )
   }
-
-  const active = data?.sites.find((s) => s.active)
-  const asked = data?.request?.state === 'pendiente' || data?.request?.state === 'cambios'
-  // Con uno ya en marcha se viene a pedir otro (`?otro`) o a ver cómo va
-  const another = useSearchParams()[0].has('otro') && active !== undefined
-  if (active && !asked && !another) return <Navigate to={`/admin/paredes/${active.id}`} replace />
-
-  // Aprobada, pero ya no lo lleva (o se borró el sitio): puede volver a pedir
-  const last = data?.request ?? null
-  const request = last?.state === 'aprobado' && (another || !data!.sites.some((s) => s.id === last.siteId)) ? null : last
-  // Quien entró con un enlace lleva el rocódromo sin haberlo pedido
-  const given = asked || another ? undefined : data?.sites[0]
-  const rejected = request?.state === 'rechazado' && !given && !again
-  const shown = given ? { name: given.name, state: 'aprobado' as const } : request && request.state !== 'rechazado' ? request : null
-  const bad = request?.state === 'cambios' ? request.photos.filter((p) => p.issue) : []
-
-  async function change(p: RequestPhoto, file: File | undefined) {
-    if (file) await run(async () => replacePhoto(request!, p.path, await requestPhoto(file)))
-  }
-
   return (
-    <main className="narrow sitios mi-sitio">
-      <div className="nav-top"><BackLink to="/perfil" label="Perfil" /></div>
-      <h1>{shown?.name ?? 'Tu rocódromo'}</h1>
-      {!data && !failed && <p className="muted" aria-busy="true">Cargando…</p>}
-      {failed && <><p role="alert" className="error">{failed}</p><button type="button" onClick={() => void reload()}>Reintentar</button></>}
+    <Page back={PROFILE}>
+      <h1>Rocódromos pedidos</h1>
+      <Link className="button ancho" to="/mi-rocodromo/nuevo">Pedir otro rocódromo</Link>
+      {SECTIONS.map(([state, title]) => {
+        const rows = data.list.filter((r) => r.state === state)
+        return rows.length > 0 && (
+          <Fragment key={state}>
+            <h2 className="sec-t" aria-label={`${title} ${rows.length}`}>{title} <b>{rows.length}</b></h2>
+            <ul className={state === 'cambios' ? 'grupo pedidos toca' : 'grupo pedidos'} aria-label={title}>
+              {rows.map((r) => {
+                const mine = data.sites.find((s) => s.id === r.siteId)
+                return (
+                  <li key={r.id}>
+                    <Link className="rowlink" to={mine?.active ? `/admin/paredes/${mine.id}` : `/mi-rocodromo/${r.id}`}>
+                      {r.thumb ? <img className="w-mini" src={r.thumb} alt="" /> : <span className="hueco"><SiteIcon /></span>}
+                      <span className="txt">{r.name}<small>{hintOf(r, mine)}</small></span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </Fragment>
+        )
+      })}
+    </Page>
+  )
+}
 
-      {data && !shown && !rejected && <SiteRequestForm userId={userId} onSent={reload} />}
+/** Una solicitud, o un rocódromo que se lleva por invitación y al que le falta la suscripción (`id` es entonces el del sitio) */
+function OneRequest({ id }: { id: string }) {
+  const userId = useAuth().profile!.id
+  const { data, wait, reload } = useLoad(useCallback(async () => {
+    const [found, sites, plans, asks] = await Promise.all([getRequest(id), listMySites(userId), getPlans(userId), asksManager().catch(() => false)])
+    const request = found?.userId === userId ? found : null
+    const mine = sites.find((s) => s.id === (request ? request.siteId : id))
+    const inApp = request?.state === 'aprobado' && !mine && request.siteId !== null && (await sitesInApp()).has(request.siteId)
+    return { request, mine, inApp, plan: plans.includes('sitio'), asks }
+  }, [id, userId]))
 
-      {rejected && (
-        <>
-          <div className="card"><strong>Tu solicitud no se aprobó</strong><p className="muted">{request!.note}</p></div>
-          <button type="button" className="ancho" onClick={() => setAgain(true)}>Pedir otra vez</button>
-        </>
-      )}
-
-      {shown && (
-        <>
-          {request && request.state !== 'rechazado' && (
-            <p className="muted">{request.kind === 'calle' ? 'Muro callejero' : 'Rocódromo'} · {request.state === 'aprobado' && request.decidedAt ? `aprobado el ${day(request.decidedAt)}` : `enviado el ${day(request.createdAt)}`}</p>
-          )}
-          <h2 className="grupo-titulo" id="como-va">Cómo va</h2>
-          <ul className="grupo estado" aria-labelledby="como-va">
-            {shown.state === 'aprobado' ? <Lane title="Tu rocódromo" hint="Sitio y fotos correctos" tag="Aprobado" tone="ok" />
-              : shown.state === 'cambios' ? <Lane title="Tu rocódromo" hint="Hacen falta otras fotos" tag="Te toca a ti" tone="priv" />
-                : <Lane title="Tu rocódromo" hint="Estamos mirando el sitio y las fotos" tag="En revisión" tone="priv" />}
-            <Lane title="Tu suscripción" hint="La de administrador va aparte" {...(data?.plan ? { tag: 'Activa', tone: 'ok' } : shown.state === 'aprobado' ? { tag: 'Falta', tone: 'priv' } : { tag: 'Sin activar', tone: '' })} />
-          </ul>
-          {shown.state === 'aprobado' && (
-            <div className="card"><strong>Ya casi está</strong><p className="muted">Cuando se active tu suscripción de administrador podrás crear las paredes. Hasta entonces no lo ve nadie más.</p></div>
-          )}
-          {shown.state === 'pendiente' && <p className="muted">Podrás crear las paredes cuando estén las dos cosas.</p>}
-          {bad.map((p) => (
-            <div key={p.path} className="card"><strong>La foto {p.position} no sirve</strong>
-              <p className="muted">{sentence(ISSUES[p.issue!] ?? p.issue!)} {sentence(request!.note ?? 'Hazla de frente, sin flash y con toda la cara dentro')}</p></div>
-          ))}
-          {request && shown.state !== 'aprobado' && (
-            <>
-              <h2 className="sec-t">Tus fotos <b>{request.photos.length}</b></h2>
-              <PhotoGrid label="Tus fotos" numbered={bad.length > 0} photos={request.photos.map((p) => ({ id: p.path, src: p.url, bad: Boolean(p.issue) }))} />
-              {bad.map((p) => (
-                <label key={p.path} className="button ancho" aria-disabled={busy || undefined}>
-                  {busy ? 'Subiendo la foto…' : `Cambiar la foto ${p.position}`}
-                  <input type="file" accept="image/*" className="sr-only" disabled={busy} aria-label={`Cambiar la foto ${p.position}`} onChange={(e) => { void change(p, e.target.files?.[0]); e.target.value = '' }} />
-                </label>
-              ))}
-              {error && <p role="alert" className="error">{error}</p>}
-              {bad.length === 0 && <button type="button" className="secondary ancho" disabled={busy}
-                onClick={async () => { if (await ask('¿Retirar la solicitud? Se borran también las fotos.', 'Retirar')) void run(() => withdrawRequest(request.id)) }}>Retirar solicitud</button>}
-            </>
-          )}
-        </>
-      )}
-      <TabBar />
-    </main>
+  if (!data) return <Page back={LIST}>{wait}</Page>
+  const { request, mine } = data
+  if (mine?.active) return <Navigate to={`/admin/paredes/${mine.id}`} replace />
+  if (!request && !mine) return <Page back={LIST}><h1>Solicitud</h1><p className="muted">Esta solicitud ya no está.</p></Page>
+  return (
+    <Page back={request ? LIST : PROFILE}>
+      <MyRequestView request={request} site={mine} inApp={data.inApp} plan={data.plan} asks={data.asks} onChange={reload} />
+    </Page>
   )
 }

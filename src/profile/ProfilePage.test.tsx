@@ -39,8 +39,8 @@ const restartGuide = vi.hoisted(() => vi.fn(async (_id: string) => {}))
 vi.mock('../data/guide.ts', async (original) => ({ ...(await original<object>()), restartGuide }))
 const listMySites = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
 vi.mock('../data/siteAdmin.ts', () => ({ listMySites }))
-const myRequest = vi.hoisted(() => vi.fn(async () => null as unknown))
-vi.mock('../data/siteRequests.ts', () => ({ myRequest }))
+const requests = vi.hoisted(() => ({ requestStates: vi.fn(async () => [] as unknown[]), asksManager: vi.fn(async () => false), setAsksManager: vi.fn(async () => {}) }))
+vi.mock('../data/siteRequests.ts', () => requests)
 vi.mock('../data/subscriptions.ts', () => ({ getPlans: vi.fn(async () => ['basica']) }))
 
 const { ProfilePage } = await import('./ProfilePage.tsx')
@@ -227,44 +227,67 @@ test('la explicación del ranking sale al tocar la ⓘ', async () => {
   expect(screen.getByText(/no cuentan en Comunidad/)).toBeInTheDocument()
 })
 
-test('quien lleva un rocódromo tiene su carpeta en Ajustes, solo si ya lo puede gestionar', async () => {
+test('cada rocódromo que lleva tiene su fila, y al final los pedidos', async () => {
   asMember()
   m.listMyAscents.mockResolvedValue([])
-  listMySites.mockResolvedValueOnce([{ id: 's1', name: 'Mi rocódromo', active: true }, { id: 's2', name: 'Sin activar', active: false }])
+  listMySites.mockResolvedValueOnce([{ id: 's1', name: 'Mi rocódromo', active: true }, { id: 's2', name: 'Sin activar', active: false }, { id: 's3', name: 'Con enlace', active: false }])
+  requests.requestStates.mockResolvedValueOnce([{ id: 'r2', siteId: 's2', state: 'aprobado' }, { id: 'r9', siteId: 's9', state: 'pendiente' }])
   renderPage()
   expect(await screen.findByRole('link', { name: /Mi rocódromo.*Paredes, códigos y personas/ })).toHaveAttribute('href', '/admin/paredes/s1')
-  expect(screen.queryByText('Sin activar')).toBeNull()
-  expect(screen.getByRole('link', { name: /¿Llevas otro rocódromo\?/ })).toHaveAttribute('href', '/mi-rocodromo?otro')
-})
-
-test('quien ya lleva uno ve también el que tiene en revisión', async () => {
-  asMember()
-  m.listMyAscents.mockResolvedValue([])
-  listMySites.mockResolvedValueOnce([{ id: 's1', name: 'Mi rocódromo', active: true }])
-  myRequest.mockResolvedValueOnce({ name: 'El segundo', state: 'pendiente', siteId: 's2' })
-  renderPage()
-  expect(await screen.findByRole('link', { name: /El segundo.*En revisión/ })).toHaveAttribute('href', '/mi-rocodromo')
-  expect(screen.getByRole('link', { name: /Mi rocódromo.*Paredes, códigos y personas/ })).toBeInTheDocument()
-  expect(screen.queryByText(/¿Llevas otro/)).toBeNull()
+  expect(await screen.findByRole('link', { name: /Rocódromos pedidos.*1 en revisión/ })).toHaveAttribute('href', '/mi-rocodromo')
+  expect(screen.getByRole('link', { name: /Sin activar.*Falta tu suscripción de administrador/ })).toHaveAttribute('href', '/mi-rocodromo/r2')
+  expect(screen.getByRole('link', { name: /Con enlace.*Falta tu suscripción de administrador/ })).toHaveAttribute('href', '/mi-rocodromo/s3')
 })
 
 test.each([
-  [null, '¿Llevas un rocódromo?Pide que lo añadamos a la app'],
-  [{ name: 'Roco', state: 'pendiente' }, 'RocoEn revisión'],
-  [{ name: 'Roco', state: 'cambios' }, 'RocoHacen falta otras fotos'],
-  [{ name: 'Roco', state: 'aprobado', siteId: 's1' }, 'RocoAprobado: falta tu suscripción'],
-  [{ name: 'Roco', state: 'aprobado', siteId: 'otro' }, '¿Llevas un rocódromo?Pide que lo añadamos a la app'],
-  [{ name: 'Roco', state: 'rechazado' }, '¿Llevas un rocódromo?Tu solicitud no se aprobó'],
-])('la fila del rocódromo dice cómo va la solicitud (%#)', async (request, text) => {
+  [[], 'Pedir un rocódromo', 'Para que lo añadamos a la app'],
+  [['cambios', 'pendiente', 'pendiente', 'pendiente', 'aprobado'], 'Rocódromos pedidos', '1 espera otra foto · 3 en revisión'],
+  [['cambios', 'cambios'], 'Rocódromos pedidos', '2 esperan otra foto'],
+  [['aprobado', 'rechazado'], 'Rocódromos pedidos', '1 aprobado · 1 sin aprobar'],
+  [['aprobado', 'aprobado'], 'Rocódromos pedidos', '2 aprobados'],
+])('la fila de los pedidos resume cómo van (%#)', async (states, name, hint) => {
   asMember()
   m.listMyAscents.mockResolvedValue([])
-  myRequest.mockResolvedValueOnce(request)
-  listMySites.mockResolvedValueOnce((request as { siteId?: string } | null)?.siteId === 's1' ? [{ id: 's1', name: 'Roco', active: false }] : [])
+  requests.requestStates.mockResolvedValueOnce(states.map((state, i) => ({ id: `r${i}`, siteId: null, state })))
   renderPage()
-  const hint = text.slice(text.search(/[a-zó?][A-Z]/) + 1)
   const link = (await screen.findByText(hint)).closest('a')!
-  expect(link).toHaveTextContent(text)
+  expect(link).toHaveTextContent(`${name}${hint}`)
   expect(link).toHaveAttribute('href', '/mi-rocodromo')
+})
+
+describe('la pregunta «¿Lo llevas tú?», del administrador principal', () => {
+  const asOwner = () => { asAdmin(); m.auth.profile = { ...m.auth.profile!, is_owner: true } as never; m.listMyAscents.mockResolvedValue([]) }
+
+  test('se enciende aquí, y si no se guarda vuelve atrás', async () => {
+    asOwner()
+    const user = userEvent.setup()
+    renderPage()
+    const ask = await screen.findByRole('switch', { name: 'Preguntar «¿Lo llevas tú?»' })
+    expect(ask).not.toBeChecked()
+    expect(screen.getByText('Ahora los llevas todos tú')).toBeInTheDocument()
+    await user.click(ask)
+    expect(requests.setAsksManager).toHaveBeenCalledWith(true)
+    expect(ask).toBeChecked()
+    expect(screen.getByText('Quien pide un rocódromo lo dice')).toBeInTheDocument()
+    requests.setAsksManager.mockRejectedValueOnce(new Error('No se pudo guardar'))
+    await user.click(ask)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
+    expect(ask).toBeChecked()
+  })
+
+  test('si no se puede leer, no se enseña; y otro administrador no la tiene', async () => {
+    asOwner()
+    requests.asksManager.mockRejectedValueOnce(new Error('x'))
+    const { unmount } = renderPage()
+    expect(await screen.findByRole('link', { name: /Administración/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Lo llevas tú/)).toBeNull()
+    unmount()
+    requests.asksManager.mockClear()
+    asAdmin()
+    renderPage()
+    expect(await screen.findByRole('link', { name: /Administración/ })).toBeInTheDocument()
+    expect(requests.asksManager).not.toHaveBeenCalled()
+  })
 })
 
 test('el administrador general no la tiene: crea los sitios desde Administración', async () => {
@@ -272,7 +295,7 @@ test('el administrador general no la tiene: crea los sitios desde Administració
   m.listMyAscents.mockResolvedValue([])
   renderPage()
   expect(await screen.findByRole('link', { name: /Administración/ })).toBeInTheDocument()
-  expect(screen.queryByText('¿Llevas un rocódromo?')).toBeNull()
+  expect(screen.queryByText('Pedir un rocódromo')).toBeNull()
 })
 
 describe('la guía', () => {

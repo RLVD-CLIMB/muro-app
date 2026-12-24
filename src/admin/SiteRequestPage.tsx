@@ -3,11 +3,12 @@ import { useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { createVersion, listVersions } from '../data/adminApi.ts'
 import { listMembers, type Member } from '../data/members.ts'
-import { approveRequest, askPhotos, getRequest, rejectRequest, requestFiles, type SiteRequest } from '../data/siteRequests.ts'
+import { approveRequest, askPhotos, asksManager, getRequest, rejectRequest, requestFiles, type SiteRequest } from '../data/siteRequests.ts'
 import { listSites, type Site } from '../data/sites.ts'
 import { listSubscriptions } from '../data/subscriptions.ts'
 import { initials } from '../lib/initials.ts'
 import { planSummary, type Plan } from '../lib/plans.ts'
+import { shortDay } from '../lib/today.ts'
 import { BackLink } from '../ui/BackLink.tsx'
 import { PhotoGrid } from '../ui/PhotoGrid.tsx'
 import { PhotoZoom } from '../ui/PhotoZoom.tsx'
@@ -16,7 +17,6 @@ import { PanelWizard } from './PanelWizard.tsx'
 import { AskPhotosSheet, MountWallSheet, RejectSheet } from './RequestSheets.tsx'
 
 const SiteMap = lazy(() => import('./SiteMap.tsx'))
-const day = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
 const STATE = { pendiente: 'enviado', cambios: 'enviado', aprobado: 'aprobado', rechazado: 'rechazado' } as const
 
 /** `/admin/solicitudes/:id`: mirar un rocódromo pedido, decidir y montar su pared con las fotos que mandaron */
@@ -27,6 +27,7 @@ export function SiteRequestPage() {
   const [request, setRequest] = useState<SiteRequest | null | undefined>(undefined)
   const [site, setSite] = useState<Site | null>(null)
   const [who, setWho] = useState<{ member?: Member; plans: Plan[] } | null>(null)
+  const [asks, setAsks] = useState<boolean | null>(null)
   const [at, setAt] = useState(0)
   const [zoom, setZoom] = useState(false)
   const [sheet, setSheet] = useState<'otras' | 'montar' | 'rechazar' | null>(null)
@@ -36,6 +37,7 @@ export function SiteRequestPage() {
 
   const load = useCallback(() => getRequest(id).then((r) => { setRequest(r); setError(null) }, (e: Error) => setError(e.message)), [id])
   useEffect(() => { void load() }, [load])
+  useEffect(() => { asksManager().then(setAsks, () => {}) }, [])
   const siteId = request?.siteId
   const userId = request?.userId
   // Lo que acompaña: si algo falla, las fotos se pueden revisar igual
@@ -73,6 +75,8 @@ export function SiteRequestPage() {
   const photo = request?.photos[at] ?? request?.photos[0]
   const n = photo ? request!.photos.indexOf(photo) + 1 : 0
   const waiting = request?.state === 'cambios' ? request.photos.filter((p) => p.issue) : []
+  // Con la pregunta apagada lo lleva siempre el administrador principal, diga lo que diga la solicitud
+  const theirs = asks === true && request?.runsIt === true
   const open_ = request?.state === 'pendiente' || request?.state === 'cambios'
 
   return (
@@ -84,7 +88,7 @@ export function SiteRequestPage() {
       {request === null && <p className="muted">{owner ? 'Esta solicitud ya no está: se retiró o ya se resolvió.' : 'Solo la revisa el administrador principal.'}</p>}
       {request && (
         <>
-          <p className="muted">{request.kind === 'calle' ? 'Muro callejero' : 'Rocódromo'} · {STATE[request.state]} el {day(request.state === 'aprobado' || request.state === 'rechazado' ? request.decidedAt ?? request.createdAt : request.createdAt)}</p>
+          <p className="muted">{request.kind === 'calle' ? 'Muro callejero' : 'Rocódromo'} · {STATE[request.state]} el {shortDay(request.state === 'aprobado' || request.state === 'rechazado' ? request.decidedAt ?? request.createdAt : request.createdAt)}</p>
           {waiting.length > 0 && <p role="status" className="muted">Esperando {waiting.length === 1 ? 'otra foto' : 'otras fotos:'} {waiting.map((p) => p.position).join(', ')}.</p>}
           {photo && (
             <>
@@ -103,13 +107,21 @@ export function SiteRequestPage() {
             <>
               <h2 className="grupo-titulo" id="quien">Quién lo pide</h2>
               <ul className="rows ulist" aria-labelledby="quien">
-                <li><span className="sel"><span className="av" aria-hidden="true">{initials(who.member.name)}</span><span><strong>{who.member.name}</strong><small>Desde el {day(who.member.joinedAt)} · {planSummary(who.plans)}</small></span></span></li>
+                <li><span className="sel"><span className="av" aria-hidden="true">{initials(who.member.name)}</span><span><strong>{who.member.name}</strong><small>Desde el {shortDay(who.member.joinedAt)} · {planSummary(who.plans)}</small></span></span></li>
               </ul>
             </>
           )}
           {open_ && (
             <>
-              <p className="muted">Aprobarlo no cambia su suscripción: eso va aparte, en Usuarios.</p>
+              {asks !== null && (
+                <>
+                  <h2 className="grupo-titulo" id="lleva">Quién lo llevará</h2>
+                  <ul className="rows ulist" aria-labelledby="lleva">
+                    <li><span className="sel"><span className="av" aria-hidden="true">{theirs ? initials(name) : 'TÚ'}</span><span><strong>{theirs ? name : 'Tú'}</strong><small>{theirs ? 'Dice que lo lleva' : 'Podrás invitar a otra persona cuando quieras'}</small></span></span></li>
+                  </ul>
+                </>
+              )}
+              {theirs && <p className="muted">Aprobarlo no cambia su suscripción: eso va aparte, en Usuarios.</p>}
               {error && !sheet && <p role="alert" className="error">{error}</p>}
               <button type="button" className="ancho" disabled={busy} onClick={async () => { if (await run(() => approveRequest(id))) navigate(folder) }}>Aprobar rocódromo</button>
               <div className="dual-actions">

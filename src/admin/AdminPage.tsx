@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { listVersions, type VersionWithPanels } from '../data/adminApi.ts'
 import { listBadgeDefs } from '../data/badges.ts'
@@ -15,6 +16,8 @@ import { Switch } from '../ui/Switch.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ask } from '../ui/ask.ts'
 
+/** Las que se ven de entrada en «Por hacer» */
+const SHOWN = 3
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 const ICONS = {
@@ -35,8 +38,10 @@ type Status = { versions?: VersionWithPanels[]; sites?: Site[]; members?: Pick<M
 export function AdminPage() {
   const [s, setS] = useState<Status>({})
   const [open, setOpen] = useState(false)
+  const [all, setAll] = useState(false)
+  const todo = useRef<HTMLElement>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const owner = Boolean(useAuth().profile?.is_owner)
+  const { is_owner: owner = false, id: me } = useAuth().profile ?? {}
   const [needsCode, setNeedsCode] = useState<boolean | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -53,8 +58,8 @@ export function AdminPage() {
     listOpenRequests().then((requests) => patch({ requests })).catch(() => {})
     // El otro carril: llevan un rocódromo aprobado y les falta la suscripción
     Promise.all([listSiteAdmins(), listSubscriptions()]).then(([admins, plans]) =>
-      patch({ unpaid: [...new Set(admins.map((a) => a.userId))].filter((u) => !plans.get(u)?.includes('sitio')) })).catch(() => {})
-  }, [owner])
+      patch({ unpaid: [...new Set(admins.map((a) => a.userId))].filter((u) => u !== me && !plans.get(u)?.includes('sitio')) })).catch(() => {})
+  }, [owner, me])
 
   async function toggleCode() {
     const next = !needsCode
@@ -84,6 +89,12 @@ export function AdminPage() {
     }
   }
 
+  function showAll() {
+    // Antes de que desaparezca el botón, el foco pasa a la primera de las nuevas
+    flushSync(() => setAll(true))
+    todo.current?.querySelectorAll<HTMLElement>('a')[SHOWN]?.focus()
+  }
+
   const nameOf = (id: string) => s.members?.find((m) => m.id === id)?.name ?? 'alguien'
   const asked = new Set(s.requests?.map((r) => r.siteId))
   const review = (name: string) => ({ name, action: 'Revisar', label: `Revisar ${name}` })
@@ -106,14 +117,15 @@ export function AdminPage() {
       <h1>Administración</h1>
 
       {pending.length > 0 && (
-        <section aria-label="Por hacer">
+        <section aria-label="Por hacer" ref={todo}>
           <h2 className="grupo-titulo">Por hacer</h2>
-          {pending.map((p) => (
+          {(all ? pending : pending.slice(0, SHOWN)).map((p) => (
             <div key={p.key} className="pend">
               <span><strong>{p.name}</strong><small>{p.why}</small></span>
               <Link className="button" to={p.to} aria-label={p.label}>{p.action}</Link>
             </div>
           ))}
+          {!all && pending.length > SHOWN && <button type="button" className="secondary ancho" onClick={showAll}>Ver {pending.length - SHOWN} más</button>}
         </section>
       )}
 

@@ -36,7 +36,7 @@ export function SiteInvitePage() {
       const { site, active } = await acceptInvite(token, profile ? undefined : name.trim())
       dropInvite()
       await refreshProfile()
-      navigate(active ? `/admin/paredes/${site}` : '/mi-rocodromo', { replace: true })
+      navigate(active ? `/admin/paredes/${site}` : `/mi-rocodromo/${site}`, { replace: true })
     } catch (err) {
       if (err instanceof InviteError) dropInvite()
       setError((err as Error).message)

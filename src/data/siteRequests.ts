@@ -16,9 +16,19 @@ export type SiteRequest = {
   note: string | null
   createdAt: string
   decidedAt: string | null
+  /** Quien lo pide dice que lo lleva. Solo cuenta con la pregunta encendida (`asksManager`) */
+  runsIt: boolean
   photos: RequestPhoto[]
 }
-export type RequestDraft = { id: string; userId: string; name: string; kind: SiteKind; lat: number; lng: number; photos: { id: string; blob: Blob }[] }
+/** Una fila de «Rocódromos pedidos» */
+export type MyRequest = Pick<SiteRequest, 'id' | 'siteId' | 'name' | 'state' | 'note' | 'createdAt'> & {
+  thumb: string | null
+  /** Las fotos que hay que cambiar, por su número */
+  bad: number[]
+  /** Aprobado y con alguna pared publicada */
+  inApp: boolean
+}
+export type RequestDraft = { id: string; userId: string; name: string; kind: SiteKind; lat: number; lng: number; runsIt: boolean; thumb: string | null; photos: { id: string; blob: Blob }[] }
 
 const files = () => supabase.storage.from(BUCKET)
 /** Los avisos escritos en la base se enseñan tal cual; un error técnico, con palabras de aquí */
@@ -26,11 +36,12 @@ const fail = (error: { code?: string; message: string } | null, message: string)
   if (error) throw new Error(error.code === 'P0001' ? error.message : message)
 }
 
-/** Quita del almacén las fotos que subió esa persona, salvo las de la solicitud `keep`. Dice si se han ido todas. */
-export async function clearRequestPhotos(userId: string, keep?: string): Promise<boolean> {
-  const { data, error } = await files().list(userId)
+/** Quita del almacén las fotos que subió esa persona, salvo las de las solicitudes `keep`. Dice si se han ido todas. */
+export async function clearRequestPhotos(userId: string, keep: readonly string[] = []): Promise<boolean> {
+  // shortcut: mil solicitudes por persona; si alguien llega, leer la lista por páginas
+  const { data, error } = await files().list(userId, { limit: 1000 })
   let done = !error
-  for (const folder of (data ?? []).filter((f) => f.name !== keep)) {
+  for (const folder of (data ?? []).filter((f) => !keep.includes(f.name))) {
     const { data: old } = await files().list(`${userId}/${folder.name}`)
     if (old?.length && (await files().remove(old.map((f) => `${userId}/${folder.name}/${f.name}`))).error) done = false
   }
@@ -45,15 +56,16 @@ async function upload(path: string, blob: Blob, message: string) {
 
 /** Sube las fotos y luego crea la solicitud de una vez. Repetirlo tras un corte no duplica nada. */
 export async function sendSiteRequest(d: RequestDraft): Promise<void> {
-  // Las de envíos que no llegaron a salir ocupan el tope de cada persona
-  await clearRequestPhotos(d.userId, d.id)
+  // Las de envíos que no llegaron a salir ocupan sitio; las de las demás solicitudes no se tocan
+  const { data: sent } = await supabase.from('site_requests').select('id').eq('user_id', d.userId)
+  if (sent) await clearRequestPhotos(d.userId, [d.id, ...sent.map((r) => r.id)])
   const paths = d.photos.map((p) => `${d.userId}/${d.id}/${p.id}.jpg`)
   for (const [i, p] of d.photos.entries()) await upload(paths[i]!, p.blob, `No se pudo subir la foto ${i + 1}. Vuelve a intentarlo`)
-  const { error } = await supabase.rpc('request_site', { id: d.id, name: d.name.trim(), kind: d.kind, lat: d.lat, lng: d.lng, photos: paths })
+  const { error } = await supabase.rpc('request_site', { id: d.id, name: d.name.trim(), kind: d.kind, lat: d.lat, lng: d.lng, photos: paths, runs_it: d.runsIt, ...(d.thumb && { thumb: d.thumb }) })
   fail(error, 'No se pudo enviar. Vuelve a intentarlo')
 }
 
-type Row = { id: string; site_id: string | null; user_id: string; name: string; kind: string; state: string; note: string | null; created_at: string; decided_at: string | null }
+type Row = { id: string; site_id: string | null; user_id: string; name: string; kind: string; state: string; note: string | null; created_at: string; decided_at: string | null; runs_it?: boolean }
 
 /** Las solicitudes con sus fotos; `signed` pide además las direcciones temporales (una hora) para verlas */
 async function withPhotos(rows: Row[], signed: boolean): Promise<SiteRequest[]> {
@@ -67,16 +79,53 @@ async function withPhotos(rows: Row[], signed: boolean): Promise<SiteRequest[]> 
   }
   return rows.map((r) => ({
     id: r.id, siteId: r.site_id, userId: r.user_id, name: r.name, kind: r.kind as SiteKind, state: r.state as RequestState,
-    note: r.note, createdAt: r.created_at, decidedAt: r.decided_at,
+    note: r.note, createdAt: r.created_at, decidedAt: r.decided_at, runsIt: r.runs_it ?? false,
     photos: data.filter((p) => p.request_id === r.id).map(({ path, position, issue }) => ({ path, position, issue, url: urls.get(path) })),
   }))
 }
 
-/** La última solicitud de esta persona, o null si no ha pedido nada */
-export async function myRequest(userId: string): Promise<SiteRequest | null> {
-  const { data, error } = await supabase.from('site_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(1)
-  if (error) throw new Error('No se pudo cargar tu solicitud')
-  return (await withPhotos(data, true))[0] ?? null
+/** Los rocódromos aprobados que ve esta persona: los que ya tienen pared y los que lleva ella */
+export async function sitesInApp(): Promise<Set<string>> {
+  const { data, error } = await supabase.from('sites').select('id').eq('status', 'aprobado')
+  if (error) throw new Error('No se pudieron cargar los rocódromos')
+  return new Set(data.map((s) => s.id))
+}
+
+/** Solo cómo va cada una, para la fila del Perfil: la lista entera trae también las miniaturas */
+export async function requestStates(userId: string): Promise<{ id: string; siteId: string | null; state: RequestState }[]> {
+  const { data, error } = await supabase.from('site_requests').select('id, site_id, state').eq('user_id', userId)
+  if (error) throw new Error('No se pudieron cargar tus solicitudes')
+  return data.map((r) => ({ id: r.id, siteId: r.site_id, state: r.state as RequestState }))
+}
+
+/** Todo lo que ha pedido esta persona, de lo más nuevo a lo más antiguo */
+export async function listMyRequests(userId: string): Promise<MyRequest[]> {
+  const { data, error } = await supabase.from('site_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+  if (error) throw new Error('No se pudieron cargar tus solicitudes')
+  const waiting = data.filter((r) => r.state === 'cambios').map((r) => r.id)
+  const approved = data.some((r) => r.state === 'aprobado')
+  const [photos, visible] = await Promise.all([
+    waiting.length ? supabase.from('site_request_photos').select('request_id, position').in('request_id', waiting).not('issue', 'is', null).order('position') : null,
+    approved ? sitesInApp() : new Set<string>(),
+  ])
+  if (photos?.error) throw new Error('No se pudieron cargar tus solicitudes')
+  return data.map((r) => ({
+    id: r.id, siteId: r.site_id, name: r.name, state: r.state as RequestState, note: r.note, createdAt: r.created_at, thumb: r.thumb,
+    bad: (photos?.data ?? []).filter((p) => p.request_id === r.id).map((p) => p.position),
+    inApp: r.state === 'aprobado' && r.site_id !== null && visible.has(r.site_id),
+  }))
+}
+
+/** Si al pedir un rocódromo se pregunta «¿Lo llevas tú?» */
+export async function asksManager(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('ask_site_manager')
+  if (error) throw new Error('No se pudo comprobar')
+  return data
+}
+
+/** Solo el administrador principal */
+export async function setAsksManager(value: boolean): Promise<void> {
+  if ((await supabase.rpc('set_ask_site_manager', { value })).error) throw new Error('No se pudo guardar')
 }
 
 export async function replacePhoto(request: SiteRequest, old: string, blob: Blob): Promise<void> {

@@ -17,3 +17,23 @@ export async function requestPhoto(file: File): Promise<Blob> {
   if (!blob) throw new Error('No se pudo preparar la foto. Prueba con otra')
   return blob
 }
+
+const THUMB = 168
+/**
+ * La foto en pequeño, para la fila de la lista: el centro, a 56 px por tres. Va dentro de la solicitud, que
+ * admite 16.000 caracteres; si no cabe o algo falla, la fila sale con el icono.
+ */
+export async function thumbnail(photo: Blob): Promise<string | null> {
+  try {
+    const image = await createImageBitmap(photo)
+    const side = Math.min(image.width, image.height)
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = THUMB
+    canvas.getContext('2d')!.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, THUMB, THUMB)
+    image.close()
+    const url = canvas.toDataURL('image/jpeg', 0.6)
+    return url.startsWith('data:image/jpeg') && url.length <= 16000 ? url : null
+  } catch {
+    return null
+  }
+}

@@ -3,20 +3,22 @@ import { PlacePicker } from '../admin/PlacePicker.tsx'
 import type { Point } from '../admin/SiteMap.tsx'
 import { MAX_REQUEST_PHOTOS, sendSiteRequest } from '../data/siteRequests.ts'
 import type { SiteKind } from '../data/sites.ts'
-import { requestPhoto } from '../lib/image/requestPhoto.ts'
+import { requestPhoto, thumbnail } from '../lib/image/requestPhoto.ts'
 import { PhotoGrid } from '../ui/PhotoGrid.tsx'
+import { Switch } from '../ui/Switch.tsx'
 
 type Shot = { id: string; blob: Blob; src: string }
 const join = (list: string[]) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} y ${list.at(-1)}`)
 
-/** Pedir que un rocódromo entre en la app: dónde está y sus fotos */
-export function SiteRequestForm({ userId, onSent }: { userId: string; onSent: () => Promise<unknown> }) {
+/** Pedir que un rocódromo entre en la app: dónde está y sus fotos. `asks`: si se pregunta quién lo lleva */
+export function SiteRequestForm({ userId, asks, onSent }: { userId: string; asks: boolean; onSent: () => Promise<unknown> }) {
   // El mismo identificador en cada intento: si se corta la conexión, reenviar no crea otra
   const [id] = useState(() => crypto.randomUUID())
   const [name, setName] = useState('')
   const [kind, setKind] = useState<SiteKind>('rocodromo')
   const [place, setPlace] = useState<Point | null>(null)
   const [shots, setShots] = useState<Shot[]>([])
+  const [runsIt, setRunsIt] = useState(false)
   const [reading, setReading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,7 +58,7 @@ export function SiteRequestForm({ userId, onSent }: { userId: string; onSent: ()
     setBusy(true)
     setError(null)
     try {
-      await sendSiteRequest({ id, userId, name, kind, lat: place.lat, lng: place.lng, photos: shots.map((s) => ({ id: s.id, blob: s.blob })) })
+      await sendSiteRequest({ id, userId, name, kind, lat: place.lat, lng: place.lng, runsIt, thumb: await thumbnail(shots[0]!.blob), photos: shots.map((s) => ({ id: s.id, blob: s.blob })) })
       await onSent()
     } catch (err) {
       setError((err as Error).message)
@@ -87,6 +89,11 @@ export function SiteRequestForm({ userId, onSent }: { userId: string; onSent: ()
         <li>De frente, lo más lejos posible y con el objetivo normal (1x).</li>
         <li>Sin flash y sin gente delante.</li>
       </ul>
+      {asks && (
+        <ul className="grupo estado">
+          <Switch label="¿Lo llevas tú?" name="¿Lo llevas tú?" hint="Enciéndelo si es tuyo o trabajas allí" on={runsIt} disabled={busy} onClick={() => setRunsIt(!runsIt)} />
+        </ul>
+      )}
       <p className="muted">Lo revisamos antes de publicarlo. Hasta entonces, las fotos solo las ve quien lo revisa.</p>
       {missing.length > 0 && <p className="muted">Te falta: {join(missing)}.</p>}
       {error && <p role="alert" className="error">{error}</p>}

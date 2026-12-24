@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({
   listVersions: vi.fn(), listSites: vi.fn(), listBadgeDefs: vi.fn(), listMembers: vi.fn(), loadInviteCode: vi.fn(), rotateInviteCode: vi.fn(),
   codeRequired: vi.fn(), setCodeRequired: vi.fn(),
 }))
-const auth = vi.hoisted(() => ({ profile: { is_owner: true } }))
+const auth = vi.hoisted(() => ({ profile: { id: 'yo', is_owner: true } }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 vi.mock('../data/adminApi.ts', () => ({ listVersions: api.listVersions }))
 vi.mock('../data/sites.ts', () => ({ listSites: api.listSites }))
@@ -137,6 +137,31 @@ describe('Los dos carriles de un rocódromo', () => {
     expect(await within(todo).findByText('Rocódromo aprobado, sin suscripción')).toBeInTheDocument()
     expect(within(todo).getByRole('link', { name: 'Activar la suscripción de Iker' })).toHaveAttribute('href', '/admin/usuarios?usuario=u2')
     expect(within(todo).queryByRole('link', { name: /suscripción de Nerea/ })).toBeNull()
+  })
+
+  test('los rocódromos que lleva el principal no le piden activar nada', async () => {
+    requests.listSiteAdmins.mockResolvedValue([{ siteId: 's1', userId: 'yo' }, { siteId: 's2', userId: 'u2' }])
+    page()
+    const todo = await screen.findByRole('region', { name: 'Por hacer' })
+    expect(await within(todo).findByRole('link', { name: 'Activar la suscripción de Iker' })).toBeInTheDocument()
+    expect(within(todo).getAllByRole('link', { name: /Activar/ })).toHaveLength(1)
+  })
+
+  test('con muchas solicitudes salen tres, y el resto al pedirlo', async () => {
+    const user = userEvent.setup()
+    requests.listOpenRequests.mockResolvedValue(Array.from({ length: 8 }, (_, i) => ({ id: `q${i}`, siteId: `x${i}`, userId: 'u1', name: `Pedido ${i}`, state: 'pendiente', photos: [{}] })))
+    requests.listSiteAdmins.mockResolvedValue([])
+    api.listSites.mockResolvedValue([])
+    api.listVersions.mockResolvedValue([])
+    page()
+    const todo = await screen.findByRole('region', { name: 'Por hacer' })
+    const more = await within(todo).findByRole('button', { name: 'Ver 5 más' })
+    expect(within(todo).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Revisar Pedido 0', 'Revisar Pedido 1', 'Revisar Pedido 2'])
+    await user.click(more)
+    expect(within(todo).getAllByRole('link')).toHaveLength(8)
+    expect(within(todo).queryByRole('button')).toBeNull()
+    // El foco sigue donde estaba, en la primera que aparece
+    expect(within(todo).getByRole('link', { name: 'Revisar Pedido 3' })).toHaveFocus()
   })
 
   test('otro administrador no ve las solicitudes ni activa nada', async () => {

@@ -75,7 +75,7 @@ export function AppRoutes() {
       <Route path="/unirse" element={<RequireNotMember><JoinPage /></RequireNotMember>} />
       {/* Solo miembros (sin cuenta, llevan a entrar y vuelven) */}
       <Route path="/rocodromo" element={<RequireMember guest={<GuestSitePicker />}><Suspense fallback={<Loading />}><SitePickerPage /></Suspense></RequireMember>} />
-      <Route path="/mi-rocodromo" element={<RequireMember><Suspense fallback={<Loading />}><MySitePage /></Suspense></RequireMember>} />
+      <Route path="/mi-rocodromo/:id?" element={<RequireMember><Suspense fallback={<Loading />}><MySitePage /></Suspense></RequireMember>} />
       <Route path="/perfil" element={<RequireMember preview="perfil"><ProfilePage /></RequireMember>} />
       <Route path="/perfil/cuenta" element={<RequireMember><AccountPage /></RequireMember>} />
       <Route path="/comunidad" element={<RequireMember preview="comunidad"><CommunityPage /></RequireMember>} />

@@ -30,7 +30,6 @@ begin
   return next is((select count(*)::int from public.site_request_photos), 3, 'con sus tres fotos');
   return next is(tests.req_send(), s, 'repetir el envío devuelve la misma');
   return next is((select count(*)::int from public.site_requests), 1, 'y no la duplica');
-  return next throws_ok($q$ select tests.req_send(2) $q$, 'P0001', 'Ya tienes una solicitud en marcha');
   return next is((select count(*)::int from public.sites where id = s), 0, 'el sitio aún no lo ve nadie');
   perform tests.as_owner();
   return next results_eq(format($q$ select status, is_private from public.sites where id = %L $q$, s), $q$ values ('pendiente', true) $q$, 'nace pendiente y privado');
@@ -42,8 +41,8 @@ begin
   perform tests.req_send();
   return next is((select count(*)::int from storage.objects where bucket_id = 'site-requests'), 7, 'quien la pide ve sus fotos');
   return next throws_ok($q$ insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(1, 1, 'C')) $q$, '42501', null, 'no sube a la carpeta de otro');
-  insert into storage.objects (bucket_id, name) select 'site-requests', tests.req_photo(n, 2) from generate_series(1, 5) n;
-  return next throws_ok($q$ insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(6, 2)) $q$, '42501', null, 'doce como mucho');
+  insert into storage.objects (bucket_id, name) select 'site-requests', tests.req_photo(n, 2) from generate_series(1, 12) n;
+  return next throws_ok($q$ insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(13, 2)) $q$, '42501', null, 'doce por solicitud como mucho');
   perform tests.as_user('C');
   return next is((select count(*)::int from public.site_requests), 0, 'otro no ve la solicitud');
   return next is((select count(*)::int from public.site_request_photos), 0, 'ni la lista de fotos');
@@ -63,34 +62,132 @@ begin
   return next throws_ok($q$ select public.ask_request_photos(tests.req(1), '{}', null) $q$, '42501', null, 'ni pide fotos');
   perform tests.as_user('A');
   return next is((select count(*)::int from public.site_requests), 1, 'el principal sí la ve');
-  return next is((select count(*)::int from storage.objects where bucket_id = 'site-requests'), 12, 'con sus fotos');
+  return next is((select count(*)::int from storage.objects where bucket_id = 'site-requests'), 19, 'con sus fotos');
   perform tests.as_anon();
   return next throws_ok($q$ select count(*) from public.site_requests $q$, '42501', null, 'sin cuenta, nada');
 end $$;
 
-create function tests.test_400_aprobar() returns setof text language plpgsql as $$
+-- Una persona puede pedir los que quiera, y cada uno va por su cuenta
+create function tests.test_400_varias_a_la_vez() returns setof text language plpgsql as $$
 declare
-  s uuid;
-  before text[];
+  one uuid;
+  two uuid;
+  three uuid;
 begin
   perform tests.req_start();
-  s := tests.req_send();
+  insert into storage.objects (bucket_id, name) select 'site-requests', tests.req_photo(n, r) from generate_series(1, 3) n, generate_series(2, 3) r;
+  one := tests.req_send(1);
+  two := tests.req_send(2);
+  three := tests.req_send(3);
+  return next is((select count(*)::int from public.site_requests where state = 'pendiente'), 3, 'tres en marcha');
+  return next is((select count(distinct x)::int from unnest(array[one, two, three]) x), 3, 'cada una con su sitio');
+  perform tests.as_user('A');
+  perform public.approve_site_request(tests.req(1));
+  perform public.reject_site_request(tests.req(2), 'Está cerrado');
+  perform tests.as_user('B');
+  return next results_eq($q$ select state from public.site_requests order by id $q$, $q$ values ('aprobado'), ('rechazado'), ('pendiente') $q$, 'decidir una no toca las demás');
+  return next is((select count(*)::int from public.site_request_photos where request_id = tests.req(3)), 3, 'ni sus fotos');
+  perform public.withdraw_site_request(tests.req(3));
+  return next results_eq($q$ select state from public.site_requests order by id $q$, $q$ values ('aprobado'), ('rechazado') $q$, 'retirar una, tampoco');
+end $$;
+
+create function tests.test_400_sin_la_basica() returns setof text language plpgsql as $$
+begin
+  perform tests.req_start();
+  perform tests.req_send();
   perform tests.as_owner();
-  select plans into before from public.subscriptions where user_id = tests.uid('B');
+  delete from public.subscriptions where user_id in (tests.uid('B'), tests.uid('C'));
+  perform tests.as_user('C');
+  return next throws_ok($q$ select public.request_site(tests.req(4), 'X', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1, 4, 'C')]) $q$, 'P0001', 'Para pedir rocódromos hace falta la Básica');
+  return next throws_ok($q$ insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(1, 4, 'C')) $q$, '42501', null, 'ni sube fotos');
+  perform tests.as_user('B');
+  return next lives_ok($q$ insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(8)) $q$, 'quien la pidió cuando la tenía puede cambiar una foto');
+  -- El administrador no la necesita
+  perform tests.as_owner();
+  delete from public.subscriptions where user_id = tests.uid('A');
+  perform tests.as_user('A');
+  insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(1, 5, 'A'));
+  return next lives_ok($q$ select public.request_site(tests.req(5), 'Del admin', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1, 5, 'A')]) $q$, 'el administrador, sí');
+end $$;
+
+create function tests.test_400_la_pregunta() returns setof text language plpgsql as $$
+begin
+  perform tests.req_start();
+  return next ok(not public.ask_site_manager(), 'empieza apagada');
+  return next throws_ok($q$ select public.set_ask_site_manager(true) $q$, '42501', null, 'solo la enciende el principal');
+  perform tests.as_owner();
+  update public.profiles set is_admin = true where id = tests.uid('C');
+  perform tests.as_user('C');
+  return next throws_ok($q$ select public.set_ask_site_manager(true) $q$, '42501', null, 'otro administrador tampoco');
+  perform tests.as_user('A');
+  perform public.set_ask_site_manager(true);
+  perform tests.as_user('B');
+  return next ok(public.ask_site_manager(), 'y la ve quien pide');
+  perform tests.as_anon();
+  return next throws_ok($q$ select public.ask_site_manager() $q$, '42501', null, 'sin cuenta, no');
+end $$;
+
+create function tests.test_400_aprobar() returns setof text language plpgsql as $$
+declare s uuid;
+begin
+  perform tests.req_start();
+  -- Aunque el móvil diga que lo lleva: con la pregunta apagada no cuenta
+  s := public.request_site(tests.req(1), 'Roco', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1)], runs_it => true);
   perform tests.as_user('A');
   perform public.approve_site_request(tests.req(1));
   return next throws_ok($q$ select public.approve_site_request(tests.req(1)) $q$, 'P0001', 'Esa solicitud ya no está en marcha', 'solo una vez');
   perform tests.as_owner();
   return next is((select status from public.sites where id = s), 'aprobado', 'el rocódromo queda aprobado');
-  return next is((select count(*)::int from public.site_admins where site_id = s and user_id = tests.uid('B')), 1, 'y es suyo');
+  return next results_eq(format($q$ select user_id from public.site_admins where site_id = %L $q$, s), $q$ values (tests.uid('A')) $q$, 'y lo lleva el administrador principal, nadie más');
+  perform tests.as_user('B');
+  return next ok(not private.is_site_admin(s), 'quien lo pidió no');
+  return next is((select state from public.site_requests), 'aprobado', 'pero ve que está aprobado');
+end $$;
+
+create function tests.test_400_aprobar_a_quien_lo_lleva() returns setof text language plpgsql as $$
+declare
+  mine uuid;
+  found_ uuid;
+  before text[];
+begin
+  perform tests.req_start();
+  insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(1, 2));
+  perform tests.as_user('A');
+  perform public.set_ask_site_manager(true);
+  perform tests.as_user('B');
+  mine := public.request_site(tests.req(1), 'El mío', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1)], runs_it => true);
+  found_ := public.request_site(tests.req(2), 'Lo he visto', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1, 2)]);
+  return next results_eq($q$ select runs_it from public.site_requests order by id $q$, $q$ values (true), (false) $q$, 'si no dice nada, no lo lleva');
+  perform tests.as_owner();
+  select plans into before from public.subscriptions where user_id = tests.uid('B');
+  perform tests.as_user('A');
+  perform public.approve_site_request(tests.req(1));
+  perform public.approve_site_request(tests.req(2));
+  perform tests.as_owner();
+  return next results_eq(format($q$ select user_id from public.site_admins where site_id = %L $q$, mine), $q$ values (tests.uid('B')) $q$, 'el que dice que lleva es suyo');
+  return next results_eq(format($q$ select user_id from public.site_admins where site_id = %L $q$, found_), $q$ values (tests.uid('A')) $q$, 'el otro, del principal');
   return next is((select plans from public.subscriptions where user_id = tests.uid('B')), before, 'su suscripción no cambia');
   perform tests.as_user('B');
-  return next ok(not private.manages_site(s), 'así que aún no gestiona');
-  return next is((select state from public.site_requests), 'aprobado', 've que está aprobado');
+  return next ok(not private.manages_site(mine), 'así que aún no gestiona');
   perform tests.as_user('A');
   perform public.set_subscription(tests.uid('B'), '{basica,sitio}');
+  perform public.set_ask_site_manager(false);
   perform tests.as_user('B');
-  return next ok(private.manages_site(s), 'con la suscripción, ya sí');
+  return next ok(private.manages_site(mine), 'con la suscripción ya sí, aunque se apague la pregunta');
+  return next ok(not private.manages_site(found_), 'solo el suyo');
+end $$;
+
+-- La miniatura de la lista: una imagen pequeña dentro de la propia solicitud
+create function tests.test_400_miniatura() returns setof text language plpgsql as $$
+begin
+  perform tests.req_start();
+  return next throws_ok($q$ select public.request_site(tests.req(1), 'X', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1)], thumb => 'https://otro.sitio/espia.gif') $q$, '23514', null, 'solo una imagen incrustada');
+  return next throws_ok($q$ select public.request_site(tests.req(1), 'X', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1)], thumb => 'data:image/jpeg;base64,' || repeat('A', 20000)) $q$, '23514', null, 'y pequeña');
+  perform public.request_site(tests.req(1), 'X', 'rocodromo', 43.3, -2.9, array[tests.req_photo(1)], thumb => 'data:image/jpeg;base64,/9j/4AAQ');
+  return next is((select thumb from public.site_requests), 'data:image/jpeg;base64,/9j/4AAQ', 'se guarda');
+  perform tests.as_user('A');
+  perform public.reject_site_request(tests.req(1), 'No');
+  return next is((select thumb from public.site_requests), null, 'y se va con las fotos al rechazarla');
 end $$;
 
 create function tests.test_400_otras_fotos() returns setof text language plpgsql as $$
@@ -142,9 +239,15 @@ create function tests.test_400_tope() returns setof text language plpgsql as $$
 begin
   perform tests.req_start();
   perform tests.as_owner();
-  insert into public.site_requests (id, user_id, name, state) select tests.req(n), tests.uid('B'), 'Vieja', 'rechazado' from generate_series(3, 5) n;
+  insert into public.site_requests (id, user_id, name, state, created_at)
+    select gen_random_uuid(), tests.uid('B'), 'Vieja', 'pendiente', now() - case when n > 19 then interval '2 days' else interval '1 hour' end from generate_series(1, 60) n;
   perform tests.as_user('B');
-  return next throws_ok($q$ select tests.req_send() $q$, 'P0001', 'Has enviado varias solicitudes este mes. Espera unos días para enviar otra');
+  return next lives_ok($q$ select tests.req_send() $q$, 'con sesenta pendientes y diecinueve de hoy, aún cabe otra');
+  insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(1, 2));
+  return next throws_ok($q$ select tests.req_send(2, 1) $q$, 'P0001', 'Has pedido 20 rocódromos en un día. Sigue mañana');
+  -- Las fotos también tienen un tope por día: 150 archivos entre todas las solicitudes
+  insert into storage.objects (bucket_id, name) select 'site-requests', tests.uid('B') || '/' || gen_random_uuid() || '/1.jpg' from generate_series(1, 142) n;
+  return next throws_ok($q$ insert into storage.objects (bucket_id, name) values ('site-requests', tests.req_photo(1, 3)) $q$, '42501', null, 'ciento cincuenta fotos al día');
 end $$;
 
 create function tests.test_400_borrar_la_cuenta_con_la_solicitud_en_marcha() returns setof text language plpgsql as $$

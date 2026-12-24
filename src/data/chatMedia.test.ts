@@ -34,7 +34,8 @@ test('lo que el almacén no admite se dice al elegirlo, no después de enviarlo'
   // Una foto que este móvil no sabe abrir tampoco la abriría el otro
   await expect(prepareChatFile(file('a.heic', 'image/heic'))).rejects.toThrow('Este móvil no puede abrir esa foto')
   await expect(prepareChatFile(file('a.pdf', 'application/pdf'))).rejects.toThrow()
-  expect((await prepareChatFile(file('a.png', 'image/png'))).blob.type).toBe('image/png')
+  // Sin poder reducirla iría la original, con el lugar donde se hizo dentro
+  await expect(prepareChatFile(file('a.jpg', 'image/jpeg'))).rejects.toThrow('Este móvil no puede abrir esa foto')
 })
 test('un vídeo se ve al momento y se reduce al enviarlo, con su portada', async () => {
   const v = await prepareChatFile(file('v.mov', 'video/quicktime'))

@@ -13,7 +13,7 @@ const VIDEO_S = 60, VIDEO_DAYS = 60
 export type ChatFile = { blob: Blob; poster?: Blob; meta: Omit<Attachment, 'path' | 'poster' | 'until'>; cut?: { from: number; to: number } }
 type Out = { coach_id: string; client_id: string; id: string }
 
-/** Las fotos se reducen antes de subirlas; si el navegador no sabe leerla, va tal cual, si el almacén la admite. */
+/** Las fotos se reducen antes de subirlas, y así pierden los datos ocultos (el lugar donde se hicieron). La original no sale nunca. */
 async function shrink(file: File): Promise<ChatFile> {
   try {
     const img = await createImageBitmap(file)
@@ -25,8 +25,7 @@ async function shrink(file: File): Promise<ChatFile> {
     const blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no()), 'image/jpeg', 0.85))
     return { blob, meta: { kind: 'image', w: canvas.width, h: canvas.height } }
   } catch {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new MediaError('Este móvil no puede abrir esa foto: prueba con otra')
-    return { blob: file, meta: { kind: 'image' } }
+    throw new MediaError('Este móvil no puede abrir esa foto: prueba con otra')
   }
 }
 /** Lo elegido en el móvil, listo para enseñarlo y enviarlo. */

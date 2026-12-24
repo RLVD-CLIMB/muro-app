@@ -17,8 +17,19 @@ La app principal lleva todo lo de abajo marcado como publicado (`c0c8291`, 2026-
 - **Limpieza:** 133 clases CSS y seis funciones sin uso, y el respaldo sin `my_profile()`. 71 pantallas comparadas antes y después: iguales.
 - **Al unir con `claude/revision-2312-119eab`:** chocan `SiteRequestPage.tsx` y `maquetas.css` (allí quedarse sin las reglas de clases que ya nadie usa). Las migraciones no: las de aquí se renumeraron porque las dos ramas tenían `20270116110000`.
 
-## Socios de un rocódromo: sin decidir (2026-12-24)
-**Regla del usuario:** el código de la pared nunca da la Básica; hay que tenerla antes para escanearlo o escribirlo. La app y la base ya lo cumplen (`redeem_wall_code`). De las tres maquetas de `dev-demo/maqueta-socios/` (ignoradas por git), la A queda descartada y la B no vale como está, porque la petición nace al escanear. Falta que el usuario decida si un rocódromo puede dar la Básica a su gente o si cada persona la consigue por su cuenta. Nada programado.
+## Tipos de cuenta: lo que decide qué puede hacer cada uno (2026-12-24, sin programar)
+Decisión del usuario; sustituye a lo dicho antes sobre los socios. Los permisos dependen solo del tipo de cuenta: **un rocódromo no acepta a nadie ni da la Básica**, y el código de la pared solo abre la pared.
+
+| Cuenta | Puede | Hoy en la app |
+|---|---|---|
+| Sin cuenta | Al poner el código, un aviso: hace falta la cuenta gratuita | No hay dónde escribirlo; el QR lleva a registrarse y luego vuelve a la pared |
+| Gratuita | Entrar en una pared privada con su código | La base lo rechaza: `redeem_wall_code` pide la Básica |
+| Básica | Además, crear bloques y salir en Comunidad | Crear ya la pide; en Comunidad sale también quien apunta con la gratuita |
+| Administrador | Pedir su rocódromo, montar y gestionar sus paredes | Igual |
+
+- Falta que el usuario apruebe el cambio y confirme si la gratuita puede apuntar «¡Hecho!» en una pared privada (hoy no).
+- Mientras «Pedir código» siga encendido nadie puede abrir una cuenta gratuita, y el código de invitación da la Básica.
+- Las tres maquetas de socios quedan descartadas.
 
 ## Publicado (2026-12-24): la guía por pantallas
 Plan: `docs/superpowers/plans/2026-12-23-guia-por-pantallas.md`. **Falta que el usuario la pruebe en iPhone.**
@@ -79,11 +90,11 @@ Medido en Chromium con la CPU 6 veces más lenta (el editor con 474 presas): cad
 | Arrastre: trabajo de pintar | 86.214 ms | 4.621 ms |
 | Seis toques | 13.955 ms | ~6.500 ms |
 
-En Bloques, de 51.500 a ~11.000 ms; lo que queda es el difuminado de la cabecera y la tarjeta. **Falta confirmarlo en un Android de verdad.**
+En Bloques, de 51.500 a ~11.000 ms; lo que queda es el difuminado de la cabecera y la tarjeta. Repetido al unir el primer toque que acerca y el doble toque: como mucho 1 fotograma tarde de unos 110 en cada gesto. **Falta confirmarlo en un Android de verdad.**
 
 ## Pendiente
 - **26-12:** apagar GitHub Pages (Settings → Pages), quitar el aviso de mudanza (`src/ui/MudanzaAviso.tsx`) y `deploy.yml`.
-- **Socios de un rocódromo:** falta que el usuario decida si hacen falta (ver arriba).
+- **Tipos de cuenta:** falta su aprobación para programar el cambio (ver arriba).
 - **Probar en iPhone con cuentas reales:** gestos y cierre de la ficha, hojas, mapa, favoritos, sitios bloqueados, alta con código, pared pública/privada y gráfica de progreso.
 - La política de privacidad no la ha revisado nadie con conocimientos legales; la app no comprueba la edad.
 1. **Android:** arreglado en `rediseno` según las medidas de arriba; falta que alguien lo pruebe en un Android de verdad.

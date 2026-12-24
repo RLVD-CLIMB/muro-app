@@ -31,7 +31,7 @@ export function usePlanBlocks(data: TrainingData) {
 export function useOwnTemplates(data: TrainingData, me: string, blocks: BlockOf[] | undefined) {
   const [kinds, setKinds] = useState<Awaited<ReturnType<typeof listWeekKinds>>>([])
   const phases = (id: string) => blocks?.filter((b) => b.plan_id === id) ?? []
-  const plans = data.plans.filter((p) => p.owner_id === me && !p.client_id && !p.group_id)
+  const plans = data.plans.filter((p) => p.owner_id === me && !p.client_id && !p.group_id).sort((a, b) => a.name.localeCompare(b.name, 'es'))
   const firsts = plans.flatMap((p) => phases(p.id)[0]?.id ?? [])
   const key = firsts.join()
   // Si no se puede leer, la plantilla sale sin dibujo: no impide usarla

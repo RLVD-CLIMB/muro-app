@@ -454,12 +454,13 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .moviendo > li { transition: transform .18s; }
 .moviendo > .cogida { position: relative; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
 .par button:only-child { grid-column: 1 / -1; }
-.sheet .fieldlbl { margin: 14px 0 8px; font-size: 1rem; }
-.sheet:not(.full) > .sheet-actions:has(> button:only-child) { position: sticky; bottom: 0; z-index: 2; margin-inline: -16px; margin-bottom: -12px; padding: 14px 16px 12px; background: linear-gradient(transparent, var(--surface) 14px); box-shadow: 0 40px 0 var(--surface); }
+.sheet:not(.full) > .sheet-actions:has(> button:only-of-type) { position: sticky; bottom: 0; z-index: 2; margin-inline: -16px; margin-bottom: -12px; padding: 14px 16px 12px; background: linear-gradient(transparent, var(--surface) 14px); box-shadow: 0 40px 0 var(--surface); }
 
 /* Asignar un plan */
 .sheet .fieldlbl { margin: 14px 0 8px; font-size: 1rem; }
-.sheet .cl-list { background: var(--fill); }
+/* Con muchos clientes se desliza la lista, no la hoja: cuándo empieza y los avisos quedan siempre a la vista */
+.sheet .cl-list { background: var(--fill); max-height: 37dvh; overflow-y: auto; overscroll-behavior: contain; }
+.elegir { max-height: 44dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius); }
 .templates button { min-height: 60px; }
 .templates button > span:first-child { min-width: 0; }
 .elegir button { background: var(--fill); }
@@ -467,7 +468,7 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .elegir .mini7 i:not([data-tipo]) { background: color-mix(in srgb, var(--text) 14%, transparent); }
 .chips44 .date-chip { margin: 0; padding: 4px 18px; border: 2px solid transparent; border-radius: 999px; font-size: 1rem; font-weight: 600; color: var(--text); }
 .chips44 .date-chip[data-on] { border-color: var(--accent); color: var(--accent-text); }
-.sheet .warn { margin: 12px 0 0; }
+.sheet-actions .warn { margin: 0; }
 .warn > span { display: block; }
 
 /* Planes del entrenador */
@@ -489,4 +490,6 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 
 /* Ver como el cliente */
 .como .nav-top .titulo { padding-right: 60px; }
-.preview.dentro { margin-top: 6px; }
+.preview.dentro { margin-top: 0; }
+@media (max-width: 380px) { .par button { gap: 6px; padding: 0 6px; } }
+@media (max-height: 660px) { .sheet .cl-list { max-height: 26dvh; } }

@@ -38,7 +38,8 @@ export function AssignSheet({ data, me, today, source, people, onClose, onAssign
   const clients = activeClients(data, me).sort((a, b) => until(a).localeCompare(until(b)) || name(a).localeCompare(name(b), 'es'))
   const everyone = [...clients, ...groups.map((g) => g.id), me]
 
-  const from: Source | undefined = source ?? picked ?? (own[0] ? { plan: own[0].plan.id } : { template: TEMPLATES[0]! })
+  const first = own.find((t) => t.week.length > 0) ?? own[0] // mejor no proponer una vacía
+  const from: Source | undefined = source ?? picked ?? (first ? { plan: first.plan.id } : { template: TEMPLATES[0]! })
   const mine = source && 'plan' in source ? data.plans.find((p) => p.id === source.plan) : undefined
   const when: Start = choice ?? (chosen.some(until) ? 'acabar' : 'lunes')
   const start = (id: string) => startOn(when, endOf(id), today)
@@ -127,8 +128,8 @@ export function AssignSheet({ data, me, today, source, people, onClose, onAssign
                 onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => e.target.value && setChoice({ date: e.target.value })} />
             </label>
           </div>
-          {warnings.length > 0 && <p className="warn" role="status">{warnings.map((w) => <span key={w}>{w}</span>)}</p>}
           <div className="sheet-actions">
+            {warnings.length > 0 && <p className="warn" role="status">{warnings.map((w) => <span key={w}>{w}</span>)}</p>}
             <button type="button" disabled={busy || !blocks || chosen.length === 0} onClick={() => void assign(chosen)}>
               {busy ? 'Asignando…' : chosen.length === 0 ? 'Asignar' : chosen.length === 1 && chosen[0] === me ? 'Asignármelo' : `Asignar ${label(chosen)}`}
             </button>

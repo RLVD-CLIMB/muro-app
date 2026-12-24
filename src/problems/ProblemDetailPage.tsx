@@ -272,6 +272,7 @@ export function ProblemDetailPage() {
           ? <button type="button" className="main" onClick={() => setLogging(true)}><DoneIcon />¡Hecho!</button>
           : <Link className="button main" to={withReturn(session ? '/unirse' : '/login', returnPath)}><DoneIcon />¡Hecho!</Link>)}
       </div>
+      {inactive && <p className="muted read-only"><b>Pared antigua.</b> Solo para consultar.</p>}
 
       <dl className="figures">
         <div><dt><span className="st">★</span> nota</dt><dd>{problem.avg_stars === null ? '–' : Number(problem.avg_stars).toFixed(1).replace('.', ',')}</dd></div>

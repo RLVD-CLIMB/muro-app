@@ -410,6 +410,23 @@ test('con cuenta sin unirse, ¡Hecho! lleva a unirse y vuelve al detalle', async
   m.unjoined = false
 })
 
+describe('muro recién estrenado, sin bloques', () => {
+  test('el botón lleva a crear el primero', async () => {
+    m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
+    m.listProblems.mockResolvedValue([])
+    renderAt()
+    await found(/Aún no hay bloques/)
+    expect(await screen.findByRole('link', { name: 'Crear uno' })).toHaveAttribute('href', '/bloques/nuevo')
+  })
+
+  test('si es un filtro el que no deja ninguno, no lo ofrece', async () => {
+    m.profile = { id: 'u1', display_name: 'Yo', is_admin: false }
+    renderAt('/?stars=5')
+    await found(/Ningún bloque/)
+    expect(screen.queryByRole('link', { name: 'Crear uno' })).toBeNull()
+  })
+})
+
 describe('la guía del muro', () => {
   const notice = () => screen.queryByRole('dialog', { name: 'Lee el bloque' })
   const pause = () => act(() => new Promise((done) => setTimeout(done, 1100)))

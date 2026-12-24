@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { createVersion } from '../data/adminApi.ts'
+import { createVersion, listVersions } from '../data/adminApi.ts'
 import { listMembers, type Member } from '../data/members.ts'
 import { approveRequest, askPhotos, getRequest, rejectRequest, requestFiles, type SiteRequest } from '../data/siteRequests.ts'
 import { listSites, type Site } from '../data/sites.ts'
@@ -129,7 +129,9 @@ export function SiteRequestPage() {
           onStart={(wall, paths) => void run(async () => {
             // Primero las fotos: si no llegan, no queda una pared vacía
             const files = await requestFiles(paths)
-            const version = await createVersion(wall, siteId!, site?.is_private ?? true)
+            // Si se dejó a medias, se sigue con esa pared vacía
+            const started = (await listVersions()).find((v) => v.site_id === siteId && !v.published_at && v.panels.length === 0 && v.name === wall.trim())
+            const version = started ?? await createVersion(wall, siteId!, site?.is_private ?? true)
             setMounting({ versionId: version.id, files })
           })} />
       )}

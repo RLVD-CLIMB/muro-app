@@ -4,12 +4,12 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 const m = vi.hoisted(() => ({
   getRequest: vi.fn(), approveRequest: vi.fn(), askPhotos: vi.fn(), rejectRequest: vi.fn(), requestFiles: vi.fn(),
-  createVersion: vi.fn(), setSubscription: vi.fn(), owner: true,
+  createVersion: vi.fn(), listVersions: vi.fn(), setSubscription: vi.fn(), owner: true,
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'a', is_admin: true, is_owner: m.owner } }) }))
 vi.mock('../data/siteRequests.ts', () => ({ getRequest: m.getRequest, approveRequest: m.approveRequest, askPhotos: m.askPhotos, rejectRequest: m.rejectRequest, requestFiles: m.requestFiles }))
 vi.mock('../data/sites.ts', () => ({ listSites: async () => [{ id: 's1', name: 'Roco nuevo', kind: 'rocodromo', is_private: true, lat: 43.3, lng: -2.9, status: 'pendiente', group_id: null }] }))
-vi.mock('../data/adminApi.ts', () => ({ createVersion: m.createVersion }))
+vi.mock('../data/adminApi.ts', () => ({ createVersion: m.createVersion, listVersions: m.listVersions }))
 vi.mock('../data/members.ts', () => ({ listMembers: async () => [{ id: 'u1', name: 'Nerea', joinedAt: '2026-12-02T10:00:00Z' }] }))
 vi.mock('../data/subscriptions.ts', () => ({ listSubscriptions: async () => new Map([['u1', ['basica']]]), setSubscription: m.setSubscription }))
 vi.mock('./SiteMap.tsx', () => ({ default: (p: { picked: { lat: number } }) => <p>Mapa en {p.picked.lat}</p> }))
@@ -36,6 +36,7 @@ beforeEach(() => {
   for (const f of [m.approveRequest, m.askPhotos, m.rejectRequest]) f.mockResolvedValue(undefined)
   m.requestFiles.mockImplementation(async (paths: string[]) => paths.map((p) => new File(['x'], p.split('/').pop()!)))
   m.createVersion.mockResolvedValue({ id: 'v9' })
+  m.listVersions.mockResolvedValue([])
 })
 
 test('enseña las fotos, dónde está y quién lo pide', async () => {
@@ -117,6 +118,20 @@ describe('montar la pared', () => {
     expect(m.createVersion).toHaveBeenCalledWith('Pared principal', 's1', true)
     await user.click(screen.getByRole('button', { name: 'Terminar' }))
     await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/admin/paredes/s1'))
+  })
+
+  test('si se dejó a medias, sigue con esa pared vacía en vez de crear otra', async () => {
+    m.listVersions.mockResolvedValue([
+      { id: 'otra', site_id: 's2', name: 'Pared principal', published_at: null, panels: [] },
+      { id: 'con-fotos', site_id: 's1', name: 'Pared principal', published_at: null, panels: [{ id: 'p' }] },
+      { id: 'a-medias', site_id: 's1', name: 'Pared principal', published_at: null, panels: [] },
+    ])
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Montar la pared con estas fotos' }))
+    await user.click(screen.getByRole('button', { name: 'Empezar con 3 fotos' }))
+    expect(await screen.findByText(/Asistente para a-medias/)).toBeInTheDocument()
+    expect(m.createVersion).not.toHaveBeenCalled()
   })
 
   test('si no se pueden bajar las fotos, no deja una pared vacía', async () => {

@@ -250,6 +250,7 @@ main .map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .detail-title p a { padding: 12px 12px 12px 0; margin: -12px 0; }
 .detail .detail-wall { height: 310px; }
 .detail .act-row { gap: 10px; margin: 14px 0; }
+.detail .read-only { margin-bottom: 14px; }
 :root .detail .act-row > * { min-height: 54px; margin: 0; font-size: 1rem; }
 :root .detail .act-row .main { font-size: 1.0625rem; font-weight: 700; }
 .act-row .save-btn { flex: none; width: auto; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; border-radius: 999px; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); font-weight: 600; text-decoration: none; }

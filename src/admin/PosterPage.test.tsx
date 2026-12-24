@@ -10,5 +10,7 @@ test('el cartel enseña el sitio, el código y su QR', async () => {
   render(<MemoryRouter initialEntries={['/c/v']}><Routes><Route path="/c/:versionId" element={<PosterPage />} /></Routes></MemoryRouter>)
   expect(await screen.findByRole('heading', { name: 'Muro Norte' })).toBeInTheDocument()
   expect(screen.getByText('123 456')).toBeInTheDocument()
+  // Al sustituir la pared el cartel sigue valiendo: no puede decir que el código cambia
+  expect(screen.queryByText(/cambia/)).toBeNull()
   expect(screen.getByRole('img', { name: 'Código QR de la pared' }).getAttribute('src')).toMatch(/^data:image\/gif/)
 })

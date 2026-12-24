@@ -46,7 +46,7 @@ export default function PosterPage() {
             <p>Con la Básica, abre Spraywall, toca «Tengo un código» y escanea o escribe:</p>
             <img src={qrImage(codeUrl(state.code))} alt="Código QR de la pared" width="240" height="240" />
             <p className="wall-code">{spacedCode(state.code)}</p>
-            <p>Código de esta pared · cambia cuando se monte una nueva</p>
+            <p>Código de esta pared</p>
           </article>
           <button type="button" className="no-print" onClick={() => window.print()}>Imprimir o guardar PDF</button>
         </>

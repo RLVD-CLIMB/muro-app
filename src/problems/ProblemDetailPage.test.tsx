@@ -528,3 +528,11 @@ test('al borrar un bloque con variantes se elige: dejarlas sueltas o borrarlas t
   await vi.waitFor(() => expect(m.deleteProblem).toHaveBeenCalledWith('v1'))
   expect(m.deleteProblem).toHaveBeenLastCalledWith('a')
 })
+
+test('un bloque de una pared antigua dice por qué no se puede apuntar', async () => {
+  signIn()
+  m.loadVersion.mockResolvedValue(oldWall)
+  renderAt()
+  expect(await screen.findByText(/Pared antigua/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '¡Hecho!' })).toBeNull()
+})

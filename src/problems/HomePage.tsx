@@ -33,6 +33,7 @@ type Pane = null | 'menu' | 'filtros' | 'lista'
 const NONE: ProblemListItem[] = []
 /** Lo que dura el aviso de pies y manos; el fundido de `.globo` en cristal.css dura lo mismo */
 const LEGEND_MS = 5000
+const NO_BLOCKS = 'Aún no hay bloques'
 
 /** La principal: el muro con un bloque pintado, y la tarjeta para elegirlo. `guest` es lo que se ve sin cuenta. */
 export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChangeSite?: () => void }) {
@@ -146,7 +147,7 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
 
   const loading = !failed && (!walls || !problems || !filtered || waitingFolder)
   const filteredOut = !loading && !(inside && !shownProblems.length) && all.some((p) => !p.is_draft)
-  const emptyText = loading ? 'Cargando…' : filteredOut ? 'Ningún bloque' : inside ? 'Carpeta vacía' : 'Aún no hay bloques'
+  const emptyText = loading ? 'Cargando…' : filteredOut ? 'Ningún bloque' : inside ? 'Carpeta vacía' : NO_BLOCKS
 
   const [legend, setLegend] = useState<string | null>(null)
   useEffect(() => {
@@ -168,12 +169,14 @@ export function HomePage({ guest, onChangeSite }: { guest?: GuestSample; onChang
   )
   const doneButton = current && shown?.is_active
     ? <Link to={donePath} data-guia={basic || !shown.is_private ? 'hecho' : undefined} className={done === current.id ? 'k-done hecho' : 'k-done'} onClick={profile ? (e) => { e.preventDefault(); setLogging(current.id) } : undefined}><DoneIcon /><span>¡Hecho!</span></Link>
+    // El día que se estrena un muro no hay nada que apuntar, pero sí que crear
+    : profile && shown?.is_active && (basic || !shown.is_private) && emptyText === NO_BLOCKS ? <Link to="/bloques/nuevo" className="k-done">Crear uno</Link>
     : <span className="k-done off" aria-disabled="true"><DoneIcon /><span>{current ? 'Solo lectura' : '¡Hecho!'}</span></span>
   // Siempre las mismas dos filas y del mismo alto, haya bloque o no: al filtrar no se mueve nada
   const head = (
     <>
       <div className="k-top" aria-live="polite">
-        <b className="grade">{current ? gradeLabel(problemGrade(current)) : '–'}</b>
+        {current && <b className="grade">{gradeLabel(problemGrade(current))}</b>}
         <div className="k-txt">
           <h2>{current ? <Link to={guest ? withReturn('/login', detailPath) : detailPath}><span>{current.name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></Link> : emptyText}</h2>
           <div className="k-line">

@@ -1,5 +1,5 @@
 // Direcciones temporales para subir y ver las fotos y los vídeos del chat en R2.
-// Quién puede qué lo decide la base (20270120100000_chat_archivos.sql); aquí solo se firma lo que ella admite.
+// Quién puede qué lo decide la base (20270122100000_chat_archivos.sql); aquí solo se firma lo que ella admite.
 import { AwsV4Signer } from 'aws4fetch'
 
 type Rpc = (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>

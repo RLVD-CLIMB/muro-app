@@ -10,7 +10,7 @@ create function tests.reserva(m int, files jsonb) returns setof text language sq
   select path from public.reserve_chat_files(('62000000-0000-0000-0000-00000000000' || m)::uuid, tests.uid('B'), tests.uid('C'), files)
 $$;
 
-create function tests.test_500_subir() returns setof text language plpgsql as $$
+create function tests.test_560_subir() returns setof text language plpgsql as $$
 declare pareja text := tests.uid('B') || '/' || tests.uid('C') || '/62000000-0000-0000-0000-000000000001/';
 begin
   perform tests.archivos_base();
@@ -32,7 +32,7 @@ begin
   return next throws_ok($q$ select tests.reserva(2, '[{"n":0,"kind":"image","type":"image/jpeg","bytes":9}]') $q$, '42501', null, 'sin entrenar juntos no se sube');
 end $$;
 
-create function tests.test_500_que_se_admite() returns setof text language plpgsql as $$
+create function tests.test_560_que_se_admite() returns setof text language plpgsql as $$
 declare c record;
 begin
   perform tests.archivos_base();
@@ -48,7 +48,7 @@ begin
   end loop;
 end $$;
 
-create function tests.test_500_topes() returns setof text language plpgsql as $$
+create function tests.test_560_topes() returns setof text language plpgsql as $$
 declare gb bigint := 1024 * 1024 * 1024;
 begin
   perform tests.archivos_base();
@@ -64,7 +64,7 @@ begin
   return next throws_ok($q$ select tests.reserva(2, '[{"n":0,"kind":"image","type":"image/jpeg","bytes":1}]') $q$, 'P0001', 'No queda sitio para más fotos ni vídeos. Elimina algún mensaje con vídeo.', 'con 8 GB entre todos, nadie');
 end $$;
 
-create function tests.test_500_los_topes_no_se_saltan() returns setof text language plpgsql as $$
+create function tests.test_560_los_topes_no_se_saltan() returns setof text language plpgsql as $$
 begin
   perform tests.archivos_base();
   insert into public.chat_files (path, message_id, coach_id, client_id, owner_id, kind, bytes)
@@ -77,7 +77,7 @@ begin
   return next throws_ok($q$ select tests.reserva(2, '[{"n":0,"kind":"image","type":"image/jpeg","bytes":60}]') $q$, 'P0001', null, 'ni pedirlo más pequeño lo rebaja: el primer permiso aún vale');
 end $$;
 
-create function tests.test_500_ver_y_limpiar() returns setof text language plpgsql as $$
+create function tests.test_560_ver_y_limpiar() returns setof text language plpgsql as $$
 begin
   perform tests.archivos_base();
   insert into public.messages (id, coach_id, client_id, sender_id, body, deleted_at) values

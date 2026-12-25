@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { GUIDE } from '../lib/guide.ts'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useNavigate } from 'react-router'
@@ -312,6 +312,44 @@ test('«Mensajes» del entrenador: lo último primero, sin leer con su número y
   // Se busca sin acentos
   await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'inigo')
   expect(within(list).getAllByRole('link')).toHaveLength(1)
+})
+
+/** Lo puesto en una prueba no pasa a la siguiente */
+const quiet = () => { for (const f of [api.listLinks, chat.listUnread, chat.listLastMessages]) f.mockResolvedValue([]) }
+test('con la app abierta, quien acaba de aceptar y escribe sale en la lista sin recargar', async () => {
+  quiet()
+  auth.profile = { id: 'k', display_name: 'Coach', is_coach: true, is_self_coached: false }
+  api.listLinks.mockResolvedValue([link('k', 'a', 'invitado')])
+  for (let i = 0; i < 2; i++) members.listMembers.mockResolvedValueOnce([{ id: 'k', name: 'Coach' }, { id: 'a', name: 'Ana' }])
+  onTestFinished(quiet)
+  const user = userEvent.setup()
+  renderPage()
+  await user.click(await screen.findByRole('tab', { name: 'Mensajes' }))
+  expect(screen.queryByRole('link', { name: /Ana/ })).not.toBeInTheDocument()
+  // Ana acepta y escribe con la pantalla ya abierta
+  const hello = said('k', 'a', 'a', 'Hola, coach')
+  api.listLinks.mockResolvedValue([link('k', 'a')])
+  chat.listUnread.mockResolvedValue([hello])
+  chat.listLastMessages.mockResolvedValue([hello])
+  act(() => { for (const [cb] of chat.watchInbox.mock.calls) cb() })
+  expect(await screen.findByRole('link', { name: /Ana.*Hola, coach/ })).toHaveAttribute('href', '/entreno/clientes/a?ver=chat')
+  const loads = api.listLinks.mock.calls.length
+  act(() => { for (const [cb] of chat.watchInbox.mock.calls) cb() })
+  await waitFor(() => expect(chat.listUnread.mock.calls.length).toBeGreaterThan(2))
+  expect(api.listLinks).toHaveBeenCalledTimes(loads) // ya se le conoce: no se vuelve a leer todo
+})
+
+test('desde «Mi entreno», el entrenador ve que le espera un cliente', async () => {
+  training()
+  auth.profile = { id: 'u1', display_name: 'Yo', is_coach: true, is_self_coached: true }
+  chat.listUnread.mockResolvedValue([said('u1', 'a', 'a', 'Hola')])
+  onTestFinished(quiet)
+  const user = userEvent.setup()
+  renderPage()
+  const button = await screen.findByRole('button', { name: /Mis clientes/ })
+  expect(await within(button).findByLabelText('1 sin leer')).toBeInTheDocument()
+  await user.click(button)
+  expect(within(screen.getByRole('button', { name: 'Mis clientes' })).queryByLabelText('1 sin leer')).not.toBeInTheDocument()
 })
 
 test('«Ejercicios» del entrenador está dentro de Planes, y la dirección de antes sigue valiendo', async () => {

@@ -45,7 +45,9 @@ export async function listAllReads(): Promise<(Read & { user_id: string })[]> {
 /** Avisa cuando cambia algo en cualquiera de mis conversaciones, o al volver a la app. */
 export function watchInbox(cb: () => void): () => void {
   // Las reglas de lectura deciden qué llega. El nombre es único: dos pantallas pueden escuchar a la vez
-  const live = supabase.channel(`buzon:${crypto.randomUUID()}`).on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, cb).subscribe()
+  const live = supabase.channel(`buzon:${crypto.randomUUID()}`).on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, cb)
+    // Al conectar, y cada vez que se recupera la conexión: lo que llegó mientras tanto no avisa
+    .subscribe((status: string) => { if (status === 'SUBSCRIBED') cb() })
   const wake = () => { if (document.visibilityState === 'visible') cb() }
   document.addEventListener('visibilitychange', wake)
   return () => { document.removeEventListener('visibilitychange', wake); void supabase.removeChannel(live) }

@@ -12,7 +12,7 @@ import { clientLevels, listGroups, listLinks, listPlans, respondInvite, type Gro
 import { Guide } from '../ui/Guide.tsx'
 import { BackLink } from '../ui/BackLink.tsx'
 import { ProfileButton } from '../ui/ProfileButton.tsx'
-import { TabBar, TrainingBar } from '../ui/TabBar.tsx'
+import { Badge, TabBar, TrainingBar } from '../ui/TabBar.tsx'
 import { useUp } from '../ui/trail.ts'
 import { longDate } from './Calendar.tsx'
 import { Conversation } from './chat/Conversation.tsx'
@@ -120,6 +120,11 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
 
   const load = useCallback(() => loadTrainingData().then((d) => { setData(d); return d }).catch(() => { setError('No se pudo cargar el entreno') }), [])
   useEffect(() => { load() }, [load])
+  // Escribe alguien que aceptó con la app ya abierta: hasta volver a leer los clientes, no hay conversación que enseñar
+  useEffect(() => {
+    if (data && unread.some((m) => !data.links.some((l) => l.coach_id === m.coach_id && l.client_id === m.client_id && l.status === 'activo'))) void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al llegar mensajes: con `data` no pararía si la lista no cambia
+  }, [unread, load])
   // El perfil se lee al entrar: un rol que el admin acabe de dar no se vería sin recargar
   // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir la pestaña
   useEffect(() => { void refreshProfile() }, [])
@@ -188,7 +193,7 @@ export function TrainingPage({ today = todayLocal() }: { today?: string }) {
   const mode = data && coach && trains && (!view || current === 'planes') && (
     <div className="seg mode" role="group" aria-label="Mi entreno o mis clientes">
       <button type="button" aria-pressed={!inClients} onClick={() => { if (inClients) go('hoy') }}>Mi entreno</button>
-      <button type="button" aria-pressed={inClients} onClick={() => { if (!inClients) go('resumen') }}>Mis clientes</button>
+      <button type="button" aria-pressed={inClients} onClick={() => { if (!inClients) go('resumen') }}>Mis clientes{!inClients && <Badge n={people(fromClients)} />}</button>
     </div>
   )
 

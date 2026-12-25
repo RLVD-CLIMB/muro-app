@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { menuOptions } from '../test/menu.ts'
@@ -23,7 +23,8 @@ const api = vi.hoisted(() => ({
 vi.mock('../data/questionnaires.ts', () => ({ listRequests: vi.fn(async () => []), listQuestionnaires: vi.fn(async () => []) }))
 vi.mock('../data/training.ts', () => api)
 const unread = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
-vi.mock('../data/chat.ts', () => ({ listUnread: unread }))
+const inbox = vi.hoisted(() => vi.fn((_cb: () => void) => () => {}))
+vi.mock('../data/chat.ts', () => ({ listUnread: unread, watchInbox: inbox }))
 type Props = { name: string; subtitle?: string; readOnly?: boolean; others?: number; reply?: { label: string } | null; sessionLabel?: (id: string) => string | undefined; onReplied?: () => void; onBack: () => void; onOpenProfile?: () => void }
 vi.mock('./chat/Conversation.tsx', () => ({ Conversation: (p: Props) => (
   <section aria-label={`Conversación con ${p.name}`}>
@@ -32,7 +33,8 @@ vi.mock('./chat/Conversation.tsx', () => ({ Conversation: (p: Props) => (
   </section>
 ) }))
 vi.mock('../data/members.ts', () => ({ listMembers: vi.fn(async () => [{ id: 'k', name: 'Coach' }, { id: 'c', name: 'Clara' }]) }))
-vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => ({ profile: { id: 'k', is_coach: true } }) }))
+const auth = { profile: { id: 'k', is_coach: true } } // el mismo siempre, como en la app
+vi.mock('../auth/AuthProvider.tsx', () => ({ useAuth: () => auth }))
 
 const { ClientPanel } = await import('./ClientPanel.tsx')
 
@@ -98,6 +100,10 @@ test('en el chat se avisa de lo que espera en otras conversaciones', async () =>
   unread.mockResolvedValue([{ coach_id: 'k', client_id: 'c' }, { coach_id: 'k', client_id: 'z' }, { coach_id: 'k', client_id: 'z' }, { coach_id: 'otro', client_id: 'k' }])
   renderAt('c?ver=chat')
   await waitFor(() => expect(screen.getByRole('region', { name: 'Conversación con Clara' })).toHaveTextContent('otros 1'))
+  // Escribe alguien más con la conversación abierta
+  unread.mockResolvedValue([{ coach_id: 'k', client_id: 'y' }, { coach_id: 'k', client_id: 'z' }])
+  act(() => { for (const [cb] of inbox.mock.calls) cb() })
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Conversación con Clara' })).toHaveTextContent('otros 2'))
 })
 
 test('una molestia de esta semana sigue a la vista aunque la última sesión fuera bien', async () => {

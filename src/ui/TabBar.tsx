@@ -10,7 +10,7 @@ const ICONS = {
   entreno: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12',
 }
 
-function Badge({ n }: { n?: number }) {
+export function Badge({ n }: { n?: number }) {
   return n ? <span className="badge-count" aria-label={`${n} sin leer`}>{n > 9 ? '9+' : n}</span> : null
 }
 

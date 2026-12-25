@@ -2,7 +2,7 @@ import { BackLink } from '../ui/BackLink.tsx'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { listUnread } from '../data/chat.ts'
+import { listUnread, watchInbox } from '../data/chat.ts'
 import { copyPlan, endCoaching, removeFromGroup, setClientGoal, type SessionLog } from '../data/training.ts'
 import { doneText, effortWord } from '../lib/session.ts'
 import { addDays, CLIMB_LEVELS, mondayOf, shortDate, sortBySection, todayLocal, type ClimbLevel } from '../lib/training.ts'
@@ -39,7 +39,7 @@ export function ClientPanel({ today = todayLocal() }: { today?: string }) {
   const readUnread = useCallback(() => {
     listUnread().then((l) => setUnread(l.filter((m) => m.coach_id === profile!.id))).catch(() => {})
   }, [profile])
-  useEffect(() => { readUnread() }, [readUnread])
+  useEffect(() => { readUnread(); return watchInbox(readUnread) }, [readUnread])
 
   const status = data?.links.find((l) => l.coach_id === profile!.id && l.client_id === id)?.status
   // Con quien ya no se entrena queda la conversación, para leer

@@ -19,7 +19,7 @@ vi.mock('./supabase.ts', () => {
   }
   return { supabase: { from, rpc: h.rpc, channel, removeChannel: vi.fn(), realtime: { setAuth: vi.fn(async () => {}) }, storage: { from: () => ({ remove: h.remove, upload: h.upload }) }, auth: { getSession: async () => ({ data: { session: h.me ? { user: { id: h.me } } : null } }) } } }
 })
-import { deleteMessage, deliver, editMessage, listLastMessages, listMessages, PAGE, sendMessage, watchChat } from './chat.ts'
+import { deleteMessage, deliver, editMessage, listLastMessages, listMessages, PAGE, sendMessage, watchChat, watchInbox } from './chat.ts'
 import { OtherAccount } from './outbox.ts'
 
 beforeEach(() => { h.me = 'k'; h.upload.mockClear(); h.calls.length = 0; h.results.length = 0; h.channels.length = 0; h.rpc.mockReset().mockResolvedValue({ error: null }); h.remove.mockClear() })
@@ -112,6 +112,15 @@ test('al volver la app a primer plano, o al reconectar, se pide lo que falta', (
   chat.stop()
   document.dispatchEvent(new Event('visibilitychange'))
   expect(on.back).toHaveBeenCalledTimes(3)
+})
+
+test('la bandeja se vuelve a mirar al conectar y al reconectar: lo que llegó mientras tanto no se pierde', () => {
+  const cb = vi.fn(), stop = watchInbox(cb), status = h.channels.find((c) => c.name.startsWith('buzon:'))!.status!
+  status('SUBSCRIBED')
+  expect(cb).toHaveBeenCalledTimes(1)
+  status('CHANNEL_ERROR'); status('SUBSCRIBED')
+  expect(cb).toHaveBeenCalledTimes(2)
+  stop()
 })
 
 test('un mensaje no sale nunca con la sesión de otra persona, ni aunque cambie mientras sube', async () => {

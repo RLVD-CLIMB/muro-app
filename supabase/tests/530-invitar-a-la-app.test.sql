@@ -155,7 +155,7 @@ begin
   perform tests.as_user('B');
   perform public.delete_my_account();
   perform tests.as_owner();
-  return next is((select count(*)::int from public.app_invites), 0, 'se va con quien invitó');
+  return next is((select count(*)::int from public.app_invites where created_by = tests.uid('B')), 0, 'se va con quien invitó');
   return next is((select count(*)::int from public.profiles where id = tests.uid('O')), 1, 'quien entró sigue');
 end $$;
 

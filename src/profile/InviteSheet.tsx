@@ -42,7 +42,7 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet title="Invitar a la app" onClose={onClose}>
-      <p className="sub">Le llega un enlace para crear su cuenta. Vale para una persona y caduca en 7 días.</p>
+      <p className="sub">Le llega un enlace para crear su cuenta o ver la app sin ella. Vale para una persona y caduca en 7 días.</p>
       <p className="enlace muestra">Te invito a Spraywall. Crea tu cuenta aquí: spraywall…/invitacion</p>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="canales">

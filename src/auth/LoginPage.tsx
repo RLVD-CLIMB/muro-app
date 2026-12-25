@@ -48,7 +48,9 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   const navigate = useNavigate()
 
   /** Viene con un enlace (para la app o para llevar un rocódromo): sin código, y el alta se completa allí */
-  const appInvited = volver === APP_INVITE_PATH
+  // Quien miró la app sin cuenta conserva su enlace: tampoco se le pide código
+  const [kept] = useState(() => Boolean(keptAppInvite()))
+  const appInvited = volver === APP_INVITE_PATH || (kept && volver !== INVITE_PATH)
   const invited = appInvited || volver === INVITE_PATH
   const wallCode = withWallCode(volver)
   const [needsCode, setNeedsCode] = useState(true)
@@ -76,8 +78,8 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   // Con sesión: a la pantalla de origen si ya es miembro, o a unirse si no
   useEffect(() => {
     if (loading || busy || !session) return
-    navigate(profile || invited ? volver : withReturn('/unirse', volver), { replace: true })
-  }, [loading, busy, session, profile, invited, volver, navigate])
+    navigate(profile ? volver : appInvited ? APP_INVITE_PATH : invited ? volver : withReturn('/unirse', volver), { replace: true })
+  }, [loading, busy, session, profile, appInvited, invited, volver, navigate])
 
   function switchMode(m: Mode) {
     setMode(m)
@@ -117,7 +119,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
         await acceptAppInvite(token, name.trim())
         dropAppInvite()
         await refreshProfile()
-        await navigate('/', { replace: true })
+        await navigate(volver === APP_INVITE_PATH ? '/' : volver, { replace: true })
         return
       }
       const extra = { last_name: lastName.trim(), nickname: nickname.trim() }

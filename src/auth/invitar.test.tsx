@@ -44,6 +44,29 @@ describe('el enlace de invitación', () => {
     expect(await screen.findByText('Paso 1 de 2 · Tus datos')).toBeInTheDocument()
   })
 
+  test('se puede mirar la app sin cuenta, y al crearla después el enlace sigue valiendo', async () => {
+    answers.app_invite_from = 'Iker'
+    const user = userEvent.setup()
+    const view = renderAt(`/invitacion#${TOKEN}`)
+    await user.click(await screen.findByRole('link', { name: 'Ver la app sin cuenta' }))
+    expect(ruta()).toBe('/')
+    view.unmount()
+    renderAt('/login?crear')
+    expect(await screen.findByText('Paso 1 de 2 · Tus datos')).toBeInTheDocument()
+  })
+
+  test('con el enlace caducado también se puede mirar', async () => {
+    answers.app_invite_from = null
+    renderAt(`/invitacion#${TOKEN}`)
+    expect(await screen.findByRole('link', { name: 'Ver la app sin cuenta' })).toHaveAttribute('href', '/')
+  })
+
+  test('con «Pedir código» encendido, cualquiera con cuenta ve el botón de invitar', async () => {
+    member({ is_owner: false })
+    renderAt('/perfil')
+    expect(await screen.findByRole('button', { name: 'Invitar a la app' })).toBeInTheDocument()
+  })
+
   test('con el cobro encendido son tres pasos', async () => {
     answers.app_invite_from = 'Iker'
     answers.paid_accounts = true

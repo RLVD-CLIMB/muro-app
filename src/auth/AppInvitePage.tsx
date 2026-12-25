@@ -58,6 +58,9 @@ export function AppInvitePage() {
   }
   const home = <Link className="button ancho" to="/" onClick={dropAppInvite}>Ir a la app</Link>
 
+  // El enlace se queda guardado: si luego crea la cuenta, entra invitado
+  const look = <Link className="button secondary ancho" to="/">Ver la app sin cuenta</Link>
+
   if (profile) {
     return (
       <main className="narrow">
@@ -73,6 +76,7 @@ export function AppInvitePage() {
         <h1>Invitación a Spraywall</h1>
         {error ? <p role="alert" className="error">{error}</p> : <p role="alert">{DEAD_INVITE}</p>}
         <Link className="button ancho" to="/login">Entrar</Link>
+        {!session && look}
       </main>
     )
   }
@@ -85,6 +89,7 @@ export function AppInvitePage() {
         <>
           <Link className="button ancho" to={`/login?crear&volver=${encodeURIComponent(APP_INVITE_PATH)}`}>Crear mi cuenta</Link>
           <Link className="button secondary ancho" to={withReturn('/login', APP_INVITE_PATH)}>Ya tengo cuenta</Link>
+          {look}
         </>
       ) : (
         <form onSubmit={accept}>

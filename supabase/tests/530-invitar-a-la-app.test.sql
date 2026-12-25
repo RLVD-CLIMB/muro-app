@@ -66,8 +66,6 @@ begin
   return next throws_ok($q$ select public.create_app_invite() $q$, '42501', null, 'sin cuenta no se invita');
   perform tests.as_user('O');
   return next throws_ok($q$ select public.create_app_invite() $q$, '42501', null, 'sin perfil, tampoco');
-  perform tests.as_user('B');
-  return next throws_ok($q$ select public.create_app_invite() $q$, '42501', null, 'con «Pedir código», solo el principal');
   perform tests.as_user('A');
   t := public.create_app_invite();
   return next is(length(t), 64, 'el principal, sí');
@@ -79,16 +77,13 @@ begin
   return next throws_ok(format('select public.accept_app_invite(%L, %L)', t, 'X'), '42501', null, 'sin cuenta no se acepta');
   perform tests.as_owner();
   return next ok(not exists (select 1 from public.app_invites where token_hash = convert_to(t, 'UTF8')), 'se guarda la huella');
-  update public.group_settings set require_code = false;
   perform tests.as_user('B');
   t := public.create_app_invite();
-  return next is(public.app_invite_from(t), 'Bea', 'sin «Pedir código», cualquiera con perfil');
-  perform tests.as_owner();
-  update public.group_settings set require_code = true;
-  return next is(public.app_invite_from(t), null, 'al volver a pedirlo, ese enlace ya no vale');
+  return next is(public.app_invite_from(t), 'Bea', 'con «Pedir código», cualquiera con perfil');
   perform tests.app_new('O');
   perform tests.as_user('O');
-  return next throws_ok(format('select public.accept_app_invite(%L, %L)', t, 'Olga'), 'P0001', tests.app_bad());
+  return next is((public.accept_app_invite(t, 'Olga')).display_name, 'Olga', 'y se entra con su enlace');
+  return next is(tests.app_walls('O'), 0, 'sin ninguna pared');
 end $$;
 
 create function tests.test_530_topes() returns setof text language plpgsql as $$

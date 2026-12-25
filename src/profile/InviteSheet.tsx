@@ -73,8 +73,8 @@ function InviteLink({ site }: { site: InviteSite | null }) {
     createAppInviteLink(site?.id).then(setUrl, (e: Error) => setError(e.message))
   }, [site])
 
-  const title = site ? 'Nuestro muro. Nuestros bloques. Solo faltas tú.' : 'Deja de mirar el muro. Escálalo.'
-  const message = `${title}\n${site ? `Entra en ${site.name}: ` : ''}`
+  const title = site ? '🧗 Nuestro muro. Nuestros bloques. Solo faltas tú. 🔥' : '👀 Deja de mirar el muro. Escálalo. 🧗🔥'
+  const message = `${title}\n${site ? `Entra en ${site.name} ` : ''}👉 `
   const text = url && message + url
   const to = (make: (body: string, subject: string) => string) => (text ? make(encodeURIComponent(text), encodeURIComponent(title)) : undefined)
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent)

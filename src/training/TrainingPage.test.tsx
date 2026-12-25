@@ -697,6 +697,7 @@ test('la sesión sale por secciones, avisa del nivel y la ficha trae la evidenci
   // El aviso de nivel se ve antes de empezar, sin abrir la lista
   expect(await screen.findByRole('status')).toHaveTextContent('Pide más nivel del que indicas (Campus board)')
   await user.click(screen.getByRole('button', { name: 'Gimnasio' }))
+  await screen.findByRole('list', { name: 'Ejercicios' })
   const names = screen.getAllByRole('listitem').map((li) => li.textContent ?? '')
   expect(names[0]).toContain('Calentamiento')
   expect(names[0]).toContain('Press banca')

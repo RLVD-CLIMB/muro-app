@@ -69,13 +69,19 @@ describe('el enlace de invitación', () => {
     expect(await screen.findByRole('button', { name: 'Invitar a la app' })).toBeInTheDocument()
   })
 
-  test('a un rocódromo: dice cuál, y sin cuenta no ofrece mirar', async () => {
+  test('a un rocódromo: dice cuál, y sin cuenta deja mirar la app pero avisa de sus paredes', async () => {
     answers.app_invite_info = LEIOA
+    const user = userEvent.setup()
     renderAt(`/invitacion#${TOKEN}`)
     expect(await screen.findByRole('heading', { name: 'Iker te invita a Roco Leioa' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Crear mi cuenta' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ya tengo cuenta' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Ver la app sin cuenta' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Sin cuenta puedes ver la app, pero no sus paredes privadas/)).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Ver la app sin cuenta' }))
+    expect(ruta()).toBe('/')
+    // Si luego crea la cuenta, entra en ese rocódromo
+    expect(localStorage.getItem('invitacion-app')).toBe(TOKEN)
+    expect(localStorage.getItem('sitio-actual')).toBeNull()
   })
 
   test('a un rocódromo, quien ya tiene cuenta entra en él', async () => {
@@ -211,7 +217,7 @@ describe('la hoja de invitar', () => {
     render(<InviteSheet onClose={() => {}} />)
     const link = `${location.origin}/invitacion#${TOKEN}`
     const wa = await screen.findByRole('link', { name: 'WhatsApp' })
-    await waitFor(() => expect(wa).toHaveAttribute('href', `https://wa.me/?text=${encodeURIComponent(`Te invito a Spraywall. Crea tu cuenta aquí: ${link}`)}`))
+    await waitFor(() => expect(wa).toHaveAttribute('href', `https://wa.me/?text=${encodeURIComponent(`¡Vente a escalar conmigo! 🧗\nEn Spraywall creas bloques, apuntas los que haces y te picas con tu gente.\nEntra aquí: ${link}`)}`))
     expect(calls().filter((c) => c === 'create_app_invite')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Gmail' }).getAttribute('href')).toContain('mail.google.com')
     expect(screen.getByRole('link', { name: 'Email' }).getAttribute('href')).toMatch(/^mailto:\?subject=/)
@@ -226,10 +232,23 @@ describe('la hoja de invitar', () => {
     await user.click(await screen.findByRole('button', { name: /^Roco Leioa/ }))
     expect(fake.current!.client.rpc).toHaveBeenCalledWith('create_app_invite', { site: 's1' })
     const wa = await screen.findByRole('link', { name: 'WhatsApp' })
-    await waitFor(() => expect(decodeURIComponent(wa.getAttribute('href') ?? '')).toContain('Te invito a Roco Leioa en Spraywall'))
+    await waitFor(() => expect(decodeURIComponent(wa.getAttribute('href') ?? '')).toContain('¡Vente a escalar a Roco Leioa! 🧗'))
     await user.click(screen.getByRole('button', { name: 'Elegir otra cosa' }))
     await user.click(await screen.findByRole('button', { name: /^La app/ }))
     expect(fake.current!.client.rpc).toHaveBeenLastCalledWith('create_app_invite', {})
+  })
+
+  test('el buscador filtra la lista de rocódromos sin mirar tildes', async () => {
+    answers.invite_sites = [{ id: 's1', name: 'Roco Leioa' }, { id: 's2', name: 'Búnker Erandio' }]
+    const user = userEvent.setup()
+    render(<InviteSheet onClose={() => {}} />)
+    const list = await screen.findByRole('list', { name: 'Rocódromos' })
+    expect(within(list).getAllByRole('button')).toHaveLength(2)
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar rocódromo' }), 'bunker')
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual(['Búnker Erandio'])
+    await user.type(screen.getByRole('searchbox'), 'xx')
+    expect(screen.getByText('Ningún rocódromo con ese nombre.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^La app/ })).toBeInTheDocument()
   })
 
   test('antes de elegir no se crea ningún enlace', async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { plain } from '../admin/userSearch.ts'
 import { createAppInviteLink, inviteSites, type InviteSite } from '../data/appInvites.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { toast } from '../ui/toast.ts'
@@ -31,6 +32,9 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { inviteSites().then(setSites, (e: Error) => setError(e.message)) }, [])
 
+  const [search, setSearch] = useState('')
+  const shown = sites?.filter((s) => plain(s.name).includes(plain(search.trim()))) ?? []
+
   const choosing = to === undefined && sites?.length !== 0
   return (
     <Sheet title={to ? `Invitar a ${to.name}` : choosing && sites ? '¿A qué invitas?' : 'Invitar a la app'} onClose={onClose}
@@ -43,10 +47,13 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
           <ul className="grupo">
             <li><button type="button" className="rowlink" onClick={() => setTo(null)}><span className="txt">La app<small>Sin acceso a ninguna pared privada</small></span></button></li>
           </ul>
-          <ul className="grupo" aria-label="Rocódromos">
-            {sites.map((s) => (
-              <li key={s.id}><button type="button" className="rowlink" onClick={() => setTo(s)}><span className="txt">{s.name}<small>Con acceso a sus paredes</small></span></button></li>
+          <p className="fieldlbl">Un rocódromo, con acceso a sus paredes</p>
+          {sites.length > 1 && <input type="search" className="buscar" aria-label="Buscar rocódromo" placeholder={`Buscar entre ${sites.length} rocódromos`} value={search} onChange={(e) => setSearch(e.target.value)} />}
+          <ul className={sites.length > 4 ? 'grupo rocos muchos' : 'grupo rocos'} aria-label="Rocódromos">
+            {shown.map((s) => (
+              <li key={s.id}><button type="button" className="rowlink" onClick={() => setTo(s)}><span className="txt">{s.name}</span></button></li>
             ))}
+            {shown.length === 0 && <li className="muted">Ningún rocódromo con ese nombre.</li>}
           </ul>
         </>
       )}
@@ -66,16 +73,18 @@ function InviteLink({ site }: { site: InviteSite | null }) {
     createAppInviteLink(site?.id).then(setUrl, (e: Error) => setError(e.message))
   }, [site])
 
-  const message = `Te invito a ${site ? `${site.name} en Spraywall` : 'Spraywall'}. Crea tu cuenta aquí: `
+  const message = site
+    ? `¡Vente a escalar a ${site.name}! 🧗\nTe abro sus paredes en Spraywall: mira los bloques, apunta los que haces y pícate con tu gente.\nEntra aquí: `
+    : '¡Vente a escalar conmigo! 🧗\nEn Spraywall creas bloques, apuntas los que haces y te picas con tu gente.\nEntra aquí: '
   const text = url && message + url
-  const to = (make: (body: string, subject: string) => string) => (text ? make(encodeURIComponent(text), encodeURIComponent('Te invito a Spraywall')) : undefined)
+  const to = (make: (body: string, subject: string) => string) => (text ? make(encodeURIComponent(text), encodeURIComponent(site ? `¡Vente a escalar a ${site.name}!` : '¡Vente a escalar conmigo!')) : undefined)
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent)
   const copy = () => navigator.clipboard.writeText(text!).then(() => toast('Enlace copiado'), () => setError('No se pudo copiar. Usa otro botón'))
   const more = () => navigator.share({ text: text! }).catch(() => {})
 
   return (
     <>
-      <p className="sub">{site ? 'Le llega un enlace para crear su cuenta gratuita y entrar en las paredes. Sin cuenta no tendrá acceso.' : 'Le llega un enlace para crear su cuenta o ver la app sin ella.'} Vale para una persona y caduca en 7 días.</p>
+      <p className="sub">{site ? 'Con una cuenta gratuita entra en sus paredes. Sin ella puede ver la app, pero no las privadas.' : 'Le llega un enlace para crear su cuenta o ver la app sin ella.'} Vale para una persona y caduca en 7 días.</p>
       <p className="enlace muestra">{message}spraywall…/invitacion</p>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="canales">

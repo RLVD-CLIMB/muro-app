@@ -83,7 +83,7 @@ export function AppInvitePage() {
   return (
     <main className="narrow">
       <h1>{invite.from} te invita a {invite.site ?? 'Spraywall'}</h1>
-      <p className="muted">{profile ? 'Con tu cuenta entras en sus paredes. El enlace vale para una persona.' : invite.site ? `Con una cuenta gratuita entras en las paredes de ${invite.site}. Sin cuenta no tendrás acceso.` : 'Para crear bloques, apuntar los que haces y entrenar con tu gente.'}</p>
+      <p className="muted">{profile ? 'Con tu cuenta entras en sus paredes. El enlace vale para una persona.' : invite.site ? `Con una cuenta gratuita entras en las paredes de ${invite.site}. Sin cuenta puedes ver la app, pero no sus paredes privadas.` : 'Para crear bloques, apuntar los que haces y entrenar con tu gente.'}</p>
       {error && <p role="alert" className="error">{error}</p>}
       {profile ? (
         <form onSubmit={accept}><button type="submit">Entrar en {invite.site}</button></form>
@@ -91,7 +91,7 @@ export function AppInvitePage() {
         <>
           <Link className="button ancho" to={`/login?crear&volver=${encodeURIComponent(APP_INVITE_PATH)}`}>Crear mi cuenta</Link>
           <Link className="button secondary ancho" to={withReturn('/login', APP_INVITE_PATH)}>Ya tengo cuenta</Link>
-          {!invite.site && look}
+          {look}
         </>
       ) : (
         <form onSubmit={accept}>

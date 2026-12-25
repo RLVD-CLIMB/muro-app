@@ -275,3 +275,9 @@ begin
   perform tests.as_owner();
   return next is((select count(*)::int from public.sites where id in (mounted, done)), 2, 'se quedan el que ya tiene pared y el aprobado');
 end $$;
+
+-- Sin esto el administrador principal solo ve una solicitud nueva al volver a abrir la app
+create function tests.test_solicitudes_en_vivo() returns setof text language plpgsql as $$
+begin
+  return next ok(exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'site_requests'), 'las solicitudes llegan en vivo');
+end $$;

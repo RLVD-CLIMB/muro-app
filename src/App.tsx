@@ -4,6 +4,7 @@ import { AppRoutes } from './routes.tsx'
 import { Loading } from './auth/guards.tsx'
 import { withReturn } from './auth/LoginPage.tsx'
 import { usePaidOn } from './auth/usePaid.ts'
+import { RequestsWatch } from './admin/RequestsWatch.tsx'
 import { ManageAlert } from './sites/ManageAlert.tsx'
 import { OfflineBanner } from './ui/OfflineBanner.tsx'
 import { AskSheet } from './ui/AskSheet.tsx'
@@ -36,6 +37,7 @@ export function Screens() {
       <AppRoutes />
       <AskSheet />
       {profile && <ManageAlert key={profile.id} />}
+      {profile?.is_owner && <RequestsWatch />}
     </>
   )
 }

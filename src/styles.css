@@ -785,6 +785,8 @@ label { color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
 .pcard .problem-title p { overflow-wrap: anywhere; }
 .pcard .problem-title .meta { overflow-wrap: anywhere; }
 .profile-button { overflow: hidden; }
+.profile-button:has(> .badge-count) { overflow: visible; }
+.profile-button .badge-count { top: -6px; left: auto; right: -6px; letter-spacing: 0; }
 /* Formularios: la columna se encoge con la pantalla aunque una lista tenga opciones largas */
 form { grid-template-columns: minmax(0, 1fr); }
 label, form > * { min-width: 0; }

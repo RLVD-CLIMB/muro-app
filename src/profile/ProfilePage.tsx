@@ -26,6 +26,7 @@ import { TrainingConsent } from '../training/Consent.tsx'
 import { LevelPicker } from '../training/Level.tsx'
 import { setAppMuted, setVibration, useAppMuted, useVibration } from '../lib/sound.ts'
 import { PushToggle } from './PushToggle.tsx'
+import { pendingLabel, usePendingRequests } from '../ui/pendingRequests.ts'
 import { SizeSlider } from './SizeSlider.tsx'
 import { MySiteRow } from '../sites/MySiteRow.tsx'
 import { SiteIcon } from '../ui/SiteIcon.tsx'
@@ -132,6 +133,7 @@ function useMyAscents(userId: string | undefined) {
 
 /** Perfil: mis ascensiones, ajustes y cerrar sesión. La cuenta va en `/perfil/cuenta`. */
 export function ProfilePage() {
+  const requests = usePendingRequests()
   const { profile, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
   const mine = useMyAscents(profile?.id)
@@ -251,7 +253,7 @@ export function ProfilePage() {
           <LevelPicker />
           <TrainingConsent />
         </Group>
-        {profile.is_admin && <Link className="menu-link" to="/admin"><Ico name="shield" className="ico acc" /><span className="txt">Administración</span><b className="chev" aria-hidden="true">›</b></Link>}
+        {profile.is_admin && <Link className="menu-link" to="/admin"><Ico name="shield" className="ico acc" /><span className="txt">Administración</span>{requests > 0 && <b className="nb" role="img" aria-label={pendingLabel(requests)}>{requests}</b>}<b className="chev" aria-hidden="true">›</b></Link>}
         {profile.is_owner && <AskManager onError={setError} />}
         {!profile.is_admin && <MySiteRow userId={profile.id} />}
         <section aria-label="Cuenta">

@@ -7,7 +7,7 @@ import { listMembers, type Member } from '../data/members.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { codeRequired, loadInviteCode, rotateInviteCode, setCodeRequired } from '../data/profiles.ts'
 import { listSiteAdmins } from '../data/siteAdmin.ts'
-import { listOpenRequests, type SiteRequest } from '../data/siteRequests.ts'
+import { listOpenRequests, watchRequests, type SiteRequest } from '../data/siteRequests.ts'
 import { listSites, type Site } from '../data/sites.ts'
 import { listPlanRequests, listSubscriptions, paidAccounts, setPaidAccounts, type PlanRequest } from '../data/subscriptions.ts'
 import { PLANS } from '../lib/plans.ts'
@@ -64,12 +64,18 @@ export function AdminPage() {
     loadInviteCode().then((code) => patch({ code })).catch(() => {})
     codeRequired().then(setNeedsCode).catch(() => {})
     if (!owner) return
-    listOpenRequests().then((requests) => patch({ requests })).catch(() => {})
     paidAccounts().then(setPaid).catch(() => {})
     // El otro carril: llevan un rocódromo aprobado y les falta la suscripción
     Promise.all([listSiteAdmins(), listSubscriptions()]).then(([admins, plans]) =>
       patch({ unpaid: [...new Set(admins.map((a) => a.userId))].filter((u) => u !== me && !plans.get(u)?.includes('sitio')) })).catch(() => {})
   }, [owner, me])
+
+  useEffect(() => {
+    if (!owner) return
+    const read = () => { listOpenRequests().then((requests) => setS((old) => ({ ...old, requests }))).catch(() => {}) }
+    read()
+    return watchRequests(read)
+  }, [owner])
 
   useEffect(() => {
     if (!paid) return

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
@@ -44,6 +44,7 @@ vi.mock('../data/siteRequests.ts', () => requests)
 vi.mock('../data/subscriptions.ts', () => ({ getPlans: vi.fn(async () => ['basica']) }))
 
 const { ProfilePage } = await import('./ProfilePage.tsx')
+const { setPendingRequests } = await import('../ui/pendingRequests.ts')
 
 function Where() {
   const loc = useLocation()
@@ -288,6 +289,17 @@ describe('la pregunta «¿Lo llevas tú?», del administrador principal', () => 
     expect(await screen.findByRole('link', { name: /Administración/ })).toBeInTheDocument()
     expect(requests.asksManager).not.toHaveBeenCalled()
   })
+})
+
+test('la fila de Administración lleva las solicitudes por revisar', async () => {
+  asAdmin()
+  m.listMyAscents.mockResolvedValue([])
+  renderPage()
+  const row = await screen.findByRole('link', { name: /Administración/ })
+  expect(within(row).queryByRole('img', { name: /por revisar/ })).toBeNull()
+  act(() => setPendingRequests(1))
+  expect(within(row).getByRole('img', { name: '1 solicitud por revisar' })).toHaveTextContent('1')
+  act(() => setPendingRequests(0))
 })
 
 test('el administrador general no la tiene: crea los sitios desde Administración', async () => {

@@ -2,6 +2,7 @@
 import { plain, type Message } from '../lib/chat.ts'
 import { unreadMessages, type Read } from '../lib/training.ts'
 import { removeChatMedia, uploadChatMedia } from './chatMedia.ts'
+import { watchTable } from './live.ts'
 import { cached, isNetworkFailure } from './offlineCache.ts'
 import { createOutbox, deviceStore, keepSending, OtherAccount, type Outbox, type Outgoing } from './outbox.ts'
 import { supabase } from './supabase.ts'
@@ -43,15 +44,7 @@ export async function listAllReads(): Promise<(Read & { user_id: string })[]> {
   return data as (Read & { user_id: string })[]
 }
 /** Avisa cuando cambia algo en cualquiera de mis conversaciones, o al volver a la app. */
-export function watchInbox(cb: () => void): () => void {
-  // Las reglas de lectura deciden qué llega. El nombre es único: dos pantallas pueden escuchar a la vez
-  const live = supabase.channel(`buzon:${crypto.randomUUID()}`).on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, cb)
-    // Al conectar, y cada vez que se recupera la conexión: lo que llegó mientras tanto no avisa
-    .subscribe((status: string) => { if (status === 'SUBSCRIBED') cb() })
-  const wake = () => { if (document.visibilityState === 'visible') cb() }
-  document.addEventListener('visibilitychange', wake)
-  return () => { document.removeEventListener('visibilitychange', wake); void supabase.removeChannel(live) }
-}
+export const watchInbox = (cb: () => void) => watchTable('messages', cb)
 /** Los mensajes que me han escrito y aún no he leído, del más nuevo al más viejo. */
 export async function listUnread(): Promise<Message[]> {
   const me = (await supabase.auth.getSession()).data.session?.user.id

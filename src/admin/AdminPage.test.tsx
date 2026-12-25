@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 
@@ -15,7 +15,8 @@ vi.mock('../data/members.ts', () => ({ listMembers: api.listMembers }))
 vi.mock('../data/profiles.ts', () => ({ loadInviteCode: api.loadInviteCode, rotateInviteCode: api.rotateInviteCode, codeRequired: api.codeRequired, setCodeRequired: api.setCodeRequired }))
 
 const requests = vi.hoisted(() => ({ listOpenRequests: vi.fn(async () => [] as unknown[]), listSiteAdmins: vi.fn(async () => [] as unknown[]), listSubscriptions: vi.fn(async () => new Map<string, string[]>()), paidAccounts: vi.fn(async () => false), setPaidAccounts: vi.fn(async (_v: boolean) => {}), listPlanRequests: vi.fn(async () => [] as unknown[]) }))
-vi.mock('../data/siteRequests.ts', () => ({ listOpenRequests: requests.listOpenRequests }))
+const live = vi.hoisted(() => ({ cb: () => {} }))
+vi.mock('../data/siteRequests.ts', () => ({ listOpenRequests: requests.listOpenRequests, watchRequests: (cb: () => void) => { live.cb = cb; return () => {} } }))
 vi.mock('../data/siteAdmin.ts', () => ({ listSiteAdmins: requests.listSiteAdmins }))
 vi.mock('../data/subscriptions.ts', () => ({ listSubscriptions: requests.listSubscriptions, paidAccounts: requests.paidAccounts, setPaidAccounts: requests.setPaidAccounts, listPlanRequests: requests.listPlanRequests }))
 
@@ -137,6 +138,15 @@ describe('Los dos carriles de un rocódromo', () => {
     expect(await within(todo).findByText('Rocódromo aprobado, sin suscripción')).toBeInTheDocument()
     expect(within(todo).getByRole('link', { name: 'Activar la suscripción de Iker' })).toHaveAttribute('href', '/admin/usuarios?usuario=u2')
     expect(within(todo).queryByRole('link', { name: /suscripción de Nerea/ })).toBeNull()
+  })
+
+  test('una solicitud que llega con la pantalla abierta sale sin recargar', async () => {
+    requests.listOpenRequests.mockResolvedValueOnce([])
+    page()
+    await waitFor(() => expect(requests.listOpenRequests).toHaveBeenCalledTimes(1))
+    requests.listOpenRequests.mockResolvedValueOnce([{ id: 'r9', siteId: 's9', userId: 'u', name: 'Roco nuevo', state: 'pendiente', photos: [] }])
+    act(() => live.cb())
+    expect(await screen.findByRole('link', { name: 'Revisar Roco nuevo' })).toHaveAttribute('href', '/admin/solicitudes/r9')
   })
 
   test('los rocódromos que lleva el principal no le piden activar nada', async () => {

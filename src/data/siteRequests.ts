@@ -1,3 +1,4 @@
+import { watchTable } from './live.ts'
 import { supabase } from './supabase.ts'
 import type { SiteKind } from './sites.ts'
 
@@ -146,6 +147,14 @@ export async function withdrawRequest(id: string): Promise<void> {
 }
 
 // ── Lo que hace el administrador principal ──
+
+/** Cuántas esperan que las mire: las que están pendientes de otras fotos esperan a quien las pidió */
+export async function countPendingRequests(): Promise<number> {
+  const { count, error } = await supabase.from('site_requests').select('id', { count: 'exact', head: true }).eq('state', 'pendiente')
+  if (error) throw new Error('No se pudieron contar las solicitudes')
+  return count ?? 0
+}
+export const watchRequests = (cb: () => void) => watchTable('site_requests', cb)
 
 /** Las que esperan algo, de la más antigua a la más nueva */
 export async function listOpenRequests(): Promise<SiteRequest[]> {

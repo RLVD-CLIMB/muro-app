@@ -73,11 +73,10 @@ function InviteLink({ site }: { site: InviteSite | null }) {
     createAppInviteLink(site?.id).then(setUrl, (e: Error) => setError(e.message))
   }, [site])
 
-  const message = site
-    ? `¡Vente a escalar a ${site.name}! 🧗\nTe abro sus paredes en Spraywall: mira los bloques, apunta los que haces y pícate con tu gente.\nEntra aquí: `
-    : '¡Vente a escalar conmigo! 🧗\nEn Spraywall creas bloques, apuntas los que haces y te picas con tu gente.\nEntra aquí: '
+  const title = site ? 'Nuestro muro. Nuestros bloques. Solo faltas tú.' : 'Deja de mirar el muro. Escálalo.'
+  const message = `${title}\n${site ? `Entra en ${site.name}: ` : ''}`
   const text = url && message + url
-  const to = (make: (body: string, subject: string) => string) => (text ? make(encodeURIComponent(text), encodeURIComponent(site ? `¡Vente a escalar a ${site.name}!` : '¡Vente a escalar conmigo!')) : undefined)
+  const to = (make: (body: string, subject: string) => string) => (text ? make(encodeURIComponent(text), encodeURIComponent(title)) : undefined)
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent)
   const copy = () => navigator.clipboard.writeText(text!).then(() => toast('Enlace copiado'), () => setError('No se pudo copiar. Usa otro botón'))
   const more = () => navigator.share({ text: text! }).catch(() => {})

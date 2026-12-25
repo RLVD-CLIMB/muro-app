@@ -217,7 +217,7 @@ describe('la hoja de invitar', () => {
     render(<InviteSheet onClose={() => {}} />)
     const link = `${location.origin}/invitacion#${TOKEN}`
     const wa = await screen.findByRole('link', { name: 'WhatsApp' })
-    await waitFor(() => expect(wa).toHaveAttribute('href', `https://wa.me/?text=${encodeURIComponent(`¡Vente a escalar conmigo! 🧗\nEn Spraywall creas bloques, apuntas los que haces y te picas con tu gente.\nEntra aquí: ${link}`)}`))
+    await waitFor(() => expect(wa).toHaveAttribute('href', `https://wa.me/?text=${encodeURIComponent(`Deja de mirar el muro. Escálalo.\n${link}`)}`))
     expect(calls().filter((c) => c === 'create_app_invite')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Gmail' }).getAttribute('href')).toContain('mail.google.com')
     expect(screen.getByRole('link', { name: 'Email' }).getAttribute('href')).toMatch(/^mailto:\?subject=/)
@@ -232,7 +232,7 @@ describe('la hoja de invitar', () => {
     await user.click(await screen.findByRole('button', { name: /^Roco Leioa/ }))
     expect(fake.current!.client.rpc).toHaveBeenCalledWith('create_app_invite', { site: 's1' })
     const wa = await screen.findByRole('link', { name: 'WhatsApp' })
-    await waitFor(() => expect(decodeURIComponent(wa.getAttribute('href') ?? '')).toContain('¡Vente a escalar a Roco Leioa! 🧗'))
+    await waitFor(() => expect(decodeURIComponent(wa.getAttribute('href') ?? '')).toContain('Nuestro muro. Nuestros bloques. Solo faltas tú.\nEntra en Roco Leioa: '))
     await user.click(screen.getByRole('button', { name: 'Elegir otra cosa' }))
     await user.click(await screen.findByRole('button', { name: /^La app/ }))
     expect(fake.current!.client.rpc).toHaveBeenLastCalledWith('create_app_invite', {})

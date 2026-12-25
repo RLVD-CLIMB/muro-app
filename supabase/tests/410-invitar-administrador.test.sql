@@ -59,13 +59,13 @@ begin
   perform tests.as_owner();
   update auth.users set email_confirmed_at = now() where id = tests.uid('O');
   perform tests.as_user('O');
-  return next is(public.accept_site_invite(t, ' Olga '), jsonb_build_object('site', tests.inv_site(), 'active', true), 'entra sin código y ya lo lleva');
+  return next is(public.accept_site_invite(t, ' Olga ', code), jsonb_build_object('site', tests.inv_site(), 'active', true), 'entra y ya lo lleva');
   return next is(public.accept_site_invite(t, 'Olga'), jsonb_build_object('site', tests.inv_site(), 'active', true), 'abrirlo otra vez no falla');
   perform tests.as_owner();
   return next results_eq($q$ select display_name, is_admin, is_owner from public.profiles where id = tests.uid('O') $q$, $q$ values ('Olga', false, false) $q$, 'es una persona más, no administradora general');
   return next is(tests.plans_of('O'), '{basica,sitio}', 'con la Básica y su suscripción');
   return next is((select count(*)::int from public.wall_access where user_id = tests.uid('O')), 0, 'no se le abre ninguna pared');
-  return next is((select invite_code from public.group_settings), code, 'el código de invitación no se gasta');
+  return next isnt((select invite_code from public.group_settings), code, 'el código de invitación queda gastado');
   perform tests.as_user('C');
   return next throws_ok(format('select public.accept_site_invite(%L)', t), 'P0001', 'Este enlace ya no vale. Pide otro a quien te lo mandó', 'otro no lo puede usar');
 end $$;

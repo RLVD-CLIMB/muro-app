@@ -7,9 +7,17 @@ El rediseño está **publicado** (`main`, `muro-dev` y Cloudflare). La rama `red
 ## Estado
 La app principal lleva todo lo de abajo marcado como publicado (`fad76d4`, 2026-12-24). Migraciones de este carril aplicadas en `muro-dev` hasta `20270120140000_invitar_a_la_app.sql`; en la base de pruebas, de `20270120100000` a `20270120140000` solo se han ensayado, sin aplicar. GitHub Pages se quedó con la versión del 19 por decisión del usuario: allí ya no cargan ni las fotos ni los perfiles, aunque el aviso de mudanza sí sale. Se apaga el 2026-12-26.
 
+## Sin publicar (2026-12-25): el código se pide también con un enlace
+Migración `20270121120000_codigo_con_enlace.sql` (sin aplicar en ninguna base) y pruebas en `350-pedir-codigo.test.sql`. Decisión del usuario: mientras «Pedir código» esté encendido, **ninguna alta entra sin el código**, tampoco con un enlace de invitación ni con Google.
+- **Qué fallaba:** `accept_app_invite` y `accept_site_invite` creaban la cuenta sin mirar `code_required()`. Daba igual entrar con email o con Google.
+- **Ahora** `join_group` y las dos funciones de los enlaces comparten `private.spend_invite_code`: gasta el código, cuenta los fallos y espera a los cinco por hora. Las de los enlaces reciben `code`; con un código erróneo devuelven vacío y el enlace no se pierde.
+- **Quien ya tiene cuenta** acepta un enlace sin volver a poner el código.
+- **El código es de un solo uso:** cambia con cada alta, así que cada persona invitada necesita el suyo.
+- **Al publicar:** primero la migración y después la app. Las versiones abiertas de antes no pueden crear cuentas con enlace hasta recargar.
+
 ## Publicado (2026-12-24, `fad76d4`): invitar a la app desde el Perfil
 Migración `20270120140000_invitar_a_la_app.sql` (aplicada en `muro-dev`) y prueba `530-invitar-a-la-app.test.sql`.
-- **Icono de invitar** en la cabecera del Perfil (`InviteSheet.tsx`). Lo ven todos los que tienen cuenta, también con «Pedir código» encendido (publicado el 2026-12-25, `f13ad6b`; `20270121110000_invitar_todos.sql` aplicada en `muro-dev`). Quien abre el enlace puede «Ver la app sin cuenta»; el enlace se guarda y, si luego crea la cuenta, no se le pide código. El principal y quien lleva un rocódromo eligen antes si invitan a la app (sin ninguna pared) o a un rocódromo (con buscador y lista; con las paredes montadas al aceptar; sin cuenta se ve la app pero no sus paredes privadas, y quien ya la tiene también entra). Si quien invitó deja de llevarlo, el enlace muere. El enlace enseña una tarjeta con imagen (`public/tarjeta.jpg`, etiquetas `og:` de `index.html`), la misma para toda la app.
+- **Icono de invitar** en la cabecera del Perfil (`InviteSheet.tsx`). Lo ven todos los que tienen cuenta, también con «Pedir código» encendido (publicado el 2026-12-25, `f13ad6b`; `20270121110000_invitar_todos.sql` aplicada en `muro-dev`). Quien abre el enlace puede «Ver la app sin cuenta»; el enlace se guarda para cuando cree la cuenta. El principal y quien lleva un rocódromo eligen antes si invitan a la app (sin ninguna pared) o a un rocódromo (con buscador y lista; con las paredes montadas al aceptar; sin cuenta se ve la app pero no sus paredes privadas, y quien ya la tiene también entra). Si quien invitó deja de llevarlo, el enlace muere. El enlace enseña una tarjeta con imagen (`public/tarjeta.jpg`, etiquetas `og:` de `index.html`), la misma para toda la app.
 - **Enlace de una persona**, válido 7 días. En la base solo se guarda su huella, no el enlace.
 - **Con el cobro apagado** toda cuenta nueva entra con la Básica, venga con enlace, con código o sin nada, y nadie elige.
 - **Con el cobro encendido:** `profiles.choose_plan` y `/elegir-cuenta`, obligatoria hasta elegir; se retoma si se cierra la app.

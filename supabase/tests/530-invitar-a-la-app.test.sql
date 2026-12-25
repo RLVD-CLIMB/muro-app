@@ -39,6 +39,8 @@ begin
   insert into auth.users (id, email, email_confirmed_at) values (tests.uid(who), who || '2@test.invalid', case when confirmed then now() end)
     on conflict (id) do update set email_confirmed_at = excluded.email_confirmed_at;
 end $$;
+-- El que haya ahora: cada alta lo gasta
+create function tests.app_code() returns text language sql security definer as $$ select invite_code from public.group_settings where id = 1 $$;
 create function tests.app_plans(who text) returns text language sql security definer as $$
   select coalesce((select array_to_string(array(select unnest(plans) order by 1), ',') from public.subscriptions where user_id = tests.uid(who)), '-')
 $$;
@@ -82,7 +84,7 @@ begin
   return next is(public.app_invite_from(t), 'Bea', 'con «Pedir código», cualquiera con perfil');
   perform tests.app_new('O');
   perform tests.as_user('O');
-  return next is((public.accept_app_invite(t, 'Olga')).display_name, 'Olga', 'y se entra con su enlace');
+  return next is((public.accept_app_invite(t, 'Olga', tests.app_code())).display_name, 'Olga', 'y se entra con su enlace');
   return next is(tests.app_walls('O'), 0, 'sin ninguna pared');
 end $$;
 
@@ -117,7 +119,7 @@ begin
   return next throws_ok(format('select public.accept_app_invite(%L, %L)', t, 'Olga'), '42501', null, 'sin confirmar el email, no');
   perform tests.app_new('O');
   perform tests.as_user('O');
-  return next is((public.accept_app_invite(t, ' Olga ')).display_name, 'Olga', 'entra sin código');
+  return next is((public.accept_app_invite(t, ' Olga ', tests.app_code())).display_name, 'Olga', 'entra con el enlace y el código');
   return next is((public.accept_app_invite(t, 'Olga')).display_name, 'Olga', 'repetirlo no falla');
   return next is(tests.app_plans('O'), 'basica', 'con la Básica');
   return next is(tests.app_walls('O'), 0, 'la invitación a la app no abre ninguna pared');
@@ -184,7 +186,7 @@ begin
   return next is(public.app_invite_info('inventado'), null, 'inventado, nada');
   return next throws_ok($q$ select * from public.invite_sites() $q$, '42501', null, 'sin cuenta no se listan');
   perform tests.as_user('O');
-  perform public.accept_app_invite(t, 'Olga');
+  perform public.accept_app_invite(t, 'Olga', tests.app_code());
   return next is(tests.app_walls('O'), 2, 'al crear la cuenta, las paredes montadas y no la desmontada');
   perform public.accept_app_invite(t, 'Olga');
   return next is(tests.app_walls('O'), 2, 'repetirlo no falla');

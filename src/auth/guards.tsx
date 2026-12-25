@@ -74,7 +74,7 @@ export function RequireNotMember({ children }: { children: ReactNode }) {
   if (loading) return <Loading />
   if (!session) return <Navigate to={withReturn('/login', volver)} replace />
   if (!profile && profileFailed) return <ProfileFailed />
-  // Le invitaron a llevar un rocódromo: con eso no hace falta el código
+  // Vino con un enlace: el alta se termina en su pantalla, que también pide el código si hace falta
   if (!profile && keptInvite()) return <Navigate to={INVITE_PATH} replace />
   if (!profile && keptAppInvite()) return <Navigate to={APP_INVITE_PATH} replace />
   // También al terminar de unirse: se vuelve adonde se iba

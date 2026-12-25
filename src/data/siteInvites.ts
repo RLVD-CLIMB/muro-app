@@ -1,3 +1,6 @@
+import { BLOCKED_MESSAGE } from '../auth/tries.ts'
+import { INVALID_CODE_MESSAGE, JoinError } from './profiles.ts'
+import { wrongCode } from './sites.ts'
 import { supabase } from './supabase.ts'
 
 export const INVITE_PATH = '/llevar-rocodromo'
@@ -18,9 +21,12 @@ export async function createInviteLink(siteId: string, withPlan: boolean): Promi
 /** Lo que ya no se arregla reintentando */
 export class InviteError extends Error {}
 
-export async function acceptInvite(token: string, name?: string): Promise<{ site: string; active: boolean }> {
-  const { data, error } = await supabase.rpc('accept_site_invite', { token, name })
+export async function acceptInvite(token: string, name?: string, code = ''): Promise<{ site: string; active: boolean }> {
+  const { data, error } = await supabase.rpc('accept_site_invite', { token, name, ...(code && { code }) })
+  if (error?.message.includes('Demasiados intentos')) throw new JoinError(BLOCKED_MESSAGE)
   if (error?.code === 'P0001') throw new InviteError(error.message)
-  if (error || !data) throw new Error('No se pudo aceptar. Vuelve a intentarlo')
+  if (error) throw new Error('No se pudo aceptar. Vuelve a intentarlo')
+  // Con un código erróneo la base no devuelve nada (así cuenta el intento fallido)
+  if (!data) throw new JoinError(await wrongCode(INVALID_CODE_MESSAGE))
   return data as { site: string; active: boolean }
 }

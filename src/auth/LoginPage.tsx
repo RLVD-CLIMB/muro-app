@@ -47,14 +47,14 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   const { session, profile, loading, refreshProfile } = useAuth()
   const navigate = useNavigate()
 
-  /** Viene con un enlace (para la app o para llevar un rocódromo): sin código, y el alta se completa allí */
-  // Quien miró la app sin cuenta conserva su enlace: tampoco se le pide código
+  /** Viene con un enlace (para la app o para llevar un rocódromo): el alta se completa allí */
+  // Quien miró la app sin cuenta conserva su enlace
   const [kept] = useState(() => Boolean(keptAppInvite()))
   const appInvited = volver === APP_INVITE_PATH || (kept && volver !== INVITE_PATH)
   const invited = appInvited || volver === INVITE_PATH
   const wallCode = withWallCode(volver)
   const [needsCode, setNeedsCode] = useState(true)
-  const first = invited || (wallCode && !needsCode) ? 2 : 1
+  const first = (invited || wallCode) && !needsCode ? 2 : 1
 
   const [mode, setMode] = useState<Mode>(initial)
   const [reached, setStep] = useState(first)
@@ -78,8 +78,10 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
   // Con sesión: a la pantalla de origen si ya es miembro, o a unirse si no
   useEffect(() => {
     if (loading || busy || !session) return
-    navigate(profile ? volver : appInvited ? APP_INVITE_PATH : invited ? volver : withReturn('/unirse', volver), { replace: true })
-  }, [loading, busy, session, profile, appInvited, invited, volver, navigate])
+    // El código ya escrito viaja con quien va a llevar un rocódromo: allí es donde se gasta
+    navigate(profile ? volver : appInvited ? APP_INVITE_PATH : invited ? volver : withReturn('/unirse', volver),
+      { replace: true, state: !profile && volver === INVITE_PATH ? { code } : null })
+  }, [loading, busy, session, profile, appInvited, invited, volver, code, navigate])
 
   function switchMode(m: Mode) {
     setMode(m)
@@ -116,7 +118,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
       localStorage.setItem('alta-pasos', String(steps))
       const token = keptAppInvite()
       if (appInvited && token && name.trim()) {
-        await acceptAppInvite(token, name.trim())
+        await acceptAppInvite(token, name.trim(), code.trim())
         dropAppInvite()
         await refreshProfile()
         await navigate(volver === APP_INVITE_PATH ? '/' : volver, { replace: true })
@@ -247,7 +249,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
                 <input className="code-in" inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="000 000" required value={code}
                   onChange={(e) => setCode(e.target.value)} />
               </label>
-              <p className="muted">Te lo da quien administra la app. Sirve para una persona.{wallCode && ' No es el de la pared, que ya está guardado.'}</p>
+              <p className="muted">Te lo da quien administra la app. Sirve para una persona.{wallCode && ' No es el de la pared, que ya está guardado.'}{invited && ' No viene en el enlace.'}</p>
               <button type="submit">Siguiente</button>
               {needsCode ? <p className="muted">Estamos terminando la app: de momento solo se entra con código, también con Google.</p> : (
                 <>
@@ -279,7 +281,7 @@ export function AuthFlow({ volver, initial, embedded = false, onHeading }: { vol
               )}
               <EmailField value={email} onChange={setEmail} />
               <button type="submit">Siguiente</button>
-              {invited && <><GoogleButton onClick={google} /><PrivacyNote /></>}
+              {invited && first === 2 && <><GoogleButton onClick={google} /><PrivacyNote /></>}
             </form>
           )}
           {step === 3 && (

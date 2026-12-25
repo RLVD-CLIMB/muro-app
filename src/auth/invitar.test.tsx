@@ -8,6 +8,7 @@ vi.mock('../data/supabase.ts', () => ({ get supabase() { return fake.current!.su
 const { AuthProvider } = await import('./AuthProvider.tsx')
 const { Screens } = await import('../App.tsx')
 const { InviteSheet } = await import('../profile/InviteSheet.tsx')
+const { BLOCKED_MESSAGE } = await import('./tries.ts')
 
 const TOKEN = 'a'.repeat(64)
 const IKER = { from: 'Iker', site_id: null, site: null }
@@ -37,17 +38,20 @@ beforeEach(() => {
 })
 
 describe('el enlace de invitación', () => {
-  test('sin cuenta: dice quién invita y el alta tiene dos pasos con el cobro apagado', async () => {
+  test('sin cuenta: dice quién invita y, sin «Pedir código», el alta tiene dos pasos con el cobro apagado', async () => {
     answers.app_invite_info = IKER
+    answers.code_required = false
     const user = userEvent.setup()
     renderAt(`/invitacion#${TOKEN}`)
     expect(await screen.findByRole('heading', { name: 'Iker te invita a Spraywall' })).toBeInTheDocument()
+    expect(screen.queryByText(/código de invitación/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Crear mi cuenta' }))
     expect(await screen.findByText('Paso 1 de 2 · Tus datos')).toBeInTheDocument()
   })
 
   test('se puede mirar la app sin cuenta, y al crearla después el enlace sigue valiendo', async () => {
     answers.app_invite_info = IKER
+    answers.code_required = false
     const user = userEvent.setup()
     const view = renderAt(`/invitacion#${TOKEN}`)
     await user.click(await screen.findByRole('link', { name: 'Ver la app sin cuenta' }))
@@ -100,6 +104,7 @@ describe('el enlace de invitación', () => {
   test('con el cobro encendido son tres pasos', async () => {
     answers.app_invite_info = IKER
     answers.paid_accounts = true
+    answers.code_required = false
     renderAt('/login?crear&volver=%2Finvitacion')
     expect(await screen.findByText('Paso 1 de 3 · Tus datos')).toBeInTheDocument()
   })
@@ -113,6 +118,7 @@ describe('el enlace de invitación', () => {
 
   test('con sesión y sin perfil (Google) se acepta con el nombre', async () => {
     answers.app_invite_info = IKER
+    answers.code_required = false
     answers.accept_app_invite = { id: 'u1' }
     fake.current!.state.session = fakeSession()
     const user = userEvent.setup()
@@ -120,6 +126,68 @@ describe('el enlace de invitación', () => {
     await user.type(await screen.findByLabelText('Tu nombre'), 'Ane')
     await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
     await waitFor(() => expect(fake.current!.client.rpc).toHaveBeenCalledWith('accept_app_invite', { token: TOKEN, name: 'Ane' }))
+  })
+
+  describe('con «Pedir código» encendido', () => {
+    beforeEach(() => { answers.app_invite_info = IKER })
+    const google = () => { fake.current!.state.session = fakeSession() }
+    async function fill(user: ReturnType<typeof userEvent.setup>, code: string) {
+      await user.type(await screen.findByLabelText('Tu nombre'), 'Ane')
+      await user.type(screen.getByLabelText('Código de invitación'), code)
+      await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+    }
+
+    test('lo avisa antes de empezar y lo pide en el primer paso', async () => {
+      const user = userEvent.setup()
+      renderAt(`/invitacion#${TOKEN}`)
+      expect(await screen.findByText(/hace falta el código de invitación/)).toBeInTheDocument()
+      await user.click(screen.getByRole('link', { name: 'Crear mi cuenta' }))
+      expect(await screen.findByText('Paso 1 de 3 · Invitación')).toBeInTheDocument()
+      expect(screen.getByLabelText('Código de invitación')).toBeRequired()
+      expect(screen.getByText(/No viene en el enlace/)).toBeInTheDocument()
+    })
+
+    test('quien entra con Google también lo pone', async () => {
+      google()
+      answers.accept_app_invite = { id: 'u1' }
+      const user = userEvent.setup()
+      renderAt(`/invitacion#${TOKEN}`)
+      expect(await screen.findByLabelText('Código de invitación')).toBeRequired()
+      await fill(user, '123 456')
+      await waitFor(() => expect(fake.current!.client.rpc).toHaveBeenCalledWith('accept_app_invite', { token: TOKEN, name: 'Ane', code: '123 456' }))
+    })
+
+    test('si no vale lo dice y conserva el enlace', async () => {
+      google()
+      answers.accept_app_invite = null
+      answers.code_tries_left = 3
+      const user = userEvent.setup()
+      renderAt(`/invitacion#${TOKEN}`)
+      await fill(user, '000000')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Código de invitación no válido')
+      expect(screen.getByLabelText('Código de invitación')).toBeInTheDocument()
+      expect(localStorage.getItem('invitacion-app')).toBe(TOKEN)
+    })
+
+    test('con demasiados fallos hay que esperar, y el enlace tampoco se pierde', async () => {
+      google()
+      const usual = fake.current!.client.rpc.getMockImplementation()!
+      fake.current!.client.rpc.mockImplementation(async (fn: string, args?: unknown) => fn === 'accept_app_invite'
+        ? { data: null, error: { code: 'P0001', message: 'Demasiados intentos, prueba más tarde' } } : usual(fn, args))
+      const user = userEvent.setup()
+      renderAt(`/invitacion#${TOKEN}`)
+      await fill(user, '000000')
+      expect(await screen.findByRole('alert')).toHaveTextContent(BLOCKED_MESSAGE)
+      expect(localStorage.getItem('invitacion-app')).toBe(TOKEN)
+    })
+
+    test('quien ya tiene cuenta entra en el rocódromo sin volver a ponerlo', async () => {
+      answers.app_invite_info = LEIOA
+      member()
+      renderAt(`/invitacion#${TOKEN}`)
+      expect(await screen.findByRole('button', { name: 'Entrar en Roco Leioa' })).toBeInTheDocument()
+      expect(screen.queryByText(/código de invitación/i)).not.toBeInTheDocument()
+    })
   })
 
   test('quien ya tiene cuenta no lo gasta', async () => {
@@ -224,6 +292,19 @@ describe('la hoja de invitar', () => {
     await user.click(screen.getByRole('button', { name: 'Copiar' }))
     expect(await navigator.clipboard.readText()).toContain(link)
   })
+
+  test('avisa a quien invita de que hará falta el código, solo mientras se pida', async () => {
+    answers.create_app_invite = TOKEN
+    answers.invite_sites = []
+    const view = render(<InviteSheet onClose={() => {}} />)
+    expect(await screen.findByText(/También necesitará el código de invitación/)).toBeInTheDocument()
+    view.unmount()
+    answers.code_required = false
+    render(<InviteSheet onClose={() => {}} />)
+    await screen.findByText(/caduca en 7 días/)
+    await waitFor(() => expect(screen.queryByText(/código de invitación/)).not.toBeInTheDocument())
+  })
+
   test('quien lleva un rocódromo elige antes a qué invita', async () => {
     answers.create_app_invite = TOKEN
     answers.invite_sites = [{ id: 's1', name: 'Roco Leioa' }, { id: 's2', name: 'Roco Erandio' }]

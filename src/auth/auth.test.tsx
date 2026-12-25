@@ -677,7 +677,8 @@ describe('invitación para llevar un rocódromo', () => {
   const TOKEN = 'a'.repeat(64)
   const LINK = `/llevar-rocodromo#${TOKEN}`
   const session = (meta: object = {}) => { const s = fakeSession(); return { ...s, user: { ...s.user, user_metadata: meta } } as typeof s }
-  const accept = (result: { data: unknown; error: null | { code?: string; message: string } }) => fake.current!.client.rpc.mockImplementation(async (fn: string) => fn === 'accept_site_invite' ? result : { data: null, error: null })
+  const accept = (result: { data: unknown; error: null | { code?: string; message: string } }, needsCode = false) => fake.current!.client.rpc.mockImplementation(async (fn: string) =>
+    fn === 'accept_site_invite' ? result : { data: fn === 'code_required' ? needsCode : null, error: null })
 
   test('sin cuenta, ofrece crearla o entrar, y quita el enlace de la dirección', async () => {
     renderAt(LINK)
@@ -687,13 +688,46 @@ describe('invitación para llevar un rocódromo', () => {
     expect(screen.getByRole('link', { name: 'Ya tengo cuenta' })).toHaveAttribute('href', '/login?volver=%2Fllevar-rocodromo')
   })
 
-  test('crea la cuenta sin pedir el código de invitación y vuelve para aceptar con su nombre puesto', async () => {
+  const signUp = () => fake.current!.client.auth.signUp.mockImplementation(async (a) => {
+    const s = session((a as unknown as { options: { data: object } }).options.data)
+    fake.current!.emitAuth('SIGNED_IN', s)
+    return { data: { session: s }, error: null }
+  })
+
+  test('con «Pedir código» lo pide al crear la cuenta y llega puesto a la hora de aceptar', async () => {
     const user = userEvent.setup()
-    fake.current!.client.auth.signUp.mockImplementation(async (a) => {
-      const s = session((a as unknown as { options: { data: object } }).options.data)
-      fake.current!.emitAuth('SIGNED_IN', s)
-      return { data: { session: s }, error: null }
-    })
+    signUp()
+    accept({ data: { site: 's1', active: false }, error: null }, true)
+    renderAt(LINK)
+    expect(await screen.findByText(/hace falta el código de invitación/)).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Crear mi cuenta' }))
+    await user.type(await screen.findByLabelText('Código de invitación'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.type(screen.getByLabelText('Tu nombre'), 'Olga')
+    await user.type(screen.getByLabelText('Email'), 'olga@test.invalid')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.type(screen.getByLabelText('Contraseña'), 'Secreta123!')
+    await user.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+    expect(await screen.findByLabelText('Código de invitación')).toHaveValue('123456')
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('accept_site_invite', { token: TOKEN, name: 'Olga', code: '123456' })
+  })
+
+  test('un código que no vale lo dice y conserva el enlace', async () => {
+    const user = userEvent.setup()
+    fake.current!.state.session = fakeSession()
+    accept({ data: null, error: null }, true)
+    renderAt(LINK)
+    await user.type(await screen.findByLabelText('Tu nombre'), 'Olga')
+    await user.type(await screen.findByLabelText('Código de invitación'), '000000')
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Código de invitación no válido')
+    expect(localStorage.getItem('invitacion-rocodromo')).toBe(TOKEN)
+  })
+
+  test('sin «Pedir código» crea la cuenta sin él y vuelve para aceptar con su nombre puesto', async () => {
+    const user = userEvent.setup()
+    signUp()
     accept({ data: { site: 's1', active: false }, error: null })
     renderAt(LINK)
     await user.click(await screen.findByRole('link', { name: 'Crear mi cuenta' }))

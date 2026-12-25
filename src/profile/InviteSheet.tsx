@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { plain } from '../admin/userSearch.ts'
 import { createAppInviteLink, inviteSites, type InviteSite } from '../data/appInvites.ts'
+import { codeRequired } from '../data/profiles.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { toast } from '../ui/toast.ts'
 
@@ -65,6 +66,8 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
 /** El enlace se pide al abrir: en iPhone, copiar y compartir fallan si hay una espera después del toque. */
 function InviteLink({ site }: { site: InviteSite | null }) {
   const [url, setUrl] = useState<string | null>(null)
+  const [needsCode, setNeedsCode] = useState(true)
+  useEffect(() => { codeRequired().then(setNeedsCode, () => {}) }, [])
   const [error, setError] = useState<string | null>(null)
   const asked = useRef(false)
   useEffect(() => {
@@ -84,6 +87,7 @@ function InviteLink({ site }: { site: InviteSite | null }) {
   return (
     <>
       <p className="sub">{site ? 'Con una cuenta gratuita entra en sus paredes. Sin ella puede ver la app, pero no las privadas.' : 'Le llega un enlace para crear su cuenta o ver la app sin ella.'} Vale para una persona y caduca en 7 días.</p>
+      {needsCode && <p className="sub">También necesitará el código de invitación, que da quien administra la app.</p>}
       <p className="enlace muestra">{message}spraywall…/invitacion</p>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="canales">

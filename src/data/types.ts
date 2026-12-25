@@ -1446,7 +1446,7 @@ export type Database = {
       create_app_invite: { Args: { site?: string }; Returns: string }
       invite_sites: { Args: never; Returns: { id: string; name: string }[] }
       app_invite_info: { Args: { token: string }; Returns: Json }
-      accept_app_invite: { Args: { token: string; name: string }; Returns: Json }
+      accept_app_invite: { Args: { token: string; name: string; code?: string }; Returns: Json }
       choose_plan: { Args: { plan: string | null; site?: string }; Returns: undefined }
       request_site_management: { Args: { s: string }; Returns: string }
       withdraw_manage_request: { Args: { r: string }; Returns: undefined }
@@ -1454,7 +1454,7 @@ export type Database = {
       seen_manage_request: { Args: { r: string }; Returns: undefined }
       managed_site_ids: { Args: never; Returns: string[] }
       create_site_invite: { Args: { s: string; with_plan: boolean }; Returns: string }
-      accept_site_invite: { Args: { token: string; name?: string }; Returns: Json }
+      accept_site_invite: { Args: { token: string; name?: string; code?: string }; Returns: Json }
       remove_site_admin: { Args: { s: string; u: string }; Returns: undefined }
       rename_site: { Args: { s: string; name: string }; Returns: undefined }
       site_people: { Args: { s: string }; Returns: { user_id: string; name: string; walls: string[]; since: string }[] }

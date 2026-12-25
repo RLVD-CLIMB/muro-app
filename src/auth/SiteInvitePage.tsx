@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { acceptInvite, dropInvite, INVITE_PATH, InviteError, keepInvite, keptInvite } from '../data/siteInvites.ts'
+import { codeRequired } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { Loading } from './guards.tsx'
+import { CodeToo, InviteCodeField } from './InviteCodeField.tsx'
 import { googleName } from './JoinPage.tsx'
 import { withReturn } from './LoginPage.tsx'
 
@@ -10,10 +12,13 @@ import { withReturn } from './LoginPage.tsx'
 export function SiteInvitePage() {
   const { session, profile, loading, refreshProfile } = useAuth()
   const navigate = useNavigate()
-  const { hash } = useLocation()
+  const { hash, state } = useLocation()
   const fresh = /^#[0-9a-f]{64}$/.test(hash) ? hash.slice(1) : null
   const token = fresh ?? (hash ? null : keptInvite())
   const [typed, setTyped] = useState<string | null>(null)
+  const [needsCode, setNeedsCode] = useState(true)
+  const [code, setCode] = useState<string>(state?.code ?? '')
+  useEffect(() => { codeRequired().then(setNeedsCode, () => {}) }, [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const name = typed ?? googleName(session)
@@ -33,7 +38,7 @@ export function SiteInvitePage() {
     setBusy(true)
     setError(null)
     try {
-      const { site, active } = await acceptInvite(token, profile ? undefined : name.trim())
+      const { site, active } = await acceptInvite(token, profile ? undefined : name.trim(), profile ? '' : code.trim())
       dropInvite()
       await refreshProfile()
       navigate(active ? `/admin/paredes/${site}` : `/mi-rocodromo/${site}`, { replace: true })
@@ -58,6 +63,7 @@ export function SiteInvitePage() {
           <p className="muted">Te han invitado a gestionar un rocódromo en Spraywall: sus paredes, sus códigos y quién entra.</p>
           {!session ? (
             <>
+              {needsCode && <CodeToo />}
               <Link className="button ancho" to={`/login?crear&volver=${encodeURIComponent(INVITE_PATH)}`}>Crear mi cuenta</Link>
               <Link className="button secondary ancho" to={withReturn('/login', INVITE_PATH)}>Ya tengo cuenta</Link>
             </>
@@ -65,6 +71,7 @@ export function SiteInvitePage() {
             <form onSubmit={accept}>
               {profile ? <p>Quedará a nombre de <strong>{profile.display_name}</strong>.</p>
                 : <label>Tu nombre<input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setTyped(e.target.value)} /></label>}
+              {!profile && needsCode && <InviteCodeField value={code} onChange={setCode} />}
               <button type="submit" disabled={busy || (!profile && !name.trim())}>Aceptar</button>
               <Link className="button secondary" to="/" onClick={dropInvite}>Ahora no</Link>
             </form>

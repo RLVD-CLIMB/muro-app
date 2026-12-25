@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { acceptAppInvite, APP_INVITE_PATH, AppInviteError, appInviteInfo, DEAD_INVITE, dropAppInvite, keepAppInvite, keptAppInvite, type AppInvite } from '../data/appInvites.ts'
+import { codeRequired } from '../data/profiles.ts'
 import { useAuth } from './AuthProvider.tsx'
 import { Loading } from './guards.tsx'
+import { CodeToo, InviteCodeField } from './InviteCodeField.tsx'
 import { googleName } from './JoinPage.tsx'
 import { withReturn } from './LoginPage.tsx'
 
@@ -16,6 +18,8 @@ export function AppInvitePage() {
   /** Quién invita y a dónde: `undefined` mientras se mira; `null` si el enlace no vale */
   const [invite, setInvite] = useState<AppInvite | null | undefined>(undefined)
   const [typed, setTyped] = useState<string | null>(null)
+  const [needsCode, setNeedsCode] = useState(true)
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const name = typed ?? googleName(session)
@@ -29,7 +33,8 @@ export function AppInvitePage() {
 
   useEffect(() => {
     if (!token) return
-    appInviteInfo(token).then((found) => {
+    Promise.all([appInviteInfo(token), codeRequired()]).then(([found, needs]) => {
+      setNeedsCode(needs)
       if (found === null) dropAppInvite()
       // Se queda lo leído aunque el enlace ya se haya borrado del móvil
       setInvite(found)
@@ -46,7 +51,7 @@ export function AppInvitePage() {
     setBusy(true)
     setError(null)
     try {
-      await acceptAppInvite(token, name.trim())
+      await acceptAppInvite(token, name.trim(), code.trim())
       dropAppInvite()
       await refreshProfile()
       await navigate('/', { replace: true })
@@ -84,6 +89,7 @@ export function AppInvitePage() {
     <main className="narrow">
       <h1>{invite.from} te invita a {invite.site ?? 'Spraywall'}</h1>
       <p className="muted">{profile ? 'Con tu cuenta entras en sus paredes. El enlace vale para una persona.' : invite.site ? `Con una cuenta gratuita entras en las paredes de ${invite.site}. Sin cuenta puedes ver la app, pero no sus paredes privadas.` : 'Para crear bloques, apuntar los que haces y entrenar con tu gente.'}</p>
+      {!profile && !session && needsCode && <CodeToo />}
       {error && <p role="alert" className="error">{error}</p>}
       {profile ? (
         <form onSubmit={accept}><button type="submit">Entrar en {invite.site}</button></form>
@@ -96,6 +102,7 @@ export function AppInvitePage() {
       ) : (
         <form onSubmit={accept}>
           <label>Tu nombre<input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setTyped(e.target.value)} /></label>
+          {needsCode && <InviteCodeField value={code} onChange={setCode} />}
           <button type="submit" disabled={!name.trim()}>Crear mi cuenta</button>
         </form>
       )}

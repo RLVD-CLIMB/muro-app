@@ -1169,9 +1169,9 @@ test('el gesto de atrás en los ejercicios de hoy vuelve a Hoy', async () => {
   const Atras = () => { const navigate = useNavigate(); return <button type="button" onClick={() => navigate(-1)}>gesto</button> }
   render(<MemoryRouter initialEntries={['/comunidad', '/entreno']} initialIndex={1}><TrainingPage today="2027-01-06" /><Atras /></MemoryRouter>)
   await user.click(await screen.findByRole('button', { name: 'Gimnasio' }))
-  expect(screen.getByRole('list', { name: 'Ejercicios' })).toBeInTheDocument()
+  expect(await screen.findByRole('list', { name: 'Ejercicios' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'gesto' }))
-  expect(screen.queryByRole('list', { name: 'Ejercicios' })).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('list', { name: 'Ejercicios' })).not.toBeInTheDocument())
   expect(screen.getByRole('button', { name: 'Gimnasio' })).toBeInTheDocument()
 })
 

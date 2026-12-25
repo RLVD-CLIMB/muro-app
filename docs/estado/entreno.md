@@ -8,7 +8,7 @@ Entrenador y autoentrenados: planes → bloques → semana tipo (o semana retoca
 ## Estado
 Publicado en `main` y en Cloudflare hasta `50e8b73` (2026-12-24, tarde), con la entrega 1 del chat; las tandas 2 y 3 de abajo, en `4355496` esa mañana. Antes, hasta `897e868` (2026-12-23): sesión con temporizador, «Hoy» del entrenador, grupos, cuestionarios del entrenador, adjuntos en el chat, estilo Cristal y figura 3D de los ejercicios (`personaje-3d.md`).
 
-**Ajustes del entrenador (2026-12-24), rama `ajustes/entrenador`, migración `20270119120000_color_y_borrador.sql`** (`plan_blocks.color`, `plans.is_draft`; va antes que la app). Sin probar en iPhone.
+**Ajustes del entrenador (2026-12-24), rama `ajustes/entrenador`, migración `20270121100000_color_y_borrador.sql`** (`plan_blocks.color`, `plans.is_draft`; va antes que la app). Sin probar en iPhone.
 - **Volver:** `useUp()` (`src/ui/trail.ts`) sube a una pantalla sin dejar detrás las ya vistas; lo usan `BackLink` y las pestañas. Orden del historial: muro → Hoy → pestaña → lo de dentro. Las tres pestañas del entrenador llevan flecha a Hoy.
 - **Clientes:** bloques Individuales y Grupos (`ver=individuales|grupos|grupo&id=`), «+» solo invita, y las invitaciones enviadas se tocan o se mantienen pulsadas para cambiar el cuestionario o cancelarlas (antes se comprueba que no haya aceptado).
 - **Planes:** Clientes, Plantillas, Ejercicios y Cuestionarios. Plantillas enseña solo las propias; las de la app salen en «+». Mantener pulsada: duplicar o eliminar.

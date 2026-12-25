@@ -120,7 +120,7 @@ begin
   return next is((public.accept_app_invite(t, ' Olga ')).display_name, 'Olga', 'entra sin código');
   return next is((public.accept_app_invite(t, 'Olga')).display_name, 'Olga', 'repetirlo no falla');
   return next is(tests.app_plans('O'), 'basica', 'con la Básica');
-  return next is(tests.app_walls('O'), 1, 'y con la pared del grupo');
+  return next is(tests.app_walls('O'), 0, 'la invitación a la app no abre ninguna pared');
   return next is(tests.app_choose('O'), false, 'sin preguntar nada');
   perform tests.as_user('D');
   return next throws_ok(format('select public.accept_app_invite(%L, %L)', t, 'Dani'), 'P0001', tests.app_bad(), 'un enlace es para una persona');
@@ -155,6 +155,64 @@ begin
   perform tests.as_owner();
   return next is((select count(*)::int from public.app_invites), 0, 'se va con quien invitó');
   return next is((select count(*)::int from public.profiles where id = tests.uid('O')), 1, 'quien entró sigue');
+end $$;
+
+create function tests.test_530_invitar_a_un_rocodromo() returns setof text language plpgsql as $$
+declare t text; t2 text;
+begin
+  perform tests.app_sites();
+  perform tests.app_manager('B', tests.app_site());
+  -- Una segunda pared montada y otra ya desmontada
+  perform set_config('muro.publishing', 'on', true);
+  insert into public.wall_versions (name, is_active, published_at, site_id) values
+    ('Uno bis', true, now(), tests.app_site()), ('Vieja', false, now(), tests.app_site());
+  perform set_config('muro.publishing', '', true);
+  perform tests.app_new('O');
+  perform tests.app_new('D');
+  perform tests.as_user('C');
+  return next is((select count(*)::int from public.invite_sites()), 0, 'quien no lleva ninguno no puede elegir');
+  return next throws_ok(format('select public.create_app_invite(%L)', tests.app_site()), '42501', null, 'ni pedirlo a mano');
+  perform tests.as_user('A');
+  return next is((select count(*)::int from public.invite_sites() where id in (tests.app_site(), tests.app_other())), 2, 'el principal elige entre todos');
+  return next lives_ok(format('select public.create_app_invite(%L)', tests.app_other()), 'y puede invitar a cualquiera');
+  perform tests.as_user('B');
+  return next is((select string_agg(name, ',') from public.invite_sites()), 'Roco', 'quien lleva uno, solo el suyo');
+  return next throws_ok(format('select public.create_app_invite(%L)', tests.app_other()), '42501', null, 'no al de otro');
+  t := public.create_app_invite(tests.app_site());
+  perform tests.as_anon();
+  return next is(public.app_invite_info(t), jsonb_build_object('from', 'Bea', 'site_id', tests.app_site(), 'site', 'Roco'), 'sin cuenta se ve quién y a dónde');
+  return next is(public.app_invite_info('inventado'), null, 'inventado, nada');
+  return next throws_ok($q$ select * from public.invite_sites() $q$, '42501', null, 'sin cuenta no se listan');
+  perform tests.as_user('O');
+  perform public.accept_app_invite(t, 'Olga');
+  return next is(tests.app_walls('O'), 2, 'al crear la cuenta, las paredes montadas y no la desmontada');
+  perform public.accept_app_invite(t, 'Olga');
+  return next is(tests.app_walls('O'), 2, 'repetirlo no falla');
+  perform tests.as_user('D');
+  return next throws_ok(format('select public.accept_app_invite(%L, %L)', t, 'Dani'), 'P0001', tests.app_bad(), 'es para una persona');
+  -- Quien ya tenía cuenta
+  perform tests.as_user('C');
+  return next throws_ok(format('select public.accept_app_invite(%L, %L)', t, 'C'), 'P0001', tests.app_bad(), 'con cuenta, uno gastado tampoco');
+  perform tests.as_user('B');
+  t2 := public.create_app_invite(tests.app_site());
+  perform tests.as_user('O');
+  perform public.accept_app_invite(t2, 'Olga');
+  perform tests.as_user('C');
+  perform public.accept_app_invite(t2, 'C');
+  perform tests.as_owner();
+  return next is((select count(*)::int from public.wall_access a join public.wall_versions w on w.id = a.version_id
+                   where a.user_id = tests.uid('C') and w.site_id = tests.app_site()), 2, 'quien ya entraba no lo gasta; quien ya tenía cuenta entra');
+  -- Deja de llevarlo: sus enlaces mueren
+  perform tests.as_user('B');
+  t := public.create_app_invite(tests.app_site());
+  t2 := public.create_app_invite();
+  perform tests.as_owner();
+  delete from public.site_admins where user_id = tests.uid('B');
+  perform tests.as_anon();
+  return next is(public.app_invite_info(t), null, 'si deja de llevarlo, el enlace ya no vale');
+  return next is(public.app_invite_info(t2) ->> 'from', 'Bea', 'el de la app, sí');
+  perform tests.as_user('D');
+  return next throws_ok(format('select public.accept_app_invite(%L, %L)', t, 'Dani'), 'P0001', tests.app_bad(), 'ni se usa');
 end $$;
 
 create function tests.test_530_borrar_a_quien_entro() returns setof text language plpgsql as $$

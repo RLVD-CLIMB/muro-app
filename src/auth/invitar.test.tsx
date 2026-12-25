@@ -10,6 +10,8 @@ const { Screens } = await import('../App.tsx')
 const { InviteSheet } = await import('../profile/InviteSheet.tsx')
 
 const TOKEN = 'a'.repeat(64)
+const IKER = { from: 'Iker', site_id: null, site: null }
+const LEIOA = { from: 'Iker', site_id: 's1', site: 'Roco Leioa' }
 let answers: Record<string, unknown>
 let requests: object[]
 const calls = () => fake.current!.client.rpc.mock.calls.map((c) => c[0])
@@ -36,7 +38,7 @@ beforeEach(() => {
 
 describe('el enlace de invitación', () => {
   test('sin cuenta: dice quién invita y el alta tiene dos pasos con el cobro apagado', async () => {
-    answers.app_invite_from = 'Iker'
+    answers.app_invite_info = IKER
     const user = userEvent.setup()
     renderAt(`/invitacion#${TOKEN}`)
     expect(await screen.findByRole('heading', { name: 'Iker te invita a Spraywall' })).toBeInTheDocument()
@@ -45,7 +47,7 @@ describe('el enlace de invitación', () => {
   })
 
   test('se puede mirar la app sin cuenta, y al crearla después el enlace sigue valiendo', async () => {
-    answers.app_invite_from = 'Iker'
+    answers.app_invite_info = IKER
     const user = userEvent.setup()
     const view = renderAt(`/invitacion#${TOKEN}`)
     await user.click(await screen.findByRole('link', { name: 'Ver la app sin cuenta' }))
@@ -56,7 +58,7 @@ describe('el enlace de invitación', () => {
   })
 
   test('con el enlace caducado también se puede mirar', async () => {
-    answers.app_invite_from = null
+    answers.app_invite_info = null
     renderAt(`/invitacion#${TOKEN}`)
     expect(await screen.findByRole('link', { name: 'Ver la app sin cuenta' })).toHaveAttribute('href', '/')
   })
@@ -67,22 +69,44 @@ describe('el enlace de invitación', () => {
     expect(await screen.findByRole('button', { name: 'Invitar a la app' })).toBeInTheDocument()
   })
 
+  test('a un rocódromo: dice cuál, y sin cuenta no ofrece mirar', async () => {
+    answers.app_invite_info = LEIOA
+    renderAt(`/invitacion#${TOKEN}`)
+    expect(await screen.findByRole('heading', { name: 'Iker te invita a Roco Leioa' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Crear mi cuenta' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ya tengo cuenta' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver la app sin cuenta' })).not.toBeInTheDocument()
+  })
+
+  test('a un rocódromo, quien ya tiene cuenta entra en él', async () => {
+    answers.app_invite_info = LEIOA
+    answers.accept_app_invite = { id: 'u1' }
+    member()
+    const user = userEvent.setup()
+    renderAt(`/invitacion#${TOKEN}`)
+    await user.click(await screen.findByRole('button', { name: 'Entrar en Roco Leioa' }))
+    await waitFor(() => expect(ruta()).toBe('/'))
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('accept_app_invite', expect.objectContaining({ token: TOKEN }))
+    expect(localStorage.getItem('sitio-actual')).toBe('s1')
+    expect(localStorage.getItem('invitacion-app')).toBeNull()
+  })
+
   test('con el cobro encendido son tres pasos', async () => {
-    answers.app_invite_from = 'Iker'
+    answers.app_invite_info = IKER
     answers.paid_accounts = true
     renderAt('/login?crear&volver=%2Finvitacion')
     expect(await screen.findByText('Paso 1 de 3 · Tus datos')).toBeInTheDocument()
   })
 
   test('un enlace que no vale se dice', async () => {
-    answers.app_invite_from = null
+    answers.app_invite_info = null
     renderAt(`/invitacion#${TOKEN}`)
     expect(await screen.findByText(/Este enlace ya no vale/)).toBeInTheDocument()
     expect(localStorage.length).toBe(0)
   })
 
   test('con sesión y sin perfil (Google) se acepta con el nombre', async () => {
-    answers.app_invite_from = 'Iker'
+    answers.app_invite_info = IKER
     answers.accept_app_invite = { id: 'u1' }
     fake.current!.state.session = fakeSession()
     const user = userEvent.setup()
@@ -93,7 +117,7 @@ describe('el enlace de invitación', () => {
   })
 
   test('quien ya tiene cuenta no lo gasta', async () => {
-    answers.app_invite_from = 'Iker'
+    answers.app_invite_info = IKER
     member()
     renderAt(`/invitacion#${TOKEN}`)
     expect(await screen.findByRole('heading', { name: 'Ya tienes cuenta' })).toBeInTheDocument()
@@ -182,6 +206,7 @@ describe('el aviso al abrir', () => {
 describe('la hoja de invitar', () => {
   test('pide el enlace al abrirse y lo reparte', async () => {
     answers.create_app_invite = TOKEN
+    answers.invite_sites = []
     const user = userEvent.setup()
     render(<InviteSheet onClose={() => {}} />)
     const link = `${location.origin}/invitacion#${TOKEN}`
@@ -192,5 +217,25 @@ describe('la hoja de invitar', () => {
     expect(screen.getByRole('link', { name: 'Email' }).getAttribute('href')).toMatch(/^mailto:\?subject=/)
     await user.click(screen.getByRole('button', { name: 'Copiar' }))
     expect(await navigator.clipboard.readText()).toContain(link)
+  })
+  test('quien lleva un rocódromo elige antes a qué invita', async () => {
+    answers.create_app_invite = TOKEN
+    answers.invite_sites = [{ id: 's1', name: 'Roco Leioa' }, { id: 's2', name: 'Roco Erandio' }]
+    const user = userEvent.setup()
+    render(<InviteSheet onClose={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: /^Roco Leioa/ }))
+    expect(fake.current!.client.rpc).toHaveBeenCalledWith('create_app_invite', { site: 's1' })
+    const wa = await screen.findByRole('link', { name: 'WhatsApp' })
+    await waitFor(() => expect(decodeURIComponent(wa.getAttribute('href') ?? '')).toContain('Te invito a Roco Leioa en Spraywall'))
+    await user.click(screen.getByRole('button', { name: 'Elegir otra cosa' }))
+    await user.click(await screen.findByRole('button', { name: /^La app/ }))
+    expect(fake.current!.client.rpc).toHaveBeenLastCalledWith('create_app_invite', {})
+  })
+
+  test('antes de elegir no se crea ningún enlace', async () => {
+    answers.invite_sites = [{ id: 's1', name: 'Roco Leioa' }]
+    render(<InviteSheet onClose={() => {}} />)
+    await screen.findByRole('button', { name: /^Roco Leioa/ })
+    expect(calls()).not.toContain('create_app_invite')
   })
 })

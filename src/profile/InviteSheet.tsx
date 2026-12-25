@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { createAppInviteLink } from '../data/appInvites.ts'
+import { createAppInviteLink, inviteSites, type InviteSite } from '../data/appInvites.ts'
 import { Sheet } from '../ui/Sheet.tsx'
 import { toast } from '../ui/toast.ts'
 
@@ -23,27 +23,60 @@ function Channel({ name, tone, href, onClick, children }: { name: string; tone?:
   return <a className="canal" href={href} aria-disabled={!href || undefined} target={href?.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{inside}</a>
 }
 
-/** Un enlace para que alguien cree su cuenta. Se pide al abrir: en iPhone, copiar y compartir fallan si hay una espera después del toque. */
+/** Invitar a la app. Quien lleva algún rocódromo elige antes si es a la app o a uno de ellos. */
 export function InviteSheet({ onClose }: { onClose: () => void }) {
+  const [sites, setSites] = useState<InviteSite[] | null>(null)
+  /** Sin elegir, `undefined`; a la app, `null` */
+  const [to, setTo] = useState<InviteSite | null | undefined>(undefined)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { inviteSites().then(setSites, (e: Error) => setError(e.message)) }, [])
+
+  const choosing = to === undefined && sites?.length !== 0
+  return (
+    <Sheet title={to ? `Invitar a ${to.name}` : choosing && sites ? '¿A qué invitas?' : 'Invitar a la app'} onClose={onClose}
+      onBack={choosing || !sites?.length ? undefined : () => setTo(undefined)} backLabel="Elegir otra cosa">
+      {error && <p role="alert" className="error">{error}</p>}
+      {!error && !sites && <p className="muted" aria-busy="true">Cargando…</p>}
+      {!choosing && <InviteLink site={to ?? null} />}
+      {choosing && sites && (
+        <>
+          <ul className="grupo">
+            <li><button type="button" className="rowlink" onClick={() => setTo(null)}><span className="txt">La app<small>Sin acceso a ninguna pared privada</small></span></button></li>
+          </ul>
+          <ul className="grupo" aria-label="Rocódromos">
+            {sites.map((s) => (
+              <li key={s.id}><button type="button" className="rowlink" onClick={() => setTo(s)}><span className="txt">{s.name}<small>Con acceso a sus paredes</small></span></button></li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="sheet-actions"><button type="button" className="link" onClick={onClose}>Cancelar</button></div>
+    </Sheet>
+  )
+}
+
+/** El enlace se pide al abrir: en iPhone, copiar y compartir fallan si hay una espera después del toque. */
+function InviteLink({ site }: { site: InviteSite | null }) {
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const asked = useRef(false)
   useEffect(() => {
     if (asked.current) return
     asked.current = true
-    createAppInviteLink().then(setUrl, (e: Error) => setError(e.message))
-  }, [])
+    createAppInviteLink(site?.id).then(setUrl, (e: Error) => setError(e.message))
+  }, [site])
 
-  const text = url && `Te invito a Spraywall. Crea tu cuenta aquí: ${url}`
+  const message = `Te invito a ${site ? `${site.name} en Spraywall` : 'Spraywall'}. Crea tu cuenta aquí: `
+  const text = url && message + url
   const to = (make: (body: string, subject: string) => string) => (text ? make(encodeURIComponent(text), encodeURIComponent('Te invito a Spraywall')) : undefined)
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent)
   const copy = () => navigator.clipboard.writeText(text!).then(() => toast('Enlace copiado'), () => setError('No se pudo copiar. Usa otro botón'))
   const more = () => navigator.share({ text: text! }).catch(() => {})
 
   return (
-    <Sheet title="Invitar a la app" onClose={onClose}>
-      <p className="sub">Le llega un enlace para crear su cuenta o ver la app sin ella. Vale para una persona y caduca en 7 días.</p>
-      <p className="enlace muestra">Te invito a Spraywall. Crea tu cuenta aquí: spraywall…/invitacion</p>
+    <>
+      <p className="sub">{site ? 'Le llega un enlace para crear su cuenta gratuita y entrar en las paredes. Sin cuenta no tendrá acceso.' : 'Le llega un enlace para crear su cuenta o ver la app sin ella.'} Vale para una persona y caduca en 7 días.</p>
+      <p className="enlace muestra">{message}spraywall…/invitacion</p>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="canales">
         <Channel name="WhatsApp" tone="wa" href={to((b) => `https://wa.me/?text=${b}`)}>{WHATSAPP}</Channel>
@@ -52,7 +85,6 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
         <Channel name="Copiar" href={url ?? undefined} onClick={copy}>{line('M9 9h11v11H9zM5 15H4V4h11v1')}</Channel>
         {'share' in navigator && <Channel name="Más" href={url ?? undefined} onClick={more}>{line('M5 12h.01M12 12h.01M19 12h.01', 30)}</Channel>}
       </div>
-      <div className="sheet-actions"><button type="button" className="link" onClick={onClose}>Cancelar</button></div>
-    </Sheet>
+    </>
   )
 }

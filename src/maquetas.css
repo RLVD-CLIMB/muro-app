@@ -743,6 +743,9 @@ main .grupo.pedidos.toca { box-shadow: inset 0 0 0 2px var(--accent) !important;
 .incluye :is(li > .link, .pedido, .pedido .link) { grid-column: 2; justify-self: start; width: auto; min-height: 44px; padding: 0; margin: 0; display: flex; align-items: center; font-weight: 600; }
 .incluye .pedido { color: var(--muted); gap: 16px; }
 /* Invitar a la app, elegir cuenta y quién quiere llevar un rocódromo */
+/* Volver al paso anterior en una ventana baja: la flecha a la izquierda y el título a su lado */
+.sheet:not(.full) > .sheet-x.izq { left: 8px; right: auto; top: 18px; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--accent); }
+.sheet:not(.full):has(> .sheet-x.izq) > h2 { padding-left: 36px; }
 .profile .invitar-btn svg { stroke-width: 2; }
 svg.trazo { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .enlace.muestra { user-select: none; -webkit-user-select: none; }

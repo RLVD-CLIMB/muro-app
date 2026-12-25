@@ -1443,8 +1443,9 @@ export type Database = {
       set_paid_accounts: { Args: { value: boolean }; Returns: undefined }
       ask_request_photos: { Args: { r: string; issues: Json; note?: string }; Returns: undefined }
       reject_site_request: { Args: { r: string; note: string }; Returns: string[] }
-      create_app_invite: { Args: never; Returns: string }
-      app_invite_from: { Args: { token: string }; Returns: string | null }
+      create_app_invite: { Args: { site?: string }; Returns: string }
+      invite_sites: { Args: never; Returns: { id: string; name: string }[] }
+      app_invite_info: { Args: { token: string }; Returns: Json }
       accept_app_invite: { Args: { token: string; name: string }; Returns: Json }
       choose_plan: { Args: { plan: string | null; site?: string }; Returns: undefined }
       request_site_management: { Args: { s: string }; Returns: string }
